@@ -282,9 +282,12 @@ async function loadSession() {
     chat.setSession(app.session);
     crewSettings.render(app.session);
     card.setSession(app.session);
-  } catch {
+  } catch (error) {
     app.session = null; // the city still works; nothing is saved and nobody can be written to
+    app.locked = error?.kind === "locked"; // opened without the key from the printed address
     app.liveSave = newSave();
+    chat.setSession(null, { error });
+    crewSettings.render(null, { error });
   }
 }
 
@@ -376,18 +379,46 @@ function saveSoon() {
   clearTimeout(app.saveTimer);
   app.saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
 }
-async function saveNow() {
+function saveNow() {
   clearTimeout(app.saveTimer);
   app.saveTimer = null;
   if (app.mode !== "live" || !app.session) return;
   if (!play.riding) play.remember();
-  try {
-    await api.saveGame(play.save);
-    app.saveFailed = false;
-  } catch {
-    if (!app.saveFailed) toast("Couldn't save the game: the server didn't answer. It tries again with your next move.", "warn");
-    app.saveFailed = true;
+  void send(play.save);
+}
+// One save at a time: each counts up from the one before it (`rev`).
+async function send(save) {
+  if (app.sending) {
+    app.sendNext = save;
+    return;
   }
+  app.sending = true;
+  try {
+    const answer = await api.saveGame(save);
+    if (Number.isInteger(answer?.rev)) save.rev = answer.rev;
+    app.saveFailed = false;
+  } catch (error) {
+    if (error?.data?.newer) {
+      app.sendNext = null;
+      takeNewer(readSave(error.data.save));
+    } else {
+      if (!app.saveFailed) toast("Couldn't save the game: the server didn't answer. It tries again with your next move.", "warn");
+      app.saveFailed = true;
+    }
+  }
+  app.sending = false;
+  const next = app.sendNext;
+  app.sendNext = null;
+  if (next) void send(next);
+}
+// The game went on in another window: this one takes that game over instead of writing its own older one.
+function takeNewer(save) {
+  app.liveSave = save;
+  if (app.mode !== "live") return;
+  play.useSave(save);
+  if (app.world) standWhereSaved();
+  play.sync(app.real);
+  toast("The game went on in another window. This one has caught up.", "tip");
 }
 
 // ---------------------------------------------------------------- Live and Demo
@@ -1558,7 +1589,7 @@ function renderPanel(force = false) {
   const state = shown();
   const plan = real?.plan;
   el.planLine.textContent = plan ? `${plan.title}${plan.status ? ` · ${plan.status}` : ""}` : "No docs/plan/PLAN.md";
-  el.connection.textContent = app.connection === "error" ? "Server not reachable, retrying" : app.connection === "ok" ? `Repo read ${new Date().toLocaleTimeString()}` : "Connecting…";
+  el.connection.textContent = app.connection === "error" ? "Server not reachable, retrying" : app.connection === "ok" ? `Repo read ${new Date().toLocaleTimeString()}${app.locked ? " · not saved: opened without your key" : ""}` : "Connecting…";
   const progress = play.cut ? play.progress() : null;
   el.buildLine.textContent = progress ? `${app.blueprint.name}: ${progress.placed} of ${progress.total} pieces in place${progress.ready.length ? `, ${progress.ready.length} finished and waiting at the workshops` : ""}.` : "What you build here comes with the plan.";
   const waiting = waitingForYou(real, app.model);
@@ -1674,7 +1705,10 @@ function talkTo(ref) {
   if (thing) openTalk({ type: "thing", id: thing.id });
 }
 
+// Everything that moves a piece or a vehicle only works in the Demo: an address must never change the real game.
 function tryOut() {
+  if (params.get("at")) placeAt(params.get("at"));
+  if (app.mode !== "demo") return;
   const { save } = play;
   const ready = () => play.progress().ready;
   const placed = params.get("placed");
@@ -1682,7 +1716,6 @@ function tryOut() {
   const loaded = Number(params.get("load")) || 0;
   for (const id of ready().slice(0, loaded)) if (!save.trailer.includes(id)) save.trailer.push(id);
   if (params.has("hold")) save.hand = params.get("hold").replace(/^1$/, "") || ready().find((id) => !save.trailer.includes(id)) || null;
-  if (params.get("at")) placeAt(params.get("at"));
   const ride = params.get("ride");
   if (ride && play.vehicles?.[ride]) {
     Object.assign(play.vehicles[ride], { x: app.player.x, y: app.player.y });
@@ -1713,6 +1746,7 @@ function afterFirstLoad() {
   if (params.get("panel")) el.panel.hidden = false;
   if (!card.isOpen()) arrive();
   tryOut();
+  if (app.locked) app.notes.push({ text: "Not saved, and the crew can't be written to: open the world with the address in your terminal, the one that ends in #k=…", tone: "warn", born: app.t, life: 14 });
   if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
   if (params.get("chat")) setTimeout(() => openChat(params.get("chat")), 300);
   renderPanel(true);

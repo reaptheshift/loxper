@@ -6,6 +6,7 @@
 import { CREW } from "./world-voice.js";
 import { canvasSurface, hashString, mix, paintRobot, parseColor, text, textWidth } from "./world-art.js";
 import { badgeElement, modelOf, paintModelTag, toolOf } from "./model-badges.js";
+import { keys as storedKeys, remember as rememberKey } from "./key.js";
 
 export const CREW_ORDER = ["mira", "bram", "toma", "nixie", "mendel"];
 export const MAX_UPLOAD = 20 * 1024 * 1024;
@@ -179,18 +180,19 @@ export function bubbleLine(answer, max = 88) {
 // ================================================================ pure: errors
 
 export class ApiError extends Error {
-  constructor(kind, { status = 0, code = "", message = "", hint = "" } = {}) {
+  constructor(kind, { status = 0, code = "", message = "", hint = "", data = null } = {}) {
     super(message || kind);
     this.name = "ApiError";
-    this.kind = kind; // network | stale | busy | old | big | refused | server | cut | agent
+    this.kind = kind; // network | locked | stale | busy | old | big | refused | server | cut | agent
     this.status = status;
     this.code = code; // the server's own word for what a tool said: "signed-out", "limit", "model"…
     this.detail = message;
     this.hint = hint;
+    this.data = data; // the whole answer
   }
 }
 
-export const kindOfStatus = (status) => ({ 403: "stale", 404: "old", 405: "old", 409: "busy", 413: "big", 429: "busy", 501: "old" })[status] ?? (status >= 500 ? "server" : "refused");
+export const kindOfStatus = (status) => ({ 401: "locked", 403: "stale", 404: "old", 405: "old", 409: "busy", 413: "big", 429: "busy", 501: "old" })[status] ?? (status >= 500 ? "server" : "refused");
 
 /** An error as something a person can act on. → { title, body, action: "reload" | "retry" | "model" | null } */
 export function describeError(error, { who = "mira", provider = null } = {}) {
@@ -202,6 +204,8 @@ export function describeError(error, { who = "mira", provider = null } = {}) {
   switch (error?.kind) {
     case "network":
       return { title: "The server doesn't answer", body: "plan-view isn't running any more, or it restarted. Start it again, then send this once more. Your text is still here.", action: "retry" };
+    case "locked":
+      return { title: "This window doesn't have your key yet", body: "Open the world with the address plan-view printed in the terminal: it ends in #k=… and only you can see it. This browser remembers it from then on.", action: null };
     case "stale":
       return { title: "This page is older than the server", body: "The server restarted since you opened it. Reload the page; what you've written to the crew is kept.", action: "reload" };
     case "busy":
@@ -291,7 +295,8 @@ export function fileKind(name = "", type = "") {
   if (ext) return ext;
   return type.split("/").pop()?.split(/[+.;]/).pop()?.slice(0, 5).toUpperCase() || "FILE";
 }
-export const isImage = (file) => /^image\/(png|jpe?g|gif|webp|avif|bmp|svg\+xml)$/i.test(file?.type ?? "");
+// SVG isn't one: opened in a tab of its own, a picture that can hold scripts would run them as this page.
+export const isImage = (file) => /^image\/(png|jpe?g|gif|webp|avif|bmp)$/i.test(file?.type ?? "");
 
 /** Which of these files can go, and why the others can't. */
 export function sortFiles(files, already = 0) {
@@ -333,6 +338,12 @@ export function parseInline(source, { open = false, depth = 0 } = {}) {
     plain = "";
   };
   const inner = (value, isOpen) => (depth < 4 ? parseInline(value, { open: isOpen, depth: depth + 1 }) : [{ type: "text", text: value }]);
+  const never = new Set(); // marks that don't close any more from here on: looked for once, not at every one of them
+  const closing = (mark, from) => {
+    const at = never.has(mark) ? -1 : source.indexOf(mark, from);
+    if (at < 0) never.add(mark);
+    return at;
+  };
   let i = 0;
   while (i < source.length) {
     const ch = source[i];
@@ -351,7 +362,7 @@ export function parseInline(source, { open = false, depth = 0 } = {}) {
       let ticks = 1;
       while (source[i + ticks] === "`") ticks += 1;
       const fence = "`".repeat(ticks);
-      const end = source.indexOf(fence, i + ticks);
+      const end = closing(fence, i + ticks);
       if (end > 0 || (open && i + ticks < source.length)) {
         flush();
         out.push({ type: "code", text: source.slice(i + ticks, end > 0 ? end : undefined).replace(/^ (.+) $/, "$1") });
@@ -361,7 +372,7 @@ export function parseInline(source, { open = false, depth = 0 } = {}) {
       if (open) break;
     }
     if ((ch === "*" || ch === "_") && source[i + 1] === ch) {
-      const end = source.indexOf(ch + ch, i + 2);
+      const end = closing(ch + ch, i + 2);
       const starts = source[i + 2] && !/\s/.test(source[i + 2]) && (ch === "*" || !isWord(source[i - 1]));
       if (starts && (end > i + 2 || (end < 0 && open))) {
         flush();
@@ -374,11 +385,11 @@ export function parseInline(source, { open = false, depth = 0 } = {}) {
       i += 2;
       continue;
     }
-    if (ch === "*" || ch === "_") {
+    if ((ch === "*" || ch === "_") && source[i + 1] && !/\s/.test(source[i + 1]) && !isWord(source[i - 1])) {
       let end = i + 1;
-      do end = source.indexOf(ch, end + 1);
+      do end = closing(ch, end + 1);
       while (end > 0 && (/\s/.test(source[end - 1]) || source[end + 1] === ch || (ch === "_" && isWord(source[end + 1]))));
-      if (end > 0 && source[i + 1] && !/\s/.test(source[i + 1]) && !isWord(source[i - 1])) {
+      if (end > 0) {
         flush();
         out.push({ type: "em", children: inner(source.slice(i + 1, end), false) });
         i = end + 1;
@@ -453,9 +464,11 @@ export function parseMarkdown(source, { open = false } = {}) {
       i += 1;
       continue;
     }
-    const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    const heading = /^\s{0,3}(#{1,6})\s+(.*)$/.exec(line);
     if (heading) {
-      blocks.push({ type: "heading", level: heading[1].length, source: heading[2] });
+      let title = heading[2].trimEnd();
+      while (title.endsWith("#")) title = title.slice(0, -1);
+      blocks.push({ type: "heading", level: heading[1].length, source: title.trimEnd() });
       i += 1;
       continue;
     }
@@ -528,14 +541,15 @@ async function errorFrom(response) {
     // an older server answers in plain text
   }
   const error = body?.error;
-  return new ApiError(kindOfStatus(response.status), { status: response.status, message: String(body?.message ?? error?.message ?? (typeof error === "string" ? error : "")), hint: String(body?.hint ?? error?.hint ?? "") });
+  return new ApiError(kindOfStatus(response.status), { status: response.status, message: String(body?.message ?? error?.message ?? (typeof error === "string" ? error : "")), hint: String(body?.hint ?? error?.hint ?? ""), data: body });
 }
 
 /**
- * The client for /api/ (notes/game.md, game-server.mjs). It gets the session's token by itself; when the server has
- * restarted (403) it takes the new token once and tries again, so only a page that really is too old needs a reload.
+ * The client for /api/ (game-server.mjs). It gets the session's token by itself, with the key from the printed address
+ * (key.js); when the server has restarted (403) it takes the new token once and tries again, so only a page that really
+ * is too old needs a reload.
  */
-export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.fetch(...args) } = {}) {
+export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.fetch(...args), keys = storedKeys, remember = rememberKey } = {}) {
   let token = null;
   let current = null;
 
@@ -548,7 +562,14 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     }
   }
   async function session() {
-    const response = await raw("/api/session");
+    let response;
+    // Several projects may have used this port, one after the other: the key of this one is among the last few.
+    for (const key of [...keys(), null]) {
+      response = await raw("/api/session", key ? { headers: { "x-loxper-key": key } } : undefined);
+      if (response.status === 401) continue;
+      if (response.ok && key) remember(key);
+      break;
+    }
     if (!response.ok) throw await errorFrom(response);
     const value = await response.json().catch(() => null);
     if (!value?.token) throw new ApiError("old", { status: response.status });
@@ -810,7 +831,12 @@ function inlineNodes(inlines) {
     if (token.type === "br") return document.createElement("br");
     if (token.type === "code") return h("code", { text: token.text });
     if (token.type === "strong" || token.type === "em") return h(token.type, {}, inlineNodes(token.children));
-    if (token.type === "link") return h("a", { href: token.href, target: "_blank", rel: "noopener noreferrer" }, inlineNodes(token.children));
+    if (token.type === "link") {
+      // Where it leads is never hidden behind its words: an agent may repeat what it read somewhere.
+      const host = new URL(token.href).host;
+      const says = plainText(token.children);
+      return h("a", { href: token.href, title: token.href, target: "_blank", rel: "noopener noreferrer" }, inlineNodes(token.children), says.includes(host) ? null : ` (${host})`);
+    }
     return document.createTextNode(token.text);
   });
 }
@@ -1089,6 +1115,7 @@ export function createChat(root, options = {}) {
     if (canChat() || session === undefined) return null;
     if (stillLooking()) return { title: "Looking for the crew's tools", body: "One moment: checking which agent tools are on this computer.", tools: [] };
     if (!session) {
+      if (sessionError?.kind === "locked") return { ...describeError(sessionError), tools: [] };
       const network = sessionError?.kind === "network";
       return {
         title: network ? "The server doesn't answer" : "This server can't pass messages yet",

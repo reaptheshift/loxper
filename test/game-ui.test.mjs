@@ -409,3 +409,30 @@ test("nothing an agent or the owner wrote is ever put in as HTML", () => {
   assert.deepEqual(uses, ["model-badges.js: innerHTML = m.svg"], "one place, with the constant drawings");
   for (const [name, source] of Object.entries(sources)) assert.doesNotMatch(source, /https?:\/\/(?!www\.w3\.org)[a-z]/, `${name} loads nothing from outside`);
 });
+
+test("the client finds this project's key among the last few, and says when there is none", async () => {
+  const kept = [];
+  const door = fakeFetch((url, options) => (options.headers?.["x-loxper-key"] === "right" ? reply(200, { token: "t" }) : reply(401, { error: "Open the printed address.", locked: true })));
+  await chat.createApi({ fetch: door.fetch, keys: () => ["of another project", "right"], remember: (key) => kept.push(key) }).session();
+  assert.deepEqual([door.calls.length, kept], [2, ["right"]]);
+  await assert.rejects(chat.createApi({ fetch: door.fetch, keys: () => ["wrong"], remember() {} }).session(), (error) => error.kind === "locked" && /terminal/.test(chat.describeError(error).body));
+});
+
+test("a save the server has a newer one for comes back with it", async () => {
+  const { fetch } = fakeFetch((url) => (url.endsWith("/api/session") ? reply(200, { token: "t" }) : reply(409, { error: "newer", newer: true, save: { rev: 4 } })));
+  await assert.rejects(chat.createApi({ fetch }).saveGame({ rev: 1 }), (error) => error.data.newer && error.data.save.rev === 4);
+});
+
+test("an answer made to hold up the page doesn't", () => {
+  for (const text of [`# a${" ".repeat(20000)}b`, "*a ".repeat(60000), "**a ".repeat(40000), "_a_b ".repeat(30000), "`` ` ".repeat(30000), "[a](".repeat(30000), "#".repeat(100000)]) {
+    const from = Date.now();
+    chat.parseMarkdown(text);
+    assert.ok(Date.now() - from < 1500, `${JSON.stringify(text.slice(0, 12))} took ${Date.now() - from} ms`);
+  }
+  assert.deepEqual(chat.parseMarkdown("## A title ##  ").map((b) => [b.level, b.source]), [[2, "A title"]]);
+});
+
+test("a picture that can hold scripts is never shown as one", () => {
+  assert.equal(chat.isImage({ type: "image/svg+xml" }), false);
+  assert.equal(chat.isImage({ type: "image/png" }), true);
+});

@@ -5,6 +5,7 @@
 //
 //   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root>]
 
+import { createHash } from "node:crypto";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -748,9 +749,26 @@ function sendJson(response, statusCode, body) {
   response.end(JSON.stringify(body, null, 2));
 }
 
-// The world can start agents, so no other site may show it in a frame and trick the owner into clicking there.
-// VS Code's own browser is a frame too, and stays allowed.
-const WORLD_HEADERS = { "content-security-policy": "frame-ancestors 'self' vscode-webview: vscode-file:" };
+// What each page may load and ask. The world can start agents: it runs only the scripts in this folder, and no page may
+// show it in a frame and trick the owner into clicking there (VS Code's own browser is a frame too, and stays allowed).
+// The other two take libraries from a CDN, so they can't reach the world's side of the server at all.
+const FRAMES = "frame-ancestors vscode-webview: vscode-file:";
+const CDN = "https://cdn.jsdelivr.net";
+function pageHeaders(fileName, body, port) {
+  if (!fileName.endsWith(".html")) return {};
+  if (fileName === "world.html") {
+    return {
+      "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; ${FRAMES}`,
+      "cross-origin-opener-policy": "noopener-allow-popups",
+      "referrer-policy": "no-referrer",
+    };
+  }
+  const own = ["127.0.0.1", "localhost"].flatMap((name) => ["state.json", "docs.json", "assets/"].map((file) => `http://${name}:${port}/${file}`)).join(" ");
+  const inline = [...body.toString("utf8").matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)].map(([, text]) => ` 'sha256-${createHash("sha256").update(text).digest("base64")}'`).join("");
+  return {
+    "content-security-policy": `default-src 'none'; script-src 'self' ${CDN}${inline}; style-src 'self' 'unsafe-inline' ${CDN}; img-src 'self' data: blob: https: http:; font-src 'self' data: ${CDN}; connect-src ${own} ${CDN} blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' vscode-webview: vscode-file:`,
+  };
+}
 
 function createRequestHandler(root, example, game) {
   return async function handleRequest(request, response) {
@@ -765,7 +783,7 @@ function createRequestHandler(root, example, game) {
         return;
       }
       // A foreign name that points to this computer must not read the plan.
-      if (pathname.endsWith(".json") && !game.isOurHost(request)) {
+      if (pathname.endsWith(".json") && !(game.isOurHost(request) && game.isOwnPage(request))) {
         sendJson(response, 403, { error: "This server only answers its own address." });
         return;
       }
@@ -780,10 +798,9 @@ function createRequestHandler(root, example, game) {
       const moduleMatch = pathname.match(MODULE_PATTERN);
       const [fileName, contentType] = STATIC_FILES[pathname] ?? (moduleMatch ? [moduleMatch[1], MODULE_TYPES[moduleMatch[2]]] : []);
       if (fileName && (await pathExists(path.join(TOOL_DIR, fileName)))) {
-        const isWorld = fileName === "world.html";
-        if (isWorld) game.warmUp(); // looks for the agents' tools while the page loads
+        if (fileName === "world.html" && game.isOwnPage(request)) game.warmUp(); // looks for the agents' tools while the page loads
         const body = await readFile(path.join(TOOL_DIR, fileName));
-        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store", ...(isWorld ? WORLD_HEADERS : {}) });
+        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store", "x-content-type-options": "nosniff", ...pageHeaders(fileName, body, request.socket.localPort) });
         response.end(request.method === "HEAD" ? undefined : body);
         return;
       }
@@ -849,9 +866,12 @@ async function main() {
   });
   const server = http.createServer(createRequestHandler(root, example, game));
   const port = await listenOnFreePort(server, options.port);
-  console.log(`plan-view: http://127.0.0.1:${port}/  (root: ${root}, pid ${process.pid})`);
-  console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview`);
-  console.log(`plan-view: the world at http://127.0.0.1:${port}/world`);
+  // The key lets this computer's owner, and nobody else on it, save the game and write to the agents. The page keeps it.
+  const key = await game.key();
+  console.log(`plan-view: http://127.0.0.1:${port}/#k=${key}  (root: ${root}, pid ${process.pid})`);
+  console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview#k=${key}`);
+  console.log(`plan-view: the world at http://127.0.0.1:${port}/world#k=${key}`);
+  console.log("plan-view: the part after # is your key: your browser remembers it, so later the address without it will do. Don't share it.");
 
   // The agents go with the server, however it ends.
   function shutDown() {

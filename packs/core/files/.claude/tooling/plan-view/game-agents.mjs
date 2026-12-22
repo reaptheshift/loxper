@@ -50,7 +50,7 @@ export function crewModels(agentModels, saved) {
   return Object.fromEntries(
     CREW_KEYS.map((who) => {
       const provider = cleanProvider(saved?.[who]?.provider);
-      if (provider) return [who, { provider, model: cleanModel(saved[who].model), source: "saved" }];
+      if (provider && Object.hasOwn(PROVIDERS, provider)) return [who, { provider, model: cleanModel(saved[who].model), source: "saved" }];
       if (agentModels[who]) return [who, { ...agentModels[who], source: "agent-file" }];
       return [who, { provider: null, model: null, source: "default" }];
     }),
@@ -110,15 +110,28 @@ export function agentEnvironment(env = process.env) {
   );
 }
 
-// A short question to a tool ("--version"): never throws, never waits longer than timeoutMs.
+// A short question to a tool ("--version"): never throws, never waits longer than timeoutMs, whatever the tool does.
+const asked = new Set();
 function ask(executable, args, { cwd, timeoutMs = 4000 } = {}) {
   return new Promise((resolve) => {
-    const child = execFile(
-      executable.command,
-      [...executable.args, ...args],
-      { cwd, env: agentEnvironment(), timeout: timeoutMs, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
-      (error, stdout, stderr) => resolve({ ok: !error, code: typeof error?.code === "number" ? error.code : error ? null : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") }),
-    );
+    let child;
+    const settle = (error, stdout, stderr) => {
+      clearTimeout(limit);
+      asked.delete(child);
+      resolve({ ok: !error, code: typeof error?.code === "number" ? error.code : error ? null : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
+    };
+    const limit = setTimeout(() => {
+      child?.kill("SIGKILL");
+      for (const stream of [child?.stdout, child?.stderr]) stream?.destroy(); // something it started may hold them open
+      settle(new Error("no answer in time"));
+    }, timeoutMs);
+    try {
+      child = execFile(executable.command, [...executable.args, ...args], { cwd, env: agentEnvironment(), windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, settle);
+    } catch (error) {
+      settle(error);
+      return;
+    }
+    asked.add(child);
     child.stdin?.on("error", () => {});
     child.stdin?.end();
   });
@@ -322,6 +335,8 @@ function readCursorEvent(event, sink) {
 // files only, so all of them are switched off for our runs, by name: the rest of the owner's configuration stays.
 async function codexIsolation(executable, root) {
   const features = await ask(executable, ["features", "list"], { cwd: root });
+  // No list: we can't know what to switch off, so none of the owner's configuration is loaded, and we ask again next time.
+  if (!features.ok) return { args: ["--ignore-user-config"], ownConfig: false, unsure: true };
   const known = new Set(features.stdout.split("\n").map((line) => line.trim().split(/\s+/)[0]));
   const off = ["plugins", "apps"].filter((feature) => known.has(feature)).flatMap((feature) => ["--disable", feature]);
   const listed = await ask(executable, [...off, "mcp", "list", "--json"], { cwd: root });
@@ -342,6 +357,10 @@ async function codexDefaultModel() {
   const topLevel = text.split(/^\s*\[/m)[0];
   return cleanModel(topLevel.match(/^model\s*=\s*["']([^"']+)["']/m)?.[1]);
 }
+
+// Claude Code runs a project's hooks also when its tools can only read, so a run that may only look switches them off.
+// And it has no business in the files that hold keys.
+const ONLY_LOOKING = JSON.stringify({ disableAllHooks: true, permissions: { deny: ["Read(.env)", "Read(.env.*)", "Read(**/.env)", "Read(**/.env.*)"] } });
 
 // run({ kind, model, session, persona, message, images, folders, prepared }) → { args, input, session? }
 //   kind: "talk" (can only look) · "work" (the project's permissions) · "once" (looks, answers, leaves no session)
@@ -374,7 +393,7 @@ export const PROVIDERS = {
     run({ kind, model, session, persona, message, folders = [] }) {
       const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"];
       if (kind === "work") args.push("--permission-mode", "acceptEdits");
-      else args.push("--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "dontAsk");
+      else args.push("--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disable-slash-commands", "--permission-mode", "dontAsk", "--settings", ONLY_LOOKING);
       args.push("--permission-prompts", "none"); // nobody can answer a question here: what isn't allowed is refused
       let newSession = null;
       if (kind === "once") args.push("--no-session-persistence");
@@ -523,7 +542,10 @@ export function createDetector(root) {
       const known = preparations.get(id);
       if (known && Date.now() - known.at < FRESH_MS) return known.promise;
       const promise = Promise.resolve(PROVIDERS[id].prepare?.(executable, root) ?? null);
-      preparations.set(id, { at: Date.now(), promise });
+      const entry = { at: Date.now(), promise };
+      preparations.set(id, entry);
+      const forget = () => preparations.get(id) === entry && preparations.delete(id);
+      promise.then((prepared) => prepared?.unsure && forget(), forget);
       return promise;
     },
   };
@@ -594,6 +616,7 @@ const condemned = new Set();
 
 export function killLeftovers() {
   signalAll(condemned, "SIGKILL");
+  for (const child of asked) child.kill("SIGKILL");
 }
 
 // Ends a run and everything it started. An agent starts shells in groups of their own, so the group alone isn't
@@ -642,7 +665,8 @@ export function startRun({ provider, executable, root, limitMs, onEvent = () => 
   const finished = new Promise((resolve) => (settle = resolve));
 
   const conclude = (code, startError) => {
-    const text = (sink.final?.trim() ? sink.final : sink.message || sink.text).trim();
+    const said = (sink.final?.trim() ? sink.final : sink.message || sink.text).trim();
+    const text = said.length > MAX_ANSWER ? `${said.slice(0, MAX_ANSWER)}…` : said;
     const base = { text, session: sink.session, model: sink.model ?? turn.model ?? null, stopped };
     if (stopped) return settle({ ...base, ok: true, error: null });
     if (timedOut) {

@@ -13,7 +13,7 @@ export const DROP = 4; // px: a piece is put down this far in front of the feet
 export const REACH = 26; // px from the owner's feet to a piece on the ground
 
 export function newSave() {
-  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, site: null, seen: {} };
+  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, site: null, seen: {}, rev: 0 };
 }
 
 const isPoint = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
@@ -33,6 +33,7 @@ export function readSave(value) {
   if (isPoint(value.player)) save.player = point(value.player);
   if (isPoint(value.site)) save.site = { x: value.site.x, y: value.site.y };
   if (isPoint(value.vehicles?.bike) && isPoint(value.vehicles?.hauler)) save.vehicles = { bike: point(value.vehicles.bike), hauler: point(value.vehicles.hauler) };
+  if (Number.isInteger(value.rev) && value.rev > 0) save.rev = value.rev; // the server counts saves, see saveNow
   if (value.seen && typeof value.seen === "object") for (const key of Object.keys(value.seen).slice(0, 200)) if (value.seen[key] === true) save.seen[key.slice(0, 80)] = true;
   return save;
 }

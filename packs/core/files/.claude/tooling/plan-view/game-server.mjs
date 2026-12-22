@@ -2,7 +2,9 @@
 // starts agents, so every request has to prove it comes from our own page:
 //   - Host is 127.0.0.1 or localhost with our port (a foreign name that points here, DNS rebinding, is refused);
 //   - Origin and Sec-Fetch-Site, when the browser sends them, say "same page";
-//   - x-loxper-token holds this start's random token, which only our page can read (GET /api/session).
+//   - x-loxper-key, for GET /api/session, holds the key from the address the server printed. Another account or a
+//     container on this computer can reach the port too, but it can't read the terminal or .loxper/world/key;
+//   - x-loxper-token holds this start's random token, which GET /api/session gave.
 // No CORS header is ever sent. The game is saved in .loxper/world/, a folder that git ignores by itself.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -177,20 +179,23 @@ function createStore({ root, example, warn }) {
     return folder;
   }
 
-  // Writes one of the game's files. Its folder has to be a real one: a project can bring links along.
+  // A file's folder has to be a real one: a project can bring links along.
+  const isOurs = async (folder, filePath) => isInside(await realpath(folder), await realpath(path.dirname(filePath)));
+
+  // Writes one of the game's files, readable by nobody else on this computer.
   async function put(name, data) {
     const folder = await prepareFolder();
     const filePath = path.join(folder, name);
     await mkdir(path.dirname(filePath), { recursive: true });
-    if (!isInside(await realpath(folder), await realpath(path.dirname(filePath)))) throw new Refusal(500, `.loxper/world/${path.dirname(name)} points somewhere else, so nothing was saved there. Delete that link.`);
-    await writeAtomic(filePath, data);
+    if (!(await isOurs(folder, filePath))) throw new Refusal(500, `.loxper/world/${path.dirname(name)} points somewhere else, so nothing was saved there. Delete that link.`);
+    await writeAtomic(filePath, data, 0o600);
   }
 
   // A temp file and a rename: a reader, or a crash, never meets half a file.
-  async function writeAtomic(filePath, data) {
+  async function writeAtomic(filePath, data, mode = 0o666) {
     const temporary = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomBytes(6).toString("hex")}.tmp`);
     try {
-      await writeFile(temporary, data, { flag: "wx" });
+      await writeFile(temporary, data, { flag: "wx", mode });
       for (let attempt = 0; ; attempt += 1) {
         try {
           await rename(temporary, filePath);
@@ -217,11 +222,13 @@ function createStore({ root, example, warn }) {
   async function read(name) {
     const { folder } = await open();
     const filePath = path.join(folder, name);
-    let text;
+    let ours = false;
     try {
       const info = await lstat(filePath);
-      if (!info.isFile() || info.size > LIMITS.stored) throw Object.assign(new Error("not a file we wrote"), { code: "EODD" });
-      text = await readFile(filePath, "utf8");
+      ours = info.isFile() && (await isOurs(folder, filePath));
+      if (!ours) throw new Error("not a file we wrote");
+      if (info.size > LIMITS.stored) throw new Error("too big");
+      const text = await readFile(filePath, "utf8");
       const value = JSON.parse(text);
       if (isObject(value)) return value;
       throw new Error("not a JSON object");
@@ -229,7 +236,7 @@ function createStore({ root, example, warn }) {
       if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
       warn(`.loxper/world/${name} is broken (${error.message.split("\n")[0]}); it was ignored`);
       // What it held is not lost: the next save would write over it.
-      if (text !== undefined) await rename(filePath, `${filePath}.broken`).catch(() => {});
+      if (ours) await rename(filePath, `${filePath}.${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}.broken`).catch(() => {});
       return null;
     }
   }
@@ -360,15 +367,37 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
 
   // ------------------------------------------------ who may ask
 
+  // The key in the address we print. It stays the same for a project, so a bookmark keeps working. A key file others
+  // could have read or written (one that came along with the project) doesn't count.
+  let keyPromise = null;
+  async function readOrMakeKey() {
+    const { folder } = await store.open();
+    const filePath = path.join(folder, "key");
+    const info = await lstat(filePath).catch(() => null);
+    if (info?.isFile() && info.size < 100 && (process.platform === "win32" || (info.mode & 0o077) === 0)) {
+      const known = (await readFile(filePath, "utf8").catch(() => "")).trim();
+      if (/^[\w-]{32}$/.test(known)) return known;
+    }
+    const key = randomBytes(24).toString("base64url");
+    await store.writeData("key", `${key}\n`).catch((error) => warn(`the key can't be kept (${error.message}): the address changes with the next start`));
+    return key;
+  }
+  const key = () => (keyPromise ??= readOrMakeKey());
+
   const isOurHost = (request) => [`127.0.0.1:${port()}`, `localhost:${port()}`].includes(String(request.headers.host ?? "").toLowerCase());
 
-  function guard(request, pathname) {
+  // A browser says where a request comes from. "none" is the owner opening the address.
+  const isOwnPage = (request) => [undefined, "same-origin", "none"].includes(request.headers["sec-fetch-site"]);
+
+  async function guard(request, pathname) {
     if (!isOurHost(request)) throw new Refusal(403, "This server only answers its own address.");
     const { origin } = request.headers;
     if (origin !== undefined && origin !== `http://${String(request.headers.host).toLowerCase()}`) throw new Refusal(403, "Only the game's own page may ask.");
-    const site = request.headers["sec-fetch-site"];
-    if (site !== undefined && site !== "same-origin" && site !== "none") throw new Refusal(403, "Only the game's own page may ask.");
-    if (pathname === "/api/session" && request.method === "GET") return;
+    if (!isOwnPage(request)) throw new Refusal(403, "Only the game's own page may ask.");
+    if (pathname === "/api/session" && request.method === "GET") {
+      if (sameSecret(request.headers["x-loxper-key"], await key())) return;
+      throw new Refusal(401, "Open the world with the address the server printed in the terminal: it has the key in it.", { locked: true });
+    }
     if (!sameSecret(request.headers["x-loxper-token"], token)) throw new Refusal(403, "The page is from an earlier start of the server. Reload it.", { reload: true });
   }
 
@@ -440,8 +469,10 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       stop() {
         turn.stopped = true;
         turn.run?.stop();
+        turn.wake();
       },
     };
+    turn.asleep = new Promise((resolve) => (turn.wake = resolve)); // ends when it is stopped
     running.set(key, turn);
     turn.finished = new Promise((resolve) => setImmediate(resolve)) // the page listens first
       .then(() => work(turn))
@@ -456,12 +487,14 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
   // One run of a tool inside a turn.
   async function runTool(turn, { providerId, model, limitMs, onEvent, ...rest }) {
     const provider = PROVIDERS[providerId];
-    const found = await detector.look(providerId);
+    const halted = { ok: true, stopped: true, text: "", session: null, error: null };
+    const found = await Promise.race([detector.look(providerId), turn.asleep]);
+    if (!found) return halted;
     if (!found.installed) return { ok: false, text: "", session: null, error: { code: "not-installed", message: `${provider.label} isn't installed on this computer.`, hint: found.note ?? provider.installHint } };
     // Without a choice it runs on the tool's own default, which some tools let us read.
     if (!model && found.defaultModel) turn.emit({ type: "model", model: found.defaultModel });
-    const prepared = await detector.prepare(providerId, found.executable);
-    if (turn.stopped || closed) return { ok: true, stopped: true, text: "", session: null, error: null };
+    const prepared = await Promise.race([detector.prepare(providerId, found.executable), turn.asleep]);
+    if (turn.stopped || closed) return halted;
     turn.run = startRun({ provider, executable: found.executable, root, model, limitMs, onEvent, prepared, defaultModel: found.defaultModel, ...rest });
     // Asked to stop while it was being started
     if (turn.stopped) turn.run.stop();
@@ -508,12 +541,24 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     return { session: isObject(chat?.session) ? chat.session : null, messages: Array.isArray(chat?.messages) ? chat.messages.filter(isObject) : [] };
   }
 
+  // The last messages that fit into the file: the oldest go first.
+  function recent(messages) {
+    let room = LIMITS.stored / 2;
+    let from = messages.length;
+    while (from > 0 && messages.length - from < MAX_HISTORY) {
+      room -= Buffer.byteLength(JSON.stringify(messages[from - 1]));
+      if (room < 0) break;
+      from -= 1;
+    }
+    return messages.slice(from);
+  }
+
   const remember = (who, message, session) =>
     store.update(chatFile(who), (chat) => ({
       version: 1,
       who,
       session: session === undefined ? chat.session ?? null : session,
-      messages: [...(Array.isArray(chat.messages) ? chat.messages : []), message].slice(-MAX_HISTORY),
+      messages: recent([...(Array.isArray(chat.messages) ? chat.messages : []), message]),
     }));
 
   // The session's ID goes back to the tool as an argument, and the file it comes from is in the project.
@@ -529,10 +574,10 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     if (about.thing) parts.push(about.thing);
     if (taskId) {
       const task = milestones.flatMap((milestone) => milestone.tasks).find((candidate) => candidate.id === taskId);
-      parts.push(task ? `task ${taskId} "${label(task.title, 120)}" (${task.status}${task.inFlight ? `, ${task.inFlight.role} at work` : ""}, ${task.file})` : `task ${taskId} (not in the plan)`);
+      parts.push(task ? `task ${taskId} "${label(task.title, 120)}" (${task.status}${task.inFlight ? `, ${label(task.inFlight.role, 40)} at work` : ""}, ${label(task.file, 300)})` : `task ${taskId} (not in the plan)`);
     }
     const milestone = milestones.find((candidate) => candidate.id === milestoneId);
-    if (milestoneId) parts.push(milestone ? `milestone ${milestoneId} "${label(milestone.title, 120)}" (${milestone.status ?? "no status"}, ${milestone.directory})` : `milestone ${milestoneId} (not in the plan)`);
+    if (milestoneId) parts.push(milestone ? `milestone ${milestoneId} "${label(milestone.title, 120)}" (${label(milestone.status, 60) || "no status"}, ${label(milestone.directory, 300)})` : `milestone ${milestoneId} (not in the plan)`);
     return parts.join(", ") || null;
   }
 
@@ -785,9 +830,16 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
 
   const ROUTES = {
     "GET /api/session": async (request, response) => sendJson(response, 200, await showSession()),
+    // Two windows can have the game open. A save counts up from the one it was made from; an older window gets the newer
+    // game back instead of writing over it.
     "PUT /api/save": async (request, response) => {
-      await store.write("save.json", await readJsonBody(request, LIMITS.save));
-      sendJson(response, 200, { ok: true });
+      const given = await readJsonBody(request, LIMITS.save);
+      const saved = await store.update("save.json", (known) => {
+        const [ours, theirs] = [known.rev, given.rev].map((rev) => (Number.isInteger(rev) ? rev : 0));
+        if (ours > theirs) throw new Refusal(409, "The game went on in another window.", { newer: true, save: known });
+        return { ...given, rev: theirs + 1 };
+      });
+      sendJson(response, 200, { ok: true, rev: saved.rev });
     },
     "PUT /api/character": async (request, response) => sendJson(response, 200, { ok: true, character: await saveCharacter(await readJsonBody(request, LIMITS.character)) }),
     "PUT /api/crew": async (request, response) => sendJson(response, 200, { ok: true, crew: await saveCrew(await readJsonBody(request, LIMITS.crew)) }),
@@ -823,7 +875,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
 
   async function route(request, response, url) {
     const { pathname } = url;
-    guard(request, pathname);
+    await guard(request, pathname);
     const direct = ROUTES[`${request.method} ${pathname}`];
     if (direct) return direct(request, response, url);
     for (const [pattern, methods] of NAMED) {
@@ -839,6 +891,8 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
 
   return {
     isOurHost,
+    isOwnPage,
+    key,
     savedCrew,
     warmUp: detector.warmUp,
     // Answers /api/* and /blueprint.json; false for anything else.
@@ -847,7 +901,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       if (!isBlueprint && !url.pathname.startsWith("/api/")) return false;
       try {
         if (isBlueprint) {
-          if (!isOurHost(request)) throw new Refusal(403, "This server only answers its own address.");
+          if (!isOurHost(request) || !isOwnPage(request)) throw new Refusal(403, "This server only answers its own address.");
           if (request.method !== "GET" && request.method !== "HEAD") throw new Refusal(405, "Not that way.", { allow: "GET, HEAD" });
           sendJson(response, 200, await readBlueprint());
         } else await route(request, response, url);
@@ -866,7 +920,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       for (const turn of running.values()) {
         turn.stopped = true;
         if (now) turn.run?.killNow();
-        else turn.run?.stop();
+        else turn.stop();
       }
       if (now) killLeftovers();
       return now ? undefined : store.close();

@@ -312,7 +312,7 @@ export function createCard(root, { api = createApi(), session: given = null, onS
   async function usePhoto(file) {
     if (!file || drawing) return;
     say("");
-    if (!/^image\//.test(file.type)) return say(`${file.name || "That"} isn't a picture. A PNG or a JPG works.`);
+    if (!/^image\/(?!svg)/.test(file.type)) return say(`${file.name || "That"} isn't a picture. A PNG or a JPG works.`);
     try {
       const bitmap = await openPhoto(file);
       if (photo) URL.revokeObjectURL(photo.url);
@@ -600,6 +600,7 @@ export function createCard(root, { api = createApi(), session: given = null, onS
  */
 export function createCrewSettings(root, { api = createApi(), session = null, crew = CREW, portrait = paintFace, onChange = () => {} } = {}) {
   let openFor = null; // a robot's key, "all", or null
+  let sessionError = null;
   const element = h("div", { class: "lx-crew" });
   root.append(element);
   // Typing and choosing here is not walking: only Esc goes on to the page, and not while a row is open.
@@ -641,6 +642,7 @@ export function createCrewSettings(root, { api = createApi(), session = null, cr
   }
 
   function draw() {
+    if (!session && sessionError?.kind === "locked") return fill(element, h("p", { class: "lx-note", text: describeError(sessionError).body }));
     if (!session) return fill(element, h("p", { class: "lx-note", text: "This server is older than the game: it can't say which tools are here. Update Loxper in this project and start it again." }));
     const button = (who, label, text) => h("button", { type: "button", class: "lx-crew-change", "data-for": who, "aria-label": label, "aria-expanded": String(openFor === who), onclick: () => show(openFor === who ? null : who) }, text);
     fill(
@@ -668,8 +670,9 @@ export function createCrewSettings(root, { api = createApi(), session = null, cr
   }
 
   draw();
-  function setSession(value) {
+  function setSession(value, { error = null } = {}) {
     session = value;
+    sessionError = error;
     if (!openFor) draw(); // an open row keeps what's being chosen
   }
   return {
