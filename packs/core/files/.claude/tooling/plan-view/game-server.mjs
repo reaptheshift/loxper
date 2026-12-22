@@ -746,22 +746,23 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
         const missing = milestoneIds.filter((id) => !used.has(id)).map((id) => `No part belongs to ${id}: give at least one part "milestone": "${id}".`);
         const unknown = [...used].filter((id) => id && !milestoneIds.includes(id)).map((id) => `${id} is not a milestone of this plan (they are ${milestoneIds.join(", ")}).`);
         if (checked.ok) best = checked.blueprint;
-        const mistakes = [...checked.errors, ...missing, ...unknown];
+        // what can be drawn but looks wrong (a part that floats, one nobody sees) is worth one correction, not two
+        const mistakes = [...checked.errors, ...missing, ...unknown, ...(round === 0 ? checked.warnings ?? [] : [])];
         if (!mistakes.length || round === FIX_ROUNDS || Date.now() > ends - MINUTE) break;
         turn.emit({ type: "tool", label: `Correcting the drawing: ${mistakes.length} mistake${mistakes.length === 1 ? "" : "s"}` });
         message = drawn ? blueprintFixPrompt({ json: JSON.stringify(drawn), errors: mistakes, format }) : `${message}\n\nYour last answer held no JSON object. Answer with the JSON object only.`;
       }
       if (!best) return turn.emit({ type: "error", code: "no-drawing", message: "I drew something, but it doesn't hold together.", hint: "Try once more, or let the game pick a build." });
       if (body.replace !== true && (await exists())) return turn.emit({ type: "error", code: "exists", message: "Somebody made a blueprint while I was drawing. I left it alone.", hint: "Ask me to replace it if you want mine." });
-      await saveBlueprint(best);
+      await saveBlueprint(best, builder.blueprintText);
       turn.emit({ type: "blueprint", blueprint: best });
     });
   }
 
-  async function saveBlueprint(blueprint) {
+  async function saveBlueprint(blueprint, asText = (value) => JSON.stringify(value, null, 2)) {
     const filePath = await blueprintFile();
     if (!example && !isInside(await realpath(root), await realpath(path.dirname(filePath)))) throw new Refusal(500, "docs/plan points outside the project, so I didn't write the blueprint.");
-    await store.writeAtomic(filePath, `${JSON.stringify(blueprint, null, 2)}\n`);
+    await store.writeAtomic(filePath, `${asText(blueprint).trimEnd()}\n`);
   }
 
   // ------------------------------------------------ the routes

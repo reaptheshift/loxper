@@ -1305,13 +1305,14 @@ function makeCut(blueprint, milestones, planKey) {
 function showAll(sets, tools) {
   const shows = (set) => set.reduce((n, chunk) => n + chunk.cells.reduce((m, code) => m + (tools.weight(code) === SEEN ? 1 : 0), 0), 0);
   const seen = sets.map(shows);
+  const bySight = { ...tools, weight: (code) => (tools.weight(code) === SEEN ? SEEN : 0.05) }; // half of what you see each
   for (let round = 0; round < sets.length; round += 1) {
     const poor = seen.findIndex((n, k) => n < 20 && sets[k].length);
     if (poor < 0) break;
     const rich = seen.indexOf(Math.max(...seen));
     if (seen[rich] < 60) break;
     const cells = [...sets[poor], ...sets[rich]].flatMap((chunk) => chunk.cells);
-    const [a, b] = saw(cells, 0.5, 1, 1, tools, poor).map((codes) => [makeChunk(codes, tools)]);
+    const [a, b] = saw(cells, 0.5, 1, 1, bySight, poor).map((codes) => [makeChunk(codes, tools)]);
     if (Math.min(shows(a), shows(b)) < 20) break;
     [sets[poor], sets[rich]] = [a, b];
     [seen[poor], seen[rich]] = [shows(a), shows(b)];

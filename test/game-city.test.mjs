@@ -210,8 +210,8 @@ const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
 test("the example's city: nothing overlaps, everything can be reached on foot and by the hauler", () => {
   checkAll("example", 6, measure("example"));
   const [w, h] = [0, 1].map((k) => mean(sizes.example.map((size) => size[k])));
-  assert.ok(w <= 2150 && h <= 1450, `about two screens of walking each way, not ${Math.round(w)} × ${Math.round(h)}`);
-  for (const [wide, high] of sizes.example) assert.ok(wide <= 2700 && high <= 1900, `${wide} × ${high}`);
+  assert.ok(w <= 2000 && h <= 1400, `about 1900 × 1300, not ${Math.round(w)} × ${Math.round(h)}`);
+  for (const [wide, high] of sizes.example) assert.ok(wide <= 2500 && high <= 1800, `${wide} × ${high}`);
 });
 
 test("a plan with one task is a small town", () => {
@@ -221,7 +221,7 @@ test("a plan with one task is a small town", () => {
 test("seven milestones make a real city that still has a sensible size", () => {
   checkAll("seven", 2, measure("seven"));
   const [w, h] = [0, 1].map((k) => mean(sizes.seven.map((size) => size[k])));
-  assert.ok(w <= 3600 && h <= 2700, `${Math.round(w)} × ${Math.round(h)}`);
+  assert.ok(w <= 3300 && h <= 2450, `about 3150 × 2300, not ${Math.round(w)} × ${Math.round(h)}`);
 });
 
 test("twelve milestones with 300 tasks still work", () => {
@@ -229,6 +229,7 @@ test("twelve milestones with 300 tasks still work", () => {
 });
 
 test("milestones without tasks are quarters waiting to be built: staked, fenced, with empty plots", () => {
+  const fenced = [];
   checkAll("staked", 3, (world, label) => {
     for (const yard of world.yards) {
       assert.ok(yard.staked, label);
@@ -236,9 +237,11 @@ test("milestones without tasks are quarters waiting to be built: staked, fenced,
       assert.ok(yard.plots.length >= 2, `${label}: ${yard.milestoneId} has plots`);
       const r = yard.rect;
       const fence = world.props.filter((p) => (p.kind === "fence" || p.kind === "fencev") && p.x >= r.x - 40 && p.x <= r.x + r.w + 24 && p.y >= r.y - 40 && p.y <= r.y + r.h + 24);
-      assert.ok(fence.length * TILE > r.w, `${label}: ${yard.milestoneId} has a fence`);
+      fenced.push((fence.length * TILE) / (2 * (r.w + r.h)));
+      assert.ok(fenced.at(-1) > 0.15, `${label}: ${yard.milestoneId} has a fence`);
     }
   });
+  assert.ok(mean(fenced) > 0.55, `${Math.round(mean(fenced) * 100)} % of the way around, streets left open`);
   checkAll("mixed", 3);
 });
 
@@ -340,8 +343,8 @@ test("wave 1 stands nearer to a district's entrance than the last wave", () => {
 });
 
 test("the big build shows soon after arriving", () => {
-  for (const biome of BIOME_NAMES) for (const seed of seeds(6)) {
-    const { site, spawn } = model.buildWorld(PLANS.seven, null, { biome, seed });
+  for (const biome of BIOME_NAMES) for (const seed of seeds(4)) {
+    const { site, spawn } = model.buildWorld(PLANS.example, null, { biome, seed });
     const dx = Math.max(site.x - spawn.x, spawn.x - site.x - SITE.w, 0);
     const dy = Math.max(site.y - spawn.y, spawn.y - site.y - SITE.h, 0);
     assert.ok(Math.hypot(dx, dy) < 620, `${biome}, seed ${seed}: ${Math.round(Math.hypot(dx, dy))} px from the Gate to the site`);

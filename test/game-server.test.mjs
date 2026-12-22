@@ -669,8 +669,12 @@ test("the crew designs the build: checked, corrected, written into the plan, rep
   const again = await main.call("POST", "/api/blueprint/draw", {});
   assert.equal(again.status, 409);
   assert.equal((await again.json()).exists, true);
-  writeFileSync(join(main.home, "first.json"), JSON.stringify({ ...good, name: "Another" }));
+  // a sound drawing that could be better (three parts are few) gets one more round, and only one
+  for (const name of ["first.json", "second.json"]) writeFileSync(join(main.home, name), JSON.stringify({ ...good, name: "Another" }));
+  const start = main.calls().length;
   assert.equal((await main.events("/api/blueprint/draw", { replace: true })).at(-1).blueprint.name, "Another");
+  assert.equal(main.calls().length, start + 2);
+  assert.match(main.calls().at(-1).input, /Only 3 parts/);
   if (randomBlueprint) assert.ok(randomBlueprint("x"));
 
   writeFileSync(join(main.root, "docs", "plan", "blueprint.json"), "{ broken");
