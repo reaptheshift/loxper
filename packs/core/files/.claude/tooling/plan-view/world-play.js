@@ -4,9 +4,9 @@
 import * as game from "./game-state.js";
 import { SITE, LOT, TILE, PERSON, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
 import { buildKey, cutPieces, planOf, paintPiece } from "./build-blueprint.js";
-import { createVehicle, stepVehicle, vehicleDrawables, vehicleSkin, seat, trailerCentre } from "./vehicles.js";
+import { createVehicle, stepVehicle, vehicleDrawables, vehicleSkin, seat, trailerCentre, getOffSpot } from "./vehicles.js";
 
-const NEAR = { vehicle: 30, trailer: 36, lever: 22, bikeLot: 60, haulerLot: 96, bay: 58 };
+const NEAR = { vehicle: 30, trailer: 36, lever: 22, bikeLot: 60, haulerLot: 96, bay: 20 };
 const FLIGHT = { pick: 0.22, load: 0.5, crane: 1.15 };
 const CALL_AGAIN = 1.6; // s: a second whistle this soon calls the hauler instead
 
@@ -93,9 +93,14 @@ export function createPlay(hooks) {
     return site ? { x: site.x + spot.x, y: site.y + spot.y } : null;
   };
   const bayCentre = () => siteSpot({ x: SITE.bay.x + SITE.bay.w / 2, y: SITE.bay.y + SITE.bay.h / 2 });
+  // Any part of the rig over the marked bay (or right beside it) will do: this is not a parking test.
   function trailerInBay() {
-    const bay = bayCentre();
-    return Boolean(bay && play.vehicles && away(trailerCentre(play.vehicles.hauler), bay) < NEAR.bay);
+    const site = hooks.world()?.site;
+    if (!site || !play.vehicles) return false;
+    const x = site.x + SITE.bay.x - NEAR.bay;
+    const y = site.y + SITE.bay.y - NEAR.bay;
+    const over = (at) => at.x > x && at.x < x + SITE.bay.w + NEAR.bay * 2 && at.y > y && at.y < y + SITE.bay.h + NEAR.bay * 2;
+    return over(play.vehicles.hauler) || over(trailerCentre(play.vehicles.hauler));
   }
 
   function onSite(at) {
@@ -301,12 +306,7 @@ export function createPlay(hooks) {
     const p = hooks.player();
     const v = play.vehicles?.[play.riding];
     if (!v || !p) return false;
-    const from = seat(v);
-    for (const [dx, dy] of [[0, 22], [-24, 8], [24, 8], [0, -20], [-30, 24], [30, 24], [0, 34], [0, 8]]) {
-      if (hooks.blocked(from.x + dx, from.y + dy)) continue;
-      Object.assign(p, { x: from.x + dx, y: from.y + dy });
-      break;
-    }
+    Object.assign(p, getOffSpot(v, hooks.blocked));
     play.riding = null;
     remember();
     hooks.changed();
@@ -366,8 +366,12 @@ export function createPlay(hooks) {
     const still = { dx: 0, dy: 0, boost: false };
     for (const kind of ["bike", "hauler"]) play.vehicles[kind] = stepVehicle(play.vehicles[kind], play.riding === kind ? input : still, dt, vehicleBlocked(kind), { load: play.save.trailer.length });
     if (!play.riding) return false;
-    const at = seat(play.vehicles[play.riding]);
+    const at = seat(play.vehicles[play.riding], hooks.world()?.biome);
     Object.assign(hooks.player(), { x: at.x, y: at.y, moving: false });
+    if (play.riding === "hauler" && play.save.trailer.length && !play.save.seen.bay && onSite(hooks.player()) && !trailerInBay()) {
+      play.save.seen.bay = true;
+      hooks.toast("Drive onto the marked bay on the right: the crane unloads there.", "tip");
+    }
     return true;
   }
 
@@ -408,7 +412,7 @@ export function createPlay(hooks) {
     if (play.vehicles) {
       const loaded = play.save.trailer.filter((id) => !inAir(id) && play.crane?.taskId !== id).map(piece).filter(Boolean);
       const hand = play.save.hand && !inAir(play.save.hand) ? piece(play.save.hand) : null;
-      for (const kind of ["bike", "hauler"]) out.push(...vehicleDrawables(play.vehicles[kind], { biome: world.biome, t, rider: play.riding === kind ? hooks.character() : null, load: kind === "hauler" ? loaded : [], piece: kind === "bike" && play.riding === "bike" ? hand : null, night: false }));
+      for (const kind of ["bike", "hauler"]) out.push(...vehicleDrawables(play.vehicles[kind], { biome: world.biome, t, rider: play.riding === kind ? hooks.character() : null, load: kind === "hauler" ? loaded : [], piece: kind === "bike" && play.riding === "bike" ? hand : null, reducedMotion: hooks.reduced?.() ?? false }));
     }
     if (play.save.hand && !play.riding && player && !inAir(play.save.hand)) {
       const p = piece(play.save.hand);
@@ -448,6 +452,7 @@ export function createPlay(hooks) {
       const stand = play.riding ? bayCentre() : game.standFor(world.site, play.cut, save.hand);
       return stand && { ...stand, kind: "place" };
     }
+    if (play.riding === "hauler" && save.trailer.length && onSite(p)) return trailerInBay() ? null : { ...bayCentre(), kind: "place" };
     const ready = readyLot(p, Infinity);
     const loose = groundPiece(p, Infinity);
     if (save.trailer.length && (save.trailer.length >= TRAILER_CAPACITY || (!ready && !loose))) return { ...bayCentre(), kind: "place" };

@@ -198,7 +198,7 @@ test("the whole example world renders to a PNG", () => {
 
 // ---------------------------------------------------------------- world-model
 
-test("the example plan becomes three yards, an archive and a rover", () => {
+test("the example plan becomes three yards, an archive and the site of the big build", () => {
   const world = model.buildWorld(exampleState, docsModel);
   assert.equal(world.biome, "neon");
   assert.equal(world.yards.length, 3);
@@ -208,18 +208,18 @@ test("the example plan becomes three yards, an archive and a rover", () => {
   assert.equal(m01.lanes.length, 4);
   assert.ok(m02.staked && m03.staked);
   for (const kind of ["charter", "works", "vault", "cornerstone"]) assert.equal(world.things.find((t) => t.kind === kind).state, "built", kind);
-  assert.equal(world.monument.kind, "rover");
-  assert.equal(world.monument.bands.length, 3);
-  assert.equal(world.monument.bands[0].segments.length, 14);
-  assert.equal(world.monument.bands[0].from, 0);
+  // the site, with its places in the world's own px, where the build and the crane are
+  assert.ok(world.site.x > 0 && world.site.x + world.site.w < world.w && world.site.y > 0 && world.site.y + world.site.h < world.h);
+  assert.ok(world.site.build.x > world.site.x && world.site.build.x + world.site.build.w < world.site.x + world.site.w);
+  assert.ok(world.site.crane.solid.x > world.site.x && world.site.bay.y > world.site.y);
   // lots never overlap, and the owner arrives on open ground
   const lots = m01.lots;
-  for (const a of lots) for (const b of lots) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 48 || Math.abs(a.y - b.y) >= 48, `${a.taskId} and ${b.taskId} overlap`);
+  for (const a of lots) for (const b of lots) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= model.LOT.w || Math.abs(a.y - b.y) >= model.LOT.h, `${a.taskId} and ${b.taskId} overlap`);
   const tile = (x, y) => world.solid[Math.floor(y / model.TILE) * world.tilesW + Math.floor(x / model.TILE)];
   assert.equal(tile(world.spawn.x, world.spawn.y - 1), 0);
   assert.deepEqual(model.buildWorld(exampleState, docsModel), world, "deterministic");
   assert.equal(model.buildWorld(exampleState, docsModel, { biome: "snow" }).biome, "snow");
-  assert.equal(model.buildWorld(exampleState, docsModel, { build: "robot" }).monument.kind, "robot");
+  assert.equal(model.buildWorld(exampleState, docsModel, { blueprint: { scene: "sand" } }).biome, "sand", "the blueprint's scene");
 });
 
 test("no plan is an empty field with the Gate and Sveta, who names /plan-project", () => {
@@ -228,7 +228,8 @@ test("no plan is an empty field with the Gate and Sveta, who names /plan-project
     assert.ok(world.empty);
     assert.deepEqual(world.things.map((t) => t.kind).sort(), ["gate", "stand"]);
     assert.equal(world.yards.length, 0);
-    assert.equal(world.monument, null);
+    assert.equal(world.site, null, "nothing is being built yet");
+    assert.equal(world.parking, null);
     assert.equal(model.nextCommand(state, null).command, "/plan-project");
     const talk = voice.conversation({ type: "robot", robot: "mira" }, world, state, null, { name: "Ana" });
     assert.match(talk.lines.join(" "), /Ana/);

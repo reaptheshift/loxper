@@ -13,10 +13,11 @@ import { paintCityChunk, propDrawable, buildingDrawable, paintCityMap } from "./
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
 import { randomBlueprint } from "./build-library.js";
 import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet } from "./build-blueprint.js";
-import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait } from "./player-art.js";
+import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, walkStep } from "./player-art.js";
 import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
 import { createPlay } from "./world-play.js";
 import { createSound } from "./world-sound.js";
+import { paintYardView } from "./world-yard.js";
 import { paintHud, paintGuide, paintNotes, paintBanner } from "./world-hud.js";
 import { modelOf, paintModelTag } from "./model-badges.js";
 import { createApi, createChat } from "./world-chat.js";
@@ -85,6 +86,7 @@ const app = {
   docs: null,
   model: null,
   drawn: null, // the project's own blueprint (docs/plan/blueprint.json)
+  drawingErrors: [], // what's wrong with it, when it can't be drawn
   blueprint: null, // the one being built: the drawn one, or one picked for this project
   world: null,
   worldKey: null,
@@ -155,7 +157,7 @@ function writeLocal(key, value) {
 }
 
 function toast(text, tone = "good") {
-  app.notes = app.notes.filter((n) => n.text !== text).slice(-2);
+  app.notes = app.notes.filter((n) => n.text !== text && (tone !== "tip" || n.tone !== "tip")).slice(-1); // one tip at a time
   app.notes.push({ text, tone, born: app.t, life: tone === "tip" ? 6 : 3.4 });
   el.live.textContent = text;
 }
@@ -224,16 +226,10 @@ const crewSettings = createCrewSettings(el.crew, {
 const chat = createChat(el.windows, {
   api,
   crew: CREW,
-  portrait(target, who, mood) {
-    const g = target.getContext("2d");
-    g.clearRect(0, 0, target.width, target.height);
-    const robot = art.ROBOTS[who];
-    const frame = mood === "talk" ? "talk" : mood === "blink" ? "blink" : "rest";
-    art.sprite(art.canvasSurface(g), art.portrait(who, frame), robot.colors, Math.floor((target.width - 16) / 2), Math.floor((target.height - 16) / 2));
-  },
   speak: (who, text) => sayAs(who, text),
   busy: (who, on) => (on ? app.thinking.add(who) : app.thinking.delete(who)),
-  inFlight: () => (app.real?.inFlight ?? []).length > 0,
+  inFlight: () => app.real?.inFlight ?? [],
+  owner: () => app.name,
   prompt: () => nextCommand(app.real, app.model).command,
   onClose: () => canvas.focus(),
   onCrew(crew) {
@@ -249,15 +245,21 @@ function openChat(who, about = null) {
   chat.open(who, about ?? whereabouts());
 }
 
-// What the owner stands at, for the agent: a task, a milestone, a building.
+// What the owner stands at, for the agent: a task, a milestone, a building. The title is only what the window shows.
 function whereabouts() {
+  if (play.save.hand) return aboutOf({ taskId: play.save.hand });
   const target = nearestTarget();
-  if (play.save.hand) return { taskId: play.save.hand };
-  if (!target) return {};
-  if (target.taskId) return { taskId: target.taskId };
+  return target ? aboutOf(target) : {};
+}
+
+function aboutOf(target) {
+  const plan = shown();
+  if (target.taskId) return { taskId: target.taskId, title: play.task(target.taskId)?.title };
   const thing = app.world?.things.find((t) => t.id === target.id);
-  if (thing?.kind === "yardsign") return { milestoneId: thing.ref };
-  return thing ? { thing: thing.title } : {};
+  const milestoneId = target.milestoneId ?? (thing?.kind === "yardsign" ? thing.ref : null);
+  if (milestoneId) return { milestoneId, title: plan?.milestones?.find((m) => m.id === milestoneId)?.title };
+  if (target.id === "site") return { thing: "site", title: app.blueprint?.name ?? "the project's build" };
+  return thing ? { thing: thing.kind, title: thing.title } : {};
 }
 
 function sayAs(who, text) {
@@ -279,6 +281,7 @@ async function loadSession() {
     app.liveSave = readSave(app.session.save);
     chat.setSession(app.session);
     crewSettings.render(app.session);
+    card.setSession(app.session);
   } catch {
     app.session = null; // the city still works; nothing is saved and nobody can be written to
     app.liveSave = newSave();
@@ -370,7 +373,7 @@ async function saveNow() {
   if (app.mode !== "live" || !app.session) return;
   if (!play.riding) play.remember();
   try {
-    await api.save(play.save);
+    await api.saveGame(play.save);
     app.saveFailed = false;
   } catch {
     if (!app.saveFailed) toast("Couldn't save the game: the server didn't answer. It tries again with your next move.", "warn");
@@ -426,7 +429,7 @@ el.speed.addEventListener("change", () => {
 });
 el.restart.addEventListener("click", () => setMode("demo"));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => setView(Number(button.dataset.view)));
-el.youChange.addEventListener("click", () => card.open({ name: app.name, character: app.character }));
+el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", toggleSound);
 
@@ -819,7 +822,7 @@ function movePlayer(dt, { dx, dy, boost }) {
   if (!blocked(p.x, ny)) p.y = ny;
   p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : dy > 0 ? "down" : p.dir;
   p.walked = (p.walked ?? 0) + Math.hypot(p.x - before.x, p.y - before.y);
-  p.step = Math.floor(p.walked / 7) % 4;
+  p.step = walkStep(p.walked);
   p.stuck = p.x === before.x && p.y === before.y;
 }
 
@@ -828,11 +831,11 @@ function pose() {
   const carrying = Boolean(play.save.hand);
   if (play.cheerUntil > app.t && !p.moving) return { pose: "cheer", dir: "down", step: app.reduced ? 0 : Math.floor(app.t * 6) % 4 };
   const climbing = play.climbing(p);
-  if (carrying) return { pose: p.moving ? "carrywalk" : "carry", dir: climbing ? "up" : p.dir, step: p.moving ? p.step : idleStep() };
+  if (carrying) return { pose: p.moving ? "carrywalk" : "carry", dir: climbing ? "up" : p.dir, step: p.moving ? p.step : idle() };
   if (climbing) return { pose: "climb", dir: "up", step: p.moving ? p.step : 0 };
-  return { pose: p.moving ? "walk" : "stand", dir: p.dir, step: p.moving ? p.step : idleStep() };
+  return { pose: p.moving ? "walk" : "stand", dir: p.dir, step: p.moving ? p.step : idle() };
 }
-const idleStep = () => (app.reduced ? 0 : Math.floor(app.t * 1.6) % 4);
+const idle = () => (app.reduced ? 0 : idleStep(app.t));
 
 function teleport(x, y) {
   if (!app.player) return;
@@ -915,7 +918,7 @@ function openTalk(target) {
 function buildFacts() {
   const p = play.progress();
   const b = app.blueprint;
-  return b ? { name: b.name, what: b.what, why: b.why, drawn: Boolean(app.drawn), placed: p.placed, total: p.total, ready: p.ready.length, milestones: p.milestones } : null;
+  return b ? { name: b.name, what: b.what, why: b.why, drawn: Boolean(app.drawn), broken: app.drawingErrors.length > 0, placed: p.placed, total: p.total, ready: p.ready.length, milestones: p.milestones } : null;
 }
 
 function closeTalk(sayBye = false) {
@@ -985,14 +988,6 @@ function choose(option) {
 }
 
 
-function aboutOf(target) {
-  if (target.taskId) return { taskId: target.taskId };
-  if (target.milestoneId) return { milestoneId: target.milestoneId };
-  const thing = app.world?.things.find((t) => t.id === target.id);
-  if (thing?.kind === "yardsign") return { milestoneId: thing.ref };
-  return target.id ? { thing: target.id === "site" ? `the project's build, ${app.blueprint?.name}` : thing?.title ?? target.id } : {};
-}
-
 // Sveta draws the project's own blueprint. It takes a few minutes; the city changes when docs/plan/blueprint.json does.
 async function drawBlueprint() {
   if (app.thinking.has("mira")) return;
@@ -1000,7 +995,7 @@ async function drawBlueprint() {
   toast("Sveta is reading the plan and drawing. This takes a few minutes; keep playing.", "tip");
   try {
     let result = null;
-    await api.drawBlueprint({}, (event) => {
+    await api.drawBlueprint({ replace: Boolean(app.drawn || app.drawingErrors.length) }, (event) => {
       if (event.type === "blueprint") result = event.blueprint;
       else if (event.type === "error") throw new Error([event.message, event.hint].filter(Boolean).join(" "));
     });
@@ -1272,6 +1267,14 @@ function drawGround(cx, cy) {
   if (budget > 0) for (let y = Math.floor(cy / CHUNK) - 1; y <= y1 + 1; y += 1) for (let x = Math.floor(cx / CHUNK) - 1; x <= x1 + 1; x += 1) if (budget > 0) draw(x, y, false);
 }
 
+// The chat covers the right side of a wide window: the owner then stands in the middle of what's left.
+function middleOfView() {
+  if (!chat.isOpen()) return VIEW.w / 2;
+  const box = canvas.getBoundingClientRect();
+  const free = Math.min(box.width, window.innerWidth - 656 - box.left);
+  return free > box.width * 0.3 ? (free / box.width) * (VIEW.w / 2) : VIEW.w / 2;
+}
+
 function updateCamera(dt) {
   const world = app.world;
   let target = app.player;
@@ -1284,7 +1287,18 @@ function updateCamera(dt) {
   const v = play.riding ? play.vehicles?.[play.riding] : null;
   const lead = v && !app.reduced ? { x: (v.vx ?? 0) * 0.28, y: (v.vy ?? 0) * 0.2 } : { x: 0, y: 0 };
   const clamp = (value, size, view) => (size < view ? Math.round((size - view) / 2) : Math.max(0, Math.min(size - view, value)));
-  const want = { x: clamp(target.x + lead.x - VIEW.w / 2, world.w, VIEW.w), y: clamp(target.y + lead.y - 10 - VIEW.h / 2, world.h, VIEW.h) };
+  const want = { x: clamp(target.x + lead.x - middleOfView(), world.w, VIEW.w), y: clamp(target.y + lead.y - 10 - VIEW.h / 2, world.h, VIEW.h) };
+  // at the site the whole build stays in the picture, as long as the owner does too
+  const onSite = Boolean(world.site && target === app.player && play.onSite(target));
+  if (onSite) {
+    const top = world.site.build.y - 40;
+    want.y = clamp(Math.max(target.y - (VIEW.h - 44), Math.min(want.y, top)), world.h, VIEW.h);
+    const middle = world.site.build.x + world.site.build.w / 2 - middleOfView();
+    want.x = clamp(middle + (want.x - middle) * 0.45, world.w, VIEW.w);
+  }
+  const frame = `${onSite}:${chat.isOpen()}`;
+  if (frame !== app.frame) app.gliding = app.frame !== undefined;
+  app.frame = frame;
   const far = Math.hypot(want.x - app.cam.x, want.y - app.cam.y) > VIEW.w;
   if ((app.follow || app.gliding || v) && !app.reduced && !far) {
     const k = Math.min(1, dt * (app.follow ? 3 : 7));
@@ -1394,7 +1408,7 @@ function render(target) {
       }
     }
     paintOverlays(scene, cx, cy);
-    const guide = app.dialogue ? null : play.guide();
+    const guide = app.dialogue || windowOpen() ? null : play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
     paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     if (!app.dialogue) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })));
@@ -1409,7 +1423,7 @@ function render(target) {
   } else {
     const robots = [...app.actors.values()].filter((a) => a.taskId && a.alpha > 0).map((a) => ({ taskId: a.taskId, robot: a.robot, name: a.name }));
     const yard = world.yards[app.yardCursor];
-    art.paintYardView(ui, world, app.yardCursor, { demo: app.mode === "demo", statuses, robots, cursor: app.laneCursor, progress: yard ? progressByMilestone.get(yard.milestoneId) : null, t: app.t });
+    paintYardView(ui, world, app.yardCursor, { demo: app.mode === "demo", statuses, robots, pieces: play.cut?.pieces, placed: (id) => Object.hasOwn(play.save.placed, id), cursor: app.laneCursor, progress: yard ? progressByMilestone.get(yard.milestoneId) : null, t: app.t });
   }
   if (app.dialogue) {
     app.portrait ??= portraitPicture();
@@ -1647,7 +1661,7 @@ function tryOut() {
   if (placed) for (const id of ready().slice(0, placed === "all" ? Infinity : Number(placed) || 0)) save.placed[id] = "";
   const loaded = Number(params.get("load")) || 0;
   for (const id of ready().slice(0, loaded)) if (!save.trailer.includes(id)) save.trailer.push(id);
-  if (params.has("hold")) save.hand = params.get("hold") || ready().find((id) => !save.trailer.includes(id)) || null;
+  if (params.has("hold")) save.hand = params.get("hold").replace(/^1$/, "") || ready().find((id) => !save.trailer.includes(id)) || null;
   if (params.get("at")) placeAt(params.get("at"));
   const ride = params.get("ride");
   if (ride && play.vehicles?.[ride]) {

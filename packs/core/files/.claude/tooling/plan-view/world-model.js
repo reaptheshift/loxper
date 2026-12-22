@@ -1,13 +1,11 @@
 // Loxper world: the plan → the map. Pure: no DOM, no network; deterministic for the same input. Never throws on
 // missing parts: a project without a plan is an empty field with the Gate and Sveta.
 
-import { thingSize, monumentFor, monumentOrder, MONUMENTS, MONUMENT_SCALE, BIOME_NAMES, hashString } from "./world-art.js";
+import { TILE, LOT, SITE, THING_SIZES, BIOME_NAMES } from "./city-kit.js";
+import { planCity, planClearing } from "./city-plan.js";
+import { hashString } from "./world-art.js";
 
-export const TILE = 16;
-export const LOT = 48;
-const PATH = 16;
-const CELL = LOT + PATH;
-const MARGIN = 32;
+export { TILE, LOT };
 
 // The robot that does each role's work (the role words are the server's and /autopilot's).
 export const ROBOT_BY_ROLE = { orchestrator: "mira", implementer: "bram", verifier: "toma", reworker: "mendel", qa: "nixie" };
@@ -117,274 +115,194 @@ export function nextCommand(state, docsModel) {
 
 // ---------------------------------------------------------------- the layout
 
-function pickBiome(state, docsModel, override) {
-  if (override && BIOME_NAMES.includes(override)) return override;
+// The environment: asked for, or the blueprint's scene, or picked by the project's title.
+function pickBiome(state, docsModel, override, blueprint) {
+  for (const name of [override, blueprint?.scene]) if (BIOME_NAMES.includes(name)) return name;
   if (state?.example) return "neon";
-  const title = state?.plan?.title ?? docsModel?.project ?? "Your project";
+  const title = String(state?.plan?.title ?? docsModel?.project ?? "Your project");
   return BIOME_NAMES[hashString(title) % BIOME_NAMES.length];
 }
 
+// A milestone's lanes: its objectives with their tasks, then whatever belongs to none. A task has one workshop, so it's
+// in one lane only, even when a file lists it twice.
 function lanesOf(milestone) {
   const tasks = milestone.tasks ?? [];
-  const lanes = [];
-  if (milestone.mode === "full" && milestone.objectives?.length) {
-    for (const objective of milestone.objectives) {
-      const ids = new Set(objective.taskIds ?? []);
-      lanes.push({ id: objective.id, key: objective.key ?? `${milestone.id}/${objective.id}`, title: objective.title ?? objective.id, tasks: tasks.filter((task) => ids.has(task.id) || task.objective === objective.id) });
-    }
-    const placed = new Set(lanes.flatMap((lane) => lane.tasks.map((task) => task.id)));
-    const loose = tasks.filter((task) => !placed.has(task.id));
-    if (loose.length) lanes.push({ id: null, key: `${milestone.id}/-`, title: "No objective", tasks: loose });
-  } else lanes.push({ id: null, key: `${milestone.id}/-`, title: milestone.title ?? milestone.id, tasks });
-  return lanes.filter((lane) => lane.tasks.length || milestone.mode === "full");
+  if (milestone.mode !== "full" || !milestone.objectives?.length) return tasks.length ? [{ id: null, key: `${milestone.id}/-`, title: milestone.title ?? milestone.id, tasks }] : [];
+  const lanes = new Map();
+  const placed = new Set();
+  for (const objective of milestone.objectives) {
+    const key = objective.key ?? `${milestone.id}/${objective.id}`;
+    const ids = new Set(objective.taskIds ?? []);
+    const own = tasks.filter((task) => !placed.has(task) && (ids.has(task.id) || task.objective === objective.id));
+    for (const task of own) placed.add(task);
+    if (lanes.has(key)) lanes.get(key).tasks.push(...own);
+    else lanes.set(key, { id: objective.id, key, title: objective.title ?? objective.id, tasks: own });
+  }
+  const loose = tasks.filter((task) => !placed.has(task));
+  if (loose.length) lanes.set("-", { id: null, key: `${milestone.id}/-`, title: "No objective", tasks: loose });
+  return [...lanes.values()];
 }
 
-const byWaveThenId = (a, b) => (a.wave ?? 1) - (b.wave ?? 1) || String(a.id).localeCompare(String(b.id), "en", { numeric: true });
-
-function layoutYard(milestone, x, y) {
+// What the city's planner needs to know of a milestone: its lanes (one street or court each) and their tasks. One
+// without tasks is staked out with a few empty plots, along the same streets its tasks will get.
+function districtOf(milestone) {
   const tasks = milestone.tasks ?? [];
-  const yard = { milestoneId: milestone.id, title: milestone.title ?? milestone.id, status: milestone.status ?? null, stage: milestoneStage(milestone), mode: milestone.mode ?? "full", rect: null, sign: { x: x + 8, y: y + 2 }, lanes: [], lots: [] };
-  if (!tasks.length) {
-    yard.rect = { x, y, w: 192, h: 144 };
-    yard.staked = true;
-    return yard;
-  }
-  const waves = Math.max(1, ...tasks.map((task) => task.wave ?? 1));
-  let rowTop = y + 64;
-  for (const lane of lanesOf(milestone)) {
-    const perWave = new Map();
-    for (const task of [...lane.tasks].sort(byWaveThenId)) {
-      const wave = task.wave ?? 1;
-      if (!perWave.has(wave)) perWave.set(wave, []);
-      perWave.get(wave).push(task);
-    }
-    const rows = Math.max(1, ...[...perWave.values()].map((list) => list.length));
-    const laneTop = rowTop;
-    for (const [wave, list] of perWave) list.forEach((task, row) => {
-      yard.lots.push({ taskId: task.id, x: x + 48 + (wave - 1) * CELL, y: laneTop + row * CELL, wave, lane: lane.id, laneKey: lane.key, row });
-    });
-    yard.lanes.push({ id: lane.id, key: lane.key, title: lane.title, y: laneTop - 8, h: rows * CELL, rows, taskIds: lane.tasks.map((task) => task.id) });
-    rowTop += rows * CELL;
-  }
-  yard.rect = { x, y, w: 48 + waves * CELL + 8, h: rowTop - y + 8 };
-  yard.waves = waves;
-  return yard;
+  if (tasks.length) return { id: milestone.id, staked: false, lanes: lanesOf(milestone).filter((lane) => lane.tasks.length).map((lane) => ({ id: lane.id, key: lane.key, tasks: lane.tasks.map((task) => ({ id: task.id, wave: task.wave ?? 1 })) })) };
+  const objectives = milestone.mode === "light" ? [] : (milestone.objectives ?? []).slice(0, 4);
+  const lanes = objectives.length ? objectives.map((o) => ({ id: o.id, key: o.key ?? `${milestone.id}/${o.id}`, tasks: [], plots: objectives.length > 2 ? 2 : 3 })) : [{ id: null, key: `${milestone.id}/-`, tasks: [], plots: 4 }];
+  return { id: milestone.id, staked: true, lanes };
 }
 
-function buildMonument(milestones, taskCount, override) {
-  const kind = monumentFor(taskCount, override);
-  const total = monumentOrder(kind).length;
-  const withBands = milestones.length ? milestones : [];
-  const bands = withBands.map((milestone, index) => {
-    const from = Math.floor((index * total) / withBands.length);
-    const to = Math.floor(((index + 1) * total) / withBands.length);
-    const tasks = [...(milestone.tasks ?? [])].sort(byWaveThenId);
-    const segments = tasks.map((task, k) => ({ taskId: task.id, from: from + Math.floor((k * (to - from)) / tasks.length), to: from + Math.floor(((k + 1) * (to - from)) / tasks.length) }));
-    return { milestoneId: milestone.id, from, to, segments };
-  });
-  return { kind, total, bands, w: MONUMENTS[kind].w * MONUMENT_SCALE, h: MONUMENTS[kind].h * MONUMENT_SCALE };
+function thing(kind, at, extra = {}) {
+  const size = THING_SIZES[kind];
+  return { id: extra.id ?? kind, kind, x: at.x, y: at.y, w: size.w, h: size.h, state: extra.state ?? null, title: extra.title ?? kind, ref: extra.ref ?? null, extra: extra.extra ?? {}, solids: size.solids };
 }
 
-function thing(kind, x, y, extra = {}) {
-  const size = thingSize(kind);
-  return { id: extra.id ?? kind, kind, x, y, w: extra.w ?? size.w, h: extra.h ?? size.h, state: extra.state ?? null, title: extra.title ?? kind, ref: extra.ref ?? null, extra: extra.extra ?? {}, solids: extra.solids ?? size.solids };
+// The site's places (city-kit's SITE), in this world's px.
+function siteAt({ x, y }) {
+  const move = (at) => (at.solid ? { ...at, x: at.x + x, y: at.y + y, solid: move(at.solid) } : { ...at, x: at.x + x, y: at.y + y });
+  const out = {};
+  for (const [name, at] of Object.entries(SITE)) out[name] = Array.isArray(at) ? at.map(move) : typeof at === "object" ? move(at) : at;
+  return { ...out, x, y };
 }
 
-export function buildWorld(state, docsModel, { seed = null, biome = null, build = null } = {}) {
+const STAGE_LABEL = { draft: "DRAFT", approved: "APPROVED", verified: "VERIFIED", done: "DONE" };
+
+// state and docs → the world (the contract is in notes/game.md). blueprint: the project's build; only its scene matters
+// here, it says which environment the city is.
+export function buildWorld(state, docsModel, { seed = null, biome = null, blueprint = null } = {}) {
   const plan = state?.plan ?? null;
-  const milestones = Array.isArray(state?.milestones) ? state.milestones : [];
+  const milestones = (Array.isArray(state?.milestones) ? state.milestones : []).filter((m) => m && m.id != null);
   const model = docsModel ?? {};
-  const worldSeed = seed ?? hashString(plan?.title ?? model.project ?? "Your project");
-  const biomeName = pickBiome(state, model, biome);
+  const worldSeed = seed ?? hashString(String(plan?.title ?? model.project ?? "Your project"));
+  const biomeName = pickBiome(state, model, biome, blueprint);
   const empty = !plan && !milestones.length;
+  const city = empty ? planClearing({ seed: worldSeed, biome: biomeName }) : planCity({ seed: worldSeed, biome: biomeName, milestones: milestones.map(districtOf), archive: Boolean(plan || model.prd || model.tech || model.db || model.foundation) });
+  const place = (kind) => city.things.find((t) => t.kind === kind);
   const things = [];
-  const roads = [];
 
-  // The Archive: the constitution and the foundation, as buildings (staked until written).
-  const hasDocs = Boolean(plan || model.prd || model.tech || model.db || model.foundation);
-  const archive = [
+  // around the entrance: the Gate and Sveta always; the rest once there is a plan
+  const waiting = waitingForYou({ ...state, milestones }, model);
+  const live = (state?.inFlight ?? []).length > 0 || milestones.some((m) => m.qa?.state === "working");
+  things.push(thing("gate", place("gate"), { title: "The Gate" }), thing("stand", place("stand"), { title: "Sveta's stand", state: live ? "conducting" : "idle" }));
+  if (!empty) {
+    const prerequisites = model.prerequisites;
+    const pieces = model.foundation?.pieces?.length || model.tech?.stack?.length || 0;
+    things.push(
+      thing("plantable", place("plantable"), { title: "Plan table", ref: "docs/plan/PLAN.md", state: !plan ? "none" : planStatusWord(state) === "approved" ? "approved" : "draft" }),
+      thing("board", place("board"), { title: "Notice board", state: waiting.length }),
+      thing("checkpoint", place("checkpoint"), { title: "Checkpoint (prerequisites)", ref: "docs/plan/PREREQUISITES.md", state: !prerequisites ? "none" : prerequisites.total > prerequisites.provided ? "waiting" : "ticked", extra: prerequisites ? { count: { provided: prerequisites.provided, total: prerequisites.total } } : {} }),
+      thing("depot", place("depot"), { title: "Depot (technology)", state: pieces, ref: "docs/constitution/Tech.md" }),
+      thing("dock", place("dock"), { title: "The dock" }),
+    );
+  }
+
+  // the archive: the constitution and the foundation, as buildings (staked until written)
+  for (const [kind, title, ref, built] of [
     ["charter", "Charter (PRD)", "docs/constitution/PRD.md", Boolean(model.prd)],
     ["works", "Works (Tech)", "docs/constitution/Tech.md", Boolean(model.tech?.stack?.length)],
     ["vault", "Vault (DB)", "docs/constitution/DB.md", Boolean(model.db?.tables?.length || model.db?.diagram)],
     ["cornerstone", "Cornerstone (foundation)", "docs/discovery/foundation.md", Boolean(model.foundation)],
-  ];
+  ]) if (place(kind)) things.push(thing(kind, place(kind), { title, ref, state: built ? "built" : "staked" }));
 
-  // The plaza: gate, Sveta's stand, and (once there is a plan) the plan table, the board, the checkpoint, the depot, the dock.
-  const waiting = waitingForYou(state, model);
-  const live = (state?.inFlight ?? []).length > 0 || milestones.some((m) => m.qa?.state === "working");
-  const plaza = [thing("gate", 0, 0, { title: "The Gate" }), thing("stand", 0, 0, { title: "Sveta's stand", state: live ? "conducting" : "idle" })];
-  if (!empty) {
-    const prerequisites = model.prerequisites;
-    plaza.push(thing("plantable", 0, 0, { title: "Plan table", ref: "docs/plan/PLAN.md", state: !plan ? "none" : planStatusWord(state) === "approved" ? "approved" : "draft" }));
-    plaza.push(thing("board", 0, 0, { title: "Notice board", state: waiting.length }));
-    plaza.push(thing("checkpoint", 0, 0, { title: "Checkpoint (prerequisites)", ref: "docs/plan/PREREQUISITES.md", state: !prerequisites ? "none" : prerequisites.total > prerequisites.provided ? "waiting" : "ticked", extra: prerequisites ? { count: { provided: prerequisites.provided, total: prerequisites.total } } : {} }));
-    const pieces = model.foundation?.pieces?.length || model.tech?.stack?.length || 0;
-    plaza.push(thing("depot", 0, 0, { title: "Depot (technology)", state: pieces, ref: "docs/constitution/Tech.md" }));
-  }
-  if (!empty) plaza.push(thing("dock", 0, 0, { title: "The dock" }));
-
-  const gap = 32;
-  const plazaWidth = plaza.reduce((sum, t) => sum + t.w, 0) + gap * (plaza.length - 1);
-  const archiveWidth = 4 * 64 + 3 * 48;
-  const archiveY = MARGIN;
-  const plazaY = hasDocs ? archiveY + 64 + 40 : MARGIN + 48;
-
-  // Yards in a row under the road, then the assembly pad with the big build.
-  const roadY = plazaY + 64;
-  const yardsY = roadY + 32 + 32;
-  // Yards west → east; milestones with no tasks yet (small staked plots) stack in one column while they fit.
-  const yards = [];
-  let cursor = MARGIN;
-  let column = null;
-  for (const milestone of milestones) {
-    const small = !(milestone.tasks ?? []).length;
-    const tallest = Math.max(320, ...yards.map((y) => y.rect.h));
-    if (small && column && column.small && column.bottom + 32 + 144 <= yardsY + tallest) {
-      const yard = layoutYard(milestone, column.x, column.bottom + 32);
-      yards.push(yard);
-      column.bottom = yard.rect.y + yard.rect.h;
-      continue;
+  // the districts and their signs
+  const laneTitles = new Map();
+  const signs = city.things.filter((t) => t.kind === "yardsign");
+  const yards = city.districts.map((district, index) => {
+    const m = milestones[district.index];
+    const stage = milestoneStage(m);
+    const known = lanesOf(m);
+    const sign = signs[index];
+    things.push(thing("yardsign", sign, { id: `yardsign:${m.id}`, title: `${m.id} ${m.title ?? ""}`.trim(), ref: m.id, state: stage, extra: { id: m.id, label: STAGE_LABEL[stage] } }));
+    const yard = {
+      milestoneId: m.id,
+      title: m.title ?? m.id,
+      status: m.status ?? null,
+      stage,
+      mode: m.mode ?? "full",
+      rect: district.rect,
+      sign: { x: sign.x, y: sign.y },
+      entrance: district.entrance,
+      staked: district.staked,
+      waves: Math.max(1, ...(m.tasks ?? []).map((task) => task.wave ?? 1)),
+      lanes: [],
+      lots: [],
+      plots: [],
+    };
+    if (district.staked) {
+      yard.plots = district.lots.map((lot) => ({ x: lot.x, y: lot.y, w: LOT.w, h: LOT.h }));
+      return yard;
     }
-    if (column) cursor = column.x + column.w + 48;
-    const yard = layoutYard(milestone, cursor, yardsY);
-    yards.push(yard);
-    column = { x: cursor, w: yard.rect.w, bottom: yard.rect.y + yard.rect.h, small };
-  }
-  if (column) cursor = column.x + column.w + 48;
-  const taskCount = milestones.reduce((sum, m) => sum + (m.tasks?.length ?? 0), 0);
-  let monument = null;
-  let pad = null;
-  if (milestones.length) {
-    const built = buildMonument(milestones, taskCount, build);
-    const padW = Math.ceil((built.w + 48) / TILE) * TILE;
-    const padH = Math.ceil((built.h + 48) / TILE) * TILE;
-    pad = thing("pad", cursor, yardsY, { title: "The big build", w: padW, h: padH, solids: [{ x: 8, y: 8, w: padW - 16, h: padH - 16 }], extra: { w: padW, h: padH } });
-    monument = { kind: built.kind, x: cursor + Math.floor((padW - built.w) / 2), y: yardsY + Math.floor((padH - built.h) / 2), w: built.w, h: built.h, total: built.total, bands: built.bands };
-    cursor += padW + 32;
-  }
-
-  const contentWidth = Math.max(cursor - 48 + MARGIN, plazaWidth + MARGIN * 2, archiveWidth + MARGIN * 2, 30 * TILE);
-  const worldW = Math.ceil(Math.max(contentWidth, empty ? 40 * TILE : 0) / TILE) * TILE;
-
-  // place the plaza centred over the first part of the world (the Gate on the west)
-  let px = empty ? Math.floor((worldW - plazaWidth) / 2 / TILE) * TILE : MARGIN;
-  for (const t of plaza) {
-    t.x = px;
-    t.y = plazaY + (48 - t.h);
-    px += Math.ceil((t.w + gap) / TILE) * TILE;
-  }
-  if (hasDocs) {
-    let ax = Math.max(MARGIN, Math.floor((Math.min(px, worldW) - archiveWidth) / 2 / TILE) * TILE);
-    for (const [kind, title, ref, built] of archive) {
-      things.push(thing(kind, ax, archiveY, { title, ref, state: built ? "built" : "staked" }));
-      ax += 64 + 48;
-    }
-  }
-  things.push(...plaza);
-
-  // signs
-  for (const yard of yards) {
-    const m = milestones.find((x) => x.id === yard.milestoneId);
-    const label = { draft: "DRAFT", approved: "APPROVED", verified: "VERIFIED", done: "DONE" }[yard.stage];
-    things.push(thing("yardsign", yard.sign.x, yard.sign.y, { id: `yardsign:${yard.milestoneId}`, title: `${yard.milestoneId} ${m?.title ?? ""}`.trim(), ref: yard.milestoneId, state: yard.stage, extra: { id: yard.milestoneId, label } }));
-    if (yard.mode === "full") for (const lane of yard.lanes) if (lane.id) things.push(thing("lanesign", yard.rect.x + 12, lane.y + 24, { id: `lanesign:${lane.key}`, title: `${lane.key} ${lane.title}`, ref: lane.key, extra: { id: lane.id } }));
-  }
-  if (pad) things.push(pad);
-
-  const contentBottom = Math.max(plazaY + 64, ...yards.map((y) => y.rect.y + y.rect.h), pad ? pad.y + pad.h : 0);
-  const worldH = Math.ceil(Math.max(contentBottom + MARGIN * 2, (empty ? 24 : 17) * TILE) / TILE) * TILE;
-  const tilesW = worldW / TILE;
-  const tilesH = worldH / TILE;
-
-  // roads: the main road west → east, a lane down to each yard and up to each building of the plaza
-  if (!empty) {
-    roads.push({ x: 0, y: roadY, w: worldW, h: 32 });
-    for (const yard of yards) if (yard.rect.y === yardsY) roads.push({ x: yard.sign.x + 16, y: roadY + 32, w: 16, h: yard.sign.y - roadY - 32 });
-    if (pad) roads.push({ x: pad.x + Math.floor(pad.w / 2 / TILE) * TILE - 8, y: roadY + 32, w: 16, h: pad.y - roadY - 32 });
-  } else {
-    const gate = things.find((t) => t.kind === "gate");
-    roads.push({ x: gate.x + 16, y: gate.y + 48, w: 16, h: 32 });
-  }
-
-  // solid tiles: the world's edge, the things' solid parts, the part in the middle of every lot
-  const solid = new Uint8Array(tilesW * tilesH);
-  const markRect = (x, y, w, h) => {
-    for (let ty = Math.floor(y / TILE); ty < Math.ceil((y + h) / TILE); ty += 1)
-      for (let tx = Math.floor(x / TILE); tx < Math.ceil((x + w) / TILE); tx += 1) {
-        if (tx < 0 || ty < 0 || tx >= tilesW || ty >= tilesH) continue;
-        const cx = tx * TILE + 8;
-        const cy = ty * TILE + 8;
-        if (cx >= x && cx < x + w && cy >= y && cy < y + h) solid[ty * tilesW + tx] = 1;
+    const rowOf = new Map();
+    for (const lane of known) {
+      const at = district.lanes.find((d) => d.key === lane.key);
+      if (!at) continue; // an objective without tasks has no street yet
+      laneTitles.set(lane.key, lane.title);
+      // its place among the lane's tasks of the same wave: view 2 draws a lane as waves (across) and rows (down)
+      const perWave = new Map();
+      for (const lot of district.lots) if (lot.laneKey === lane.key) {
+        rowOf.set(lot.taskId, perWave.get(lot.wave) ?? 0);
+        perWave.set(lot.wave, rowOf.get(lot.taskId) + 1);
       }
-  };
-  for (let tx = 0; tx < tilesW; tx += 1) {
-    solid[tx] = 1;
-    solid[(tilesH - 1) * tilesW + tx] = 1;
-  }
-  for (let ty = 0; ty < tilesH; ty += 1) {
-    solid[ty * tilesW] = 1;
-    solid[ty * tilesW + tilesW - 1] = 1;
-  }
-  for (const t of things) for (const r of t.solids ?? []) markRect(t.x + r.x, t.y + r.y, r.w, r.h);
-  for (const yard of yards) for (const lot of yard.lots) markRect(lot.x + 16, lot.y + 8, 16, 24);
+      yard.lanes.push({ id: lane.id, key: lane.key, title: lane.title, x: at.x, y: at.y, w: at.w, h: at.h, rows: Math.max(1, ...perWave.values()), taskIds: lane.tasks.map((task) => task.id) });
+      if (yard.mode === "full" && lane.id) things.push(thing("lanesign", { x: at.sign.x, y: at.sign.y + 8 }, { id: `lanesign:${lane.key}`, title: `${lane.key} ${lane.title}`, ref: lane.key, extra: { id: lane.id } }));
+    }
+    yard.lots = district.lots.map((lot) => ({ taskId: lot.taskId, x: lot.x, y: lot.y, wave: lot.wave, lane: lot.lane, laneKey: lot.laneKey, row: rowOf.get(lot.taskId) ?? 0, seed: lot.seed }));
+    return yard;
+  });
 
-  const gate = things.find((t) => t.kind === "gate");
-  const stand = things.find((t) => t.kind === "stand");
-  const dock = things.find((t) => t.kind === "dock");
-  const spawn = { x: gate.x + 24, y: gate.y + 46 };
-  const dockSpots = !dock ? { mira: { x: stand.x + 24, y: stand.y + 22 } } : {
-    mira: { x: stand.x + 24, y: stand.y + 22 },
-    bram: { x: dock.x + 12 + 0 * 18, y: dock.y + 24 },
-    toma: { x: dock.x + 12 + 1 * 18, y: dock.y + 24 },
-    nixie: { x: dock.x + 12 + 2 * 18, y: dock.y + 24 },
-    mendel: { x: dock.x + 12 + 3 * 18, y: dock.y + 24 },
-  };
+  const stand = { x: place("stand").x + 32, y: place("stand").y + 22 };
+  const dock = { mira: stand };
+  if (place("dock")) ["bram", "toma", "nixie", "mendel"].forEach((robot, index) => (dock[robot] = { x: place("dock").x + 14 + index * 20, y: place("dock").y + 41 }));
 
   return {
     seed: worldSeed,
     biome: biomeName,
     empty,
-    tilesW,
-    tilesH,
-    w: worldW,
-    h: worldH,
-    spawn,
-    solid,
+    tilesW: city.tilesW,
+    tilesH: city.tilesH,
+    w: city.tilesW * TILE,
+    h: city.tilesH * TILE,
+    spawn: city.spawn,
+    solid: city.solid,
+    surface: city.surface,
+    streets: city.streets.map(({ laneKey, ...street }) => ({ ...street, name: laneKey ? laneTitles.get(laneKey) ?? null : street.name })),
+    props: city.props,
+    buildings: city.buildings,
+    site: city.site ? siteAt(city.site) : null,
+    parking: city.parking,
     things,
     yards,
-    monument,
-    dock: dockSpots,
-    stand: { x: stand.x + 24, y: stand.y + 22 },
-    roads,
+    dock,
+    stand,
+    roads: [city.strip],
     signature: worldSignature(state, model),
   };
 }
 
-// What decides the layout: when this changes between two polls, the map is rebuilt.
+// What decides the layout and the signs (the environment asked for and the blueprint's come on top): when this changes
+// between two polls, the map is rebuilt.
 export function worldSignature(state, docsModel) {
   return JSON.stringify([
     Boolean(state?.plan),
     state?.plan?.status ?? null,
-    (state?.milestones ?? []).map((m) => [m.id, m.title, m.status, m.mode, (m.objectives ?? []).map((o) => [o.id, o.title, (o.taskIds ?? []).join()]), (m.tasks ?? []).map((t) => [t.id, t.wave, t.objective, t.kind, t.title])]),
+    (state?.milestones ?? []).filter(Boolean).map((m) => [m.id, m.title, m.status, m.mode, (m.objectives ?? []).map((o) => [o.id, o.title, (o.taskIds ?? []).join()]), (m.tasks ?? []).map((t) => [t.id, t.wave, t.objective, t.kind, t.title])]),
     Boolean(docsModel?.prd),
     Boolean(docsModel?.tech?.stack?.length),
     Boolean(docsModel?.db),
     Boolean(docsModel?.foundation),
     docsModel?.prerequisites ? [docsModel.prerequisites.provided, docsModel.prerequisites.total] : null,
     (docsModel?.foundation?.pieces?.length ?? 0) || (docsModel?.tech?.stack?.length ?? 0),
+    state?.plan?.title ?? docsModel?.project ?? null, // the city's seed, and its environment
+    Boolean(state?.example),
   ]);
 }
 
-// Where a robot stands to work on a lot (on the path to its left, facing it), and where a waiting verifier stands.
-export function workSpot(lot) {
-  return { x: lot.x - 8, y: lot.y + 34 };
-}
-export function waitSpot(lot) {
-  return { x: lot.x + LOT + 8, y: lot.y + 34 };
-}
-export function lookSpot(lot) {
-  return { x: lot.x + LOT - 4, y: lot.y + LOT + 10 };
-}
+// Where a robot works on a workshop's piece (to the left of the bench, facing it), where a second one waits, and where
+// whoever looks at it stands (in front; also where the owner picks the piece up).
+export const workSpot = (lot) => ({ x: lot.x + LOT.work.x, y: lot.y + LOT.work.y });
+export const waitSpot = (lot) => ({ x: lot.x + LOT.wait.x, y: lot.y + LOT.wait.y });
+export const lookSpot = (lot) => ({ x: lot.x + LOT.look.x, y: lot.y + LOT.look.y });
 
 export function findLot(world, taskId) {
   for (const yard of world?.yards ?? []) for (const lot of yard.lots) if (lot.taskId === taskId) return { yard, lot };
@@ -401,14 +319,4 @@ export function progressOf(tasks) {
   const list = tasks ?? [];
   const finished = list.filter((task) => task.status === "DONE" || task.status === "QA").length;
   return { done: finished, total: list.length };
-}
-
-// The big build's segments with the statuses of their tasks (for paintMonument).
-export function monumentSegments(world, state, progress = new Map()) {
-  if (!world?.monument) return [];
-  const statuses = new Map();
-  for (const milestone of state?.milestones ?? []) for (const task of milestone.tasks ?? []) statuses.set(task.id, displayStatus(task));
-  const out = [];
-  for (const band of world.monument.bands) for (const segment of band.segments) out.push({ from: segment.from, to: segment.to, status: statuses.get(segment.taskId) ?? "TODO", progress: progress.get(segment.taskId) ?? 0.4 });
-  return out;
 }

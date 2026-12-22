@@ -4,9 +4,9 @@
 //
 // How a blueprint works: parts lie on top of each other in assembly order (the first goes in first, later ones cover
 // it), and every part is a list of shapes. Coordinates are pixels from the top left; the build stands on the bottom
-// edge. BLUEPRINT_GUIDE at the end of this file explains the whole format to whoever writes one.
+// edge. BLUEPRINT_GUIDE at the end of this file explains the whole format to whoever draws one.
 
-import { OUTLINE, createRandom, hashString, noise, parseColor, text, textWidth, wrapText } from "./world-art.js";
+import { OUTLINE, createRandom, gridSurface, hashString, noise, parseColor, text, textWidth, wrapText } from "./world-art.js";
 import { BIOME_NAMES } from "./city-kit.js";
 
 export const BUILD_LIMITS = { minW: 96, maxW: 224, minH: 72, maxH: 144, parts: 40, shapes: 240, points: 160, repeat: 64, depth: 4, instances: 6000, area: 9_000_000 };
@@ -62,7 +62,7 @@ function tone(color, step) {
     if (!grey && !cool) {
       if (g > r && g >= b) to = 0xff4c2c0c; // greens
       else if (r >= g && b > g) to = 0xff481034; // pinks
-      else to = 0xff2c1046; // reds, oranges, yellows
+      else to = max - min < 80 ? 0xff381840 : 0xff2c1046; // creams; reds, oranges, yellows
     }
     out = mixPacked(color, to, along(DARKER, step));
   }
@@ -84,7 +84,7 @@ const KEYS = {
   rect: ["x", "y", "w", "h", "r", "rotate"],
   ellipse: ["cx", "cy", "rx", "ry", "r", "rotate"],
   poly: ["points", "smooth", "rotate"],
-  line: ["points", "width", "smooth", "x1", "y1", "x2", "y2"],
+  line: ["points", "width", "smooth", "cap", "x1", "y1", "x2", "y2"],
   ring: ["cx", "cy", "rx", "ry", "r", "width", "rotate"],
   arc: ["cx", "cy", "rx", "ry", "r", "from", "to", "width", "fill"],
   pixels: ["x", "y", "rows", "colors"],
@@ -305,6 +305,8 @@ function cleanShape(raw, at, palette, budget, copies, depth, fail, warn) {
   else if (type === "line") {
     points(2);
     out.width = number("width", { min: 1, max: 60, fallback: 1 });
+    if (raw.cap === "flat") out.cap = "flat";
+    else if (raw.cap !== undefined && raw.cap !== "round") problem('.cap: "round" or "flat"');
   } else if (type === "ring") {
     radii();
     out.width = number("width", { min: 1, max: 200, fallback: 2 });
@@ -424,7 +426,14 @@ function resolveColor(value, palette) {
   return tone(packHex(hex), match[2] ? Number(match[2]) : 0);
 }
 
-const ready = (blueprint) => (blueprint && checked.has(blueprint) ? blueprint : validateBlueprint(blueprint).blueprint);
+// A blueprint nobody checked yet is checked once and remembered: drawing it every frame must not check it every frame.
+const cleaned = new WeakMap();
+function ready(blueprint) {
+  if (!isObject(blueprint)) return typeof blueprint === "string" ? validateBlueprint(blueprint).blueprint : null;
+  if (checked.has(blueprint)) return blueprint;
+  if (!cleaned.has(blueprint)) cleaned.set(blueprint, validateBlueprint(blueprint).blueprint);
+  return cleaned.get(blueprint);
+}
 
 // ---------------------------------------------------------------- drawing: every shape becomes a mask, then gets its light
 
@@ -616,7 +625,7 @@ function maskOf(shape, move, W, H) {
   return { x: x0, y: y0, w, h, mask, normal, flat: box[2] - box[0] >= box[3] - box[1], box };
 }
 
-// A line of some width with round ends. One pixel wide: a clean staircase, never a double step.
+// A line of some width with round ends (or flat ones: cap). One pixel wide: a clean staircase, never a double step.
 function strokeMask(shape, X, Y, W, H) {
   const { width } = shape;
   const shift = width % 2 === 1 ? 0.5 : 0;
@@ -672,7 +681,9 @@ function strokeMask(shape, X, Y, W, H) {
       for (let y = fromY; y <= toY; y += 1) for (let x = fromX; x <= toX; x += 1) {
         const px = x0 + x + 0.5;
         const py = y0 + y + 0.5;
-        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / long));
+        const along = ((px - ax) * dx + (py - ay) * dy) / long;
+        if (shape.cap === "flat" && ((k === 0 && along < 0) || (k === path.length - 2 && along > 1))) continue;
+        const t = Math.max(0, Math.min(1, along));
         const ox = px - ax - dx * t;
         const oy = py - ay - dy * t;
         const far = Math.hypot(ox, oy);
@@ -805,18 +816,19 @@ function textureStep(kind, x, y, g) {
   if (kind === "shingles" || kind === "scales") {
     const size = g || (kind === "scales" ? 4 : 5);
     const row = Math.floor(y / size);
-    const wide = size + 1;
+    const wide = kind === "scales" ? Math.round(size * 1.5) : size + 2;
     const across = x + (row % 2 ? wide >> 1 : 0);
     const at = mod(across, wide);
     const down = mod(y, size);
     const tile = noise(Math.floor(across / wide), row, 13);
-    const own = tile < 0.2 ? -0.5 : tile > 0.82 ? 0.5 : 0;
+    const own = tile < 0.2 ? -0.5 : tile > 0.84 ? 0.5 : 0;
     if (kind === "scales") {
-      const rim = Math.abs(at - (wide - 1) / 2) / (wide / 2);
-      const edge = size - 1 - Math.round(rim * rim * (size - 1) * 0.9);
-      return down === edge ? -1.25 : down < edge ? own + (down === 0 ? 0.5 : 0) : own - 0.5;
+      // A row of U shapes, every second row half a scale over.
+      const rim = at === 0 || at === wide - 1 ? size - 2 : at === 1 || at === wide - 2 ? size - 1 : size;
+      if (down === rim || (down === size - 1 && rim === size)) return -1.25;
+      return down > rim ? -1 : own + (down === 0 && at > 1 && at < wide - 2 ? 0.75 : 0);
     }
-    if (down === size - 1) return -1.25;
+    if (down === size - 1) return at === 0 ? -2 : -1.25;
     if (at === 0) return -1;
     return own + (down === 0 ? 0.5 : 0);
   }
@@ -1096,7 +1108,7 @@ function lightOf(shape, region, inner) {
     const down = y - start[i];
     const long = length[i];
     const right = rowLength[i] - 1 - (x - rowStart[i]);
-    const foot = Math.max(1, Math.round(long * 0.2));
+    const foot = Math.max(1, Math.min(5, Math.round(long * 0.2)));
     if (down < (long > 30 ? 2 : 1) && long > 2) return 1;
     if (long - 1 - down < foot && long > 2) return right < 1 && rowLength[i] > 6 ? -2 : -1;
     if (rowLength[i] > 6 && x === rowStart[i]) return 0.75;
@@ -1145,3 +1157,1435 @@ export function finishedPicture(blueprint) {
   for (const layer of layers) for (let i = 0; i < data.length; i += 1) if (layer.cells[i]) data[i] = layer.cells[i];
   return { w, h, data };
 }
+
+// ---------------------------------------------------------------- cutting it into pieces
+
+// A set of pixels is a list of codes: layer * (w * h) + pixel. What the finished build shows counts for more than what
+// ends up covered, so every piece changes something you can see.
+const SEEN = 14;
+const HIDDEN = 1;
+
+const cuts = new WeakMap(); // blueprint → Map(plan → cut)
+
+// plan: [{ id, title, objectives: [{ key, title, taskIds }], taskIds }], see planOf().
+export function cutPieces(blueprint, plan = []) {
+  const clean = ready(blueprint);
+  const milestones = cleanPlan(plan);
+  if (!clean) return emptyCut(milestones);
+  const planKey = JSON.stringify(milestones);
+  let known = cuts.get(clean);
+  if (!known) cuts.set(clean, (known = new Map()));
+  if (known.has(planKey)) return known.get(planKey);
+  const cut = makeCut(clean, milestones, planKey);
+  if (known.size > 5) known.delete(known.keys().next().value);
+  known.set(planKey, cut);
+  return cut;
+}
+
+const emptyCut = (milestones) => ({
+  id: "empty",
+  w: BUILD_LIMITS.minW,
+  h: BUILD_LIMITS.minH,
+  raster: { w: BUILD_LIMITS.minW, h: BUILD_LIMITS.minH, layers: [] },
+  top: new Int16Array(BUILD_LIMITS.minW * BUILD_LIMITS.minH).fill(-1),
+  taskIds: [],
+  owners: [],
+  zoneOf: [],
+  pieces: new Map(),
+  zones: milestones.map((m) => ({ milestoneId: m.id, title: m.title, parts: [], bounds: { x: 0, y: 0, w: 1, h: 1 }, anchor: { x: 0, y: 0 }, taskIds: m.taskIds, objectives: m.objectives.map((o) => ({ ...o, bounds: { x: 0, y: 0, w: 1, h: 1 } })) })),
+});
+
+// Broken or doubled entries never reach the cutting: a task belongs to the first place that names it.
+function cleanPlan(plan) {
+  const used = new Set();
+  const ids = new Set();
+  const take = (list) => (Array.isArray(list) ? list : []).filter((id) => (typeof id === "string" || typeof id === "number") && !used.has(String(id)) && used.add(String(id))).map(String);
+  const out = [];
+  for (const milestone of Array.isArray(plan) ? plan : []) {
+    if (!isObject(milestone) || !milestone.id || ids.has(String(milestone.id))) continue;
+    ids.add(String(milestone.id));
+    const objectives = (Array.isArray(milestone.objectives) ? milestone.objectives : []).filter(isObject).map((objective, index) => ({
+      key: String(objective.key ?? `${milestone.id}/${objective.id ?? index + 1}`),
+      title: String(objective.title ?? objective.id ?? ""),
+      taskIds: take(objective.taskIds),
+    }));
+    const loose = take(milestone.taskIds);
+    out.push({ id: String(milestone.id), title: String(milestone.title ?? milestone.id), objectives, loose, taskIds: [...objectives.flatMap((o) => o.taskIds), ...loose] });
+  }
+  return out;
+}
+
+function makeCut(blueprint, milestones, planKey) {
+  const raster = rasterize(blueprint);
+  const { w, h, layers } = raster;
+  const size = w * h;
+  const top = topLayers(raster);
+  const tools = { w, h, size, top, grid: new Int32Array(size), weight: (code) => (top[code % size] === Math.floor(code / size) ? SEEN : HIDDEN) };
+  const whole = (layer, index) => {
+    const cells = [];
+    for (let i = 0; i < size; i += 1) if (layer.cells[i]) cells.push(index * size + i);
+    return makeChunk(cells, tools);
+  };
+
+  // 1. Milestones → zones. Only the milestones and the blueprint decide this, never the tasks, so a zone stays where
+  // it is when some other milestone gets its tasks.
+  const zones = milestones.map((milestone) => ({ milestone, chunks: [] }));
+  const free = [];
+  layers.forEach((layer, index) => {
+    const zone = zones.find((z) => z.milestone.id.toUpperCase() === layer.milestone);
+    const chunk = whole(layer, index);
+    chunk.order = index;
+    if (zone) zone.chunks.push(chunk);
+    else free.push(chunk);
+  });
+  if (zones.length) {
+    const needy = zones.filter((zone) => !zone.chunks.length);
+    if (free.length && needy.length) divide(free, needy.map(() => ({ share: 1, need: 1 })), tools, 0.3).forEach((chunks, k) => (needy[k].chunks = chunks));
+    else if (free.length) {
+      // Every milestone has its own parts already: a part nobody named goes with the part it is mounted after.
+      for (const chunk of free) {
+        const near = zones.map((zone) => ({ zone, far: Math.min(...zone.chunks.map((c) => Math.abs(c.order - chunk.order) + (c.order > chunk.order ? 0.5 : 0))) }));
+        near.sort((a, b) => a.far - b.far);
+        near[0].zone.chunks.push(chunk);
+        near[0].zone.chunks.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      }
+    } else {
+      for (const zone of needy) {
+        const richest = zones.filter((z) => z.chunks.length).reduce((a, b) => (sum(b.chunks) > sum(a.chunks) ? b : a));
+        const [keep, give] = divide(richest.chunks, [{ share: 1, need: 1 }, { share: 1, need: 1 }], tools, 0.3);
+        richest.chunks = keep;
+        zone.chunks = give;
+      }
+    }
+  }
+
+  // 2. Inside a zone: objectives, then tasks.
+  const taskIds = milestones.flatMap((m) => m.taskIds);
+  const owners = layers.map(() => new Int16Array(size).fill(-1));
+  const zoneOf = layers.map(() => new Int16Array(size).fill(-1));
+  const pieces = new Map();
+  const outZones = zones.map(({ milestone, chunks }, zoneIndex) => {
+    for (const chunk of chunks) for (const code of chunk.cells) zoneOf[Math.floor(code / size)][code % size] = zoneIndex;
+    const groups = [...milestone.objectives.filter((o) => o.taskIds.length), ...(milestone.loose.length ? [{ key: null, taskIds: milestone.loose }] : [])];
+    const shares = divide(chunks, groups.map((group) => ({ share: group.taskIds.length, need: group.taskIds.length })), tools, 0.55);
+    const boundsOf = new Map();
+    groups.forEach((group, g) => {
+      const mine = shares[g];
+      boundsOf.set(group.key, boundsOfCodes(mine.flatMap((c) => c.cells), tools));
+      const sets = showAll(divide(mine, group.taskIds.map(() => ({ share: 1, need: 1 })), tools, 0.5), tools);
+      group.taskIds.forEach((taskId, k) => {
+        let codes = sets[k].flatMap((c) => c.cells);
+        const shared = !codes.length;
+        // More tasks than pixels: this one shows the same spot as a neighbour, but it still has something to carry.
+        if (shared) codes = (sets.find((set, j) => j < k && sum(set) > 0) ?? mine).flatMap((c) => c.cells).slice(0, 4);
+        if (!codes.length) codes = chunks.flatMap((c) => c.cells).slice(0, 4);
+        const index = taskIds.indexOf(taskId);
+        if (!shared) for (const code of codes) owners[Math.floor(code / size)][code % size] = index;
+        pieces.set(taskId, makePiece(taskId, index, milestone.id, group.key, codes, shared, raster, tools));
+      });
+    });
+    const all = chunks.flatMap((c) => c.cells);
+    const bounds = boundsOfCodes(all, tools);
+    return {
+      milestoneId: milestone.id,
+      title: milestone.title,
+      parts: partNames(all, raster, tools),
+      bounds,
+      anchor: anchorOf(all, tools),
+      taskIds: milestone.taskIds,
+      objectives: milestone.objectives.map((o) => ({ key: o.key, title: o.title, bounds: boundsOf.get(o.key) ?? bounds, taskIds: o.taskIds })),
+    };
+  });
+  const id = hashString(`${JSON.stringify(blueprint)}|${planKey}`).toString(36);
+  return { id, w, h, raster, top, taskIds, owners, zoneOf, pieces, zones: outZones };
+}
+
+// A piece that ends up behind the others changes nothing you can see when it's placed. Such a set is put together with
+// the one that shows most in the same objective, and the two are cut again.
+function showAll(sets, tools) {
+  const shows = (set) => set.reduce((n, chunk) => n + chunk.cells.reduce((m, code) => m + (tools.weight(code) === SEEN ? 1 : 0), 0), 0);
+  const seen = sets.map(shows);
+  for (let round = 0; round < sets.length; round += 1) {
+    const poor = seen.findIndex((n, k) => n < 20 && sets[k].length);
+    if (poor < 0) break;
+    const rich = seen.indexOf(Math.max(...seen));
+    if (seen[rich] < 60) break;
+    const cells = [...sets[poor], ...sets[rich]].flatMap((chunk) => chunk.cells);
+    const [a, b] = saw(cells, 0.5, 1, 1, tools, poor).map((codes) => [makeChunk(codes, tools)]);
+    if (Math.min(shows(a), shows(b)) < 20) break;
+    [sets[poor], sets[rich]] = [a, b];
+    [seen[poor], seen[rich]] = [shows(a), shows(b)];
+  }
+  return sets;
+}
+
+const sum = (chunks) => chunks.reduce((total, chunk) => total + chunk.weight, 0);
+function makeChunk(cells, tools) {
+  let weight = 0;
+  for (const code of cells) weight += tools.weight(code);
+  return { cells, weight };
+}
+function boundsOfCodes(codes, { w, size }) {
+  if (!codes.length) return { x: 0, y: 0, w: 1, h: 1 };
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = 0;
+  let y1 = 0;
+  for (const code of codes) {
+    const i = code % size;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+// The zone's parts by name, the ones it only has a sliver of left out.
+function partNames(codes, { layers }, { size }) {
+  const counts = new Map();
+  for (const code of codes) counts.set(Math.floor(code / size), (counts.get(Math.floor(code / size)) ?? 0) + 1);
+  const names = [...counts].sort((a, b) => a[0] - b[0]).filter(([index, count]) => count >= layers[index].count * 0.08 || count >= codes.length * 0.2).map(([index]) => layers[index].name);
+  return [...new Set(names)];
+}
+// Where a callout line can point: a pixel people can see, as near the middle of the visible ones as there is.
+function anchorOf(codes, { w, size, top }) {
+  let list = codes.filter((code) => top[code % size] === Math.floor(code / size));
+  if (!list.length) list = codes;
+  if (!list.length) return { x: 0, y: 0 };
+  let mx = 0;
+  let my = 0;
+  for (const code of list) {
+    mx += (code % size) % w;
+    my += Math.floor((code % size) / w);
+  }
+  mx /= list.length;
+  my /= list.length;
+  let best = null;
+  for (const code of list) {
+    const x = (code % size) % w;
+    const y = Math.floor((code % size) / w);
+    const far = (x - mx) ** 2 + (y - my) ** 2;
+    if (!best || far < best.far) best = { x, y, far };
+  }
+  return { x: best.x, y: best.y };
+}
+
+// Shares chunks (in assembly order) out over groups: [{ share, need }] → one list of chunks per group. Whole chunks stay
+// whole where that comes out fair; big ones are sawn, tiny ones go along with a neighbour.
+function divide(chunks, groups, tools, fair) {
+  if (!groups.length) return [];
+  if (groups.length === 1) return [chunks];
+  let list = chunks.filter((chunk) => chunk.cells.length);
+  if (!list.length) return groups.map(() => []);
+  const total = sum(list);
+  const shares = groups.reduce((n, g) => n + g.share, 0);
+  const unit = total / shares;
+  const smallest = Math.min(...groups.map((g) => g.share)) * unit;
+  const cellsWanted = groups.reduce((n, g) => n + g.need, 0);
+  const cellsThere = list.reduce((n, c) => n + c.cells.length, 0);
+  const tight = cellsThere < cellsWanted * 3;
+
+  // Slivers join the nearest neighbour in the order.
+  for (;;) {
+    if (list.length < 2) break;
+    const index = list.findIndex((chunk) => chunk.weight < smallest * 0.4);
+    if (index < 0) break;
+    const before = index > 0 ? gap(list[index - 1], list[index], tools) : Infinity;
+    const after = index < list.length - 1 ? gap(list[index], list[index + 1], tools) : Infinity;
+    const from = before <= after ? index - 1 : index;
+    list.splice(from, 2, { ...makeChunk([...list[from].cells, ...list[from + 1].cells], tools), order: list[from].order });
+  }
+
+  for (let round = 0; ; round += 1) {
+    const { result, worst } = groups.length <= list.length ? joinChunks(list, groups, unit, tools) : splitChunks(list, groups, unit, tools);
+    if ((worst >= fair && !tight) || round >= 14 || (tight && groups.length > list.length)) return result;
+    // Unfair: saw the biggest chunk in two and share out again.
+    let big = 0;
+    list.forEach((chunk, k) => {
+      if (chunk.weight > list[big].weight) big = k;
+    });
+    if (list[big].cells.length < 8) return result;
+    const [a, b] = saw(list[big].cells, 0.5, 1, 1, tools, 0);
+    list.splice(big, 1, { ...makeChunk(a, tools), order: list[big].order }, { ...makeChunk(b, tools), order: list[big].order });
+  }
+}
+
+function gap(a, b, tools) {
+  a.box ??= boundsOfCodes(a.cells, tools);
+  b.box ??= boundsOfCodes(b.cells, tools);
+  const dx = Math.max(0, Math.max(a.box.x, b.box.x) - Math.min(a.box.x + a.box.w, b.box.x + b.box.w));
+  const dy = Math.max(0, Math.max(a.box.y, b.box.y) - Math.min(a.box.y + a.box.h, b.box.y + b.box.h));
+  return Math.hypot(dx, dy);
+}
+
+const off = (weight, target) => Math.abs(Math.log(Math.max(1, weight) / Math.max(1, target)));
+
+// The best way to cut a list of `count` things into runs, one run per group. cost(group, from, to) with to exclusive.
+function bestRuns(count, groups, cost) {
+  const best = Array.from({ length: groups + 1 }, () => new Float64Array(count + 1).fill(Infinity));
+  const back = Array.from({ length: groups + 1 }, () => new Int32Array(count + 1));
+  best[0][0] = 0;
+  for (let g = 1; g <= groups; g += 1) for (let to = g; to <= count - (groups - g); to += 1) for (let from = g - 1; from < to; from += 1) {
+    if (best[g - 1][from] === Infinity) continue;
+    const price = best[g - 1][from] + cost(g - 1, from, to);
+    if (price < best[g][to]) {
+      best[g][to] = price;
+      back[g][to] = from;
+    }
+  }
+  const runs = [];
+  for (let g = groups, to = count; g > 0; g -= 1) {
+    runs.unshift([back[g][to], to]);
+    to = back[g][to];
+  }
+  return runs;
+}
+
+function joinChunks(list, groups, unit, tools) {
+  const weightTo = [0];
+  const cellsTo = [0];
+  const gapTo = [0];
+  list.forEach((chunk, k) => {
+    weightTo.push(weightTo[k] + chunk.weight);
+    cellsTo.push(cellsTo[k] + chunk.cells.length);
+    gapTo.push(gapTo[k] + (k ? gap(list[k - 1], chunk, tools) : 0));
+  });
+  const runs = bestRuns(list.length, groups.length, (g, from, to) => {
+    const short = cellsTo[to] - cellsTo[from] < groups[g].need ? 50 : 0;
+    return off(weightTo[to] - weightTo[from], groups[g].share * unit) ** 2 + (gapTo[to] - gapTo[from + 1]) / 60 + short;
+  });
+  let worst = 1;
+  runs.forEach(([from, to], g) => {
+    worst = Math.min(worst, (weightTo[to] - weightTo[from]) / (groups[g].share * unit));
+    if (cellsTo[to] - cellsTo[from] < groups[g].need) worst = 0;
+  });
+  return { result: runs.map(([from, to]) => list.slice(from, to)), worst };
+}
+
+function splitChunks(list, groups, unit, tools) {
+  const shareTo = [0];
+  const needTo = [0];
+  groups.forEach((group, k) => {
+    shareTo.push(shareTo[k] + group.share);
+    needTo.push(needTo[k] + group.need);
+  });
+  const runs = bestRuns(groups.length, list.length, (c, from, to) => {
+    const short = list[c].cells.length < needTo[to] - needTo[from] ? 50 : 0;
+    return off(list[c].weight, (shareTo[to] - shareTo[from]) * unit) ** 2 * (to - from) + short;
+  });
+  const result = [];
+  runs.forEach(([from, to], c) => {
+    for (const cells of sawAll(list[c].cells, groups.slice(from, to), tools, from + 1)) result.push([{ ...makeChunk(cells, tools), order: list[c].order }]);
+  });
+  return { result, worst: 1 };
+}
+
+// Saws a set of pixels into one set per group, halving it again and again.
+function sawAll(cells, groups, tools, seed) {
+  if (groups.length === 1) return [cells];
+  const total = groups.reduce((n, g) => n + g.share, 0);
+  let middle = 1;
+  let first = groups[0].share;
+  while (middle < groups.length - 1 && Math.abs(first + groups[middle].share - total / 2) <= Math.abs(first - total / 2)) {
+    first += groups[middle].share;
+    middle += 1;
+  }
+  const left = groups.slice(0, middle);
+  const right = groups.slice(middle);
+  const need = (list) => list.reduce((n, g) => n + g.need, 0);
+  const [a, b] = saw(cells, first / total, need(left), need(right), tools, seed);
+  return [...sawAll(a, left, tools, seed * 2 + 1), ...sawAll(b, right, tools, seed * 2 + 2)];
+}
+
+// Which pixels hang together (corners count), as an index per pixel. Works on a scratch grid, cleaned up after.
+function islands(cells, { w, h, size, grid }) {
+  for (const code of cells) {
+    const i = code % size;
+    grid[i] = -1;
+  }
+  const groups = [];
+  const stack = [];
+  for (const code of cells) {
+    const seedPixel = code % size;
+    if (grid[seedPixel] !== -1) continue;
+    const id = groups.length + 1;
+    groups.push(0);
+    grid[seedPixel] = id;
+    stack.push(seedPixel);
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % w;
+      const y = (i - x) / w;
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (grid[j] === -1) {
+          grid[j] = id;
+          stack.push(j);
+        }
+      }
+    }
+  }
+  const sets = groups.map(() => []);
+  for (const code of cells) sets[grid[code % size] - 1].push(code);
+  for (const code of cells) grid[code % size] = 0;
+  return sets;
+}
+
+// One cut: the first set gets about `ratio` of the weight. Separate things (two wheels) are told apart before anything
+// is sawn; a saw line wobbles like the edge of a panel and has a jigsaw knob where there's room for one.
+function saw(cells, ratio, needA, needB, tools, seed) {
+  if (cells.length < 2) return [cells, []];
+  const { w, size } = tools;
+  const box = boundsOfCodes(cells, tools);
+  const lies = box.w >= box.h;
+  const X = (code) => (code % size) % w;
+  const Y = (code) => Math.floor((code % size) / w);
+  // Along the longer side: left to right, or from the ground up.
+  const along = lies ? X : (code) => -Y(code);
+  const across = lies ? Y : X;
+  let total = 0;
+  for (const code of cells) total += tools.weight(code);
+
+  const sets = islands(cells, tools);
+  if (sets.length > 1) {
+    const sorted = sets.map((set) => ({ set, weight: set.reduce((n, code) => n + tools.weight(code), 0), at: set.reduce((n, code) => n + along(code), 0) / set.length }));
+    sorted.sort((a, b) => a.at - b.at);
+    let best = null;
+    let weight = 0;
+    let count = 0;
+    for (let k = 0; k < sorted.length - 1; k += 1) {
+      weight += sorted[k].weight;
+      count += sorted[k].set.length;
+      if (count < needA || cells.length - count < needB) continue;
+      const wrong = Math.abs(weight / total - ratio);
+      if (!best || wrong < best.wrong) best = { wrong, k, weight };
+    }
+    if (best && best.weight / total > ratio * 0.62 && (total - best.weight) / total > (1 - ratio) * 0.62) {
+      return [sorted.slice(0, best.k + 1).flatMap((s) => s.set), sorted.slice(best.k + 1).flatMap((s) => s.set)];
+    }
+  }
+
+  // Where the straight cut would be, then the same with a wobble (and a knob in the middle of the seam).
+  const random = createRandom(hashString(`${box.x},${box.y},${box.w},${box.h},${seed}`));
+  const straight = threshold(cells, along, () => 0, across, ratio, total, needA, needB, tools).at;
+  let v0 = Infinity;
+  let v1 = -Infinity;
+  for (const code of cells) if (Math.abs(along(code) - straight) <= 1) {
+    v0 = Math.min(v0, across(code));
+    v1 = Math.max(v1, across(code));
+  }
+  const seam = v1 - v0 + 1;
+  const room = (lies ? box.w : box.h) * Math.min(ratio, 1 - ratio);
+  const shift = new Map();
+  let step = 0;
+  let next = 0;
+  for (let v = v0 - 2; v <= v1 + 2; v += 1) {
+    if (next <= 0) {
+      step = room > 7 ? Math.floor(random() * 3) - 1 : 0;
+      next = 3 + Math.floor(random() * 5);
+    }
+    next -= 1;
+    shift.set(v, step);
+  }
+  if (seam >= 13 && room >= 11) {
+    const radius = seam >= 26 && room >= 18 ? 3 : 2;
+    const middle = Math.round(v0 + seam * (0.38 + random() * 0.24));
+    const way = random() < 0.5 ? -1 : 1;
+    const knob = radius === 3 ? [2, 4, 5, 5, 5, 4, 2] : [2, 3, 3, 3, 2];
+    knob.forEach((deep, k) => shift.set(middle - radius + k, way * deep));
+  }
+  const { inA } = threshold(cells, along, (v) => shift.get(v) ?? 0, across, ratio, total, needA, needB, tools);
+  let a = [];
+  let b = [];
+  cells.forEach((code, k) => (inA[k] ? a : b).push(code));
+  // Crumbs the saw left on the wrong side go back to where they hang on.
+  [a, b] = sweep(a, b, needA, tools);
+  [b, a] = sweep(b, a, needB, tools);
+  return [a, b];
+}
+
+// Sorts pixels by how far along they are (bucket by bucket, so a seam stays a clean line) and cuts at the ratio.
+function threshold(cells, along, shiftOf, across, ratio, total, needA, needB, tools) {
+  const keys = new Int32Array(cells.length);
+  let low = Infinity;
+  let high = -Infinity;
+  cells.forEach((code, k) => {
+    const key = along(code) - shiftOf(across(code));
+    keys[k] = key;
+    if (key < low) low = key;
+    if (key > high) high = key;
+  });
+  const weights = new Float64Array(high - low + 2);
+  const counts = new Int32Array(high - low + 2);
+  cells.forEach((code, k) => {
+    weights[keys[k] - low] += tools.weight(code);
+    counts[keys[k] - low] += 1;
+  });
+  const target = ratio * total;
+  let weight = 0;
+  let count = 0;
+  let best = null;
+  for (let b = 0; b < weights.length - 1; b += 1) {
+    weight += weights[b];
+    count += counts[b];
+    if (count < needA || cells.length - count < needB) continue;
+    const wrong = Math.abs(weight - target);
+    if (!best || wrong < best.wrong) best = { wrong, bucket: b };
+  }
+  const inA = new Uint8Array(cells.length);
+  if (best && best.wrong <= Math.min(target, total - target) * 0.3) {
+    for (let k = 0; k < cells.length; k += 1) inA[k] = keys[k] - low <= best.bucket ? 1 : 0;
+    return { at: best.bucket + low, inA };
+  }
+  // Too coarse (a handful of pixels, or a wall one step deep): cut inside a row instead, pixel by pixel.
+  const order = [...keys.keys()].sort((a, b) => keys[a] - keys[b] || across(cells[a]) - across(cells[b]) || cells[a] - cells[b]);
+  weight = 0;
+  let k = 0;
+  while (k < order.length && (k < needA || (weight < target && order.length - k > needB))) {
+    weight += tools.weight(cells[order[k]]);
+    inA[order[k]] = 1;
+    k += 1;
+  }
+  return { at: keys[order[Math.max(0, k - 1)]], inA };
+}
+
+function sweep(from, to, need, tools) {
+  const sets = islands(from, tools);
+  if (sets.length < 2) return [from, to];
+  const { grid, w, size } = tools;
+  for (const code of to) grid[code % size] = 1;
+  const biggest = Math.max(...sets.map((set) => set.length));
+  const keep = [];
+  const move = [];
+  let left = from.length;
+  for (const set of sets) {
+    const small = set.length < biggest && set.length < Math.max(6, from.length * 0.14) && left - set.length >= need;
+    const touches = small && set.some((code) => {
+      const i = code % size;
+      return grid[i] || grid[i - 1] || grid[i + 1] || grid[i - w] || grid[i + w];
+    });
+    if (touches) {
+      left -= set.length;
+      move.push(...set);
+    } else keep.push(...set);
+  }
+  for (const code of to) grid[code % size] = 0;
+  return move.length ? [keep, [...to, ...move]] : [from, to];
+}
+
+function makePiece(taskId, index, milestoneId, objectiveKey, codes, shared, raster, tools) {
+  const { size, w, top } = tools;
+  const box = boundsOfCodes(codes, tools);
+  const data = new Uint32Array(box.w * box.h);
+  const lights = new Uint8Array(box.w * box.h);
+  const share = new Map();
+  let visible = 0;
+  for (const code of [...codes].sort((a, b) => a - b)) {
+    const layer = Math.floor(code / size);
+    const i = code % size;
+    const at = (Math.floor(i / w) - box.y) * box.w + (i % w) - box.x;
+    data[at] = raster.layers[layer].cells[i];
+    lights[at] = raster.layers[layer].lights[i];
+    const seen = top[i] === layer;
+    if (seen) visible += 1;
+    share.set(layer, (share.get(layer) ?? 0) + (seen ? SEEN : HIDDEN));
+  }
+  const layerIndex = [...share].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const picture = { w: box.w, h: box.h, data };
+  return {
+    taskId,
+    index,
+    milestoneId,
+    objectiveKey,
+    part: raster.layers[layerIndex].name,
+    x: box.x,
+    y: box.y,
+    w: box.w,
+    h: box.h,
+    cx: box.x + box.w / 2,
+    cy: box.y + box.h / 2,
+    layerIndex,
+    layers: [...share.keys()].sort((a, b) => a - b),
+    visible,
+    shared,
+    picture,
+    lights,
+    carry: carryPicture(picture),
+    key: hashString(`${box.w}x${box.h}:${data.join(",")}`).toString(36),
+  };
+}
+
+// /state.json → the plan the cutting wants: the same lanes as the world's yards (an objective's tasks, then the tasks
+// without one; a light milestone is one lane).
+export function planOf(state) {
+  const out = [];
+  for (const milestone of Array.isArray(state?.milestones) ? state.milestones : []) {
+    if (!milestone?.id) continue;
+    const tasks = (Array.isArray(milestone.tasks) ? milestone.tasks : []).filter((task) => task?.id);
+    const title = milestone.title ?? milestone.id;
+    const objectives = [];
+    const placed = new Set();
+    if (milestone.mode === "full" && milestone.objectives?.length) {
+      for (const objective of milestone.objectives) {
+        const ids = new Set(objective.taskIds ?? []);
+        const mine = tasks.filter((task) => !placed.has(task.id) && (ids.has(task.id) || task.objective === objective.id));
+        for (const task of mine) placed.add(task.id);
+        objectives.push({ key: objective.key ?? `${milestone.id}/${objective.id}`, title: objective.title ?? objective.id, taskIds: mine.map((task) => task.id) });
+      }
+    }
+    const loose = tasks.filter((task) => !placed.has(task.id));
+    if (loose.length) objectives.push({ key: `${milestone.id}/-`, title: objectives.length ? "No objective" : title, taskIds: loose.map((task) => task.id) });
+    out.push({ id: milestone.id, title, objectives, taskIds: tasks.map((task) => task.id) });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- painting the build
+
+// Puts a packed picture on any Surface: straight into the memory of a gridSurface, in runs of one colour elsewhere.
+const cssCache = new Map();
+function css(color) {
+  let out = cssCache.get(color);
+  if (out) return out;
+  const hex = (v) => (v & 255).toString(16).padStart(2, "0");
+  const a = color >>> 24;
+  out = `#${hex(color)}${hex(color >>> 8)}${hex(color >>> 16)}${a < 255 ? hex(a) : ""}`;
+  if (cssCache.size > 20000) cssCache.clear();
+  cssCache.set(color, out);
+  return out;
+}
+export function paintPicture(s, picture, x = 0, y = 0, scale = 1) {
+  const { w, h, data } = picture;
+  x = Math.floor(x);
+  y = Math.floor(y);
+  const direct = scale === 1 && s.data instanceof Uint32Array && s.bytes && s.data.length === s.w * s.h;
+  for (let row = 0; row < h; row += 1) {
+    let from = 0;
+    while (from < w) {
+      const color = data[row * w + from];
+      let to = from + 1;
+      while (to < w && data[row * w + to] === color) to += 1;
+      if (color >>> 24) {
+        if (direct && color >>> 24 === 255) {
+          if (y + row >= 0 && y + row < s.h) {
+            const a = Math.max(0, x + from);
+            const b = Math.min(s.w, x + to);
+            if (b > a) s.data.fill(color, (y + row) * s.w + a, (y + row) * s.w + b);
+          }
+        } else s.rect(x + from * scale, y + row * scale, (to - from) * scale, scale, css(color));
+      }
+      from = to;
+    }
+  }
+}
+
+export const GHOST = "#6ff0dc";
+const GHOST_LINE = packHex("#6ff0dce6");
+const GHOST_SEAM = packHex("#6ff0dc5c");
+const GHOST_OVER = packHex("#6ff0dc");
+const GHOST_FILL = packHex("#24508ea6");
+const PRIMER = packHex("#c9c2b4");
+const PRIMER_LINE = packHex("#4c4660");
+
+// Primer: the piece is on, the owner hasn't seen it yet. The same shapes, chalky and without shine.
+function primed(color, line, light) {
+  if (line) return mixPacked(color, PRIMER_LINE, 0.62);
+  const grey = clampByte((color & 255) * 0.32 + ((color >>> 8) & 255) * 0.52 + ((color >>> 16) & 255) * 0.16);
+  const dull = mixPacked(color, pack(grey, grey, grey), 0.42);
+  return mixPacked(dull, light ? 0xff6b5a52 : PRIMER, light ? 0.6 : 0.46);
+}
+
+const lookOf = (look) => (typeof look?.status === "function" ? look.status : () => "missing");
+// One letter per task, so two builds that look the same have the same key.
+const statusLetters = (cut, look) => {
+  const status = lookOf(look);
+  let out = "";
+  for (const taskId of cut.taskIds) {
+    const value = status(taskId);
+    out += value === "done" ? "d" : value === "primer" ? "p" : "-";
+  }
+  return out;
+};
+// Names the still picture of the build: the same key always is the same picture. Keep the picture under this key and
+// draw only paintBuildOverlay every frame.
+export const buildKey = (cut, look) => `build:${cut.id}:${hashString(statusLetters(cut, look)).toString(36)}`;
+
+// Which pixels of a layer are an edge of it (2), or a seam between two pieces (1).
+function edgesOf(cut, index) {
+  cut.edges ??= [];
+  if (cut.edges[index]) return cut.edges[index];
+  const { w, h } = cut;
+  const { cells } = cut.raster.layers[index];
+  const owner = cut.owners[index];
+  const zone = cut.zoneOf[index];
+  const edges = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const i = y * w + x;
+    if (!cells[i]) continue;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || !cells[i - 1] || !cells[i + 1] || !cells[i - w] || !cells[i + w]) edges[i] = 2;
+    else if ((cells[i + 1] && (owner[i + 1] !== owner[i] || zone[i + 1] !== zone[i])) || (cells[i + w] && (owner[i + w] !== owner[i] || zone[i + w] !== zone[i]))) edges[i] = 1;
+  }
+  cut.edges[index] = edges;
+  return edges;
+}
+
+// The still picture: what's placed in its colours, blueprint lines where something is missing. Kept for the last look.
+export function buildPicture(cut, look) {
+  const letters = statusLetters(cut, look);
+  if (cut.still?.letters === letters) return cut.still;
+  const { w, h, raster } = cut;
+  const data = new Uint32Array(w * h);
+  const shining = []; // lit pixels of finished pieces nothing covers
+  const count = raster.layers.length;
+  const edges = raster.layers.map((_, index) => edgesOf(cut, index));
+  for (let i = 0; i < data.length; i += 1) {
+    if (cut.top[i] < 0) continue;
+    let missing = -1;
+    let color = 0;
+    for (let index = count - 1; index >= 0; index -= 1) {
+      const layer = raster.layers[index];
+      if (!layer.cells[i]) continue;
+      const owner = cut.owners[index][i];
+      const state = owner < 0 ? "-" : letters[owner];
+      if (state === "-") {
+        if (missing < 0) missing = index;
+        continue;
+      }
+      color = state === "d" ? layer.cells[i] : primed(layer.cells[i], layer.lines[i], layer.lights[i]);
+      if (state === "d" && layer.lights[i] && missing < 0) shining.push(i);
+      break;
+    }
+    if (missing >= 0) {
+      const edge = edges[missing][i];
+      if (color) {
+        // Something under it is already there: keep that readable, with the missing part's edge drawn over it.
+        if (edge === 2) color = mixPacked(color, GHOST_OVER, 0.6);
+        else if (raster.layers[missing].lines[i]) color = mixPacked(color, GHOST_OVER, 0.18);
+      } else if (edge === 2) color = GHOST_LINE;
+      else if (edge === 1 || raster.layers[missing].lines[i]) color = GHOST_SEAM;
+      else if ((i + Math.floor(i / w) * (1 - (w % 2))) % 2 === 0) color = GHOST_FILL;
+    }
+    data[i] = color;
+  }
+  cut.still = { key: buildKey(cut, look), letters, w, h, data, lamps: lampsOf(shining, data, w, h) };
+  return cut.still;
+}
+
+// Lit pixels that touch make one lamp; each lamp has its own rhythm and a glow around it.
+function lampsOf(pixels, data, w, h) {
+  const inside = new Set(pixels);
+  const seen = new Set();
+  const lamps = [];
+  for (const start of pixels) {
+    if (seen.has(start)) continue;
+    const cells = [];
+    const stack = [start];
+    seen.add(start);
+    while (stack.length) {
+      const i = stack.pop();
+      cells.push(i);
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (inside.has(j) && !seen.has(j) && Math.abs((j % w) - (i % w)) <= 1) {
+        seen.add(j);
+        stack.push(j);
+      }
+    }
+    const glow = new Map();
+    for (const i of cells) {
+      const x = i % w;
+      const y = (i - x) / w;
+      for (let dy = -3; dy <= 3; dy += 1) for (let dx = -3; dx <= 3; dx += 1) {
+        const far = Math.abs(dx) + Math.abs(dy);
+        const nx = x + dx;
+        const ny = y + dy;
+        if (far === 0 || far > 3 || nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (!inside.has(j) && (glow.get(j) ?? 9) > far) glow.set(j, far);
+      }
+    }
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (const i of cells) {
+      r += data[i] & 255;
+      g += (data[i] >>> 8) & 255;
+      b += (data[i] >>> 16) & 255;
+    }
+    const color = tone(pack(clampByte(r / cells.length), clampByte(g / cells.length), clampByte(b / cells.length)), 1);
+    lamps.push({ cells, glow: [...glow], color, phase: noise(start % w, Math.floor(start / w), 77) * 6.28 });
+  }
+  return lamps;
+}
+
+// Everything that moves, drawn over the still picture every frame: lamps, and the place the carried piece belongs to.
+export function paintBuildOverlay(s, cut, look = {}) {
+  const { t = 0, scale = 1, highlight = null } = look;
+  const { w } = cut;
+  const still = buildPicture(cut, look);
+  const run = ([x, y, long], color, dx = 0, dy = 0) => s.rect((x + dx) * scale, (y + dy) * scale, long * scale, scale, color);
+  for (const lamp of still.lamps) {
+    lamp.runs ??= { cells: runsOf(lamp.cells, w), glow: [1, 2, 3].map((far) => runsOf(lamp.glow.filter((g) => g[1] === far).map((g) => g[0]), w)) };
+    const beat = 0.5 + 0.5 * Math.sin(t * 1.9 + lamp.phase);
+    if (Math.sin(t * 5.3 + lamp.phase * 3) > 0.965) continue; // a blink now and then
+    const base = lamp.color & 0xffffff;
+    [70 + 50 * beat, 34 + 34 * beat, 12 + 20 * beat].forEach((alpha, k) => {
+      const color = css(((Math.round(alpha) << 24) | base) >>> 0);
+      for (const r of lamp.runs.glow[k]) run(r, color);
+    });
+    if (beat > 0.55) {
+      const shine = css(((Math.round((beat - 0.55) * 190) << 24) | 0xe6fcff) >>> 0);
+      for (const r of lamp.runs.cells) run(r, shine);
+    }
+  }
+  const piece = highlight === null ? null : cut.pieces.get(String(highlight));
+  if (!piece) return;
+  // The place to put it: the piece itself, see-through, in a gold edge that breathes, with corners that close in.
+  // Near enough to let go (look.close): green, steady, the corners tight around it.
+  const near = Boolean(look.close);
+  const beat = 0.5 + 0.5 * Math.sin(t * (near ? 9 : 5));
+  const place = placeOf(piece);
+  const gold = near ? css(mixPacked(packHex("#5fd86a"), packHex("#d8ffd0"), beat)) : css(mixPacked(packHex("#ffb52e"), packHex("#fff6cf"), beat));
+  const wash = css(((Math.round(near ? 60 + 40 * beat : 60 + 80 * beat) << 24) | (near ? 0xa0ffb0 : 0x8ae2ff)) >>> 0);
+  for (const [color, runs] of place.body) for (const r of runs) run(r, color, piece.x, piece.y);
+  for (const r of place.inside) run(r, wash, piece.x, piece.y);
+  for (const r of place.edge) run(r, gold, piece.x, piece.y);
+  for (const r of place.rim) run(r, OUTLINE, piece.x, piece.y);
+  const rect = (x, y, rw, rh, color) => s.rect(x * scale, y * scale, rw * scale, rh * scale, color);
+  const air = near ? 3 : 3 + Math.round((1 - beat) * 2);
+  const x0 = piece.x - air;
+  const y0 = piece.y - air;
+  const x1 = piece.x + piece.w + air - 1;
+  const y1 = piece.y + piece.h + air - 1;
+  const arm = Math.max(3, Math.min(7, Math.round(Math.min(piece.w, piece.h) * 0.3)));
+  for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+    for (const [grow, color] of [[1, OUTLINE], [0, gold]]) {
+      rect(Math.min(cx, cx + dx * (arm - 1)) - grow, cy - grow, arm + grow * 2, 1 + grow * 2, color);
+      rect(cx - grow, Math.min(cy, cy + dy * (arm - 1)) - grow, 1 + grow * 2, arm + grow * 2, color);
+    }
+  }
+}
+
+// Pixels as horizontal runs [x, y, length]: what a canvas draws every frame has to be few rectangles.
+function runsOf(cells, w) {
+  const out = [];
+  let last = null;
+  for (const i of [...cells].sort((a, b) => a - b)) {
+    const x = i % w;
+    const y = (i - x) / w;
+    if (last && last[1] === y && last[0] + last[2] === x) last[2] += 1;
+    else out.push((last = [x, y, 1]));
+  }
+  return out;
+}
+const places = new WeakMap();
+function placeOf(piece) {
+  let place = places.get(piece);
+  if (place) return place;
+  const { w, h, data } = piece.picture;
+  const W = w + 2; // one pixel of room all round for the rim
+  const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? data[y * w + x] : 0);
+  const edge = [];
+  const rim = [];
+  const inside = [];
+  const colors = new Map();
+  for (let y = -1; y <= h; y += 1) for (let x = -1; x <= w; x += 1) {
+    const code = (y + 1) * W + x + 1;
+    const around = at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1);
+    if (!at(x, y)) {
+      if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) rim.push(code);
+    } else if (!around) edge.push(code);
+    else {
+      inside.push(code);
+      const color = css(((150 << 24) | (at(x, y) & 0xffffff)) >>> 0);
+      if (!colors.has(color)) colors.set(color, []);
+      colors.get(color).push(code);
+    }
+  }
+  const runs = (cells) => runsOf(cells, W).map(([x, y, long]) => [x - 1, y - 1, long]);
+  place = { edge: runs(edge), rim: runs(rim), inside: runs(inside), body: [...colors].map(([color, cells]) => [color, runs(cells)]) };
+  places.set(piece, place);
+  return place;
+}
+
+// Both together, for a one-off picture. A page that draws every frame keeps the still picture instead (see buildKey).
+export function paintBuild(s, cut, look = {}) {
+  paintPicture(s, buildPicture(cut, look), 0, 0, look.scale ?? 1);
+  paintBuildOverlay(s, cut, look);
+}
+
+// ---------------------------------------------------------------- a loose piece
+
+// A picture with a line all round and a little thickness under it, so a cut-out reads as a thing you can hold.
+// The picture itself sits at (1, 1) in it.
+function carryPicture({ w, h, data }) {
+  const W = w + 2;
+  const H = h + 4;
+  const out = new Uint32Array(W * H);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) out[(y + 1) * W + x + 1] = data[y * w + x];
+  const body = out.slice();
+  for (let x = 1; x <= w; x += 1) {
+    for (let y = 1; y <= h; y += 1) {
+      const i = y * W + x;
+      if (!body[i] || body[i + W]) continue;
+      let color = body[i];
+      for (let up = i; up > W && color === INK_LINE && body[up]; up -= W) color = body[up];
+      out[i + W] = color === INK_LINE ? INK_LINE : tone(color, -2);
+    }
+  }
+  const solid = out.slice();
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const i = y * W + x;
+    if (solid[i]) continue;
+    if ((x > 0 && solid[i - 1]) || (x < W - 1 && solid[i + 1]) || (y > 0 && solid[i - W]) || (y < H - 1 && solid[i + W])) out[i] = INK_LINE;
+  }
+  return { w: W, h: H, data: out };
+}
+
+// Smaller, still pixel art: each new pixel takes the commonest colour of the ones it stands for (lines only when they
+// are most of it, or a shrunk piece would turn into a black blob).
+function shrinkPicture({ w, h, data }, max) {
+  const factor = Math.max(w, h) / max;
+  if (factor <= 1) return { w, h, data };
+  const W = Math.max(1, Math.round(w / factor));
+  const H = Math.max(1, Math.round(h / factor));
+  const out = new Uint32Array(W * H);
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+    const x0 = Math.floor((x * w) / W);
+    const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * w) / W));
+    const y0 = Math.floor((y * h) / H);
+    const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * h) / H));
+    const votes = new Map();
+    let all = 0;
+    let there = 0;
+    let ink = 0;
+    for (let sy = y0; sy < y1; sy += 1) for (let sx = x0; sx < x1; sx += 1) {
+      const color = data[sy * w + sx];
+      all += 1;
+      if (!color) continue;
+      there += 1;
+      if (color === INK_LINE) ink += 1;
+      else votes.set(color, (votes.get(color) ?? 0) + 1);
+    }
+    if (there < all * 0.35) continue;
+    if (ink > there * 0.72 || !votes.size) out[y * W + x] = INK_LINE;
+    else out[y * W + x] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+  if (!out.some(Boolean)) out[Math.floor(H / 2) * W + Math.floor(W / 2)] = data.find(Boolean) ?? 0; // a thread: at least a dot
+  return { w: W, h: H, data: out };
+}
+
+const loose = new WeakMap();
+// The picture of a loose piece: { w, h, data }. max: no wider and no higher than this many pixels.
+export function piecePicture(piece, { primer = false, max = Infinity } = {}) {
+  let made = loose.get(piece);
+  if (!made) loose.set(piece, (made = new Map()));
+  const key = `${primer ? "p" : "d"}${max}`;
+  let out = made.get(key);
+  if (out) return out;
+  let picture = piece.picture;
+  if (primer) picture = { ...picture, data: picture.data.map((color, i) => (color ? primed(color, color === INK_LINE, piece.lights[i]) : 0)) };
+  const room = Math.max(1, Math.floor(max) - 4);
+  out = Math.max(picture.w, picture.h) > room ? carryPicture(shrinkPicture(picture, room)) : picture === piece.picture ? piece.carry : carryPicture(picture);
+  made.set(key, out);
+  return out;
+}
+// Draws the loose piece with its top left corner at x, y; returns the { w, h } it took.
+export function paintPiece(s, piece, x, y, { scale = 1, primer = false, max = Infinity } = {}) {
+  if (!piece) return { w: 0, h: 0 };
+  const picture = piecePicture(piece, { primer, max });
+  paintPicture(s, picture, x, y, scale);
+  return { w: picture.w * scale, h: picture.h * scale };
+}
+
+// ---------------------------------------------------------------- the blueprint sheet
+
+const PAPER = { base: "#1d3f7a", deep: "#17346a", light: "#234a8a", grid: "#24498a", strong: "#2d5899", line: "#dbeeff", soft: "#8fb8ea", faint: "#5b8aca", ink: "#0f2550" };
+// One colour per milestone, bright enough to read on blue. More than twelve milestones start over.
+export const ZONE_TINTS = ["#ffd166", "#ff8fa3", "#7ff0b8", "#c9a6ff", "#ffab66", "#8fe3ff", "#f27fd0", "#c3f070", "#ffc8b0", "#a0b4ff", "#f4f18b", "#5fe0d0"];
+const tintOf = (index) => ZONE_TINTS[index % ZONE_TINTS.length];
+
+// The whole plan on blue paper: lines where something is missing, colour where it's placed, a callout per milestone and
+// the one under the cursor in detail. The still part is kept, so calling this every frame is cheap on a gridSurface.
+export function paintBlueprintSheet(s, blueprint, cut, { x = 0, y = 0, w = 480, h = 270, status, cursor = 0, t = 0 } = {}) {
+  const clean = ready(blueprint);
+  w = Math.max(120, Math.min(480, Math.floor(w)));
+  h = Math.max(90, Math.min(270, Math.floor(h)));
+  if (!clean || !cut) return;
+  const letters = statusLetters(cut, { status });
+  const chosen = cut.zones.length ? (((Math.floor(cursor) || 0) % cut.zones.length) + cut.zones.length) % cut.zones.length : -1;
+  const key = `${letters}|${chosen}|${w}x${h}`;
+  if (cut.sheet?.key !== key) cut.sheet = { key, ...drawSheet(clean, cut, { w, h, letters, chosen }) };
+  const sheet = cut.sheet;
+  paintPicture(s, sheet, x, y);
+  if (chosen < 0) return;
+  // What moves: the chosen milestone's edge breathes, and marching dashes run along its line.
+  const beat = 0.5 + 0.5 * Math.sin(t * 4);
+  const bright = css(mixPacked(packHex(tintOf(chosen)), 0xffffffff, 0.15 + 0.5 * beat));
+  for (const [rx, ry, long] of sheet.edge) s.rect(x + rx, y + ry, long, 1, bright);
+  sheet.leader.forEach(([lx, ly], k) => {
+    if ((k + 6 - (Math.floor(t * 8) % 6)) % 6 < 3) s.px(x + lx, y + ly, "#ffffff");
+  });
+  if (sheet.dot) {
+    const [dx, dy] = sheet.dot;
+    const r = 3 + Math.round(beat * 2);
+    for (const [ax, ay] of [[-r, 0], [r, 0], [0, -r], [0, r]]) s.px(x + dx + ax, y + dy + ay, bright);
+  }
+}
+
+const progressOf = (cut, letters, ids) => {
+  let placed = 0;
+  let approved = 0;
+  for (const id of ids) {
+    const letter = letters[cut.pieces.get(id)?.index ?? -1];
+    if (letter === "d" || letter === "p") placed += 1;
+    if (letter === "d") approved += 1;
+  }
+  return { placed, approved, all: ids.length };
+};
+
+function drawSheet(blueprint, cut, { w, h, letters, chosen }) {
+  const g = gridSurface(w, h);
+  const wide = w >= 440 && h >= 250;
+  const small = { font: "3x5" };
+  const write = (str, x, y, color, options) => text(g, str, x, y, color, options);
+  const right = (str, x, y, color, options = small) => text(g, str, x - textWidth(str, options.font), y, color, options);
+  const short = (str, font, max) => {
+    if (textWidth(str, font) <= max) return str;
+    let out = str;
+    while (out && textWidth(`${out}…`, font) > max) out = out.slice(0, -1);
+    return `${out.trimEnd()}…`;
+  };
+  const frame = (x, y, fw, fh, color) => {
+    g.rect(x, y, fw, 1, color);
+    g.rect(x, y + fh - 1, fw, 1, color);
+    g.rect(x, y, 1, fh, color);
+    g.rect(x + fw - 1, y, 1, fh, color);
+  };
+
+  // The paper: a grid, darker towards the edges, creased where it was folded.
+  g.rect(0, 0, w, h, PAPER.base);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
+    if (edge < 26 && noise(x, y, 5) > 0.25 + edge / 30) g.px(x, y, PAPER.deep);
+    else if (noise(x, y, 9) > 0.985) g.px(x, y, PAPER.light);
+  }
+  const ox = Math.floor(w / 2) % 8;
+  for (let x = ox; x < w; x += 8) g.rect(x, 0, 1, h, (x - ox) % 40 === 0 ? PAPER.strong : PAPER.grid);
+  for (let y = 6; y < h; y += 8) g.rect(0, y, w, 1, (y - 6) % 40 === 0 ? PAPER.strong : PAPER.grid);
+  for (const x of wide ? [Math.floor(w / 3), Math.floor((w * 2) / 3)] : []) {
+    g.rect(x, 0, 1, h, "#ffffff1c");
+    g.rect(x + 1, 0, 1, h, "#0b1c4038");
+  }
+  // The border, with the letters and numbers a big drawing is found by.
+  frame(3, 3, w - 6, h - 6, PAPER.faint);
+  frame(9, 9, w - 18, h - 18, PAPER.line);
+  if (wide) {
+    for (let k = 0; k < 8; k += 1) {
+      const x = 9 + Math.round(((w - 18) * k) / 8);
+      const middle = x + Math.round((w - 18) / 16) - 1;
+      if (k) for (const y of [4, h - 9]) g.rect(x, y, 1, 5, PAPER.faint);
+      // too narrow for letters: a tick in the middle of each field
+      for (const y of [6, h - 7]) g.rect(middle, y, 3, 1, PAPER.soft);
+    }
+    for (let k = 1; k < 5; k += 1) {
+      const y = 9 + Math.round(((h - 18) * k) / 5);
+      for (const x of [4, w - 9]) g.rect(x, y, 5, 1, PAPER.faint);
+    }
+  }
+
+  const total = progressOf(cut, letters, cut.taskIds);
+  const ground = wide ? 189 : h - 42;
+  const left = Math.floor((w - cut.w) / 2);
+  const above = ground - cut.h;
+
+  // The drawing itself.
+  const scale = wide ? 1 : Math.min(1, (w - 32) / cut.w, (ground - 26) / cut.h);
+  const dw = Math.round(cut.w * scale);
+  const dh = Math.round(cut.h * scale);
+  const dx = wide ? left : Math.floor((w - dw) / 2);
+  const dy = wide ? above : ground - dh;
+  const drawing = lineDrawing(cut, letters, chosen);
+  for (let y = 0; y < dh; y += 1) for (let x = 0; x < dw; x += 1) {
+    const color = drawing.data[Math.floor(y / scale) * cut.w + Math.floor(x / scale)];
+    if (color) g.px(dx + x, dy + y, css(color));
+  }
+  // The ground it stands on: a line with hatching under it.
+  g.rect(dx - 8, ground, dw + 16, 1, PAPER.line);
+  for (let x = dx - 8; x < dx + dw + 6; x += 4) for (let k = 0; k < 3; k += 1) g.px(x + 3 - k, ground + 1 + k, PAPER.faint);
+
+  const leader = [];
+  let dot = null;
+  const ids = chosen < 0 ? [] : cut.zones[chosen].taskIds;
+
+  if (wide) {
+    // The name, as large as it fits.
+    const loud = textWidth(blueprint.name, "5x7") * 2 <= 236;
+    const middle = Math.floor(w / 2);
+    if (loud) {
+      const wideName = textWidth(blueprint.name, "5x7");
+      const stamp = gridSurface(wideName + 1, 10);
+      text(stamp, blueprint.name, 0, 0, "#ffffff");
+      const x0 = middle - wideName;
+      for (const [move, color] of [[2, PAPER.ink], [0, "#ffffff"]]) for (let y = 0; y < 10; y += 1) for (let x = 0; x <= wideName; x += 1) if (stamp.data[y * (wideName + 1) + x]) g.rect(x0 + x * 2 + move, 14 + y * 2 + move, 2, 2, color);
+    } else write(short(blueprint.name, "5x7", 236), middle - Math.floor(Math.min(236, textWidth(blueprint.name, "5x7")) / 2), 17, "#ffffff", { shadow: PAPER.ink });
+    const what = short(blueprint.what || "the big build", "3x5", 230);
+    // Clear of a tall build: its top may reach right under the name.
+    if (above > 40 || !drawing.data.subarray(0, cut.w * 6).some(Boolean)) write(what, middle - Math.floor(textWidth(what, "3x5") / 2), 34, PAPER.soft, small);
+
+    // How big it is, between two arrows.
+    const size = `${(cut.w / 16).toFixed(1)} M`;
+    const sizeWide = textWidth(size, "3x5");
+    const sy = ground + 9;
+    g.rect(left, sy - 3, 1, 7, PAPER.soft);
+    g.rect(left + cut.w - 1, sy - 3, 1, 7, PAPER.soft);
+    g.rect(left + 1, sy, Math.floor((cut.w - sizeWide) / 2) - 5, 1, PAPER.faint);
+    g.rect(middle + Math.ceil(sizeWide / 2) + 4, sy, left + cut.w - 1 - middle - Math.ceil(sizeWide / 2) - 4, 1, PAPER.faint);
+    for (const k of [1, 2]) {
+      g.rect(left + 1 + k, sy - k, 1, k * 2 + 1, PAPER.soft);
+      g.rect(left + cut.w - 2 - k, sy - k, 1, k * 2 + 1, PAPER.soft);
+    }
+    write(size, middle - Math.floor(sizeWide / 2), sy - 2, PAPER.soft, small);
+
+    callouts();
+    detail(14, 208, 280, 48);
+    titleBlock(300, 204, w - 310, h - 214);
+  } else {
+    write(short(blueprint.name, "5x7", w - 30), 14, 13, "#ffffff", { shadow: PAPER.ink });
+    if (chosen >= 0) {
+      const zone = cut.zones[chosen];
+      const p = progressOf(cut, letters, ids);
+      const count = p.all ? `${p.placed}/${p.all}` : "NO TASKS YET";
+      g.rect(14, h - 32, w - 28, 19, "#0f2550b0");
+      g.rect(14, h - 32, 2, 19, tintOf(chosen));
+      right(count, w - 18, h - 29, tintOf(chosen));
+      write(short(`${zone.milestoneId} ${zone.title}`, "3x5", w - 44 - textWidth(count, "3x5")), 20, h - 29, "#ffffff", small);
+      bar(20, h - 20, w - 40, 3, p, tintOf(chosen));
+    }
+  }
+
+  function bar(x, y, long, high, { placed, approved, all }, tint) {
+    g.rect(x, y, long, high, PAPER.ink);
+    if (!all) return;
+    g.rect(x, y, Math.round((long * placed) / all), high, css(mixPacked(packHex(tint), packHex(PAPER.base), 0.45)));
+    g.rect(x, y, Math.round((long * approved) / all), high, tint);
+  }
+
+  // Names on both sides: the leftmost zones left, the others right, each side in the order of what they point at, so
+  // the lines hardly cross.
+  function callouts() {
+    const zones = cut.zones.map((zone, index) => ({ zone, index }));
+    if (!zones.length) return;
+    const top = 14;
+    const room = 196 - top;
+    const full = Math.floor(room / 24);
+    const compact = zones.length > full * 2;
+    const step = compact ? 13 : 24;
+    const fits = Math.floor(room / step) * 2;
+    let shown = zones;
+    let hidden = 0;
+    if (zones.length > fits) {
+      const from = Math.max(0, Math.min(zones.length - (fits - 1), chosen - Math.floor(fits / 2)));
+      shown = zones.slice(from, from + fits - 1);
+      hidden = zones.length - shown.length;
+    }
+    const sorted = [...shown].sort((a, b) => a.zone.anchor.x - b.zone.anchor.x || a.index - b.index);
+    const half = Math.ceil(sorted.length / 2);
+    const columns = [sorted.slice(0, half), sorted.slice(half)];
+    columns.forEach((list, side) => {
+      list.sort((a, b) => a.zone.anchor.y - b.zone.anchor.y || a.index - b.index);
+      const wideColumn = 104;
+      const x = side ? w - 14 - wideColumn : 14;
+      // Each as level with its place as the others leave it.
+      const spots = [];
+      list.forEach(({ zone }, k) => spots.push(Math.max(top + k * step, (spots[k - 1] ?? -Infinity) + step, Math.min(above + zone.anchor.y - 8, 196 - (list.length - k) * step))));
+      list.forEach(({ zone, index }, k) => {
+        const y = spots[k];
+        const on = index === chosen;
+        const tint = tintOf(index);
+        const p = progressOf(cut, letters, zone.taskIds);
+        const count = p.all ? `${p.placed}/${p.all}` : "-";
+        const high = compact ? 11 : 21;
+        g.rect(x - 2, y - 2, wideColumn + 4, high, on ? "#0b1c40e0" : "#122c5cb8");
+        if (on) frame(x - 2, y - 2, wideColumn + 4, high, tint);
+        g.rect(side ? x + wideColumn : x - 2, y - 2, 2, high, tint);
+        const ink = on ? "#ffffff" : PAPER.line;
+        if (compact) {
+          write(zone.milestoneId, x + 3, y + 1, tint, small);
+          const idWide = textWidth(zone.milestoneId, "3x5") + 4;
+          right(count, x + wideColumn - 3, y + 1, tint);
+          write(short(zone.title, "3x5", wideColumn - 12 - idWide - textWidth(count, "3x5")), x + 3 + idWide, y + 1, ink, small);
+        } else {
+          write(zone.milestoneId, x + 3, y, tint, small);
+          right(count, x + wideColumn - 3, y, tint);
+          write(short(zone.title, "5x7", wideColumn - 6), x + 3, y + 7, ink);
+          bar(x + 3, y + 16, wideColumn - 6, 1, p, tint);
+        }
+        // The line: out of the box, then straight to the place.
+        const from = [side ? x - 3 : x + wideColumn + 2, y + Math.floor(high / 2) - 2];
+        const elbow = [from[0] + (side ? -7 : 7), from[1]];
+        const to = [left + zone.anchor.x, above + zone.anchor.y];
+        const line = [...walk(from, elbow), ...walk(elbow, to)];
+        for (const [px, py] of line) g.px(px, py, on ? tint : css(((120 << 24) | (packHex(tint) & 0xffffff)) >>> 0));
+        g.rect(to[0] - 2, to[1] - 2, 5, 5, PAPER.ink);
+        g.rect(to[0] - 1, to[1] - 1, 3, 3, tint);
+        if (on) {
+          leader.push(...line);
+          dot = to;
+        }
+      });
+    });
+    if (hidden) right(`+${hidden} MORE`, w - 16, 199, PAPER.soft);
+  }
+
+  // The milestone under the cursor: what of the build it is, and how far its objectives are.
+  function detail(x, y, dwide, dhigh) {
+    g.rect(x, y, dwide, dhigh, "#0f2550b8");
+    frame(x, y, dwide, dhigh, PAPER.faint);
+    if (chosen < 0) {
+      write("NO MILESTONES YET", x + 8, y + 8, PAPER.line);
+      write("Plan the project and every milestone gets its part of this build.", x + 8, y + 20, PAPER.soft, { font: "3x5", maxWidth: dwide - 16 });
+      return;
+    }
+    const zone = cut.zones[chosen];
+    const tint = tintOf(chosen);
+    const p = progressOf(cut, letters, ids);
+    g.rect(x, y, 3, dhigh, tint);
+    const count = p.all ? `${p.placed} OF ${p.all} PLACED` : "NO TASKS YET";
+    const idWide = textWidth(zone.milestoneId, "5x7");
+    write(zone.milestoneId, x + 8, y + 5, tint);
+    right(count, x + dwide - 6, y + 6, tint);
+    write(short(zone.title, "5x7", dwide - 30 - idWide - textWidth(count, "3x5")), x + 13 + idWide, y + 5, "#ffffff");
+    const parts = `YOU BUILD: ${zone.parts.join(", ")}`;
+    write(parts, x + 8, y + 16, PAPER.line, { font: "3x5", maxWidth: dwide - 16, maxLines: 1 });
+    const lanes = zone.objectives.filter((o) => o.taskIds.length).slice(0, 6);
+    if (!lanes.length) return bar(x + 8, y + 27, dwide - 16, 3, p, tint);
+    const each = Math.floor((dwide - 16) / (lanes.length > 3 ? 3 : lanes.length));
+    lanes.forEach((lane, k) => {
+      const lx = x + 8 + (k % 3) * each;
+      const ly = y + 25 + Math.floor(k / 3) * 11;
+      const q = progressOf(cut, letters, lane.taskIds);
+      const n = `${q.placed}/${q.all}`;
+      write(short(lane.title || "Tasks", "3x5", each - 12 - textWidth(n, "3x5")), lx, ly, q.placed === q.all ? tint : PAPER.soft, small);
+      right(n, lx + each - 6, ly, PAPER.soft);
+      bar(lx, ly + 6, each - 6, 2, q, tint);
+    });
+  }
+
+  // The box every real drawing has in its corner.
+  function titleBlock(x, y, bw, bh) {
+    g.rect(x, y, bw, bh, "#0f2550d8");
+    frame(x, y, bw, bh, PAPER.line);
+    const row = y + bh - 13;
+    write(short(blueprint.name, "5x7", bw - 12), x + 6, y + 5, "#ffffff");
+    const why = blueprint.why || blueprint.what || "";
+    write(why, x + 6, y + 16, PAPER.soft, { font: "3x5", maxWidth: bw - 12, maxLines: 2, lineHeight: 7 });
+    const many = (n, word) => `${n} ${word}${n === 1 ? "" : "S"}`;
+    write(short(`${many(blueprint.parts.length, "PART")}, ${many(cut.zones.length, "MILESTONE")}, ${many(cut.taskIds.length, "PIECE")}`, "3x5", bw - 12), x + 6, row - 13, PAPER.line, small);
+    bar(x + 6, row - 6, bw - 12, 3, total, "#ffd166");
+    g.rect(x, row, bw, 1, PAPER.line);
+    const number = `LX-${String(hashString(blueprint.name) % 9000 + 1000)}`;
+    const cells = [["DWG", number], ["SCALE", "1:16"], ["BUILT", total.all ? `${Math.floor((total.placed / total.all) * 100)}%` : "0%"]];
+    const cw = Math.floor(bw / 3);
+    cells.forEach(([label, value], k) => {
+      if (k) g.rect(x + k * cw, row, 1, 13, PAPER.line);
+      write(label, x + k * cw + 4, row + 4, PAPER.faint, small);
+      right(value, x + (k + 1) * cw - 3 + (k === 2 ? bw - cw * 3 : 0), row + 4, PAPER.line);
+    });
+  }
+
+  const edge = scale === 1 ? drawing.edge.map(([rx, ry, long]) => [rx + dx, ry + dy, long]) : [];
+  return { w, h, data: g.data, edge, leader, dot };
+}
+
+function walk([x0, y0], [x1, y1]) {
+  const out = [];
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  for (let k = 0; k < n; k += 1) out.push([Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n)]);
+  return out;
+}
+
+// The build as an engineer draws it: pale lines, the milestone's colour hatched in, the real thing where it's placed.
+// edge: the chosen milestone's outline, dashed where other parts will cover it.
+function lineDrawing(cut, letters, chosen) {
+  const { w, h, raster } = cut;
+  const data = new Uint32Array(w * h);
+  const count = raster.layers.length;
+  const edges = raster.layers.map((_, index) => edgesOf(cut, index));
+  const line = packHex(PAPER.line);
+  const inner = packHex(PAPER.soft);
+  const paper = packHex("#1a3a72");
+  const tints = cut.zones.map((_, index) => packHex(tintOf(index)));
+  for (let i = 0; i < data.length; i += 1) {
+    if (cut.top[i] < 0) continue;
+    const x = i % w;
+    const y = (i - x) / w;
+    let missing = -1;
+    let color = 0;
+    for (let index = count - 1; index >= 0; index -= 1) {
+      const layer = raster.layers[index];
+      if (!layer.cells[i]) continue;
+      const state = letters[cut.owners[index][i]] ?? "-";
+      if (state === "-") {
+        if (missing < 0) missing = index;
+        continue;
+      }
+      color = state === "d" ? layer.cells[i] : primed(layer.cells[i], layer.lines[i], layer.lights[i]);
+      break;
+    }
+    if (missing >= 0) {
+      const zone = cut.zoneOf[missing][i];
+      const tint = zone < 0 ? inner : tints[zone];
+      const edge = edges[missing][i];
+      const mine = zone === chosen;
+      if (color) color = edge === 2 ? mixPacked(color, tint, 0.7) : (x + y) % 4 === 0 ? mixPacked(color, tint, 0.25) : color;
+      else if (edge === 2) color = mixPacked(line, tint, 0.35);
+      else if (raster.layers[missing].lines[i]) color = mixPacked(paper, inner, mine ? 0.85 : 0.6);
+      else if (edge === 1) color = mixPacked(paper, tint, 0.5);
+      else color = mixPacked(paper, tint, (x + y) % 4 === 0 ? (mine ? 0.6 : 0.34) : mine ? 0.26 : 0.1);
+    }
+    data[i] = color;
+  }
+  const outline = [];
+  if (chosen >= 0) {
+    const inside = new Uint8Array(w * h);
+    cut.zoneOf.forEach((zone, index) => {
+      for (let i = 0; i < inside.length; i += 1) if (zone[i] === chosen) inside[i] = Math.max(inside[i], cut.top[i] === index ? 2 : 1);
+    });
+    for (let i = 0; i < inside.length; i += 1) {
+      if (!inside[i]) continue;
+      const x = i % w;
+      const y = (i - x) / w;
+      const rim = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !inside[i - 1] || !inside[i + 1] || !inside[i - w] || !inside[i + w];
+      if (rim && (inside[i] === 2 || (x + y) % 6 < 3)) outline.push(i);
+    }
+  }
+  return { data, edge: runsOf(outline, w) };
+}
+
+// ---------------------------------------------------------------- the format, for whoever draws one
+
+// A small whole blueprint: the guide's example, and a test keeps it valid.
+export const BLUEPRINT_EXAMPLE = {
+  version: 1,
+  name: "The Slow Boil",
+  what: "a teapot house on wheels",
+  why: "The project is a tea shop's ordering page: warm, small, and it comes to you.",
+  scene: "meadow",
+  size: [160, 120],
+  palette: { pot: "#3f8f8a", band: "#f2d9a0", wood: "#8a5a34", iron: "#4a5060", brass: "#d9a441", glow: "#ffd76a", roof: "#c8503a" },
+  parts: [
+    { id: "cart", name: "The cart", milestone: "M01", shapes: [
+      { type: "line", points: [[14, 97], [4, 88]], width: 4, color: "wood", shade: "round" },
+      { type: "rect", x: 14, y: 94, w: 122, h: 9, color: "wood", shade: "lit", texture: "planks" },
+    ] },
+    { id: "wheels", name: "The wheels", milestone: "M01", shapes: [
+      { type: "ring", cx: 38, cy: 105, r: 15, width: 4, color: "wood", shade: "round", repeat: { dx: 74, dy: 0, count: 2 } },
+      { type: "line", points: [[38, 95], [38, 115]], width: 2, color: "wood", repeat: { dx: 74, dy: 0, count: 2 } },
+      { type: "line", points: [[28, 105], [48, 105]], width: 2, color: "wood", repeat: { dx: 74, dy: 0, count: 2 } },
+      { type: "ellipse", cx: 38, cy: 105, r: 4, color: "brass", shade: "metal", repeat: { dx: 74, dy: 0, count: 2 } },
+    ] },
+    { id: "handle", name: "The handle", milestone: "M02", shapes: [
+      { type: "arc", cx: 32, cy: 64, rx: 20, ry: 22, from: 80, to: 280, width: 7, color: "brass", shade: "metal" },
+    ] },
+    { id: "spout", name: "The spout", milestone: "M02", shapes: [
+      { type: "poly", smooth: true, points: [[104, 60], [124, 54], [132, 34], [150, 26, 1], [154, 33, 1], [143, 46], [134, 70], [106, 84]], color: "pot", shade: "round", axis: "x" },
+    ] },
+    { id: "pot", name: "The pot", milestone: "M02", shapes: [
+      { type: "poly", smooth: true, points: [[46, 34], [96, 34], [118, 62], [112, 88], [98, 95, 1], [44, 95, 1], [30, 88], [24, 62]], color: "pot", shade: "round", axis: "ball" },
+      { type: "rect", x: 0, y: 66, w: 160, h: 5, color: "band", shade: "lit", clip: true },
+      { type: "ellipse", cx: 34, cy: 68, r: 1.5, color: "roof", clip: true, repeat: { dx: 10, dy: 0, count: 9 } },
+    ] },
+    { id: "door", name: "The front door", milestone: "M03", shapes: [
+      { type: "rect", x: 74, y: 70, w: 16, h: 25, r: [8, 8, 0, 0], color: "roof", shade: "lit", texture: "boards" },
+      { type: "ellipse", cx: 86, cy: 84, r: 1, color: "glow", outline: false },
+      { type: "rect", x: 71, y: 94, w: 22, h: 4, color: "band", shade: "lit" },
+    ] },
+    { id: "windows", name: "The round windows", milestone: "M03", shapes: [
+      { type: "ellipse", cx: 52, cy: 52, r: 9, color: "brass", shade: "metal" },
+      { type: "ellipse", cx: 52, cy: 52, r: 6, color: "glow", light: true, outline: "soft" },
+      { type: "rect", x: 51, y: 46, w: 2, h: 12, color: "brass", outline: false },
+      { type: "ellipse", cx: 88, cy: 52, r: 6, color: "brass", shade: "metal" },
+      { type: "ellipse", cx: 88, cy: 52, r: 4, color: "glow", light: true, outline: "soft" },
+    ] },
+    { id: "lid", name: "The roof", milestone: "M03", shapes: [
+      { type: "rect", x: 88, y: 6, w: 9, h: 24, color: "iron", shade: "round", axis: "y" },
+      { type: "rect", x: 86, y: 4, w: 13, h: 4, color: "iron", shade: "metal" },
+      { type: "poly", points: [[36, 36], [56, 18], [86, 18], [106, 36]], color: "roof", shade: "lit", texture: "shingles" },
+      { type: "ellipse", cx: 71, cy: 14, r: 6, color: "brass", shade: "metal" },
+    ] },
+  ],
+};
+
+// One shape per line: easy to read and to change by hand.
+export function blueprintText(blueprint) {
+  const flat = (value) => (Array.isArray(value) ? `[${value.map(flat).join(", ")}]` : isObject(value) ? `{ ${Object.entries(value).filter(([, v]) => v !== undefined).map(([key, v]) => `${JSON.stringify(key)}: ${flat(v)}`).join(", ")} }` : JSON.stringify(value));
+  const head = Object.entries(blueprint).filter(([key, value]) => key !== "parts" && value !== undefined).map(([key, value]) => `  ${JSON.stringify(key)}: ${flat(value)},`);
+  const parts = blueprint.parts.map(({ shapes, ...part }) => {
+    const about = Object.entries(part).filter(([, value]) => value !== undefined).map(([key, value]) => `${JSON.stringify(key)}: ${flat(value)}`).join(", ");
+    return `    { ${about}, "shapes": [\n${shapes.map((shape) => `      ${flat(shape)}`).join(",\n")}\n    ] }`;
+  });
+  return `{\n${head.join("\n")}\n  "parts": [\n${parts.join(",\n")}\n  ]\n}\n`;
+}
+
+export const BLUEPRINT_GUIDE = `A blueprint is one thing seen from the side, drawn as pixel art from simple shapes. The shading does the work: you say
+"a round copper rect", the painter adds light from the top left, shadows and a dark outline.
+
+{ "version": 1, "name": "The Night Courier", "what": "a delivery van", "why": "one sentence", "scene": "harbor",
+  "size": [208, 120], "palette": { "body": "#c8402e" },
+  "parts": [ { "id": "frame", "name": "The frame", "milestone": "M01", "shapes": [ … ] } ] }
+
+- size: [width, height], ${BUILD_LIMITS.minW}-${BUILD_LIMITS.maxW} by ${BUILD_LIMITS.minH}-${BUILD_LIMITS.maxH} pixels. Fill it. x goes right, y goes DOWN, [0, 0] is the top left corner. The
+  thing stands on the bottom edge: its feet, wheels or rock reach y = height.
+- name: playful. what: plain words. why: why this thing suits the project. scene (optional): ${BIOME_NAMES.join(", ")}.
+- palette: your colours by name, 6 to 12 of them. Anywhere a colour goes: "body", "#c8402e", or a step lighter or darker,
+  "body+1" … "body+4", "body-1" … "body-4". Never use the outline's near-black as a material: "#2c2f3a" is dark enough.
+- parts: 8 to 16, in the order they are put together. A later part COVERS an earlier one, so what is inside goes first (the
+  engine, then the bonnet) and small things on top go last. Every task becomes a piece cut out of a part, so parts are big and
+  mostly visible; don't make a part of one thin line. milestone: which milestone builds it.
+
+SHAPES
+rect     x, y, w, h, r (corner radius, or [top left, top right, bottom right, bottom left])
+ellipse  cx, cy, r (or rx, ry)
+poly     points [[x, y], …], smooth: true for curves (a point [x, y, 1] stays a sharp corner)
+line     points, width, smooth, cap "round" | "flat": pipes, poles, ropes, arms, legs
+ring     cx, cy, r (or rx, ry), width (inwards from r): tyres, wheels, hoops
+arc      cx, cy, r (or rx, ry), from, to, width; or fill: true for a slice. Degrees: 0 right, 90 DOWN, 180 left, 270 up,
+         so from 180 to 360 is the upper half (a mudguard, a dome with fill)
+pixels   x, y, rows ["..aa..", ".aaaa."], colors { "a": "body" }: a face, a badge, a cat
+text     x, y, text, font "3x5" | "5x7"
+group    shapes, x, y (moves them); outline: true draws one line round all of them together (a tree crown, a cloud)
+
+HOW A SHAPE LOOKS
+color    needed on every shape, except with cut or tone.
+shade    "flat" (default): lettering, small marks. "lit": flat panels, walls, boxes; a light edge on top, shadow below.
+         "round": tubes, barrels, balls, cloth. "metal": chrome, brass, copper, with sharp bands. "glass": windows, with a glint.
+         Use lit, round or metal on almost everything big; flat looks unfinished.
+axis     which way a round or metal shape lies: "x" a lying tube (light above, shadow under), "y" a standing one (light on the
+         left, shadow on the right), "ball" bulges both ways. Left out, it follows the longer side.
+texture  ${TEXTURES.join(" ")}. grain: how big, in pixels.
+         stripes and checks use color2.
+outline  true (default): a dark line inside the edge. "soft": a darker tone of its own colour, for details within a part.
+         false: none, for marks and highlights. Or a colour.
+light    true: it glows once it is built. Windows, lamps, fire, screens, in warm yellow or cyan.
+clip     true: only where this part already has pixels, never over its outline: a stripe round a hull, a belly, dirt.
+tone     without color: lightens (1, 2) or darkens (-1, -2) what the part has there: seams, panel lines, shadows under an edge.
+cut      true: removes pixels from this part, so what is behind shows: window holes, wheel arches, a gap in a fence.
+repeat   { dx, dy, count }: rivets, windows, railings, planks. count includes the first one.
+mirror   x: draws it a second time, mirrored around that x. The light stays top left.
+
+HOW TO MAKE IT GOOD
+1. Silhouette first: the big shapes alone must say what it is. Use poly with smooth for bodies; three rects are not a car.
+2. Big, then middle, then small: a body, its panels and stripe, then handles, bolts and a badge. Every big surface gets a
+   seam, a stripe, a texture or a window; no large area stays empty, and no area is noise.
+3. One main colour, one that contrasts, one accent, and materials: wood "#8a5a34", iron "#4a5060", steel "#9aa3b2", brass "#d9a441",
+   copper "#c0703c", rubber "#2c2f3a", glass "#8fd3ee", lamp "#ffd76a", cream "#f2e6c8", stone "#9a9a94", brick "#a84e38", leaf "#4f8f3a".
+4. Everything touches something: no floating pieces. A thing with a round belly gets a cradle, legs or wheels to stand on.
+5. Overlap generously. A roof overhangs its walls, a wheel sits in its arch, a pipe starts inside the tank.
+6. Not symmetrical: a chimney on one side, a ladder, a flag, a cat.
+
+A SMALL WHOLE EXAMPLE (yours has more parts and more detail)
+${blueprintText(BLUEPRINT_EXAMPLE)}`;

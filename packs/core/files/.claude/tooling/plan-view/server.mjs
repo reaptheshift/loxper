@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// plan-view: a read-only local server that turns docs/plan/ and git into /state.json
-// and serves the 3D page next to it, plus the plan overview (/overview, from /docs.json) and the world (/world).
-// Node 20+, built-in modules only.
+// plan-view: a local server that turns docs/plan/ and git into /state.json and serves the 3D page next to it, plus
+// the plan overview (/overview, from /docs.json) and the world (/world). This file only reads; what the world saves
+// and the agents it talks to are in game-server.mjs (/api/*). Node 20+, built-in modules only.
 //
 //   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root>]
 
@@ -11,6 +11,8 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { cleanModel, cleanProvider, crewModels, readAgentModels } from "./game-agents.mjs";
+import { createGame } from "./game-server.mjs";
 
 const execFileAsync = promisify(execFile);
 const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +29,8 @@ const ROLE_BY_COPY_STATUS = {
   DONE: "landing",
   BLOCKED: "blocked",
 };
+// Whose agent file says which model works on a task: landing and blocked tasks have nobody at work.
+const ROBOT_BY_ROLE = { implementer: "bram", verifier: "toma", reworker: "mendel" };
 // In the shared checkout /autopilot writes who works where to this file (.evidence/ is gitignored).
 const SHARED_AGENTS_FILE = path.join(".evidence", "agents.json");
 const SHARED_AGENT_ROLES = ["implementer", "verifier", "reworker"];
@@ -35,32 +39,14 @@ const SHARED_AGENTS_STALE_MS = 3 * 60 * 60 * 1000;
 const STATIC_FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
-  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
-  "/task-shapes.js": ["task-shapes.js", "text/javascript; charset=utf-8"],
-  "/figures.js": ["figures.js", "text/javascript; charset=utf-8"],
-  "/effects.js": ["effects.js", "text/javascript; charset=utf-8"],
-  "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/overview": ["overview.html", "text/html; charset=utf-8"],
   "/overview.html": ["overview.html", "text/html; charset=utf-8"],
-  "/overview.js": ["overview.js", "text/javascript; charset=utf-8"],
-  "/overview-parse.js": ["overview-parse.js", "text/javascript; charset=utf-8"],
-  "/overview-model.js": ["overview-model.js", "text/javascript; charset=utf-8"],
-  "/overview-dom.js": ["overview-dom.js", "text/javascript; charset=utf-8"],
-  "/overview-product.js": ["overview-product.js", "text/javascript; charset=utf-8"],
-  "/overview-plan.js": ["overview-plan.js", "text/javascript; charset=utf-8"],
-  "/overview-diagrams.js": ["overview-diagrams.js", "text/javascript; charset=utf-8"],
-  "/tech-icons.js": ["tech-icons.js", "text/javascript; charset=utf-8"],
-  "/overview.css": ["overview.css", "text/css; charset=utf-8"],
   "/world": ["world.html", "text/html; charset=utf-8"],
   "/world.html": ["world.html", "text/html; charset=utf-8"],
-  "/world.css": ["world.css", "text/css; charset=utf-8"],
-  "/world.js": ["world.js", "text/javascript; charset=utf-8"],
-  "/world-art.js": ["world-art.js", "text/javascript; charset=utf-8"],
-  "/world-model.js": ["world-model.js", "text/javascript; charset=utf-8"],
-  "/world-sim.js": ["world-sim.js", "text/javascript; charset=utf-8"],
-  "/world-sprites.js": ["world-sprites.js", "text/javascript; charset=utf-8"],
-  "/world-voice.js": ["world-voice.js", "text/javascript; charset=utf-8"],
 };
+// The pages' own modules and styles, all next to this file: a plain name with .js or .css (never .mjs, never a folder).
+const MODULE_PATTERN = /^\/([a-z0-9-]+\.(js|css))$/;
+const MODULE_TYPES = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 
 // The plan docs the overview page renders. Milestone files are added per folder (docs/plan/M*/MILESTONE.md).
 const OVERVIEW_DOCS = [
@@ -484,7 +470,10 @@ async function readSharedAgents(root, warnings) {
       warnings.push(`${SHARED_AGENTS_FILE}: skipped an entry without a task ID and a role (${SHARED_AGENT_ROLES.join(", ")})`);
       continue;
     }
-    inFlight.push({ taskId, branch: "shared checkout", worktreePath: null, copyStatus: null, role: agent.role });
+    const provider = cleanProvider(agent.provider);
+    const model = cleanModel(agent.model);
+    const named = provider || model ? { provider: provider ?? "claude", model } : {};
+    inFlight.push({ taskId, branch: "shared checkout", worktreePath: null, copyStatus: null, role: agent.role, ...named });
   }
   return inFlight;
 }
@@ -676,21 +665,31 @@ async function listAssets() {
     .map((entry) => entry.name);
 }
 
-// Tasks in their own copies, plus the agents the shared checkout reports; a task's own copy wins.
-async function readAllInFlight(root, warnings) {
+// Tasks in their own copies, plus the agents the shared checkout reports; a task's own copy wins. Each entry says
+// what its agent runs on: as reported, else as its agent file says.
+async function readAllInFlight(root, agentModels, warnings) {
   const [copies, shared] = await Promise.all([readTasksInFlight(root, warnings), readSharedAgents(root, warnings)]);
   const taken = new Set(copies.map((copy) => copy.taskId));
+  for (const entry of [...copies, ...shared]) {
+    if (entry.provider) continue;
+    const reported = shared.find((agent) => agent.taskId === entry.taskId && agent.role === entry.role && agent.provider);
+    const { provider, model } = reported ?? agentModels[ROBOT_BY_ROLE[entry.role]] ?? {};
+    if (provider) Object.assign(entry, { provider, model });
+  }
   return [...copies, ...shared.filter((agent) => !taken.has(agent.taskId))];
 }
 
+// The example has no agent files of its own: it shows the ones installed next to this tool.
+const agentsDirectoryOf = (root, example) => (example ? path.join(TOOL_DIR, "..", "..", "agents") : path.join(root, ".claude", "agents"));
+
 // `example` serves the plan shipped in example/: git is not asked, because that folder sits inside
-// whatever repository the tool was installed in.
-export async function buildState(root, { example = false } = {}) {
+// whatever repository the tool was installed in. `savedCrew`: who the owner chose to run on what, in the game.
+export async function buildState(root, { example = false, savedCrew = null } = {}) {
   const warnings = [];
-  const { plan, milestones } = await readPlan(root, warnings);
+  const [{ plan, milestones }, agentModels] = await Promise.all([readPlan(root, warnings), readAgentModels(agentsDirectoryOf(root, example))]);
   const [gitSummary, inFlight, assets] = await Promise.all([
     example ? { branch: null, commits: [] } : readGitSummary(root, warnings),
-    example ? [] : readAllInFlight(root, warnings),
+    example ? [] : readAllInFlight(root, agentModels, warnings),
     listAssets(),
   ]);
 
@@ -714,6 +713,7 @@ export async function buildState(root, { example = false } = {}) {
     copy.milestone = task.milestone;
     if (copy.copyStatus) task.status = copy.copyStatus;
     task.inFlight = { branch: copy.branch, worktreePath: copy.worktreePath, role: copy.role };
+    if (copy.provider) Object.assign(task.inFlight, { provider: copy.provider, model: copy.model });
   }
 
   const qaRuns = example ? [] : await Promise.all(milestones.map((milestone) => readQaRun(root, milestone.id)));
@@ -734,6 +734,7 @@ export async function buildState(root, { example = false } = {}) {
     plan,
     milestones,
     inFlight: inFlight.filter((copy) => copy.milestone),
+    crew: crewModels(agentModels, savedCrew),
     git: gitSummary,
     assets,
     warnings,
@@ -743,31 +744,46 @@ export async function buildState(root, { example = false } = {}) {
 // ---------------------------------------------------------------- http
 
 function sendJson(response, statusCode, body) {
-  response.writeHead(statusCode, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  response.writeHead(statusCode, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin" });
   response.end(JSON.stringify(body, null, 2));
 }
 
-function createRequestHandler(root, stateOptions) {
+// The world can start agents, so no other site may show it in a frame and trick the owner into clicking there.
+// VS Code's own browser is a frame too, and stays allowed.
+const WORLD_HEADERS = { "content-security-policy": "frame-ancestors 'self' vscode-webview: vscode-file:" };
+
+function createRequestHandler(root, example, game) {
   return async function handleRequest(request, response) {
-    const { pathname } = new URL(request.url, "http://127.0.0.1");
+    let pathname = "/";
     try {
+      const url = new URL(request.url, "http://127.0.0.1");
+      pathname = url.pathname;
+      if (await game.handle(request, response, url)) return;
       if (request.method !== "GET" && request.method !== "HEAD") {
         response.writeHead(405, { allow: "GET, HEAD" });
         response.end();
         return;
       }
+      // A foreign name that points to this computer must not read the plan.
+      if (pathname.endsWith(".json") && !game.isOurHost(request)) {
+        sendJson(response, 403, { error: "This server only answers its own address." });
+        return;
+      }
       if (pathname === "/state.json") {
-        sendJson(response, 200, await buildState(root, stateOptions));
+        sendJson(response, 200, await buildState(root, { example, savedCrew: await game.savedCrew() }));
         return;
       }
       if (pathname === "/docs.json") {
         sendJson(response, 200, await readOverviewDocs(root));
         return;
       }
-      if (pathname in STATIC_FILES) {
-        const [fileName, contentType] = STATIC_FILES[pathname];
+      const moduleMatch = pathname.match(MODULE_PATTERN);
+      const [fileName, contentType] = STATIC_FILES[pathname] ?? (moduleMatch ? [moduleMatch[1], MODULE_TYPES[moduleMatch[2]]] : []);
+      if (fileName && (await pathExists(path.join(TOOL_DIR, fileName)))) {
+        const isWorld = fileName === "world.html";
+        if (isWorld) game.warmUp(); // looks for the agents' tools while the page loads
         const body = await readFile(path.join(TOOL_DIR, fileName));
-        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store" });
+        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store", ...(isWorld ? WORLD_HEADERS : {}) });
         response.end(request.method === "HEAD" ? undefined : body);
         return;
       }
@@ -782,8 +798,13 @@ function createRequestHandler(root, stateOptions) {
       response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       response.end("Not found");
     } catch (error) {
+      if (error.code === "ERR_INVALID_URL") {
+        sendJson(response, 400, { error: "That isn't an address." });
+        return;
+      }
       console.error(`plan-view: ${pathname} failed:`, error);
-      sendJson(response, 500, { error: error.message });
+      if (response.headersSent) response.end();
+      else sendJson(response, 500, { error: error.message });
     }
   };
 }
@@ -817,18 +838,28 @@ async function main() {
     process.exit(2);
   }
 
-  const server = http.createServer(createRequestHandler(root, { example: options.example }));
+  const { example } = options;
+  const game = createGame({
+    root,
+    example,
+    agentsDirectory: agentsDirectoryOf(root, example),
+    toolDirectory: TOOL_DIR,
+    port: () => server.address()?.port,
+    readState: () => buildState(root, { example }),
+  });
+  const server = http.createServer(createRequestHandler(root, example, game));
   const port = await listenOnFreePort(server, options.port);
   console.log(`plan-view: http://127.0.0.1:${port}/  (root: ${root}, pid ${process.pid})`);
   console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview`);
   console.log(`plan-view: the world at http://127.0.0.1:${port}/world`);
 
+  // The agents go with the server, however it ends.
   function shutDown() {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 500).unref();
+    void Promise.all([game.close(), new Promise((resolve) => server.close(resolve))]).then(() => process.exit(0));
+    setTimeout(() => process.exit(0), 500);
   }
-  process.on("SIGINT", shutDown);
-  process.on("SIGTERM", shutDown);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, shutDown);
+  process.on("exit", () => game.close({ now: true }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1784,7 +1784,7 @@ export function renderScene(s, world, scene, t = 0) {
 // ---------------------------------------------------------------- the views drawn as maps (1 and 2), the HUD, the dialogue
 
 export const VIEW = { w: 480, h: 270 };
-const STAGE_COLOR = { draft: "#d6bf98", approved: "#3d7bd9", verified: "#2DD4BF", done: "#4ADE80" };
+export const STAGE_COLOR = { draft: "#d6bf98", approved: "#3d7bd9", verified: "#2DD4BF", done: "#4ADE80" };
 export const STAGE_LABEL = { draft: "Draft", approved: "Approved", verified: "Verified", done: "Done" };
 
 function progressBar(s, x, y, w, done, total, color = "#4ADE80") {

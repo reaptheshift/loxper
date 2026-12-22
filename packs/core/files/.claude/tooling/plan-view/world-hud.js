@@ -2,7 +2,7 @@
 // banners. Pure painting on the 480×270 surface.
 
 import { VIEW } from "./world-art.js";
-import { OUTLINE, INK, box, hline, vline, text, textWidth, outlinedText, shade, withAlpha } from "./world-art.js";
+import { OUTLINE, INK, box, hline, vline, text, textWidth, outlinedText, shade, withAlpha, wrapText } from "./world-art.js";
 
 const DIM = "#93a1b2";
 const GLASS = "#16121fdd";
@@ -84,11 +84,8 @@ export function paintGuide(s, target, cam, t, still = false) {
   const sy = Math.round(target.y - cam.y);
   const bob = still ? 0 : Math.round(Math.sin(t * 5) * 2);
   const m = 16;
-  if (sx > m && sx < VIEW.w - m && sy > 40 && sy < VIEW.h - 30) {
-    if (target.kind === "place") return; // the glowing place on the build says it better
-    pointer(s, sx, sy - 40 + bob, Math.PI / 2, color);
-    return;
-  }
+  // in the picture already: the glowing place and the arrow over a ready piece say it better
+  if (sx > m && sx < VIEW.w - m && sy > 40 && sy < VIEW.h - 30) return;
   const cx = VIEW.w / 2;
   const cy = VIEW.h / 2;
   const angle = Math.atan2(sy - cy, sx - cx);
@@ -96,8 +93,10 @@ export function paintGuide(s, target, cam, t, still = false) {
   pointer(s, Math.round(cx + Math.cos(angle) * (k + bob)), Math.round(cy + Math.sin(angle) * (k + bob)), angle, color);
   const steps = Math.round(Math.hypot(target.x - cam.x - cx, target.y - cam.y - cy) / 16);
   const label = `${target.kind === "place" ? "BUILD" : "PIECE"} ${steps}M`;
-  const lx = Math.max(4, Math.min(VIEW.w - 4 - textWidth(label, "3x5"), Math.round(cx + Math.cos(angle) * (k - 18) - textWidth(label, "3x5") / 2)));
-  outlinedText(s, label, lx, Math.round(cy + Math.sin(angle) * (k - 14)) - 2, color, OUTLINE, { font: "3x5" });
+  const half = textWidth(label, "3x5") / 2;
+  const back = 13 + half * Math.abs(Math.cos(angle));
+  const lx = Math.max(4, Math.min(VIEW.w - 4 - half * 2, Math.round(cx + Math.cos(angle) * (k - back) - half)));
+  outlinedText(s, label, lx, Math.round(cy + Math.sin(angle) * (k - back)) - 2, color, OUTLINE, { font: "3x5" });
 }
 
 // A filled arrowhead, 13 px long, turned to `angle`, with the dark outline of everything here.
@@ -115,22 +114,24 @@ function pointer(s, x, y, angle, color) {
   }
 }
 
-// Short notes, newest at the bottom, over the prompt. notes: [{ text, tone, age, life }]
+// Short notes, under the title: there they never cover the owner, the road ahead or the build.
+// notes: [{ text, tone, age, life }], the newest at the top
 export function paintNotes(s, notes) {
-  let y = VIEW.h - 26;
+  const max = 176;
+  let y = 21;
   for (const note of [...notes].reverse()) {
-    const color = TONES[note.tone] ?? INK;
-    const w = Math.min(300, textWidth(note.text));
-    const lines = Math.ceil(textWidth(note.text) / 296);
-    const h = lines * 10 + 5;
-    y -= h + 2;
     const fade = Math.min(1, note.age * 8, (note.life - note.age) * 3);
     if (fade <= 0) continue;
-    const x = Math.round((VIEW.w - w) / 2) - 6 + Math.round((1 - Math.min(1, note.age * 8)) * -10);
-    box(s, x, y, w + 14, h, GLASS, null);
+    const color = TONES[note.tone] ?? INK;
+    const lines = wrapText(note.text, "5x7", max).slice(0, 4);
+    const w = Math.max(...lines.map((line) => textWidth(line))) + 14;
+    const h = lines.length * 10 + 5;
+    const x = 4 - Math.round((1 - Math.min(1, note.age * 8)) * 12);
+    box(s, x, y, w, h, GLASS, null);
     vline(s, x, y, h, color);
     vline(s, x + 1, y, h, color);
-    text(s, note.text, x + 8, y + 4, note.tone === "tip" ? "#c8f4ee" : INK, { maxWidth: 300, maxLines: 3, lineHeight: 10 });
+    lines.forEach((line, i) => text(s, line, x + 8, y + 4 + i * 10, note.tone === "tip" ? "#c8f4ee" : INK));
+    y += h + 2;
   }
 }
 
