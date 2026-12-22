@@ -9,10 +9,11 @@ import { SITE, TRAILER_CAPACITY, PERSON } from "./city-kit.js";
 
 export const SNAP = 26; // px between the carried piece and its place on the build
 export const CARRY_MAX = 64; // a bigger piece is carried drawn smaller
+export const DROP = 4; // px: a piece is put down this far in front of the feet
 export const REACH = 26; // px from the owner's feet to a piece on the ground
 
 export function newSave() {
-  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, seen: {} };
+  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, site: null, seen: {} };
 }
 
 const isPoint = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
@@ -30,8 +31,30 @@ export function readSave(value) {
   if (Array.isArray(value.trailer)) for (const id of value.trailer) if (save.trailer.length < TRAILER_CAPACITY && take(id)) save.trailer.push(id);
   for (const [id, at] of Object.entries(value.ground ?? {})) if (isPoint(at) && take(id)) save.ground[id] = point(at);
   if (isPoint(value.player)) save.player = point(value.player);
+  if (isPoint(value.site)) save.site = { x: value.site.x, y: value.site.y };
   if (isPoint(value.vehicles?.bike) && isPoint(value.vehicles?.hauler)) save.vehicles = { bike: point(value.vehicles.bike), hauler: point(value.vehicles.hauler) };
   if (value.seen && typeof value.seen === "object") for (const key of Object.keys(value.seen).slice(0, 200)) if (value.seen[key] === true) save.seen[key.slice(0, 80)] = true;
+  return save;
+}
+
+// The city grows with the plan, also to the west and north, so every saved position is only good together with where the
+// build site was: `save.site`. When the site has moved, everything saved moves with it. free(x, y): can somebody stand there?
+export function moveWithCity(save, site, free = () => true) {
+  if (!site) return save;
+  if (!save.site) {
+    save.player = null; // saved before there was a city
+    save.vehicles = null;
+  } else {
+    const dx = site.x - save.site.x;
+    const dy = site.y - save.site.y;
+    if (dx || dy) for (const at of [save.player, save.vehicles?.bike, save.vehicles?.hauler, ...Object.values(save.ground)]) if (at) {
+      at.x += dx;
+      at.y += dy;
+    }
+    // A piece that would now lie under a house is back at its workshop.
+    for (const [id, at] of Object.entries(save.ground)) if (!free(at.x, at.y - DROP)) delete save.ground[id];
+  }
+  save.site = { x: site.x, y: site.y };
   return save;
 }
 
@@ -55,14 +78,15 @@ function takeAway(save, taskId) {
 
 const tasksById = (state) => new Map((state?.milestones ?? []).flatMap((m) => m.tasks ?? []).map((task) => [task.id, task]));
 
-// After every new answer of the server: a piece whose task went back to work returns to its workshop.
+// After every new answer of the server: a piece whose task went back to work returns to its workshop. A placed piece whose
+// task isn't in the plan at all stays remembered: another git branch may simply have an older plan.
 export function reconcile(save, state) {
   const events = [];
   if (!Array.isArray(state?.milestones)) return events;
   const tasks = tasksById(state);
   for (const id of [...Object.keys(save.placed), ...Object.keys(save.ground), ...save.trailer, ...(save.hand ? [save.hand] : [])]) {
-    if (pieceReady(tasks.get(id))) continue;
     const from = whereIs(save, id);
+    if (pieceReady(tasks.get(id)) || (from === "placed" && !tasks.has(id))) continue;
     takeAway(save, id);
     if (tasks.has(id)) events.push({ type: "returned", taskId: id, from });
   }

@@ -2,7 +2,7 @@
 
 A local, read-only 3D view of a milestone's task graph, drawn the way `/autopilot` builds it: which tasks can run together (waves), what waits for what, and which agent is working on which task right now. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Loxper pack.
 
-The same server also serves the **plan overview** at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below), and **the world** at `/world`: the plan as an 8-bit map you walk through, with the crew at work (see **World** below).
+The same server also serves the **plan overview** at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below), and **the world** at `/world`: the plan as a pixel city you play in, with the crew at work and one big thing you build piece by piece (see **World** below).
 
 ## Start
 
@@ -14,7 +14,8 @@ node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root> | --
 - Binds to `127.0.0.1` only. If the port is busy it takes the next free one and prints the URL.
 - `--root` defaults to the git top level of the current directory.
 - `--example` shows the small example plan in `example/` (14 tasks in 5 waves, up to 4 at once) and opens straight into the simulated run. Use it to see how a parallel run looks without a project of your own. It reads nothing from git. Its `/overview` shows the example's full plan docs.
-- It never writes to the repo. Stop it with Ctrl+C, or `kill <pid>` (it prints its PID).
+- Reading the plan never changes anything. The world keeps your game in `.loxper/world/` (git ignores it); the only things that can change the project are the two you start yourself there: a message sent to a robot as **Work**, and asking for a blueprint (`docs/plan/blueprint.json`).
+- Stop it with Ctrl+C, or `kill <pid>` (it prints its PID).
 
 ## Plan overview
 
@@ -44,17 +45,64 @@ Diagrams are Mermaid (12.4.1), themed to the page in light and dark (`prefers-co
 
 ## World
 
-`http://127.0.0.1:<port>/world` draws the plan as a small 8-bit world you walk through. Same server and data as the other pages (`/state.json`, `/docs.json`), read-only, and it needs no internet: no packages, no CDN.
+`http://127.0.0.1:<port>/world` turns the plan into a small pixel city you play in. Same server and data as the other pages (`/state.json`, `/docs.json`), and the page itself needs no internet: no packages, no CDN.
 
-- **What you see.** The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) as buildings, staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait. One yard per milestone: columns are waves, rows are objectives, one lot per task, coloured by status like the 3D page. A milestone without tasks is a staked plot. The big build on the assembly pad (a hut, house, rover, rocket or robot, by the number of tasks) fills in band by band, one band per milestone, one segment per task. Without `docs/plan/PLAN.md` it's an empty field with the Gate and Sveta, who names `/plan-project`.
-- **The crew** are the five robots of the README picture, pixel for pixel: Sveta (orchestrator), Rade (implementer), Toma (verifier), Vida (QA agent), Spasa (reworker). A task in flight has its robot at its lot; several of one kind at once carry numbers (Rade 1, Rade 2, in task-ID order). They talk in short lines over their heads, in the voices of the `crew` skill. Live lines use only what the repo says.
-- **You.** On the first visit a card asks for your name and, if you like, a photo: it becomes a 24×24 pixel portrait and your character takes its colours. Both stay in this browser (`localStorage`, `loxper.world.player`); nothing is uploaded. Change them in the panel.
-- **Keys.** Arrows or WASD walk (Shift runs). Space, Enter or E talks to a robot, reads a building, or shows the task of the lot you stand at (with lines to what it needs and what waits for it). Esc closes. `1` milestones, `2` objectives, `3` tasks; `M` the map; `F` follows the work; Tab opens the panel (waiting for you, in flight, Live / Demo, links, parser warnings).
-- **Waiting for you.** A plan or milestone to approve, an unticked prerequisite, a blocked task, a milestone ready for your tour: each gets a `!`, a ping on the map and a note on the board, and the robot calls you by name once when you come near. It always comes from the real repo, also in Demo.
-- **Ask in Claude Code.** The world can't hear Claude Code. Every conversation ends with a ready prompt (`/plan-status`, "Explain why T014 is blocked and what I need to do"…) that it copies for you to paste.
-- **Live and Demo.** Live polls every 3 seconds. Demo plays the 3D page's simulated run over the real plan, with a "DEMO: simulated run" badge, the same rules and the same "Agents at once" and speed controls; `--example` opens in Demo. `prefers-reduced-motion` turns off walking, beams and particles: states switch.
+### The game
 
-**Files:** `world.html`, `world.css`, `world.js` (input, camera, robots, talk, views, panel), `world-model.js` (the plan → the map, what waits for you, the next command), `world-sim.js` (the Demo), `world-voice.js` (every line, in one table `LINES`), `world-art.js` (the painters and the pixel fonts), `world-sprites.js` (the robots, extracted from the repo's `assets/campfire.svg`). Everything but `world.js` runs in Node, and the repo's `test/world.test.mjs` tests it. For screenshots: `?autowalk=1` walks from the Gate to Sveta and opens her talk; `?talk=<robot, building or task ID>`, `?at=<…>`, `?view=1|2|3`, `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?biome=meadow|sand|snow|neon|rust`, `?build=hut|house|rover|rocket|robot`.
+Every project builds **one big thing** on the pedestal in the middle of its city: a locomotive, a walking house, a canal boat, a clockwork whale. Milestones are its major parts, objectives the parts inside them, tasks the small pieces.
+
+1. A task that's verified and landed (`QA`, or `DONE`) leaves its piece on the bench of its workshop, under a glowing arrow.
+2. Press **Space** to lift it over your head, carry it to the build, climb the scaffold and put it in its glowing place. Or drive the tractor past finished workshops, load up to 8 pieces on the trailer, and let the crane unload it in the marked bay.
+3. A piece whose task still waits for your tour goes in as **primer**, paler. Your tour (`/qa`, then `DONE`) gives it its full paint and lights. When a task goes back to rework, its piece goes back to its workshop: the build never shows more than the plan can prove.
+
+**What gets built** is in `docs/plan/blueprint.json`, designed by the project's own agents with the `project-build` skill, during `/plan-project` or when you ask Sveta for it at the build site. Without that file the world picks one of its 29 kinds of builds for this project. `node .claude/tooling/plan-view/blueprint.mjs` checks and previews a blueprint (`guide`, `check`, `preview`, `random`, `list`).
+
+**The city** is laid out from the plan and different for every project, in one of seven environments (meadow, desert town, winter village, neon city, rust works, harbor, moon base), each with its own houses, workshops, street furniture and vehicles. One district per milestone, one workshop per task. The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) is staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait are all there to walk up to. Without `docs/plan/PLAN.md` it's a clearing with the Gate and Sveta, who names `/plan-project`.
+
+### Keys
+
+| Key | Does |
+| --- | --- |
+| Arrows, WASD (Shift runs) | walk, climb, drive |
+| Space | the main thing here: pick up, put in place, load, unload, ride, talk |
+| E, Enter | talk to a robot, read a building, look at a task |
+| T | write to the nearest robot (to Sveta when nobody is near) |
+| R · V | get on or off · call your motorbike (twice: the tractor) |
+| X | put the piece down |
+| B · M or 1 · 2 · 3 | the blueprint · the map · one district's tasks · back to walking |
+| F · Tab · Esc | follow the work · the panel · close |
+
+### Talking to the crew
+
+The crew are the five robots of the README picture: Sveta (orchestrator), Rade (implementer), Toma (verifier), Vida (QA agent), Spasa (reworker). A task in flight has its robot at its workshop; several of one kind carry numbers (Rade 1, Rade 2, in task-ID order). Over their heads they say only what the repo says.
+
+**T** (or "Write to …" in a conversation) opens a window where you type to one of them, in his own voice, about the thing you're standing at. Drop, paste or pick images and documents (8 a message, 20 MB each). Two ways to send:
+
+- **Talk**, the default: the robot reads the project and answers. It can't change anything.
+- **Work**: the robot may edit the project, under the rules of your own tool. Nothing is committed for you.
+
+The answers come from the coding tools on this computer, signed in as you: Claude Code, Codex, Cursor's agent (untested so far). Each robot can run on a different one: pick the tool and the model in the window or in the panel under **Who runs on what**. A small mark and the model's name show next to every robot. Without a tool, the window hands you the prompt to paste instead. This choice is for the conversations; `/autopilot` keeps running its builds the way it always did, and the view shows other models at work when `.evidence/agents.json` names them.
+
+### You
+
+On the first visit a card asks who's walking in. Add a photo and one of your tools draws your character from it (the card says which company sees the picture before you send it), or take only the photo's colours, which sends nothing, or pick everything by hand.
+
+### Live and Demo
+
+Live polls every 3 seconds, and your game is saved. Demo plays the simulated run over the real plan, with a badge, its own game that's never saved, and stand-in tasks for milestones that have none; `--example` opens in Demo. What waits for you always comes from the real repo, also in Demo. `prefers-reduced-motion` turns off walking animations, beams and particles.
+
+### Where things are
+
+| In the project | What |
+| --- | --- |
+| `docs/plan/blueprint.json` | what's being built; part of the plan, committed |
+| `.loxper/world/` | your game, character, uploads, conversations and who runs on what. The folder ignores itself in git; delete it to start over |
+
+The server's writing side answers only this page: requests need its own address and a token the page gets when it opens, other websites can't read or send anything, uploads are never served as pages, and your words reach the tools as input, never as part of a command.
+
+**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, panel), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `world-sound.js`. Rules: `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`. Everything but the page's own files runs in Node.
+
+**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4`, `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?nocard=1`, `?nosound=1`. In Live those that move pieces change your saved game: use them in Demo.
 
 ## What it reads
 
@@ -68,7 +116,7 @@ Diagrams are Mermaid (12.4.1), themed to the page in light and dark (`prefers-co
 | `T<3 digits>_<slug>.<STATUS>.md` | tasks: title (first `# ` line), status (file suffix), `**Depends on:**`, whether item 10 `Touches` mentions a migration (`schemaChange`), the task's `kind` (below), and whether it has a `## QA findings` section (`qaFindings`) |
 | `.evidence/*/<milestone>/qa/` | the QA agent's work on a milestone, per milestone as `qa` (see **The QA agent** below) |
 | `git worktree list --porcelain` | tasks in flight: a worktree on `task/<ID>` is that task's copy; its status is the suffix of its task file inside the copy |
-| `.evidence/agents.json` | agents in the shared checkout, written by `/autopilot`: `{ "agents": [{ "task": "T004", "role": "implementer" }] }`, roles `implementer`, `verifier`, `reworker`. Ignored after 3 hours without a change; a task's own copy wins |
+| `.evidence/agents.json` | agents in the shared checkout, written by `/autopilot`: `{ "agents": [{ "task": "T004", "role": "implementer" }] }`, roles `implementer`, `verifier`, `reworker`; optional `provider` (`claude`, `codex`…) and `model`, shown over the robot. Ignored after 3 hours without a change; a task's own copy wins |
 | `git rev-parse`, `git log -15` | current branch and last commits |
 | `assets/*.glb` | figure models (see below) |
 

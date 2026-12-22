@@ -338,6 +338,7 @@ function refreshWorld() {
   const key = JSON.stringify([worldSignature(app.plan, app.model), params.get("biome"), app.drawn, app.mode]);
   if (app.world && key === app.worldKey) return;
   const hadWorld = Boolean(app.world);
+  if (hadWorld) play.remember(); // where everything is now, before the city moves under it
   const biome = params.get("biome");
   const next = buildWorld(app.plan, app.model, { biome, blueprint: app.drawn });
   app.worldKey = key;
@@ -350,13 +351,19 @@ function refreshWorld() {
   app.buildImage = null;
   app.actors.clear();
   app.firstSync = true;
-  const saved = app.mode === "live" ? play.save.player ?? app.liveSave?.player : null;
   if (!app.player) app.player = { x: next.spawn.x, y: next.spawn.y, dir: "down", step: 0, moving: false };
-  if (!hadWorld && saved && !blocked(saved.x, saved.y)) Object.assign(app.player, { x: saved.x, y: saved.y });
-  if (blocked(app.player.x, app.player.y)) Object.assign(app.player, { x: next.spawn.x, y: next.spawn.y });
-  play.parkVehicles();
   play.riding = null;
+  play.parkVehicles();
+  standWhereSaved();
   if (app.mode === "demo" && (hadWorld || !app.sim)) startSim();
+}
+
+// Where the save has the owner; at the Gate when it has no place for them, or something stands there now.
+function standWhereSaved() {
+  const { spawn } = app.world;
+  const saved = play.save.player;
+  const at = saved && !blocked(saved.x, saved.y) ? saved : spawn;
+  Object.assign(app.player, { x: at.x, y: at.y });
 }
 
 function shown() {
@@ -370,6 +377,8 @@ function saveSoon() {
   app.saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
 }
 async function saveNow() {
+  clearTimeout(app.saveTimer);
+  app.saveTimer = null;
   if (app.mode !== "live" || !app.session) return;
   if (!play.riding) play.remember();
   try {
@@ -395,6 +404,12 @@ function startSim() {
 }
 
 function setMode(mode) {
+  if (app.mode === "live" && mode === "demo" && app.liveSave && play.save === app.liveSave) {
+    // The Demo has its own city: put the real game away first.
+    play.remember();
+    if (app.saveTimer) saveNow();
+    play.useSave(newSave());
+  }
   app.mode = mode;
   const demo = mode === "demo";
   el.modeLive.setAttribute("aria-pressed", String(!demo));
@@ -412,6 +427,7 @@ function setMode(mode) {
   } else {
     play.useSave(app.liveSave ?? newSave());
     app.liveSave = play.save;
+    if (app.world) standWhereSaved();
     play.sync(app.real);
   }
   renderPanel();

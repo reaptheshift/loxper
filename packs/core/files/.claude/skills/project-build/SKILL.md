@@ -43,7 +43,7 @@ What makes it good:
 
 ```
 node .claude/tooling/plan-view/blueprint.mjs check
-node .claude/tooling/plan-view/blueprint.mjs preview --out .loxper/world/preview.png
+node .claude/tooling/plan-view/blueprint.mjs preview --out .evidence/blueprint.png
 ```
 
 `check` names what's wrong and where, and whether every milestone has a part. Fix every error. Then **open the picture and look at it**: is it that thing at first sight? Does anything float? Is one half empty? Fix that too, once or twice, not ten times.

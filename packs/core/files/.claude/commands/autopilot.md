@@ -41,7 +41,7 @@ The run alternates two phases until nothing is left to start.
 
 Never start an implementer or a reworker during a check phase, or a verifier during a build phase: a check on a tree that another agent is still changing can't be trusted.
 
-**Tell the live view who works where.** Only here: with separate copies the view reads the copies themselves. Each time you launch a subagent or one returns, rewrite `.evidence/agents.json` with every agent now at work: `{ "agents": [{ "task": "T004", "role": "implementer" }] }`, role `implementer`, `verifier` (task verifier) or `reworker`. Delete the file when the run ends or stops. `.evidence/` is ignored by git, so the tree stays clean.
+**Tell the live view who works where.** Only here: with separate copies the view reads the copies themselves. Each time you launch a subagent or one returns, rewrite `.evidence/agents.json` with every agent now at work: `{ "agents": [{ "task": "T004", "role": "implementer" }] }`, role `implementer`, `verifier` (task verifier) or `reworker`. When an agent runs on another tool or model than this session's default, add `"provider"` (`claude`, `codex`…) and `"model"` to its entry: the view shows them. Delete the file when the run ends or stops. `.evidence/` is ignored by git, so the tree stays clean.
 
 ### Full mode
 

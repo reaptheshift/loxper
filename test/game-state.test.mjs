@@ -118,3 +118,22 @@ test("a save survives a round trip, and a broken one never breaks the game", () 
   const doubled = game.readSave({ placed: { T001: "" }, hand: "T001", trailer: ["T001", "T002", "T002"] });
   assert.deepEqual([Object.keys(doubled.placed), doubled.hand, doubled.trailer], [["T001"], null, ["T002"]]);
 });
+
+test("what's saved moves with the city, and a missing plan loses nothing", () => {
+  const save = game.readSave({ player: { x: 100, y: 200 }, site: { x: 50, y: 60 }, vehicles: { bike: { x: 10, y: 10, dir: 3 }, hauler: { x: 20, y: 20 } }, ground: { T001: { x: 5, y: 9 }, T002: { x: 7, y: 9 } }, placed: { T003: "" } });
+  const solidAt = 5 + 160;
+  game.moveWithCity(save, { x: 210, y: 60 }, (x) => x !== solidAt);
+  assert.deepEqual([save.player, save.vehicles.bike, save.site], [{ x: 260, y: 200 }, { x: 170, y: 10, dir: 3 }, { x: 210, y: 60 }]);
+  assert.deepEqual(save.ground, { T002: { x: 167, y: 9 } }, "a piece that would lie under a house is back at its workshop");
+  assert.equal(game.whereIs(save, "T001"), "bench");
+  const again = structuredClone(save);
+  assert.deepEqual(game.moveWithCity(save, { x: 210, y: 60 }), again, "nothing moves when the site didn't");
+
+  const early = game.moveWithCity(game.readSave({ player: { x: 1, y: 1 } }), { x: 9, y: 9 });
+  assert.deepEqual([early.player, early.site], [null, { x: 9, y: 9 }], "a place from before there was a city means nothing in it");
+
+  assert.deepEqual(game.reconcile(save, { milestones: [] }), []);
+  assert.ok(Object.hasOwn(save.placed, "T003"), "another branch may have an older plan");
+  assert.equal(game.reconcile(save, { milestones: [{ tasks: [{ id: "T003", status: "REWORK" }] }] }).length, 1);
+  assert.equal(game.whereIs(save, "T003"), "bench");
+});

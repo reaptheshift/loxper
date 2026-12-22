@@ -38,9 +38,11 @@ export function createPlay(hooks) {
     parkVehicles();
   }
 
-  // Where the owner left them, or at the city's parking when that spot isn't free any more.
+  // Where the owner left them, or at the city's parking when that spot isn't free any more. Everything saved moves with
+  // the city first.
   function parkVehicles() {
     const world = hooks.world();
+    game.moveWithCity(play.save, world?.site, (x, y) => !hooks.blocked(x, y));
     if (!world?.parking) {
       play.vehicles = null;
       return;
@@ -202,7 +204,7 @@ export function createPlay(hooks) {
   function dropDown() {
     const p = hooks.player();
     if (!play.save.hand || play.riding || !p) return false;
-    game.dropDown(play.save, { x: p.x, y: p.y + 4 });
+    game.dropDown(play.save, { x: p.x, y: p.y + game.DROP });
     hooks.sound("drop");
     hooks.changed();
     return true;
