@@ -33,6 +33,11 @@ body {
   place-items: center;
 }
 
+/* its windows lie over the page: the box itself takes no room */
+#windows {
+  display: contents;
+}
+
 .world-canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;

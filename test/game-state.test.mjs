@@ -101,9 +101,9 @@ test("the plan wins: a task that goes back to work takes its piece back from whe
   const save = game.readSave({ placed: { T001: "x", T002: "x" }, hand: "T003", trailer: ["T004"], ground: { T005: { x: 1, y: 2 } } });
   const state = makeState([task("T001", "REWORK"), task("T002", "DONE"), task("T003", "REVIEW"), task("T004", "TODO")]);
   const events = game.reconcile(save, state);
-  assert.deepEqual(events.map((e) => [e.taskId, e.from]).sort(), [["T001", "placed"], ["T003", "hand"], ["T004", "trailer"]]);
+  assert.deepEqual(events.map((e) => [e.taskId, e.from, e.type]).sort(), [["T001", "placed", "returned"], ["T003", "hand", "returned"], ["T004", "trailer", "returned"], ["T005", "ground", "removed"]], "T005 isn't in the plan any more");
   assert.deepEqual(Object.keys(save.placed), ["T002"]);
-  assert.deepEqual([save.hand, save.trailer, save.ground], [null, [], {}], "T005 is no longer in the plan and goes quietly");
+  assert.deepEqual([save.hand, save.trailer, save.ground], [null, [], {}]);
   assert.deepEqual(game.reconcile(save, null), [], "no answer from the server changes nothing");
   assert.deepEqual(Object.keys(save.placed), ["T002"]);
 });
@@ -132,8 +132,74 @@ test("what's saved moves with the city, and a missing plan loses nothing", () =>
   const early = game.moveWithCity(game.readSave({ player: { x: 1, y: 1 } }), { x: 9, y: 9 });
   assert.deepEqual([early.player, early.site], [null, { x: 9, y: 9 }], "a place from before there was a city means nothing in it");
 
-  assert.deepEqual(game.reconcile(save, { milestones: [] }), []);
+  game.reconcile(save, { milestones: [] });
   assert.ok(Object.hasOwn(save.placed, "T003"), "another branch may have an older plan");
   assert.equal(game.reconcile(save, { milestones: [{ tasks: [{ id: "T003", status: "REWORK" }] }] }).length, 1);
   assert.equal(game.whereIs(save, "T003"), "bench");
+});
+
+// ---------------------------------------------------------------- playing: vehicles and the crane, on a real city
+
+const { createPlay } = await import(join(PV, "world-play.js"));
+const { buildWorld } = await import(join(PV, "world-model.js"));
+const { randomBlueprint } = await import(join(PV, "build-library.js"));
+const { TILE } = await import(join(PV, "city-kit.js"));
+const { trailerCentre } = await import(join(PV, "vehicles.js"));
+
+function playground({ trailer = 0 } = {}) {
+  const tasks = Array.from({ length: 12 }, (_, n) => ({ id: `T${String(n + 1).padStart(3, "0")}`, title: `Task ${n + 1}`, status: "DONE", objective: "O01", dependsOn: [], wave: 1 }));
+  const state = { plan: { title: "Kites" }, milestones: [{ id: "M01", title: "One", status: "Approved", directory: "docs/plan/M01_one", tasks, objectives: [{ id: "O01", key: "M01/O01", title: "First", taskIds: tasks.map((t) => t.id) }], waves: [tasks.map((t) => t.id)] }] };
+  const world = buildWorld(state, null, { biome: "meadow" });
+  const at = { now: 0, player: { ...world.spawn, dir: "down" }, toasts: [] };
+  const blocked = (x, y) => Boolean(world.solid[Math.floor(y / TILE) * world.tilesW + Math.floor(x / TILE)]);
+  const play = createPlay({ world: () => world, state: () => state, player: () => at.player, character: () => null, time: () => at.now, reduced: () => false, blocked, toast: (text) => at.toasts.push(text), banner() {}, fx() {}, sound() {}, changed() {}, talkable: () => false });
+  play.setBuild(randomBlueprint(3), state);
+  play.useSave(game.readSave({ trailer: tasks.slice(0, trailer).map((t) => t.id) }));
+  play.sync(state);
+  const run = (seconds, input = { dx: 0, dy: 0, boost: false }) => {
+    for (const end = at.now + seconds; at.now < end; at.now += 0.05) play.step(0.05, input);
+  };
+  return { world, state, play, at, run };
+}
+
+test("two whistles bring two vehicles side by side, and the hauler can be boarded", () => {
+  const { play, at } = playground();
+  play.whistle();
+  at.now += 0.5;
+  play.whistle();
+  const { bike, hauler } = play.vehicles;
+  assert.ok(Math.hypot(bike.x - hauler.x, bike.y - hauler.y) >= 46);
+  Object.assign(at.player, { x: hauler.x, y: hauler.y + 4 });
+  play.toggleRide();
+  assert.equal(play.riding, "hauler");
+});
+
+test("the crane stops when the trailer leaves, and never shares a piece with a hand", () => {
+  const { play, at, world, run } = playground({ trailer: 6 });
+  const bay = { x: world.site.x + SITE.bay.x + SITE.bay.w / 2, y: world.site.y + SITE.bay.y + SITE.bay.h / 2 };
+  Object.assign(play.vehicles.hauler, { x: bay.x, y: bay.y });
+  Object.assign(at.player, bay);
+  play.riding = "hauler";
+  play.startCrane();
+  assert.ok(play.crane);
+  play.riding = null;
+  Object.assign(at.player, trailerCentre(play.vehicles.hauler));
+  assert.doesNotMatch(play.action()?.label ?? "", /off the trailer/, "not while the crane is at work");
+  run(1.5);
+  assert.equal(Object.keys(play.save.placed).length, 1);
+  play.vehicles.hauler = { ...play.vehicles.hauler, x: world.spawn.x, y: world.spawn.y, trail: undefined };
+  play.save.vehicles = { bike: play.save.vehicles?.bike ?? world.parking.bike, hauler: { x: world.spawn.x, y: world.spawn.y, dir: 0 } };
+  play.parkVehicles();
+  run(6);
+  assert.equal(play.crane, null);
+  assert.ok(Object.keys(play.save.placed).length <= 2, "only the piece already in the air still lands");
+  assert.ok(play.save.trailer.length >= 4);
+});
+
+test("a task that leaves the plan says what happened to its piece", () => {
+  const { play, at, state } = playground();
+  play.save.hand = "T004";
+  play.sync({ ...state, milestones: [{ ...state.milestones[0], tasks: state.milestones[0].tasks.filter((t) => t.id !== "T004") }] });
+  assert.equal(play.save.hand, null);
+  assert.match(at.toasts.at(-1), /T004 isn't in the plan any more/);
 });

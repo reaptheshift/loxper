@@ -356,7 +356,7 @@ export function portrait(robotKey, frame = "rest") {
 
 // Each glyph: "<width> <row>…", a row as hex bits, bit 0 the leftmost column. 5x7: rows 0-6 above the baseline,
 // 7-8 the descender. 3x5: capitals only (lower case is drawn as capitals).
-const GLYPHS_5 = {" ":"3 0 0 0 0 0 0 0","A":"5 e 11 11 1f 11 11 11","B":"5 f 11 11 f 11 11 f","C":"5 e 11 1 1 1 11 e","D":"5 f 11 11 11 11 11 f","E":"5 1f 1 1 f 1 1 1f","F":"5 1f 1 1 f 1 1 1","G":"5 e 11 1 1d 11 11 1e","H":"5 11 11 11 1f 11 11 11","I":"3 7 2 2 2 2 2 7","J":"5 1c 8 8 8 8 9 6","K":"5 11 9 5 3 5 9 11","L":"5 1 1 1 1 1 1 1f","M":"5 11 1b 15 15 11 11 11","N":"5 11 11 13 15 19 11 11","O":"5 e 11 11 11 11 11 e","P":"5 f 11 11 f 1 1 1","Q":"5 e 11 11 11 15 9 16","R":"5 f 11 11 f 5 9 11","S":"5 1e 1 1 e 10 10 f","T":"5 1f 4 4 4 4 4 4","U":"5 11 11 11 11 11 11 e","V":"5 11 11 11 11 11 a 4","W":"5 11 11 11 15 15 15 a","X":"5 11 11 a 4 a 11 11","Y":"5 11 11 a 4 4 4 4","Z":"5 1f 10 8 4 2 1 1f","a":"4 0 0 6 8 e 9 e","b":"4 1 1 7 9 9 9 7","c":"3 0 0 6 1 1 1 6","d":"4 8 8 e 9 9 9 e","e":"4 0 0 6 9 f 1 6","f":"4 c 2 7 2 2 2 2","g":"4 0 0 e 9 9 e 8 8 6","h":"4 1 1 7 9 9 9 9","i":"1 1 0 1 1 1 1 1","j":"3 4 0 4 4 4 4 4 4 3","k":"4 1 1 9 5 3 5 9","l":"2 1 1 1 1 1 1 2","m":"5 0 0 f 15 15 15 15","n":"4 0 0 7 9 9 9 9","o":"4 0 0 6 9 9 9 6","p":"4 0 0 7 9 9 7 1 1 1","q":"4 0 0 e 9 9 e 8 8 8","r":"3 0 0 5 3 1 1 1","s":"3 0 0 6 1 2 4 3","t":"3 2 2 7 2 2 2 4","u":"4 0 0 9 9 9 9 e","v":"5 0 0 11 11 a a 4","w":"5 0 0 11 15 15 15 a","x":"4 0 0 9 9 6 9 9","y":"4 0 0 9 9 9 e 8 8 6","z":"4 0 0 f 8 6 1 f","0":"5 e 11 19 15 13 11 e","1":"3 2 3 2 2 2 2 7","2":"5 e 11 10 8 4 2 1f","3":"5 f 10 10 e 10 10 f","4":"5 8 c a 9 1f 8 8","5":"5 1f 1 f 10 10 11 e","6":"5 e 1 1 f 11 11 e","7":"5 1f 10 8 4 2 2 2","8":"5 e 11 11 e 11 11 e","9":"5 e 11 11 1e 10 10 e",".":"1 0 0 0 0 0 0 1",",":"2 0 0 0 0 0 2 2 1",":":"1 0 0 1 0 0 1 0",";":"2 0 0 2 0 0 2 2 1","!":"1 1 1 1 1 1 0 1","?":"5 e 11 10 8 4 0 4","'":"1 1 1 0 0 0 0 0","\"":"3 5 5 0 0 0 0 0","-":"4 0 0 0 f 0 0 0","_":"5 0 0 0 0 0 0 1f","+":"5 0 4 4 1f 4 4 0","=":"4 0 0 f 0 f 0 0","/":"5 10 8 8 4 2 2 1","\\":"5 1 2 2 4 8 8 10","(":"2 2 1 1 1 1 1 2",")":"2 1 2 2 2 2 2 1","[":"2 3 1 1 1 1 1 3","]":"2 3 2 2 2 2 2 3","<":"4 8 4 2 1 2 4 8",">":"4 1 2 4 8 4 2 1","#":"5 a a 1f a 1f a a","%":"5 13 13 8 4 2 19 19","&":"5 6 9 5 2 15 9 16","*":"5 0 4 15 e 15 4 0","@":"5 e 11 1d 15 1d 1 e","$":"5 4 1e 5 e 14 f 4","|":"1 1 1 1 1 1 1 1","`":"2 1 2 0 0 0 0 0","~":"5 0 0 12 d 0 0 0","^":"5 4 a 11 0 0 0 0","{":"3 4 2 2 1 2 2 4","}":"3 1 2 2 4 2 2 1","…":"5 0 0 0 0 0 0 15","—":"6 0 0 0 3f 0 0 0","–":"5 0 0 0 1f 0 0 0","→":"6 0 8 10 3f 10 8 0","←":"6 0 4 2 3f 2 4 0","·":"1 0 0 0 1 0 0 0","✓":"5 0 10 18 d 7 2 0","✕":"5 0 11 a 4 a 11 0","★":"5 4 4 1f e a 11 0","é":"4 4 2 6 9 f 1 6","č":"3 5 2 6 1 1 1 6","ć":"3 4 2 6 1 1 1 6","š":"3 5 2 6 1 2 4 3","ž":"4 9 6 f 8 6 1 f","đ":"4 c 8 e 9 9 9 e"};
+const GLYPHS_5 = {" ":"3 0 0 0 0 0 0 0","A":"5 e 11 11 1f 11 11 11","B":"5 f 11 11 f 11 11 f","C":"5 e 11 1 1 1 11 e","D":"5 f 11 11 11 11 11 f","E":"5 1f 1 1 f 1 1 1f","F":"5 1f 1 1 f 1 1 1","G":"5 e 11 1 1d 11 11 1e","H":"5 11 11 11 1f 11 11 11","I":"3 7 2 2 2 2 2 7","J":"5 1c 8 8 8 8 9 6","K":"5 11 9 5 3 5 9 11","L":"5 1 1 1 1 1 1 1f","M":"5 11 1b 15 15 11 11 11","N":"5 11 11 13 15 19 11 11","O":"5 e 11 11 11 11 11 e","P":"5 f 11 11 f 1 1 1","Q":"5 e 11 11 11 15 9 16","R":"5 f 11 11 f 5 9 11","S":"5 1e 1 1 e 10 10 f","T":"5 1f 4 4 4 4 4 4","U":"5 11 11 11 11 11 11 e","V":"5 11 11 11 11 11 a 4","W":"5 11 11 11 15 15 15 a","X":"5 11 11 a 4 a 11 11","Y":"5 11 11 a 4 4 4 4","Z":"5 1f 10 8 4 2 1 1f","a":"4 0 0 6 8 e 9 e","b":"4 1 1 7 9 9 9 7","c":"3 0 0 6 1 1 1 6","d":"4 8 8 e 9 9 9 e","e":"4 0 0 6 9 f 1 6","f":"4 c 2 7 2 2 2 2","g":"4 0 0 e 9 9 e 8 8 6","h":"4 1 1 7 9 9 9 9","i":"1 1 0 1 1 1 1 1","j":"3 4 0 4 4 4 4 4 4 3","k":"4 1 1 9 5 3 5 9","l":"2 1 1 1 1 1 1 2","m":"5 0 0 f 15 15 15 15","n":"4 0 0 7 9 9 9 9","o":"4 0 0 6 9 9 9 6","p":"4 0 0 7 9 9 7 1 1 1","q":"4 0 0 e 9 9 e 8 8 8","r":"3 0 0 5 3 1 1 1","s":"3 0 0 6 1 2 4 3","t":"3 2 2 7 2 2 2 4","u":"4 0 0 9 9 9 9 e","v":"5 0 0 11 11 a a 4","w":"5 0 0 11 15 15 15 a","x":"4 0 0 9 9 6 9 9","y":"4 0 0 9 9 9 e 8 8 6","z":"4 0 0 f 8 6 1 f","0":"5 e 11 19 15 13 11 e","1":"3 2 3 2 2 2 2 7","2":"5 e 11 10 8 4 2 1f","3":"5 f 10 10 e 10 10 f","4":"5 8 c a 9 1f 8 8","5":"5 1f 1 f 10 10 11 e","6":"5 e 1 1 f 11 11 e","7":"5 1f 10 8 4 2 2 2","8":"5 e 11 11 e 11 11 e","9":"5 e 11 11 1e 10 10 e",".":"1 0 0 0 0 0 0 1",",":"2 0 0 0 0 0 2 2 1",":":"1 0 0 1 0 0 1 0",";":"2 0 0 2 0 0 2 2 1","!":"1 1 1 1 1 1 0 1","?":"5 e 11 10 8 4 0 4","'":"1 1 1 0 0 0 0 0","\"":"3 5 5 0 0 0 0 0","-":"4 0 0 0 f 0 0 0","_":"5 0 0 0 0 0 0 1f","+":"5 0 4 4 1f 4 4 0","=":"4 0 0 f 0 f 0 0","/":"5 10 8 8 4 2 2 1","\\":"5 1 2 2 4 8 8 10","(":"2 2 1 1 1 1 1 2",")":"2 1 2 2 2 2 2 1","[":"2 3 1 1 1 1 1 3","]":"2 3 2 2 2 2 2 3","<":"4 8 4 2 1 2 4 8",">":"4 1 2 4 8 4 2 1","#":"5 a a 1f a 1f a a","%":"5 13 13 8 4 2 19 19","&":"5 6 9 5 2 15 9 16","*":"5 0 4 15 e 15 4 0","@":"5 e 11 1d 15 1d 1 e","$":"5 4 1e 5 e 14 f 4","|":"1 1 1 1 1 1 1 1","`":"2 1 2 0 0 0 0 0","~":"5 0 0 12 d 0 0 0","^":"5 4 a 11 0 0 0 0","{":"3 4 2 2 1 2 2 4","}":"3 1 2 2 4 2 2 1","…":"5 0 0 0 0 0 0 15","—":"6 0 0 0 3f 0 0 0","–":"5 0 0 0 1f 0 0 0","→":"6 0 8 10 3f 10 8 0","←":"6 0 4 2 3f 2 4 0","·":"1 0 0 0 1 0 0 0","✓":"5 0 10 18 d 7 2 0","✕":"5 0 11 a 4 a 11 0","★":"5 4 4 1f e a 11 0","é":"4 4 2 6 9 f 1 6","Č":"5 a 4 e 11 1 11 e","Ć":"5 8 4 e 11 1 11 e","Š":"5 a 4 1e 1 e 10 f","Ž":"5 a 4 1f 8 4 2 1f","Đ":"6 1e 22 22 27 22 22 1e","č":"3 5 2 6 1 1 1 6","ć":"3 4 2 6 1 1 1 6","š":"3 5 2 6 1 2 4 3","ž":"4 9 6 f 8 6 1 f","đ":"4 c 8 e 9 9 9 e"};
 const GLYPHS_3 = {" ":"2 0 0 0 0 0","A":"3 2 5 7 5 5","B":"3 3 5 3 5 3","C":"3 6 1 1 1 6","D":"3 3 5 5 5 3","E":"3 7 1 3 1 7","F":"3 7 1 3 1 1","G":"3 6 1 5 5 6","H":"3 5 5 7 5 5","I":"3 7 2 2 2 7","J":"3 4 4 4 5 2","K":"3 5 5 3 5 5","L":"3 1 1 1 1 7","M":"3 5 7 7 5 5","N":"3 3 5 5 5 5","O":"3 2 5 5 5 2","P":"3 3 5 3 1 1","Q":"3 2 5 5 3 6","R":"3 3 5 3 5 5","S":"3 6 1 2 4 3","T":"3 7 2 2 2 2","U":"3 5 5 5 5 7","V":"3 5 5 5 2 2","W":"3 5 5 7 7 5","X":"3 5 5 2 5 5","Y":"3 5 5 2 2 2","Z":"3 7 4 2 1 7","0":"3 7 5 5 5 7","1":"3 2 3 2 2 7","2":"3 3 4 2 1 7","3":"3 3 4 2 4 3","4":"3 5 5 7 4 4","5":"3 7 1 3 4 3","6":"3 6 1 7 5 7","7":"3 7 4 2 2 2","8":"3 7 5 7 5 7","9":"3 7 5 7 4 3",".":"1 0 0 0 0 1",",":"1 0 0 0 1 1",":":"1 0 1 0 1 0","!":"1 1 1 1 0 1","?":"3 3 4 2 0 2","-":"3 0 0 7 0 0","+":"3 0 2 7 2 0","/":"3 4 4 2 1 1","(":"2 2 1 1 1 2",")":"2 1 2 2 2 1","'":"1 1 1 0 0 0","\"":"3 5 5 0 0 0","#":"3 5 7 5 7 5","%":"3 5 4 2 1 5","&":"3 2 5 2 5 6","*":"3 5 2 5 0 0","=":"3 0 7 0 7 0","<":"3 4 2 1 2 4",">":"3 1 2 4 2 1","_":"3 0 0 0 0 7","…":"5 0 0 0 0 15","—":"4 0 0 f 0 0","–":"3 0 0 7 0 0","·":"1 0 0 1 0 0","→":"4 0 4 f 4 0","←":"4 0 2 f 2 0","✓":"3 0 4 4 5 2","✕":"3 0 5 2 5 0","[":"2 3 1 1 1 3","]":"2 3 2 2 2 3","|":"1 1 1 1 1 1","@":"3 7 5 5 1 6","$":"3 6 3 2 6 3","★":"3 2 7 2 5 0"};
 
 function decodeGlyphs(table) {
@@ -373,6 +373,23 @@ const FONTS = {
 };
 const FOLD = { "’": "'", "‘": "'", "“": '"', "”": '"', "×": "x", "✔": "✓", "✗": "✕", "•": "·", "❗": "!", "Č": "C", "Ć": "C", "Š": "S", "Ž": "Z", "Đ": "D" };
 
+// The fonts have Latin letters only. Cyrillic is written with them, letter by letter as Serbian does it, so a title in
+// Cyrillic can still be read.
+const LATIN = Object.fromEntries("а-a б-b в-v г-g д-d ђ-đ е-e ж-ž з-z и-i ј-j к-k л-l љ-lj м-m н-n њ-nj о-o п-p р-r с-s т-t ћ-ć у-u ф-f х-h ц-c ч-č џ-dž ш-š й-j щ-šč ъ- ы-y ь- э-e ю-ju я-ja ё-jo і-i ї-ji є-je ґ-g ў-u".split(" ").map((pair) => pair.split("-")));
+const CYRILLIC = /[\u0400-\u04ff]/;
+function legible(str) {
+  const value = String(str);
+  if (!CYRILLIC.test(value)) return value;
+  return [...value].map((ch, index, all) => {
+    const small = ch.toLowerCase();
+    const latin = LATIN[small];
+    if (latin === undefined) return ch;
+    if (ch === small) return latin;
+    const loud = [all[index - 1], all[index + 1]].some((next) => next && next !== next.toLowerCase()); // "ЉУБАВ" is "LJUBAV", "Љубав" is "Ljubav"
+    return loud ? latin.toUpperCase() : latin.slice(0, 1).toUpperCase() + latin.slice(1);
+  }).join("");
+}
+
 function glyphFor(font, ch) {
   const f = FONTS[font];
   if (font === "3x5") ch = ch.toUpperCase();
@@ -385,14 +402,14 @@ function glyphFor(font, ch) {
 export function textWidth(str, font = "5x7") {
   const f = FONTS[font];
   let width = 0;
-  for (const ch of String(str)) width += (ch === " " ? f.space : glyphFor(font, ch).w) + f.gap;
+  for (const ch of legible(str)) width += (ch === " " ? f.space : glyphFor(font, ch).w) + f.gap;
   return Math.max(0, width - f.gap);
 }
 
 // Splits text into lines no wider than maxWidth, on words (a word too long for a line is cut).
 export function wrapText(str, font = "5x7", maxWidth = Infinity) {
   const lines = [];
-  for (const paragraph of String(str).split("\n")) {
+  for (const paragraph of legible(str).split("\n")) {
     let line = "";
     for (const word of paragraph.split(/ +/)) {
       const candidate = line ? `${line} ${word}` : word;
@@ -540,12 +557,18 @@ export function paintFx(s, kind, x, y, t, color = "#fff1a8") {
 
 // ---------------------------------------------------------------- talk, tags, alerts, boxes
 
-// A speech bubble whose tail points at (x, y). Returns { x, y, w, h } of the box.
-export function paintBubble(s, x, y, str, border = "#fff1a8", { maxWidth = 150 } = {}) {
+// A speech bubble whose tail points at (x, y). within: { x, y, w } it stays inside, as long as its speaker is there.
+// Returns { x, y, w, h } of the box.
+export function paintBubble(s, x, y, str, border = "#fff1a8", { maxWidth = 150, within = null } = {}) {
   const lines = wrapText(str, "5x7", maxWidth).slice(0, 3);
   const w = Math.max(...lines.map((line) => textWidth(line))) + 8;
   const h = lines.length * 10 + 5;
-  const bx = Math.round(x - w / 2);
+  let bx = Math.round(x - w / 2);
+  if (within && x > within.x - 8 && x < within.x + within.w + 8) {
+    bx = Math.max(within.x, Math.min(bx, within.x + within.w - w));
+    x = Math.max(bx + 6, Math.min(x, bx + w - 7)); // the tail stays on the bubble
+    if (y > within.y) y = Math.max(y, within.y + h + 4);
+  }
   const by = y - h - 4;
   box(s, bx, by, w, h, "#fff6e4", OUTLINE);
   hline(s, bx + 1, by + h - 2, w - 2, mix("#fff6e4", border, 0.35));

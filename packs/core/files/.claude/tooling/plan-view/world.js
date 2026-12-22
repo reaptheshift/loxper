@@ -27,6 +27,7 @@ const { VIEW } = art;
 const POLL_STATE_MS = 3000;
 const POLL_DOCS_MS = 6000;
 const SAVE_AFTER_MS = 900;
+const NO_CARD_KEY = "loxper.world.no-card"; // the first card was closed without choosing
 const OLD_PLAYER_KEY = "loxper.world.player"; // where the character lived before the server kept it
 const SOUND_KEY = "loxper.world.sound";
 const TALK = { seconds: 2.5, max: 6 };
@@ -211,7 +212,13 @@ const card = createCard(el.windows, {
     canvas.focus();
     arrive();
   },
-  onClose: () => canvas.focus(),
+  // Closed without choosing: somebody walks in anyway, and isn't asked again. The panel has "Change your character".
+  onClose() {
+    canvas.focus();
+    if (app.greeted || !app.world) return;
+    writeLocal(NO_CARD_KEY, "1");
+    arrive();
+  },
 });
 
 const crewSettings = createCrewSettings(el.crew, {
@@ -304,6 +311,7 @@ async function pollState() {
       app.mode = asked === "demo" || asked === "live" ? asked : state.example ? "demo" : "live";
     }
     refreshWorld();
+    if (app.saveFailed) saveNow(); // the server is back
     if (app.mode === "live") {
       play.sync(state);
       if (previous && !first) diffLive(previous, state);
@@ -322,10 +330,15 @@ async function pollDocs() {
   try {
     const [docs, drawing] = await Promise.all([fetchJson("/docs.json"), fetchJson("/blueprint.json").catch(() => null)]);
     const changed = JSON.stringify(docs.files) !== JSON.stringify(app.docs?.files);
-    const redrawn = JSON.stringify(drawing?.blueprint ?? null) !== JSON.stringify(app.drawn);
+    // A drawing that can't be read right now, or was broken by an edit, doesn't take the one that stands away.
+    const usable = drawing && !drawing.errors?.length;
+    const redrawn = usable && JSON.stringify(drawing.blueprint ?? null) !== JSON.stringify(app.drawn);
     app.docs = docs;
-    app.drawingErrors = drawing?.errors ?? [];
-    if (redrawn) app.drawn = drawing?.blueprint ?? null;
+    if (drawing) {
+      if (drawing.errors?.length && !app.drawingErrors.length && app.drawn) toast("docs/plan/blueprint.json has a mistake in it now, so the build stays as it was. The panel (Tab) says what's wrong.", "warn");
+      app.drawingErrors = drawing.errors ?? [];
+    }
+    if (redrawn) app.drawn = drawing.blueprint ?? null;
     if (changed) app.model = buildOverviewModel(docs.files ?? {});
     if ((changed || redrawn) && app.real) refreshWorld();
     if (changed || redrawn) renderPanel();
@@ -337,7 +350,9 @@ async function pollDocs() {
 // Draws the city again only when something that shapes it changed.
 function refreshWorld() {
   if (!app.real) return;
-  app.plan = app.mode === "demo" ? withDemoTasks(app.real) : app.real;
+  // A Demo that is running keeps the plan it started with: what changes in the real one must not end it.
+  if (app.mode !== "demo") app.plan = app.real;
+  else if (!app.sim) app.plan = withDemoTasks(app.real);
   const key = JSON.stringify([worldSignature(app.plan, app.model), params.get("biome"), app.drawn, app.mode]);
   if (app.world && key === app.worldKey) return;
   const hadWorld = Boolean(app.world);
@@ -355,10 +370,19 @@ function refreshWorld() {
   app.actors.clear();
   app.firstSync = true;
   if (!app.player) app.player = { x: next.spawn.x, y: next.spawn.y, dir: "down", step: 0, moving: false };
+  const riding = play.riding;
   play.riding = null;
   play.parkVehicles();
   standWhereSaved();
-  if (app.mode === "demo" && (hadWorld || !app.sim)) startSim();
+  // Still in the saddle, unless the new city has something else standing there.
+  const seated = riding && play.vehicles?.[riding];
+  if (seated && Math.hypot(seated.x - app.player.x, seated.y - app.player.y) < 60) play.riding = riding;
+  const last = Math.max(0, next.yards.length - 1);
+  app.yardCursor = Math.min(app.yardCursor, last);
+  app.mapCursor = Math.min(app.mapCursor, last);
+  app.laneCursor = 0;
+  app.sheetCursor = Math.min(app.sheetCursor, Math.max(0, (play.cut?.zones.length ?? 1) - 1));
+  if (app.mode === "demo" && !app.sim) startSim();
 }
 
 // Where the save has the owner; at the Gate when it has no place for them, or something stands there now.
@@ -379,22 +403,26 @@ function saveSoon() {
   clearTimeout(app.saveTimer);
   app.saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
 }
-function saveNow() {
+const contentOf = (save) => JSON.stringify({ ...save, rev: 0 });
+function saveNow({ leaving = false } = {}) {
   clearTimeout(app.saveTimer);
   app.saveTimer = null;
   if (app.mode !== "live" || !app.session) return;
-  if (!play.riding) play.remember();
-  void send(play.save);
+  play.remember();
+  // A window where nothing happened has nothing to say: another one may have the newer game.
+  if (contentOf(play.save) !== app.savedContent) void send(play.save, leaving);
 }
 // One save at a time: each counts up from the one before it (`rev`).
-async function send(save) {
-  if (app.sending) {
+async function send(save, leaving = false) {
+  if (app.sending && !leaving) {
     app.sendNext = save;
     return;
   }
   app.sending = true;
+  const content = contentOf(save);
   try {
-    const answer = await api.saveGame(save);
+    const answer = await api.saveGame(save, { leaving });
+    app.savedContent = content;
     if (Number.isInteger(answer?.rev)) save.rev = answer.rev;
     app.saveFailed = false;
   } catch (error) {
@@ -411,13 +439,18 @@ async function send(save) {
   app.sendNext = null;
   if (next) void send(next);
 }
+function startFrom(save) {
+  play.useSave(save);
+  if (app.world) standWhereSaved();
+  play.remember();
+  app.savedContent = contentOf(save);
+  play.sync(app.real); // what comes back from this is new, and gets saved
+}
 // The game went on in another window: this one takes that game over instead of writing its own older one.
 function takeNewer(save) {
   app.liveSave = save;
   if (app.mode !== "live") return;
-  play.useSave(save);
-  if (app.world) standWhereSaved();
-  play.sync(app.real);
+  startFrom(save);
   toast("The game went on in another window. This one has caught up.", "tip");
 }
 
@@ -438,7 +471,7 @@ function setMode(mode) {
   if (app.mode === "live" && mode === "demo" && app.liveSave && play.save === app.liveSave) {
     // The Demo has its own city: put the real game away first.
     play.remember();
-    if (app.saveTimer) saveNow();
+    saveNow();
     play.useSave(newSave());
   }
   app.mode = mode;
@@ -456,29 +489,31 @@ function setMode(mode) {
   if (demo) {
     if (!app.sim) startSim();
   } else {
-    play.useSave(app.liveSave ?? newSave());
-    app.liveSave = play.save;
-    if (app.world) standWhereSaved();
-    play.sync(app.real);
+    app.liveSave ??= newSave();
+    startFrom(app.liveSave);
   }
   renderPanel();
 }
 
-el.modeLive.addEventListener("click", () => setMode("live"));
-el.modeDemo.addEventListener("click", () => setMode("demo"));
+// After a click in the panel the keys belong to the game again: a button that keeps the focus would hear Enter and Space.
+const andPlay = (act) => (event) => {
+  act(event);
+  if (!windowOpen()) canvas.focus({ preventScroll: true });
+};
+el.modeLive.addEventListener("click", andPlay(() => setMode("live")));
+el.modeDemo.addEventListener("click", andPlay(() => setMode("demo")));
+el.agents.addEventListener("change", andPlay(() => {}));
 el.agents.addEventListener("input", () => {
   app.agents = Number(el.agents.value);
   el.agentsOut.textContent = String(app.agents);
   app.sim?.setAgents(app.agents);
 });
-el.speed.addEventListener("change", () => {
-  app.speed = Number(el.speed.value) || 1;
-});
-el.restart.addEventListener("click", () => setMode("demo"));
-for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => setView(Number(button.dataset.view)));
+el.speed.addEventListener("change", andPlay(() => (app.speed = Number(el.speed.value) || 1)));
+el.restart.addEventListener("click", andPlay(() => setMode("demo")));
+for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", andPlay(() => setView(Number(button.dataset.view))));
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
-el.sound.addEventListener("click", toggleSound);
+el.sound.addEventListener("click", andPlay(toggleSound));
 
 function toggleSound() {
   sound.set(!sound.isOn());
@@ -1116,14 +1151,28 @@ function freeSpot(x, y) {
   return [app.world.spawn.x, app.world.spawn.y];
 }
 
+// A key that opened a window and is still held must not type into it.
+const heldInGame = new Set();
+window.addEventListener("keydown", (event) => {
+  if (!event.repeat) heldInGame.delete(event.code);
+  if (windowOpen() && event.repeat && heldInGame.has(event.code)) event.preventDefault();
+}, { capture: true });
+
 window.addEventListener("keydown", (event) => {
   if (windowOpen()) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return; // the browser's, and a Mac never says when such a key goes up
+  if (event.target === el.askPrompt && ["Space", "Enter", "Escape"].includes(event.code)) {
+    event.preventDefault();
+    return closeTalk();
+  }
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) {
     if (event.code === "Escape") canvas.focus();
     return;
   }
   const code = event.code;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(code)) event.preventDefault();
+  heldInGame.add(code);
+  if (event.repeat && !code.startsWith("Arrow")) return;
   if (code === "Tab") {
     el.panel.hidden = !el.panel.hidden;
     renderPanel(true);
@@ -1140,9 +1189,9 @@ window.addEventListener("keydown", (event) => {
   if (code === "Digit2") return setView(2);
   if (code === "Digit3") return setView(3);
   if (code === "KeyB") return setView(app.view === 4 ? 3 : 4);
-  if (code === "KeyN" && !event.metaKey && !event.ctrlKey) return toggleSound();
+  if (code === "KeyN") return toggleSound();
   if (code === "KeyM") return setView(app.view === 1 ? 3 : 1);
-  if (code === "KeyF" && !event.metaKey && !event.ctrlKey) {
+  if (code === "KeyF") {
     app.follow = !app.follow;
     return;
   }
@@ -1172,15 +1221,14 @@ window.addEventListener("keydown", (event) => {
     if (code === "Enter" || code === "Space") goToYard(app.yardCursor, lanes ? app.laneCursor : null);
     return;
   }
-  if (event.repeat && !code.startsWith("Arrow")) return;
-  if (code === "KeyT" && !event.metaKey && !event.ctrlKey) {
+  if (code === "KeyT") {
     event.preventDefault(); // or the "t" lands in the chat's text box
     const near = nearestTarget();
     return openChat(near?.type === "robot" ? near.robot : "mira");
   }
-  if (code === "KeyR" && !event.metaKey && !event.ctrlKey) return play.toggleRide();
-  if (code === "KeyV" && !event.metaKey && !event.ctrlKey) return play.whistle();
-  if (code === "KeyX" && !event.metaKey && !event.ctrlKey) return play.dropDown();
+  if (code === "KeyR") return play.toggleRide();
+  if (code === "KeyV") return play.whistle();
+  if (code === "KeyX") return play.dropDown();
   if (code === "Space") {
     const action = play.action();
     if (action) return action.run();
@@ -1192,8 +1240,12 @@ window.addEventListener("keydown", (event) => {
   }
   app.keys.add(code);
 });
-window.addEventListener("keyup", (event) => app.keys.delete(event.code));
-window.addEventListener("blur", () => app.keys.clear());
+window.addEventListener("keyup", (event) => {
+  app.keys.delete(event.code);
+  heldInGame.delete(event.code);
+  if (event.key === "Meta") app.keys.clear();
+});
+window.addEventListener("blur", () => (app.keys.clear(), heldInGame.clear()));
 reducedQuery.addEventListener?.("change", () => {
   app.reduced = reducedQuery.matches;
 });
@@ -1462,15 +1514,20 @@ function render(target) {
     const guide = app.dialogue || windowOpen() ? null : play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
     paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
-    if (!app.dialogue) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })));
+    if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })));
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
   } else if (app.view === 1) {
     const dots = [...app.actors.values()].filter((a) => a.alpha > 0).map((a) => ({ x: a.x, y: a.y - 8, color: art.ROBOT_COLOR[a.robot] }));
     const pings = scene.alerts.map((a) => ({ x: a.x, y: a.y + 14 }));
     paintCityMap(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, pings, player: app.player, cursor: app.mapCursor, title: hudTitle(), build, t: app.t });
   } else if (app.view === 4) {
-    if (play.cut) paintBlueprintSheet(ui, app.blueprint, play.cut, { x: 0, y: 0, w: VIEW.w, h: VIEW.h, status: play.status(), cursor: app.sheetCursor, t: app.t });
-    else art.text(ui, "Nothing to build yet: the blueprint comes with the plan.", 20, 40, art.INK);
+    if (play.cut) {
+      paintBlueprintSheet(ui, app.blueprint, play.cut, { x: 0, y: 0, w: VIEW.w, h: VIEW.h, status: play.status(), cursor: app.sheetCursor, t: app.t });
+      const help = "← → PART · B BACK";
+      const wide = art.textWidth(help, "3x5");
+      ui.rect(VIEW.w - wide - 12, VIEW.h - 11, wide + 8, 9, "#0c0f1e");
+      art.text(ui, help, VIEW.w - wide - 8, VIEW.h - 9, "#fff6dc", { font: "3x5" });
+    } else art.text(ui, "Nothing to build yet: the blueprint comes with the plan.", 20, 40, art.INK);
   } else {
     const robots = [...app.actors.values()].filter((a) => a.taskId && a.alpha > 0).map((a) => ({ taskId: a.taskId, robot: a.robot, name: a.name }));
     const yard = world.yards[app.yardCursor];
@@ -1515,7 +1572,7 @@ function paintOverlays(scene, cx, cy) {
       bubble.y = a.y - robotHeight(a.robot) - (a.name ? 21 : 2);
     }
     if (bubble.x == null) continue;
-    art.paintBubble(shifted, Math.round(bubble.x), Math.round(bubble.y), bubble.text, bubble.color);
+    art.paintBubble(shifted, Math.round(bubble.x), Math.round(bubble.y), bubble.text, bubble.color, { within: { x: cx + 4, y: cy + 24, w: VIEW.w - 8 } });
   }
 }
 
@@ -1740,12 +1797,14 @@ function afterFirstLoad() {
   else if (stored) useCharacter(stored.name, stored.character);
   else {
     useCharacter("friend", randomCharacter(7));
-    if (!params.has("nocard") && !params.has("talk") && !params.has("chat")) card.open(null);
+    if (!readLocal(NO_CARD_KEY) && !params.has("nocard") && !params.has("talk") && !params.has("chat")) card.open(null);
   }
   if (params.get("view")) setView(Number(params.get("view")) || 3);
   if (params.get("panel")) el.panel.hidden = false;
   if (!card.isOpen()) arrive();
   tryOut();
+  const saving = app.session?.saving;
+  if (app.mode === "live" && saving && !saving.kept && saving.note) app.notes.push({ text: saving.note, tone: "warn", born: app.t, life: 10 });
   if (app.locked) app.notes.push({ text: "Not saved, and the crew can't be written to: open the world with the address in your terminal, the one that ends in #k=…", tone: "warn", born: app.t, life: 14 });
   if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
   if (params.get("chat")) setTimeout(() => openChat(params.get("chat")), 300);
@@ -1755,7 +1814,11 @@ function afterFirstLoad() {
 // ---------------------------------------------------------------- the loop
 
 function fit() {
-  const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / VIEW.w, window.innerHeight / VIEW.h)));
+  // Whole screen pixels for every pixel of the game, as long as that fills most of the window; otherwise the whole window.
+  const room = Math.min(window.innerWidth / VIEW.w, window.innerHeight / VIEW.h);
+  const step = 1 / (window.devicePixelRatio || 1);
+  const even = Math.floor(room / step + 1e-6) * step;
+  const scale = Math.max(0.5, even >= room * 0.8 ? even : room);
   canvas.style.width = `${VIEW.w * scale}px`;
   canvas.style.height = `${VIEW.h * scale}px`;
 }
@@ -1789,6 +1852,7 @@ function frame(now) {
   syncActors(dt);
   app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));
   app.bubbles = app.bubbles.filter((b) => app.t - b.born < TALK.seconds);
+  if (app.banner || app.dialogue) for (const n of app.notes) n.born += dt; // they wait until they can be read
   app.notes = app.notes.filter((n) => app.t - n.born < n.life);
   if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
   if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
@@ -1822,7 +1886,5 @@ await pollDocs();
 await pollState();
 setInterval(pollState, POLL_STATE_MS);
 setInterval(pollDocs, POLL_DOCS_MS);
-window.addEventListener("pagehide", () => {
-  if (app.mode === "live" && app.saveTimer) saveNow();
-});
+window.addEventListener("pagehide", () => saveNow({ leaving: true }));
 requestAnimationFrame(frame);

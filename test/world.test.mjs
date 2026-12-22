@@ -385,3 +385,32 @@ test("every robot, building and lot can be talked to, and every talk ends with A
 test("the world's files never name the product's old name", () => {
   for (const file of readdirSync(PV).filter((f) => f.startsWith("world"))) assert.doesNotMatch(readFileSync(join(PV, file), "utf8"), /specpilot/i, file);
 });
+
+test("Cyrillic is written in Latin letters, and capitals keep their marks", async () => {
+  const art = await import(join(PV, "world-art.js"));
+  assert.deepEqual(art.wrapText("Љубав и Њива: ЏЕП, Ђорђе, Чашa"), ["Ljubav i Njiva: DŽEP, Đorđe, Čaša"]);
+  assert.deepEqual(art.wrapText("ЉУБАВ"), ["LJUBAV"]);
+  const drawn = (word) => {
+    const s = art.gridSurface(40, 12);
+    art.text(s, word, 1, 1, "#ffffff");
+    return JSON.stringify(Array.from({ length: 480 }, (_, i) => Boolean(s.get(i % 40, Math.floor(i / 40)))));
+  };
+  for (const [marked, plain] of [["Č", "C"], ["Ć", "C"], ["Š", "S"], ["Ž", "Z"], ["Đ", "D"], ["Č", "Ć"]]) assert.notEqual(drawn(marked), drawn(plain), marked);
+});
+
+test("a bubble stays on the screen as long as its speaker does", async () => {
+  const art = await import(join(PV, "world-art.js"));
+  const s = art.gridSurface(480, 270);
+  const within = { x: 4, y: 24, w: 472 };
+  const words = "Two things need you before the second milestone can start.";
+  const right = art.paintBubble(s, 470, 120, words, "#fff1a8", { within });
+  assert.ok(right.x + right.w <= 476);
+  assert.ok(art.paintBubble(s, 14, 30, words, "#fff1a8", { within }).x >= 4);
+  assert.ok(art.paintBubble(s, 200, 30, words, "#fff1a8", { within }).y >= 24);
+});
+
+test("one thing needs you, two things need you", async () => {
+  const { line } = await import(join(PV, "world-voice.js"));
+  assert.match(line("mira", "welcome-waiting", { owner: "Ana", count: "1 thing" }), /1 thing needs you/);
+  assert.match(line("mira", "welcome-waiting", { owner: "Ana", count: "2 things" }), /2 things need you/);
+});

@@ -61,9 +61,11 @@ export function createPlay(hooks) {
     const events = game.reconcile(play.save, state);
     if (!events.length) return;
     play.flights = play.flights.filter((f) => !events.some((e) => e.taskId === f.taskId));
+    const gone = events.filter((e) => e.type === "removed").map((e) => e.taskId);
     if (play.crane && events.some((e) => e.taskId === play.crane.taskId)) play.crane = null;
-    const back = events.map((e) => e.taskId);
-    hooks.toast(back.length === 1 ? `${back[0]} went back to work: its piece is at the workshop again.` : `${back.join(", ")} went back to work: their pieces are at the workshops again.`, "warn");
+    if (gone.length) hooks.toast(`${gone.join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in the plan any more, so ${gone.length === 1 ? "its piece is" : "their pieces are"} gone too.`, "warn");
+    const back = events.filter((e) => e.type === "returned").map((e) => e.taskId);
+    if (back.length) hooks.toast(back.length === 1 ? `${back[0]} went back to work: its piece is at the workshop again.` : `${back.join(", ")} went back to work: their pieces are at the workshops again.`, "warn");
     hooks.changed();
   }
 
@@ -151,7 +153,7 @@ export function createPlay(hooks) {
     if (at) return { label: `pick up ${at.taskId}`, run: () => take(at.taskId) };
     if (away(p, bike) < NEAR.vehicle) return { label: `ride the ${skin("bike")}`, run: () => ride("bike") };
     if (away(p, hauler) < NEAR.vehicle) return { label: `drive the ${skin("hauler")}`, run: () => ride("hauler") };
-    if (nearTrailer && save.trailer.length) return { label: `take ${save.trailer.at(-1)} off the trailer`, run: takeOffTrailer };
+    if (nearTrailer && save.trailer.length && !play.crane) return { label: `take ${save.trailer.at(-1)} off the trailer`, run: takeOffTrailer };
     return null;
   }
 
@@ -254,7 +256,7 @@ export function createPlay(hooks) {
     nextCrane();
   }
   function nextCrane() {
-    const taskId = game.craneNext(play.save);
+    const taskId = trailerInBay() ? game.craneNext(play.save) : null; // driven away: it stops after the piece in the air
     const slot = taskId && game.slotOf(hooks.world()?.site, play.cut, taskId);
     play.crane = slot ? { taskId, born: hooks.time(), tx: slot.x, ty: slot.y } : null;
     if (play.crane) hooks.sound("crane");
@@ -332,11 +334,13 @@ export function createPlay(hooks) {
     const kind = hooks.time() - play.lastWhistle < CALL_AGAIN ? "hauler" : "bike";
     play.lastWhistle = kind === "bike" ? hooks.time() : -Infinity;
     const isBlocked = vehicleBlocked(kind);
-    for (let r = 28; r <= 112; r += 14) for (let i = 0; i < 12; i += 1) {
+    const others = kind === "hauler" ? [play.vehicles.bike] : [play.vehicles.hauler, trailerCentre(play.vehicles.hauler)];
+    for (let r = 28; r <= 126; r += 14) for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * Math.PI * 2;
       const x = p.x + Math.cos(a) * r;
       const y = p.y + Math.sin(a) * r;
       if (isBlocked(x, y, VEHICLE_RADIUS[kind] + 2)) continue;
+      if (others.some((at) => away(at, { x, y }) < 46)) continue; // side by side, never on top of each other
       play.vehicles[kind] = createVehicle(kind, { x, y, dir: x < p.x ? 0 : 4 });
       hooks.fx({ kind: "smoke", x: Math.round(x), y: Math.round(y), life: 0.8 });
       hooks.sound("ride");
@@ -352,7 +356,9 @@ export function createPlay(hooks) {
     const p = hooks.player();
     const spot = (v) => ({ x: Math.round(v.x), y: Math.round(v.y), dir: v.heading });
     if (play.vehicles) play.save.vehicles = { bike: spot(play.vehicles.bike), hauler: spot(play.vehicles.hauler) };
-    if (p) play.save.player = { x: Math.round(p.x), y: Math.round(p.y) };
+    // On a vehicle: where they would get off, so nobody comes back standing in a seat.
+    const at = p && play.riding && play.vehicles ? getOffSpot(play.vehicles[play.riding], hooks.blocked) : p;
+    if (at) play.save.player = { x: Math.round(at.x), y: Math.round(at.y) };
   }
 
   // One frame. input: { dx, dy, boost }. Returns true while the owner is on a vehicle (the page doesn't walk then).

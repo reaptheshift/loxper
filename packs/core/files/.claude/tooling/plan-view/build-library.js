@@ -409,7 +409,7 @@ function truck(r) {
   let name;
   if (style === "food") {
     const dish = r.pick([["TACOS", "taco"], ["DONUTS", "donut"], ["COFFEE", "cup"], ["GELATO", "cone"], ["HOTDOGS", "dog"], ["NOODLES", "bowl"], ["PIZZA", "pizza"]]);
-    what = `a ${{ taco: "taco", donut: "donut", cup: "coffee", cone: "ice cream", dog: "hot dog", bowl: "noodle", pizza: "pizza" }[dish[1]]} truck`;
+    what = `${{ taco: "a taco", donut: "a donut", cup: "a coffee", cone: "an ice cream", dog: "a hot dog", bowl: "a noodle", pizza: "a pizza" }[dish[1]]} truck`;
     name = ["The Midnight Kitchen", "Lunch O'Clock", "The Hungry Mile", "Second Helping", "Crumbs & Co", "The Last Napkin"];
     const hatch = { x: 26, y: top + 20, w: 86, h: 28 };
     parts.push(part("kitchen", "Kitchen", R(hatch.x - 4, hatch.y - 4, hatch.w + 8, hatch.h + 8, "dark", lit), R(hatch.x, hatch.y + 9, hatch.w, 2, "pine", B), ["red", "green", "gold", "sea", "ember", "white"].map((c, k) => R(hatch.x + 6 + k * 13, hatch.y + 3 + (k % 2), 5, 6 - (k % 2), c, { outline: "soft" })), R(hatch.x + 8, hatch.y + 15, 18, 13, "steel", metal), R(hatch.x + 32, hatch.y + 18, 14, 10, "copper", metal), E(hatch.x + 66, hatch.y + 18, 7, 7, "cream", round), R(hatch.x + 60, hatch.y + 6, 12, 8, "white", { ...lit, r: 3 }), R(hatch.x + 58, hatch.y + 23, 17, 8, "white", lit), dots(hatch.x + 64, hatch.y + 17, 4, 0, 2)));

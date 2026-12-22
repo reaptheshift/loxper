@@ -89,7 +89,7 @@ export function reconcile(save, state) {
     const from = whereIs(save, id);
     if (pieceReady(tasks.get(id)) || (from === "placed" && !tasks.has(id))) continue;
     takeAway(save, id);
-    if (tasks.has(id)) events.push({ type: "returned", taskId: id, from });
+    events.push({ type: tasks.has(id) ? "returned" : "removed", taskId: id, from });
   }
   return events;
 }

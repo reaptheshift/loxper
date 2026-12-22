@@ -577,9 +577,9 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     current = value;
     return value;
   }
-  async function request(method, path, { json, body, headers = {}, signal } = {}) {
+  async function request(method, path, { json, body, headers = {}, signal, keepalive } = {}) {
     if (!token) await session();
-    const send = () => raw(path, { method, signal, headers: { ...headers, "x-loxper-token": token, ...(json !== undefined ? { "content-type": "application/json" } : {}) }, body: json !== undefined ? JSON.stringify(json) : body });
+    const send = () => raw(path, { method, signal, ...(keepalive ? { keepalive } : {}), headers: { ...headers, "x-loxper-token": token, ...(json !== undefined ? { "content-type": "application/json" } : {}) }, body: json !== undefined ? JSON.stringify(json) : body });
     let response = await send();
     if (response.status === 403) {
       const before = token;
@@ -665,7 +665,8 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     clearChat: (who) => json("DELETE", `/api/chat/${encodeURIComponent(who)}`),
     saveCrew: (crew) => json("PUT", "/api/crew", { json: crew }),
     saveCharacter: (character) => json("PUT", "/api/character", { json: character }),
-    saveGame: (save) => json("PUT", "/api/save", { json: save }),
+    // leaving: the page is going away, and the browser finishes the request without it
+    saveGame: (save, { leaving = false } = {}) => json("PUT", "/api/save", { json: save, keepalive: leaving }),
     drawCharacter: (uploadId, onEvent, signal) => stream("/api/character/draw", { upload: uploadId }, onEvent, signal),
     drawBlueprint: ({ wish, replace = false } = {}, onEvent = () => {}, signal) => stream("/api/blueprint/draw", { ...(wish ? { wish } : {}), ...(replace ? { replace } : {}) }, onEvent, signal),
   };

@@ -27,9 +27,9 @@ export function roleToRobot(role) {
 export const LINES = {
   mira: {
     greet: ["{owner}, nothing needs you right now. {why}", "Welcome, {owner}. Nothing needs you right now. {why}"],
-    "greet-waiting": ["{owner}, {count} need you. First: {first}", "Welcome, {owner}. {count} need you. First: {first}"],
+    "greet-waiting": ["{owner}, {count} {need} you. First: {first}", "Welcome, {owner}. {count} {need} you. First: {first}"],
     welcome: ["Welcome, {owner}. Nothing needs you right now.", "Welcome, {owner}. Nothing needs you yet."],
-    "welcome-waiting": ["Welcome, {owner}. {count} need you."],
+    "welcome-waiting": ["Welcome, {owner}. {count} {need} you."],
     "welcome-empty": ["Welcome, {owner}. No plan yet. Next: /plan-project."],
     "greet-empty": ["Welcome, {owner}. No plan yet, so nothing to build. Start with /plan-project and tell me what you want to make."],
     idle: ["{counts}", "{counts} Next: {cmd}."],
@@ -39,7 +39,7 @@ export const LINES = {
     "summon-nixie": ["{name}, {m} is built. Go break it."],
     "summon-check": ["{name}, {m}: the milestone check."],
     landed: ["{task} lands.", "Landing {task}."],
-    call: ["{owner}, {count} need you. {first}", "{owner}: {count} need you, at the board."],
+    call: ["{owner}, {count} {need} you. {first}", "{owner}: {count} {need} you, at the board."],
     blocked: ["{task} is blocked. Only you can clear it."],
     clean: ["Mir."],
     who: ["{bio}"],
@@ -130,7 +130,8 @@ export function line(who, situation, ctx = {}) {
   if (!variants?.length) return "";
   const index = ctx.variant != null ? ctx.variant : hashString(`${who}:${situation}:${ctx.task ?? ctx.m ?? ""}:${ctx.n ?? ""}:${ctx.seed ?? ""}`);
   const bio = CREW[who]?.bio?.join(" ");
-  const out = fill(variants[Math.abs(index) % variants.length], { bio, ...ctx });
+  const need = /^1\b/.test(ctx.count ?? "") ? "needs" : "need";
+  const out = fill(variants[Math.abs(index) % variants.length], { bio, need, ...ctx });
   return out && !/[.!?…:]$/.test(out) ? `${out}.` : out;
 }
 
@@ -305,7 +306,7 @@ function lotTalk(taskId, world, state, docsModel, topic, demo) {
 }
 
 function thingTalk(target, world, state, real, docsModel, waiting, next, topic) {
-  const thing = (world?.things ?? []).find((t) => t.id === target.id) ?? { id: target.id, kind: target.id, title: target.id };
+  const thing = (world?.things ?? []).find((t) => t.id === target.id) ?? { id: target.id, kind: target.id, title: target.id === "site" ? target.build?.name ?? "The build site" : target.id };
   const model = docsModel ?? {};
   const base = { speaker: thing.title, color: "#f6e6c8", robot: null, portrait: null, thing: thing.kind };
   const say = (lines, prompt, extra = []) => ({ ...base, lines: paginate(lines.filter(Boolean)), options: options({}, extra, prompt) });
