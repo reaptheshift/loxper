@@ -489,6 +489,8 @@ test("a talk with Claude: streamed, saved, continued, and only able to look", as
   assert.ok(call.input.endsWith(words));
   assert.match(call.input, /Mode: Talk/);
   assert.match(call.input, /The owner's name: Mika b\./);
+  assert.match(call.input, /The tasks' statuses right now: M01: \d+ TODO \(T001 T002 /);
+  assert.doesNotMatch(call.input, /since your last answer/);
   assert.match(call.input, /the notice board, task T004 ".+" \(TODO, docs\/plan\/M01_team-board\/.+T004_board-list\.TODO\.md\), milestone M01/);
   const option = (name) => call.args[call.args.indexOf(name) + 1];
   assert.equal(option("--tools"), "Read,Grep,Glob");
@@ -506,6 +508,7 @@ test("a talk with Claude: streamed, saved, continued, and only able to look", as
 
   const second = await main.say("mira", "and then?");
   assert.equal(second.at(-1).text, "Hello from the same conversation.");
+  assert.match(main.calls().at(-1).input, /may have changed since your last answer/);
   assert.equal(main.calls().at(-1).args[main.calls().at(-1).args.indexOf("--resume") + 1], option("--session-id"));
 
   const chat = await main.json("GET", "/api/chat/mira");

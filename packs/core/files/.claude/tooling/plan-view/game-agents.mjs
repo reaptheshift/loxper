@@ -862,10 +862,12 @@ const MODE_LINE = {
 
 // The words for one turn. The game's own part is marked, so the robot never takes it for the owner's.
 //   attachments: [{ path, name, type, size }] · earlier: messages another tool answered, for a robot whose tool changed
-export function turnMessage({ who, provider, mode, text, ownerName, language, about, attachments = [], earlier = [], resumed }) {
+export function turnMessage({ who, provider, mode, text, ownerName, language, about, statuses, attachments = [], earlier = [], resumed }) {
   const lines = ["This part comes from the game, not from the owner.", MODE_LINE[mode]];
   if (ownerName) lines.push(`The owner's name: ${ownerName}.`);
   if (about) lines.push(`The owner is standing at: ${about}.`);
+  if (statuses) lines.push(`The tasks' statuses right now: ${statuses}. QA means verified and waiting for the owner's tour.`);
+  if (resumed || earlier.length) lines.push("The project may have changed since your last answer: what you say about it now comes from these statuses and from files you open now, not from memory.");
   if (attachments.length) {
     const images = attachments.some((file) => file.type.startsWith("image/"));
     const pathsOnly = attachments.some((file) => !file.type.startsWith("image/"));

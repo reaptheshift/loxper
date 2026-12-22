@@ -565,11 +565,22 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
   const usableSession = (session, providerId) =>
     session?.provider === providerId && typeof session.id === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{7,99}$/.test(session.id) ? session.id : null;
 
+  const readMilestones = async () => (await readState().catch(() => null))?.milestones ?? [];
+
+  // The statuses of this moment, in every message: a robot that goes on with a conversation remembers yesterday's.
+  function describeStatuses(milestones) {
+    return milestones.slice(0, 30).map((milestone) => {
+      const byStatus = new Map();
+      for (const task of milestone.tasks) byStatus.set(task.status, [...(byStatus.get(task.status) ?? []), task.id]);
+      const tasks = [...byStatus].map(([status, ids]) => `${ids.length} ${status} (${ids.slice(0, 12).join(" ")}${ids.length > 12 ? " …" : ""})`).join(", ");
+      return `${milestone.id}: ${tasks || "no tasks yet"}`;
+    }).join("; ") || null;
+  }
+
   // What the owner stands at, by name: looked up in the plan, so a robot can open the right file at once.
-  async function describePlace(about) {
+  function describePlace(about, milestones) {
     if (!about) return null;
     const { taskId, milestoneId } = about;
-    const milestones = taskId || milestoneId ? (await readState().catch(() => null))?.milestones ?? [] : [];
     const parts = [];
     if (about.thing) parts.push(about.thing);
     if (taskId) {
@@ -607,7 +618,9 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
   async function chat(asked) {
     const { who, mode, text, attachments, about } = asked;
     return startTurn(who, { kind: "chat", mode }, async (turn) => {
-      const [crew, history, name, language, place, files] = await Promise.all([resolveCrew(), readChat(who), ownerName(), ownerLanguage(), describePlace(about), uploadPlace()]);
+      const [crew, history, name, language, milestones, files] = await Promise.all([resolveCrew(), readChat(who), ownerName(), ownerLanguage(), readMilestones(), uploadPlace()]);
+      const place = describePlace(about, milestones);
+      const statuses = describeStatuses(milestones);
       const { provider: providerId, model } = crew[who];
       const provider = PROVIDERS[providerId];
       turn.emit({ type: "start", provider: providerId, model });
@@ -627,7 +640,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
           session,
           persona: provider.personaApart ? personaFor(who) : null,
           // A slash command only counts as one when it is all that is said.
-          message: command ? text : turnMessage({ who, provider, mode, text, ownerName: name, language, about: place, attachments: listed, earlier, resumed: Boolean(session) }),
+          message: command ? text : turnMessage({ who, provider, mode, text, ownerName: name, language, about: place, statuses, attachments: listed, earlier, resumed: Boolean(session) }),
           images: provider.images ? attachments.filter((file) => file.inline).map(files.argumentFor) : [],
           folders: attachments.length ? files.folders : [],
           limitMs: TIME_LIMIT[mode],
