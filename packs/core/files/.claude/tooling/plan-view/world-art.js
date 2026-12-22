@@ -2,6 +2,7 @@
 // canvas in the browser and a PNG in Node. Nothing here touches the DOM except canvasSurface(), which wraps a 2D context.
 
 import { ROBOTS, PLAYER } from "./world-sprites.js";
+import { BIOMES, BIOME_NAMES } from "./city-kit.js";
 
 export const OUTLINE = "#16121f";
 export const INK = "#f6e6c8";
@@ -477,13 +478,13 @@ export function box(s, x, y, w, h, fill, outline = OUTLINE) {
   }
   if (fill) s.rect(x + (outline ? 1 : 0), y + (outline ? 1 : 0), w - (outline ? 2 : 0), h - (outline ? 2 : 0), fill);
 }
-const hline = (s, x, y, w, c) => s.rect(x, y, w, 1, c);
-const vline = (s, x, y, h, c) => s.rect(x, y, 1, h, c);
-function dither(s, x, y, w, h, a, b, seed = 0) {
+export const hline = (s, x, y, w, c) => s.rect(x, y, w, 1, c);
+export const vline = (s, x, y, h, c) => s.rect(x, y, 1, h, c);
+export function dither(s, x, y, w, h, a, b, seed = 0) {
   for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) s.px(x + xx, y + yy, (xx + yy + seed) % 2 ? a : b);
 }
 // Paints an ASCII mask: each character maps through `palette`; "." is skipped.
-function mask(s, rows, palette, x, y, scale = 1, flipX = false) {
+export function mask(s, rows, palette, x, y, scale = 1, flipX = false) {
   for (let ry = 0; ry < rows.length; ry += 1) {
     const row = rows[ry];
     for (let rx = 0; rx < row.length; rx += 1) {
@@ -505,14 +506,7 @@ function post(s, x, y, h, wood = "#7a4a26") {
 
 // One per project, picked from the plan title's hash. ground: [base, alt, dark, light]; road: [a, b, edge];
 // yard: [lane A, lane B, path]; ink: text on the ground; deco: what grows or lies around.
-export const BIOMES = {
-  meadow: { name: "meadow", ground: ["#4f8f3a", "#58993f", "#447e34", "#73b352"], road: ["#c9a66b", "#bb975c", "#8c6a3c"], yard: ["#5f9a44", "#68a24a", "#b89a62"], lot: "#a89470", ink: "#16121f", glow: "#fff1a8", deco: ["tuft", "flower", "stone", "tuft", "bush"], accent: "#f6e6c8", sky: "#9fd3f0" },
-  sand: { name: "sand", ground: ["#e1c07d", "#d8b470", "#c9a160", "#efd49a"], road: ["#b48d58", "#a5804c", "#7a5a32"], yard: ["#c99f5e", "#d1aa68", "#a8875a"], lot: "#9c7c52", ink: "#16121f", glow: "#fff1a8", deco: ["pebble", "cactus", "pebble", "bones"], accent: "#7a4a26", sky: "#f5d7a0" },
-  snow: { name: "snow", ground: ["#e7edf5", "#dde5ef", "#c9d4e3", "#ffffff"], road: ["#9aa6b8", "#8d99ab", "#5a667a"], yard: ["#d6e0ec", "#dee7f1", "#a3b0c2"], lot: "#b8c4d4", ink: "#16121f", glow: "#fff1a8", deco: ["drift", "pine", "stone", "drift"], accent: "#3d6aa8", sky: "#c9dcf0" },
-  neon: { name: "neon", ground: ["#1f1a3a", "#231d42", "#18142e", "#2e2858"], road: ["#2b2b36", "#33334a", "#b9a7d9"], yard: ["#251f47", "#2a234f", "#3a3266"], lot: "#4a4270", ink: "#f6e6c8", glow: "#fff1a8", deco: ["crystal", "lamp", "cable", "crystal", "tuft"], accent: "#6ff0dc", sky: "#12162a" },
-  rust: { name: "rust", ground: ["#7a4a26", "#71431f", "#5a341a", "#8a5630"], road: ["#3d2a1e", "#47321f", "#b8661a"], yard: ["#6b4022", "#734626", "#9a6a3a"], lot: "#8a6a4a", ink: "#f6e6c8", glow: "#ffcf4d", deco: ["bolt", "scrap", "pipe", "bolt"], accent: "#ffcf4d", sky: "#2a1408" },
-};
-export const BIOME_NAMES = Object.keys(BIOMES);
+export { BIOMES, BIOME_NAMES };
 
 function paintDeco(s, biome, kind, x, y, r) {
   const g = biome.ground;

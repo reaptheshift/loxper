@@ -1,0 +1,167 @@
+# Notes: the game (design and contracts)
+
+Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../specpilot-game`).
+
+## The idea, in the owner's words
+
+- Every project builds one big thing (an engine, a vehicle, a house…) on a pedestal in its world. Milestones are its major parts, objectives the parts inside them, tasks the small pieces.
+- When a task is **really finished**, you pick its piece up with Space, carry it above your head and put it where it belongs. At the end the whole thing stands there, and it's a different, random thing for every project.
+- What gets built is decided by the project's own agents: you get a blueprint and see exactly what you're building.
+- You talk to the agents inside the game: type, attach images and documents. Each has its own personality.
+- Agents won't always be Claude (Codex, other models): show which model each one runs on, with a small mark and the model's name.
+- You upload a photo and the agent draws your 2D character from it.
+- Vehicles: a motorbike to get around, a tractor with a trailer (*prikolica*) to haul many pieces at once.
+- The world is too symmetrical. It must look like a city, and everything you can interact with must look different in each environment.
+
+## Decisions (made while building; the owner can change any of them)
+
+| Question | Decision |
+|---|---|
+| The world, or a second thing? | The world (`/world`) grows into the game. One page. |
+| Stack | Same as before: plain files served by plan-view, no packages, no build step, no CDN. |
+| When is a piece ready? | When its task is verified and landed (status QA or DONE, nobody working on it). A piece whose task is only QA is placed in **primer** (paler); your tour (DONE) gives it its full paint and turns its lights on. |
+| A placed piece's task goes back to rework? | The piece comes off the build and returns to its workshop. The build never claims more than the plan. |
+| Does the game change the project? | Playing never does. Writing to an agent can, only when you switch that message to **Work**; **Talk** is read-only. |
+| Where is the game saved? | `.loxper/world/` in the project, ignored by git (the folder ignores itself). The blueprint is part of the plan: `docs/plan/blueprint.json`, committed. |
+| Demo | The simulated run is playable too, with its own save that is never written to disk. |
+
+## Controls
+
+| Key | Does |
+|---|---|
+| Arrows, WASD (Shift runs) | walk, drive |
+| Space | the main thing here: pick up, put in place, load, unload, ride, talk |
+| E, Enter | talk, read |
+| T | write to the nearest robot (to Sveta when nobody is near) |
+| R | ride / get off · V | call your bike |
+| X | put the piece down |
+| B | the blueprint · M or 1 map · 2 yard · 3 walk |
+| F follow the work · Tab panel · Esc close |
+
+## Files and who owns them
+
+All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure where it says pure (no DOM, no network, deterministic, run in Node for tests).
+
+| File | Job |
+|---|---|
+| `city-kit.js` | shared sizes, places, palettes (**done; read it first**) |
+| `build-blueprint.js` | pure: the blueprint format, checking, drawing, cutting it into pieces |
+| `build-library.js` | pure: random builds, one generator per kind |
+| `blueprint.mjs` | command line: `check`, `preview`, `random`, `list` |
+| `city-plan.js` | pure: the city's layout |
+| `world-model.js` | pure: state + docs → world (uses `city-plan.js`) |
+| `city-ground.js` | pure painting: ground, roads, water, props, houses, the map view |
+| `city-things.js` | pure painting: the things you interact with, workshops, the site, in every environment |
+| `player-art.js` | pure: the character format, its painting, its portrait |
+| `vehicles.js` | pure: vehicles, their look per environment, their movement |
+| `game-state.js` | pure: the rules (who holds what, what fits where, what's saved) |
+| `model-badges.js` | which model an agent runs on: name, colour, mark (pixels and SVG) |
+| `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
+| `game-server.mjs`, `game-agents.mjs` | the server's writing side: session, save, uploads, chat, character, blueprint |
+| `world.js`, `world.html`, `world.css`, `world-art.js`, `server.mjs` | the page: loop, input, camera, HUD, dialogue; existing server |
+
+Drawing: every painter draws on a Surface (`{ w, h, px(x,y,color), rect(x,y,w,h,color) }`, `gridSurface(w,h)` in memory, `canvasSurface(ctx)` in the browser; colours `#rrggbb` or `#rrggbbaa`). Helpers in `world-art.js`: `box hline vline dither mask sprite text textWidth outlinedText mix shade withAlpha noise hashString createRandom offsetSurface`, `OUTLINE` (`#16121f`, the one outline colour). Pixels are 1:1; the page scales 480×270 up by a whole number. The look to match: the crew's sprites in `world-sprites.js` (dark one-pixel outline, 3-tone shading, light from the top left).
+
+A **drawable** is `{ key, x, y, w, h, sortY, layer, paint(s) }`: `paint` draws at (0,0) of a w×h picture, `key` names the picture so the page keeps it as an image (same key, same picture, always; put everything the picture depends on into it), `key: null` means "paint straight onto the frame at world coordinates". `sortY` is where its feet stand. Layers: 0 flat on the ground · 0.5 the build · 0.55 the scaffold and ground lines · 0.6 workshops' benches · 1 everything that stands (sorted by feet) · 2 above everything.
+
+## Contracts
+
+### build-blueprint.js
+
+```
+Blueprint = {
+  version: 1, name, what, why?, scene? (a BIOME_NAMES entry), kind?,
+  size: [w, h],                       // 96–224 × 72–144 px; the build stands on the bottom edge, facing the viewer (side view)
+  palette?: { name: "#rrggbb" },      // shapes may use a palette name or a colour
+  parts: [{ id, name, milestone? ("M01"), shapes: [Shape] }]   // in assembly order: later parts cover earlier ones
+}
+Shape = { type: "rect"|"ellipse"|"poly"|"line"|"ring"|"arc"|"pixels", …, color, shade?: "flat"|"lit"|"round"|"metal"|"glass", outline?: true|false,
+          light?: true (glows when the piece is finished), cut?: true (removes from this part), repeat?: { dx, dy, count }, mirror?: cx }
+validateBlueprint(value) → { ok, errors: [string], blueprint }     // plain messages an agent can act on: "parts[3].shapes[0]: …"
+rasterize(blueprint) → { w, h, layers: [{ partIndex, id, name, cells: Uint32Array(w*h) (RGBA as gridSurface; 0 empty), lights: Uint8Array(w*h) }] }
+cutPieces(blueprint, plan) → {
+  w, h, pieces: Map<taskId, Piece>, zones: [{ milestoneId, title, parts: [names], bounds, taskIds, objectives: [{ key, title, bounds, taskIds }] }] }
+  plan = [{ id, title, objectives: [{ key, title, taskIds }], taskIds }]  (planOf(state) makes it)
+  Piece = { taskId, milestoneId, objectiveKey, part (name), x, y, w, h (its box in the build), cx, cy, layerIndex, picture: { w, h, data: Uint32Array } , outline picture for carrying }
+paintBuild(s, cut, { status(taskId) → "missing"|"primer"|"done", highlight: taskId|null, t, scale? })   // the ghost (blueprint lines) under what isn't there
+paintPiece(s, piece, x, y, { scale? , primer?, max? })     // the loose piece with an outline; max: shrink to fit
+paintBlueprintSheet(s, blueprint, cut, { x, y, w, h, status, cursor (milestone index), t })  // the plan on blue paper: outline drawing, one colour per milestone, callouts with part names, placed/total
+```
+Rules: every task gets a piece with pixels (even 300 tasks); pieces of a task hang together where the shape allows; a milestone's zone doesn't change when another milestone gets its tasks; milestones without tasks own a zone too (shown as ghost, no pieces yet); same input, same output.
+
+### build-library.js
+
+`BUILD_KINDS` (id → { label, scenes: [biomes it suits] }), `randomBlueprint(seed, { kind?, scene? }) → Blueprint` (valid, richly drawn, very different from seed to seed: kind, proportions, colours, extras).
+
+### city-plan.js / world-model.js
+
+`buildWorld(state, docsModel, { seed, biome, blueprint }) → world`, same function as today plus:
+
+```
+world = { seed, biome, empty, tilesW, tilesH, w, h, spawn, solid: Uint8Array, signature, stand, dock, things, yards,
+  surface: Uint8Array(tilesW*tilesH)  (SURFACE codes),
+  streets: [{ name, points: [[x,y]…], width }],   // for signs and tests
+  props: [{ kind, x, y, w, h, variant, seed, flip }], buildings: [{ id, kind, x, y, w, h, floors, variant, seed }],
+  site: { x, y, ...SITE places in world px } | null,
+  parking: { bike: {x,y,dir}, hauler: {x,y,dir} } }
+yard (a district, one per milestone) = { milestoneId, title, status, stage, mode, rect, sign, staked, waves,
+  lanes: [{ id, key, title, x, y, w, h, taskIds }], lots: [{ taskId, x, y, wave, lane, laneKey, row, seed }] }
+```
+things: `{ id, kind, x, y, w, h, state, title, ref, extra, solids }`. Everything reachable on foot from `spawn`, every workshop and the bay reachable by the hauler.
+
+### city-ground.js
+
+`paintCityChunk(s, world, cx, cy)` (paints chunk (cx,cy), CHUNK px square, at 0,0: ground, roads, sidewalks, water, plazas, yard floors, street markings, flat decoration) · `propDrawable(prop, world, t)`, `buildingDrawable(building, world, t, { faded })` → drawable · `paintCityMap(s, world, info)` (view 1, 480×270).
+
+### city-things.js
+
+`thingDrawable(thing, world, { state, t, extra })` · `lotDrawables(lot, world, look, t)` · `siteDrawables(world, look, t)` → drawables. `paintThingIcon(s, thing, biome, x, y)` for the dialogue box (32×32).
+`look` of a lot: `{ status, kind, schemaChange, inFlight, progress, landing, finding, crossAt, highlight, piece: Piece|null, at: "none"|"bench"|"away"|"placed" }`. `look` of the site: `{ crane: { t: 0–1, carrying: Piece|null, tx, ty }|null, complete, name, placed, total }`.
+
+### player-art.js
+
+```
+Character = { version: 1, skin, eyes, hair: { style, color }, beard: { style, color }, glasses: { style, color }, hat: { style, color }, top: { style, color, accent }, bottom: { style, color }, shoes, build, extras: [..] }
+CHARACTER_OPTIONS (every allowed style per slot, for the card and for the agent's prompt) · normalizeCharacter(any) → Character · randomCharacter(seed)
+paintCharacter(s, character, { dir: "down"|"up"|"left"|"right", pose: "stand"|"walk"|"carry"|"carrywalk"|"climb"|"ride"|"cheer", step: 0–3 }, x, y)   // PERSON box, feet at the bottom centre
+paintCharacterPortrait(s, character, x, y, size 24|32)
+```
+
+### vehicles.js
+
+```
+createVehicle(kind "bike"|"hauler", { x, y, dir }) → Vehicle { kind, x, y, vx, vy, heading (0–7, 0 = east, clockwise), wheel, trailer?: { x, y, heading } }
+stepVehicle(vehicle, { dx, dy, boost }, dt, blocked(x, y, radius)) → vehicle   · vehicleSkin(biome, kind) → { name, … }
+vehicleDrawables(vehicle, { biome, t, rider: Character|null, load: [Piece], piece: Piece|null }) → drawables
+seat(vehicle), hitch(vehicle), trailerCentre(vehicle)
+```
+
+### game-state.js
+
+`newSave()`, `readSave(any)`, `reconcile(save, state) → events`, and the moves `pickUp dropDown place load unload craneUnload` that return `{ ok, why?, events }`. Positions of pieces: `placed` (on the build), `hand`, `trailer: []`, `ground: { taskId: {x,y} }`, otherwise at the workshop once ready.
+
+### game-server.mjs, game-agents.mjs
+
+Every `/api/` request: Host is 127.0.0.1 or localhost with our port, Origin (when sent) is ours, and the header `x-loxper-token` holds the session's token (except `GET /api/session`, which gives it). 403 otherwise.
+
+| Request | Does |
+|---|---|
+| `GET /api/session` | `{ token, project, example, providers: [{ id, label, installed, version, models: [{ id, label }], images, note }], crew: { mira: { provider, model, source }, … }, character, save }` |
+| `PUT /api/save` | the game's save (JSON, 1 MB at most) |
+| `PUT /api/character` | the character (JSON) |
+| `PUT /api/crew` | `{ mira: { provider, model }, … }`: who runs on what, for the chat |
+| `POST /api/uploads?name=…` | the file as the body, 20 MB at most → `{ id, name, type, size }` |
+| `GET /api/uploads/<id>` | the file, as what it is (images inline, the rest as a download, never as a page) |
+| `POST /api/chat` | `{ who, text, attachments: [id], mode: "talk"|"work", about: { taskId?, milestoneId?, thing? } }` → NDJSON lines: `{type:"start",provider,model}` `{type:"text",delta}` `{type:"tool",label}` `{type:"done",text}` `{type:"error",message,hint}` |
+| `POST /api/chat/stop` | `{ who }` |
+| `GET /api/chat/<who>` · `DELETE /api/chat/<who>` | the conversation so far · start a new one |
+| `POST /api/character/draw` | `{ upload }` → NDJSON as chat, last line `{type:"character",character}` |
+| `POST /api/blueprint/draw` | `{ wish? }` → NDJSON, last line `{type:"blueprint",blueprint}`; writes `docs/plan/blueprint.json` |
+| `GET /blueprint.json` | `{ blueprint|null, errors }` from `docs/plan/blueprint.json` |
+
+`/state.json` gains `crew: { bram: { provider, model }, … }` (from the agent files' `model:` and the saved crew), and an entry in flight may carry `provider`, `model` (from `.evidence/agents.json`).
+
+### model-badges.js
+
+`modelOf({ provider, model }) → { id, maker, label ("Opus 5.6"), short ("OPUS 5.6", ≤ 12 characters), color, glyph (9 rows of 9), svg }`. Known makers: Claude, OpenAI (Codex), Gemini, Cursor, Grok, Mistral, DeepSeek, Llama, Qwen, local; anything else gets a chip.
+`paintBadge(s, model, x, y)` (9×9) · `badgeElement(model)` (DOM).
