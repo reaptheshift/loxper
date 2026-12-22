@@ -23,6 +23,7 @@ Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-
 | A placed piece's task goes back to rework? | The piece comes off the build and returns to its workshop. The build never claims more than the plan. |
 | Does the game change the project? | Playing never does. Writing to an agent can, only when you switch that message to **Work**; **Talk** is read-only. |
 | Where is the game saved? | `.loxper/world/` in the project, ignored by git (the folder ignores itself). The blueprint is part of the plan: `docs/plan/blueprint.json`, committed. |
+| Who may write to the server? | Whoever has the address it printed: it ends in `#k=<key>`, and the browser remembers it. Another account or a container on the computer reaches the port, but not the key. |
 | Demo | The simulated run is playable too, with its own save that is never written to disk. |
 
 ## Controls
@@ -166,9 +167,32 @@ Every `/api/` request: Host is 127.0.0.1 or localhost with our port, Origin (whe
 `modelOf({ provider, model }) → { id, maker, label ("Opus 5.6"), short ("OPUS 5.6", ≤ 12 characters), color, glyph (9 rows of 9), svg }`. Known makers: Claude, OpenAI (Codex), Gemini, Cursor, Grok, Mistral, DeepSeek, Llama, Qwen, local; anything else gets a chip.
 `paintBadge(s, model, x, y)` (9×9) · `badgeElement(model)` (DOM).
 
+## Where it stands (2026-12-22)
+
+Built, reviewed twice (a security review of the server, a bug hunt in the page; every finding that loses work or opens a door is fixed, with tests) and played through. `pnpm test` 224 pass, `pnpm test:e2e` 21 pass. Tried with the real Claude Code and Codex on the owner's Mac: talking, a character from a (made-up) portrait, a blueprint.
+
+**Not tried:** Cursor's agent, Codex in Work, Windows, Safari, Firefox, a real `/plan-project` run that designs the build.
+
+**Known limits**
+
+- `/autopilot` still runs its builds in Claude Code only. Which model a robot runs on can be chosen for conversations; other models at work are shown when `.evidence/agents.json` names them.
+- A new task cuts its own milestone's part of the build again, also the pieces already placed (they stay placed, their shapes change). Other milestones don't move.
+- Codex in Talk can't change anything, but its sandbox can probably read files outside the project, `.env` files included (not checked). Claude Code in Talk can't read `.env` files.
+- A server killed with `kill -9` leaves a robot at work until it finishes.
+- Work can run next to an `/autopilot` run and touch the same files: nothing stops the owner.
+- The plan page and the overview still load three.js, marked, DOMPurify and mermaid from jsDelivr; they can't reach `/api/*`.
+
 ## Joining `main` (agreed with the other session, 2026-12-22)
 
 - `plan-project.md`, `README.md`, `CHANGELOG.md` and `CLAUDE.md` have large uncommitted changes on `main`: edit them here only after they're committed, on top of that commit.
 - `package.json` → `test`: add this branch's test files to the list `main` has by then (it gains `test/language.test.mjs`), don't replace it.
 - `src/` speaks English and Serbian on `main` (`t(en, sr)` in `src/i18n.ts`, checked by a test). This branch doesn't touch `src/`.
 - A project's language is `language` in `.loxper/manifest.json` (`en`, `sr`, or missing in older projects). The CLI's Serbian words: milestone = etapa, task = zadatak.
+
+### Left to do there, in this order
+
+1. Merge `main` into `game` (the only file both change is `package.json` → `test`: keep both lists).
+2. `plan-project.md`: after the plan is approved, one step: "Design what this project builds with the `project-build` skill (`docs/plan/blueprint.json`) and show me the picture." Its hand-over line is in the skill.
+3. `docs/agents/loxper/README.md`: the plan-view row says "Read-only"; add the game and "open the address it prints, with its `#k=` part".
+4. `README.md`: a short section on the world with the new hero (`assets/loxper.png` is already the game). `CHANGELOG.md` → `## Unreleased`. `CLAUDE.md` → Layout: the `project-build` skill, plan-view's game files, the `game-*` tests, and that the world is no longer read-only. `notes/loxper-world.md`: a pointer to this file.
+5. `pnpm test`, `pnpm test:e2e`, then a real `/plan-project` run.
