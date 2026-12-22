@@ -8,7 +8,7 @@ const PAPER = "#12162a";
 const DIM = "#93a1b2";
 const TILE = { w: 40, h: 34 };
 const LABEL_W = 132;
-const STATUS_WORD = { TODO: "to do", IN_PROGRESS: "building", IN_REVIEW: "checking", QA: "ready", DONE: "done", REWORK: "mending", BLOCKED: "blocked" };
+const STATUS_WORD = { TODO: "to do", BUILDING: "building", REVIEW: "checking", REWORK: "mending", BLOCKED: "blocked", QA: "ready", DONE: "done" };
 
 function shadowOf(s, piece, cx, cy, max, color) {
   const picture = piecePicture(piece, { max });

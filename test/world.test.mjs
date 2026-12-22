@@ -5,10 +5,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { ROBOTS, PLAYER } = await import(join(PV, "world-sprites.js"));
+const { ROBOTS } = await import(join(PV, "world-sprites.js"));
 const art = await import(join(PV, "world-art.js"));
 const model = await import(join(PV, "world-model.js"));
 const { createSim } = await import(join(PV, "world-sim.js"));
+const hud = await import(join(PV, "world-hud.js"));
+const { paintYardView } = await import(join(PV, "world-yard.js"));
+const { cutPieces, planOf } = await import(join(PV, "build-blueprint.js"));
+const { randomBlueprint } = await import(join(PV, "build-library.js"));
 const voice = await import(join(PV, "world-voice.js"));
 const { buildOverviewModel } = await import(join(PV, "overview-model.js"));
 const { buildState } = await import(join(PV, "server.mjs"));
@@ -67,14 +71,6 @@ test("every frame of a robot has the robot's size and uses only its colours", ()
       }
     }
   }
-  for (const [dir, frames] of Object.entries(PLAYER.frames))
-    for (const rows of frames) {
-      assert.equal(rows.length, PLAYER.h, `player ${dir}`);
-      for (const row of rows) {
-        assert.equal(row.length, PLAYER.w);
-        for (const ch of row) assert.ok(ch === "." || ch === "k" || PLAYER.slotKeys[ch], `player ${dir}: "${ch}"`);
-      }
-    }
 });
 
 test("each robot's rest frame is the README picture's robot, pixel for pixel", (t) => {
@@ -157,43 +153,17 @@ test("the pixel fonts draw every printable character and wrap on words", () => {
   assert.ok(art.textWidth("T004", "3x5") < art.textWidth("T004", "5x7"));
 });
 
-test("lots, things and the big build paint for every status and state", () => {
-  const s = art.gridSurface(400, 200);
-  for (const status of art.STATUS_ORDER) art.paintLot(s, 0, 0, { taskId: "T004", status, kind: "piece", progress: 0.5, inFlight: true, landing: true, finding: true }, 1);
-  for (const kind of ["gate", "stand", "plantable", "charter", "works", "vault", "cornerstone", "checkpoint", "board", "depot", "dock", "yardsign", "lanesign", "pad"]) {
-    const size = art.thingSize(kind);
-    assert.ok(size.w > 0 && size.h > 0, kind);
-    for (const state of [null, "built", "staked", "draft", "approved", "waiting", "ticked", 3]) art.paintThing(s, kind, 10, 10, state, 0.5, { id: "M01" });
-  }
-  for (const kind of Object.keys(art.MONUMENTS)) {
-    const order = art.monumentOrder(kind);
-    const mask = art.MONUMENTS[kind].mask;
-    assert.equal(order.length, mask.join("").split("#").length - 1, `${kind}: every filled pixel is in the build order`);
-    assert.ok(order[0][1] >= order[order.length - 1][1], `${kind}: the build starts at the bottom`);
-    art.paintMonument(s, kind, 0, 0, [{ from: 0, to: Math.floor(order.length / 2), status: "DONE" }], 1);
-  }
-  assert.equal(art.monumentFor(5), "hut");
-  assert.equal(art.monumentFor(12), "house");
-  assert.equal(art.monumentFor(14), "rover");
-  assert.equal(art.monumentFor(40), "rocket");
-  assert.equal(art.monumentFor(41), "robot");
-  assert.equal(art.monumentFor(3, "rocket"), "rocket");
-});
-
-test("a task's part is the 3D page's pick for its ID", () => {
-  const picks = ["T001", "T002", "T003", "T004", "T005", "T006", "T007", "T008", "T009", "T010", "T011", "T012", "T013", "T014"].map((id) => art.shapeFor({ id, kind: ["T001", "T011"].includes(id) ? "schema" : "piece" }));
-  assert.deepEqual(picks, ["discstack", "gear", "gear", "gem", "knot", "arch", "gear", "pyramid", "crystals", "gem", "discstack", "twist", "twist", "pyramid"]);
-});
-
-test("the whole example world renders to a PNG", () => {
+test("the bars, the notes and the district view paint over any plan", () => {
   const world = model.buildWorld(exampleState, docsModel);
-  const s = art.gridSurface(world.w, world.h);
-  art.renderScene(s, world, { lots: new Map(), actors: [{ robot: "bram", frame: "work", x: 100, y: 300, name: "Rade 2", tool: "hammer" }], player: { look: null, dir: "down", step: 0, x: world.spawn.x, y: world.spawn.y }, bubbles: [{ x: 100, y: 270, text: "Rade 2, T004 is yours.", color: "#d9a13a" }] }, 1);
-  assert.ok(s.toPNG().length > 1000);
+  const cut = cutPieces(randomBlueprint(3), planOf(exampleState));
   const view = art.gridSurface(art.VIEW.w, art.VIEW.h);
-  art.paintMapView(view, world, { statuses: new Map(), progress: new Map(), cursor: 0, demo: true, t: 0 });
-  art.paintYardView(view, world, 0, { statuses: new Map(), cursor: 0, t: 0 });
-  art.paintHud(view, { title: "Team board", demo: true, waiting: 4, near: "T004", view: 3 });
+  const statuses = new Map(exampleState.milestones[0].tasks.map((t, i) => [t.id, art.STATUS_ORDER[i % art.STATUS_ORDER.length]]));
+  for (const index of [0, 1, 9]) paintYardView(view, world, index, { statuses, pieces: cut.pieces, placed: (id) => id === "T001", robots: [{ taskId: "T002", robot: "bram" }], cursor: 0, t: 0, demo: true });
+  hud.paintHud(view, { title: "Team board", demo: true, waiting: 4, ready: 2, build: { name: "The Whistle", placed: 3, total: 14 }, load: { n: 2, max: 8 }, near: "T004", keys: [["SPACE", "pick up T004"]], view: 3, t: 0 });
+  hud.paintNotes(view, [{ text: "Drive onto the marked bay on the right: the crane unloads there.", tone: "tip", age: 1, life: 6 }]);
+  hud.paintGuide(view, { x: 9000, y: 40, kind: "piece" }, { x: 0, y: 0 }, 1);
+  hud.paintBanner(view, { title: "The hull", sub: "part complete", age: 1, life: 3 }, 1);
+  assert.ok(view.toPNG().length > 1000);
 });
 
 // ---------------------------------------------------------------- world-model
