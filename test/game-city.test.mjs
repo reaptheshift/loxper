@@ -325,6 +325,9 @@ test("each environment is another kind of place, not only another colour", () =>
   assert.ok(share("neon", towers) > share("snow", towers) + 3, "towers stand in the night city");
   assert.ok(share("neon", houses) > share("snow", houses) * 1.5, "the night city is dense, the village isn't");
   assert.ok(share("harbor", count(SURFACE.WATER)) > 0.12, "the port has the sea");
+  // a waterfront people use: piers they can walk out on (a tile that isn't solid can be reached), boats beside them
+  assert.ok(share("harbor", (world) => world.surface.filter((c, i) => c === SURFACE.BRIDGE && !world.solid[i]).length) > 25, "the port has piers");
+  assert.ok(share("harbor", (world) => world.props.filter((p) => p.kind === "boat").length) >= 3, "and boats");
   assert.ok(share("meadow", bridges) > 4, "the river town has bridges");
   assert.ok(share("rust", (world) => world.streets.filter((s) => s.kind === "rail").length) === 1, "the foundry town has its line");
   assert.equal(share("orbit", bridges), 0, "nobody bridges a crater");

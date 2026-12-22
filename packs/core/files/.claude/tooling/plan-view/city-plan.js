@@ -143,6 +143,7 @@ class Board {
     this.net = new Uint8Array(n); // part of the streets that lead to the site
     this.zone = new Uint8Array(n); // whose district (index + 1)
     this.through = new Uint8Array(n); // runs on out of the city: the quay, the works' line
+    this.dry = new Uint8Array(n); // the town's own ground, however far from its streets
     this.things = [];
     this.props = [];
     this.buildings = [];
@@ -1404,6 +1405,8 @@ function growCity({ seed, biome, milestones = [], archive = true }, grow) {
   if (!whole && grow < 2) return null; // a bigger board is worth a try
   layExtras(town, milestones.length >= 6);
 
+  if (water.quays) openQuay(town, water);
+
   // the streets are all there: what lies along them
   const ends = closeLoops(board, placed, style, town.roadSeed);
   if (water.quays) buildPiers(board, water, seed);
@@ -1419,6 +1422,37 @@ function growCity({ seed, biome, milestones = [], archive = true }, grow) {
   plant(board, style.green, seed, land);
   growWild(board, biome, seed, land);
   return { ...cutOut(board, { seed, biome, door, placed, hauler, land }), whole };
+}
+
+// The waterfront along the town is part of it: the quay, the ground between, and a lane down to it.
+function openQuay(town, { upright, sign, across, quays }) {
+  const { board, box } = town;
+  const [from, to] = upright ? [box.y + 2, box.y + box.h - 2] : [box.x + 2, box.x + box.w - 2];
+  const middle = (upright ? SITE_H : SITE_W) / 2;
+  let lane = null;
+  for (const [t, front] of quays) {
+    if (t < from || t >= to) continue;
+    const between = [];
+    let built = false;
+    for (let k = front - 1; k > front - 18 && !built; k -= 1) {
+      const [x, y] = upright ? [across(k), t] : [t, across(k)];
+      if (!board.has(x, y)) break;
+      const i = board.at(x, y);
+      if (board.occ[i] === FREE || board.surf[i] === WALK) between.push(i);
+      else built = true;
+    }
+    if (!built) continue; // nothing of the town lies behind it here
+    for (const i of between) {
+      board.dry[i] = 1;
+      board.through[i] = 0;
+    }
+    if (!lane || Math.abs(t - middle) < Math.abs(lane.t - middle)) lane = { t, front };
+  }
+  if (!lane) return;
+  const c = Math.min(across(lane.front - 3), across(lane.front - 2));
+  town.connect([upright ? { x: c, y: lane.t } : { x: lane.t, y: c }], 2, { surf: WALK });
+  const sea = across(lane.front - 1);
+  town.box = unite([box, upright ? { x: sea, y: lane.t, w: 1, h: 1 } : { x: lane.t, y: sea, w: 1, h: 1 }]);
 }
 
 // The works' line and the quay run on out of the city; what the town has reached of them is part of it.
@@ -1771,7 +1805,7 @@ function landOf(board, seed, more = 0) {
   const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (let y = 0; y < board.h; y += 1) for (let x = 0; x < board.w; x += 1) {
     const i = y * board.w + x;
-    if (near[i] > 1.6 + more + smooth(x + board.x0, y + board.y0, 6, s) * 2.8) continue;
+    if (!board.dry[i] && near[i] > 1.6 + more + smooth(x + board.x0, y + board.y0, 6, s) * 2.8) continue;
     inside[i] = 1;
     box.x0 = Math.min(box.x0, x);
     box.x1 = Math.max(box.x1, x);
