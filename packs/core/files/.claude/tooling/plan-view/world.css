@@ -281,69 +281,6 @@ input[type="range"] {
   padding-left: 18px;
 }
 
-.card-backdrop {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(11, 10, 18, 0.72);
-}
-
-.card-backdrop[hidden] {
-  display: none;
-}
-
-.card {
-  width: min(380px, calc(100vw - 32px));
-  background: var(--panel);
-  border: 2px solid var(--gold);
-  box-shadow: 6px 6px 0 #000;
-  padding: 18px 20px;
-}
-
-.card h2 {
-  margin: 0 0 6px;
-  color: var(--gold-light);
-  font-size: 18px;
-}
-
-.card input[type="text"] {
-  width: 100%;
-  font: inherit;
-  color: var(--text);
-  background: #0f1419;
-  border: 1px solid var(--line);
-  padding: 6px 8px;
-}
-
-.card-preview {
-  display: flex;
-  gap: 16px;
-  align-items: end;
-  margin: 12px 0;
-}
-
-.card-preview canvas {
-  image-rendering: pixelated;
-  background: #2b2b36;
-  border: 1px solid var(--line);
-}
-
-#card-portrait {
-  width: 96px;
-  height: 96px;
-}
-
-#card-sprite {
-  width: 48px;
-  height: 72px;
-}
-
-.card-actions {
-  display: flex;
-  justify-content: space-between;
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

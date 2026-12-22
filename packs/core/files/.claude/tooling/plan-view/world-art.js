@@ -4,6 +4,8 @@
 import { ROBOTS, PLAYER } from "./world-sprites.js";
 import { BIOMES, BIOME_NAMES } from "./city-kit.js";
 
+export { ROBOTS };
+
 export const OUTLINE = "#16121f";
 export const INK = "#f6e6c8";
 
@@ -346,12 +348,12 @@ export function paintPlayer(s, look, dir, step, x, y, options = {}) {
   sprite(s, rows, colors, x, y, { ...options, flipX: dir === "left" });
 }
 
-// A 16×16 crop of the robot's head (rest frame), for the dialogue box.
+// A 16×16 crop of the robot's head, for the dialogue box and the chat.
 const PORTRAIT_TOP = { mira: 4, bram: 0, toma: 0, nixie: 0, mendel: 0 };
-export function portrait(robotKey) {
+export function portrait(robotKey, frame = "rest") {
   const robot = ROBOTS[robotKey];
   if (!robot) return null;
-  const rows = robot.frames.rest;
+  const rows = robot.frames[frame] ?? robot.frames.rest;
   const x0 = Math.max(0, Math.floor((robot.w - 16) / 2));
   const y0 = PORTRAIT_TOP[robotKey] ?? 0;
   const out = [];
@@ -1704,7 +1706,7 @@ export function sceneDrawables(world, scene, t) {
 
 // The small tools drawn beside a working robot: Rade's sparks, Toma's lens glint, Spasa's wrench sparks, Vida's
 // staff glow, Sveta's motes. Overlays only; the bodies are the README's.
-function paintTool(s, actor, robot, t) {
+export function paintTool(s, actor, robot, t) {
   const left = Math.round(actor.x - robot.w / 2);
   const top = Math.round(actor.y - robot.h);
   const side = actor.flipX ? robot.w + 1 : -2;

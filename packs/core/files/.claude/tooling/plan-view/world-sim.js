@@ -23,7 +23,37 @@ export const TRY_INPUTS = ['""', '" "', "200 chars", "ćžš", "an emoji", "<scr
 const clone = (value) => JSON.parse(JSON.stringify(value ?? {}));
 const byWaveThenId = (a, b) => (a.wave ?? 1) - (b.wave ?? 1) || String(a.id).localeCompare(String(b.id), "en", { numeric: true });
 
-export function createSim(input, { agents = 10, seed = 1 } = {}) {
+// Every milestone without tasks gets a few made-up ones, so the Demo can build the whole thing. The real plan is
+// not touched; the titles say what they are.
+export function withDemoTasks(input) {
+  const state = clone(input);
+  state.milestones = Array.isArray(state.milestones) ? state.milestones : [];
+  let next = Math.max(0, ...state.milestones.flatMap((m) => m.tasks ?? []).map((task) => Number(String(task.id).slice(1)) || 0));
+  for (const milestone of state.milestones) {
+    if (milestone.tasks?.length) continue;
+    const shape = [["First part", 3], ["Second part", 3]];
+    milestone.mode = "full";
+    milestone.tasks = [];
+    milestone.edges = [];
+    milestone.objectives = shape.map(([title, count], index) => {
+      const objective = { id: `O0${index + 1}`, key: `${milestone.id}/O0${index + 1}`, title: `${title} (demo)`, status: "Approved", taskIds: [] };
+      for (let i = 0; i < count; i += 1) {
+        next += 1;
+        const id = `T${String(next).padStart(3, "0")}`;
+        const needs = i > 0 ? [objective.taskIds[0]] : [];
+        for (const from of needs) milestone.edges.push({ from, to: id, redundant: false });
+        milestone.tasks.push({ id, title: `Not planned yet: a stand-in for the demo`, status: "TODO", milestone: milestone.id, objective: objective.id, objectiveKey: objective.key, kind: "piece", schemaChange: false, verify: i === 0, wave: i > 0 ? 2 : 1, dependsOn: needs.map((ref) => ({ kind: "task", reference: ref, label: null, resolved: [ref] })), externalDependencies: [], inFlight: null, file: "none (demo)" });
+        objective.taskIds.push(id);
+      }
+      return objective;
+    });
+  }
+  return state;
+}
+
+// loop: after the last milestone the run starts over. Without it (the game), the owner's tour is simulated too: a
+// milestone's tasks become DONE, and after the last one everything stays built.
+export function createSim(input, { agents = 10, seed = 1, loop = true } = {}) {
   const state = clone(input);
   state.milestones = Array.isArray(state.milestones) ? state.milestones : [];
   state.inFlight = [];
@@ -34,6 +64,7 @@ export function createSim(input, { agents = 10, seed = 1 } = {}) {
   let clock = 0;
   let runIndex = 0;
   let restartAt = null;
+  let ended = false;
   let lastSummon = -Infinity;
   const queue = []; // workers waiting for their summon: { taskId, role }
 
@@ -144,7 +175,7 @@ export function createSim(input, { agents = 10, seed = 1 } = {}) {
 
   function step(dtSeconds) {
     const events = [];
-    if (!run) return events;
+    if (!run || ended) return events;
     clock += Math.max(0, dtSeconds);
     const milestoneId = run.milestone.id;
 
@@ -152,6 +183,16 @@ export function createSim(input, { agents = 10, seed = 1 } = {}) {
     if (restartAt !== null) {
       if (clock >= restartAt) {
         restartAt = null;
+        if (!loop) {
+          run.finalPhase = "DONE";
+          for (const t of run.tasks.values()) t.phase = "DONE";
+          project(events);
+          events.push({ type: "tour", milestoneId });
+          if (runIndex + 1 >= runnable.length) {
+            ended = true;
+            return events;
+          }
+        }
         runIndex += 1;
         if (runIndex >= runnable.length) {
           runIndex = 0;

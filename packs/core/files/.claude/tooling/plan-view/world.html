@@ -7,16 +7,17 @@
     <title>World · plan-view</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/world.css" />
+    <link rel="stylesheet" href="/world-ui.css" />
     <script type="module" src="/world.js"></script>
   </head>
   <body>
     <main class="world">
-      <canvas id="world-canvas" class="world-canvas" width="480" height="270" tabindex="0" role="img" aria-label="The plan as a top-down 8-bit world. Arrow keys walk, Space talks, Tab opens the panel."></canvas>
+      <canvas id="world-canvas" class="world-canvas" width="480" height="270" tabindex="0" role="img" aria-label="The project as an 8-bit city. Arrow keys walk, Space picks up, places and talks, T writes to a robot, Tab opens the panel with everything as text."></canvas>
       <p id="world-message" class="world-message">Loading the plan…</p>
       <p id="world-live" class="sr-only" aria-live="polite"></p>
 
       <div id="ask-bar" class="ask-bar" hidden>
-        <label for="ask-prompt">Paste this into Claude Code (the map can't hear it):</label>
+        <label for="ask-prompt">Paste this into Claude Code:</label>
         <input id="ask-prompt" type="text" readonly />
         <button type="button" id="ask-copy" class="button">Copy</button>
       </div>
@@ -31,6 +32,12 @@
             <a href="/">Task graph (3D)</a>
           </nav>
         </header>
+
+        <section class="panel-section" aria-labelledby="build-heading">
+          <h2 id="build-heading">What you're building</h2>
+          <p id="build-line" class="muted"></p>
+          <button type="button" class="button" data-view="4">Show the blueprint</button>
+        </section>
 
         <section class="panel-section" aria-labelledby="waiting-heading">
           <h2 id="waiting-heading">Waiting for you</h2>
@@ -67,30 +74,43 @@
         <section class="panel-section" aria-labelledby="views-heading">
           <h2 id="views-heading">Views</h2>
           <div class="view-buttons" role="group" aria-label="Views">
-            <button type="button" class="button" data-view="1">1 Milestones</button>
+            <button type="button" class="button" data-view="1">1 Map</button>
             <button type="button" class="button" data-view="2">2 Objectives</button>
-            <button type="button" class="button" data-view="3">3 Tasks</button>
+            <button type="button" class="button" data-view="3">3 Walk</button>
           </div>
         </section>
 
         <section class="panel-section" aria-labelledby="keys-heading">
           <h2 id="keys-heading">Keys</h2>
           <dl class="keys">
-            <dt>Arrows, WASD</dt><dd>walk (Shift runs)</dd>
-            <dt>Space, Enter, E</dt><dd>talk, read, next</dd>
-            <dt>Esc</dt><dd>close</dd>
-            <dt>1 2 3</dt><dd>milestones, objectives, tasks</dd>
-            <dt>M</dt><dd>the map</dd>
+            <dt>Arrows, WASD</dt><dd>walk and drive (Shift is faster)</dd>
+            <dt>Space</dt><dd>pick up, put in place, load, ride, talk</dd>
+            <dt>E, Enter</dt><dd>talk, look, next</dd>
+            <dt>T</dt><dd>write to a robot</dd>
+            <dt>X</dt><dd>put the piece down</dd>
+            <dt>R</dt><dd>ride, get off</dd>
+            <dt>V</dt><dd>call your bike (twice: the trailer)</dd>
+            <dt>B</dt><dd>the blueprint</dd>
+            <dt>1 2 3</dt><dd>map, objectives, walk</dd>
             <dt>F</dt><dd>follow the work</dd>
-            <dt>Tab</dt><dd>this panel</dd>
+            <dt>N</dt><dd>sound on or off</dd>
+            <dt>Tab, Esc</dt><dd>this panel, close</dd>
           </dl>
+        </section>
+
+        <section class="panel-section" aria-labelledby="crew-heading">
+          <h2 id="crew-heading">Who runs on what</h2>
+          <div id="crew-settings"></div>
         </section>
 
         <section class="panel-section" aria-labelledby="you-heading">
           <h2 id="you-heading">You</h2>
           <p id="you-line" class="muted"></p>
-          <button type="button" id="you-change" class="button">Change</button>
-          <p class="muted small">Your name and photo stay in this browser (localStorage). Nothing is uploaded.</p>
+          <div class="view-buttons">
+            <button type="button" id="you-change" class="button">Change your character</button>
+            <button type="button" id="sound-toggle" class="button" aria-pressed="true">Sound on</button>
+          </div>
+          <p class="muted small">Your character, your chats and the game are kept in this project's .loxper/world/ folder, which git ignores.</p>
         </section>
 
         <details id="warnings" class="panel-section disclosure">
@@ -99,24 +119,7 @@
         </details>
       </aside>
 
-      <div id="card" class="card-backdrop" hidden>
-        <form id="card-form" class="card" aria-labelledby="card-title">
-          <h2 id="card-title">Who's walking in?</h2>
-          <p class="muted">Sveta greets you by name. A photo is optional: it becomes a small pixel portrait, and your character takes its colours. It stays in this browser.</p>
-          <label for="card-name" class="field-label">Your name</label>
-          <input id="card-name" type="text" maxlength="24" autocomplete="nickname" required />
-          <label for="card-photo" class="field-label">Photo (optional)</label>
-          <input id="card-photo" type="file" accept="image/*" />
-          <div class="card-preview">
-            <canvas id="card-portrait" width="24" height="24" aria-label="Your portrait"></canvas>
-            <canvas id="card-sprite" width="12" height="18" aria-label="Your character"></canvas>
-          </div>
-          <div class="card-actions">
-            <button type="button" id="card-clear" class="button">No photo</button>
-            <button type="submit" class="button primary">Walk in</button>
-          </div>
-        </form>
-      </div>
+      <div id="windows"></div>
     </main>
   </body>
 </html>

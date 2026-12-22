@@ -1,23 +1,41 @@
-// Loxper world: the plan as a top-down 8-bit world the owner walks through. Same server and data as the 3D page
-// (/state.json, /docs.json), read-only. Boot, input, camera, actors, talk, the views and the panel live here; the
-// painting is world-art.js, the layout world-model.js, the Demo world-sim.js, the lines world-voice.js.
+// Loxper world: the plan as a city the owner walks and drives through, and the game in it: finished tasks give pieces,
+// the pieces go on the project's big build. Same data as the 3D page (/state.json, /docs.json). Boot, input, camera,
+// the crew, talk, the views and the panel live here; the rules are game-state.js, what Space does is world-play.js, the
+// layout world-model.js and city-plan.js, the painting city-*.js and world-art.js, the chat world-chat.js.
 
 import { buildOverviewModel } from "./overview-model.js";
 import * as art from "./world-art.js";
-import { buildWorld, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, monumentSegments, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
-import { createSim } from "./world-sim.js";
+import { SITE, CHUNK } from "./city-kit.js";
+import { buildWorld, worldSignature, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
+import { createSim, withDemoTasks } from "./world-sim.js";
 import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js";
+import { paintCityChunk, propDrawable, buildingDrawable, paintCityMap } from "./city-ground.js";
+import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
+import { randomBlueprint } from "./build-library.js";
+import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet } from "./build-blueprint.js";
+import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait } from "./player-art.js";
+import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
+import { createPlay } from "./world-play.js";
+import { createSound } from "./world-sound.js";
+import { paintHud, paintGuide, paintNotes, paintBanner } from "./world-hud.js";
+import { modelOf, paintModelTag } from "./model-badges.js";
+import { createApi, createChat } from "./world-chat.js";
+import { createCard, createCrewSettings } from "./world-card.js";
 
 const { VIEW } = art;
 const POLL_STATE_MS = 3000;
 const POLL_DOCS_MS = 6000;
-const STORAGE_KEY = "loxper.world.player";
+const SAVE_AFTER_MS = 900;
+const OLD_PLAYER_KEY = "loxper.world.player"; // where the character lived before the server kept it
+const SOUND_KEY = "loxper.world.sound";
 const TALK = { seconds: 2.5, max: 6 };
-const WALK_SPEED = 64;
-const RUN_SPEED = 116;
-const ROBOT_SPEED = 44;
+const WALK_SPEED = 72;
+const RUN_SPEED = 124;
+const ROBOT_SPEED = 48;
 const BEAM_SECONDS = 1.6;
 const CALL_DISTANCE = 6 * TILE;
+const CHUNKS_PER_FRAME = 1;
+const CHUNKS_KEPT = 60;
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById("world-canvas");
@@ -38,6 +56,7 @@ const el = {
   panel: $("panel"),
   planLine: $("plan-line"),
   connection: $("connection"),
+  buildLine: $("build-line"),
   waiting: $("waiting"),
   next: $("next-command"),
   inFlight: $("in-flight"),
@@ -50,26 +69,27 @@ const el = {
   restart: $("demo-restart"),
   youLine: $("you-line"),
   youChange: $("you-change"),
+  crew: $("crew-settings"),
+  sound: $("sound-toggle"),
   warnings: $("warnings-list"),
   warningsSummary: $("warnings-summary"),
   askBar: $("ask-bar"),
   askPrompt: $("ask-prompt"),
   askCopy: $("ask-copy"),
-  card: $("card"),
-  cardForm: $("card-form"),
-  cardName: $("card-name"),
-  cardPhoto: $("card-photo"),
-  cardClear: $("card-clear"),
-  cardPortrait: $("card-portrait"),
-  cardSprite: $("card-sprite"),
+  windows: $("windows"),
 };
 
 const app = {
-  real: null,
+  real: null, // the server's last answer
+  plan: null, // what the city is drawn from: the real plan, or the Demo's (with stand-in tasks)
   docs: null,
   model: null,
+  drawn: null, // the project's own blueprint (docs/plan/blueprint.json)
+  blueprint: null, // the one being built: the drawn one, or one picked for this project
   world: null,
-  base: null,
+  worldKey: null,
+  session: null,
+  liveSave: null,
   mode: "live",
   sim: null,
   seed: Number(params.get("seed")) || 7,
@@ -79,10 +99,15 @@ const app = {
   mapCursor: 0,
   yardCursor: 0,
   laneCursor: 0,
+  sheetCursor: 0,
   player: null,
-  look: null,
+  character: normalizeCharacter(null),
+  characterKey: "",
+  name: "friend",
   actors: new Map(),
   bubbles: [],
+  notes: [],
+  banner: null,
   fx: [],
   dialogue: null,
   t: 0,
@@ -93,167 +118,151 @@ const app = {
   followAt: null,
   cam: { x: 0, y: 0 },
   cache: new Map(),
+  chunks: new Map(),
+  buildImage: null,
+  routes: new Map(),
   crossAt: new Map(),
   liveSince: new Map(),
   castUntil: 0,
   firstSync: true,
   connection: "connecting",
-  cardOpen: false,
   script: null,
   mirAt: null,
   lastPanel: 0,
   greeted: false,
+  saveTimer: null,
+  thinking: new Set(),
 };
 window.loxperWorld = { app };
 
-// ---------------------------------------------------------------- the owner's character (localStorage only)
+const sound = createSound({ enabled: readLocal(SOUND_KEY) !== "off" && !params.has("nosound") });
+const api = createApi();
+const windowOpen = () => chat.isOpen() || card.isOpen();
 
-const HAIR = ["#5a341a", "#16121f", "#d9a13a", "#a24a32", "#7a4a26", "#e7d7a8"];
-const SHIRT = ["#3d7bd9", "#2DD4BF", "#e2443f", "#8b55c9", "#4ADE80", "#ff9a1a"];
-const SKIN = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
-
-function defaultLook(name) {
-  const h = art.hashString(name || "you");
-  return { hair: HAIR[h % HAIR.length], skin: SKIN[(h >> 4) % SKIN.length], shirt: SHIRT[(h >> 8) % SHIRT.length], pants: "#2b2b36", shoe: "#7a4a26" };
+function readLocal(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage is off: the setting lives for this visit only
+  }
+}
+function writeLocal(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // see readLocal
+  }
 }
 
-function loadPlayer() {
+function toast(text, tone = "good") {
+  app.notes = app.notes.filter((n) => n.text !== text).slice(-2);
+  app.notes.push({ text, tone, born: app.t, life: tone === "tip" ? 6 : 3.4 });
+  el.live.textContent = text;
+}
+
+const play = createPlay({
+  world: () => app.world,
+  state: () => shown(),
+  player: () => app.player,
+  character: () => app.character,
+  time: () => app.t,
+  reduced: () => app.reduced,
+  blocked: (x, y) => blocked(x, y),
+  toast,
+  banner(title, sub) {
+    app.banner = { title, sub, born: app.t, life: 3.6 };
+    el.live.textContent = `${title}: ${sub}.`;
+  },
+  fx: (f) => app.reduced || app.fx.push({ ...f, born: app.t }),
+  sound: (name) => sound.play(name),
+  changed: saveSoon,
+});
+
+// ---------------------------------------------------------------- the owner's character, and the windows
+
+function useCharacter(name, character) {
+  app.name = name || "Owner";
+  app.character = normalizeCharacter(character);
+  app.characterKey = art.hashString(JSON.stringify(app.character)).toString(36);
+  app.portrait = null;
+  el.youLine.textContent = `${app.name}.`;
+}
+
+// The character the server keeps; one made before that (in this browser only) is moved over.
+function storedCharacter() {
+  const kept = app.session?.character;
+  if (kept?.character ?? kept?.version) return { name: kept.name ?? kept.character?.name ?? "Owner", character: kept.character ?? kept };
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (stored?.name) return stored;
+    const old = JSON.parse(readLocal(OLD_PLAYER_KEY) ?? "null");
+    if (old?.name) return { name: old.name, character: old.character ?? characterFromLook(old.look) };
   } catch {
     // a broken entry is ignored: the card asks again
   }
   return null;
 }
 
-function savePlayer(player) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(player));
-  } catch {
-    // storage full or disabled: the character lives for this visit only
-  }
-}
-
-// The photo, drawn to 24×24 and reduced to a few colours; hair, skin and shirt are sampled from it.
-async function photoToPortrait(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = await new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = url;
-    });
-    const c = document.createElement("canvas");
-    c.width = 24;
-    c.height = 24;
-    const g = c.getContext("2d");
-    const side = Math.min(image.width, image.height);
-    g.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 24, 24);
-    const data = g.getImageData(0, 0, 24, 24).data;
-    const pixels = [];
-    for (let i = 0; i < data.length; i += 4) pixels.push([data[i], data[i + 1], data[i + 2]]);
-    // k-means with a fixed start, 8 colours
-    let centres = Array.from({ length: 8 }, (_, k) => pixels[Math.floor((k * pixels.length) / 8 + 12) % pixels.length].slice());
-    let labels = new Array(pixels.length).fill(0);
-    for (let round = 0; round < 8; round += 1) {
-      labels = pixels.map((p) => {
-        let best = 0;
-        let bestD = Infinity;
-        centres.forEach((c, k) => {
-          const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
-          if (d < bestD) {
-            bestD = d;
-            best = k;
-          }
-        });
-        return best;
-      });
-      centres = centres.map((c, k) => {
-        const members = pixels.filter((_, i) => labels[i] === k);
-        if (!members.length) return c;
-        return [0, 1, 2].map((ch) => Math.round(members.reduce((sum, p) => sum + p[ch], 0) / members.length));
-      });
-    }
-    const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-    const keys = "abcdefgh";
-    const colors = Object.fromEntries(centres.map((c, k) => [keys[k], hex(c)]));
-    const rows = [];
-    for (let y = 0; y < 24; y += 1) rows.push(labels.slice(y * 24, y * 24 + 24).map((k) => keys[k]).join(""));
-    const mode = (x0, y0, x1, y1) => {
-      const count = new Map();
-      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) count.set(labels[y * 24 + x], (count.get(labels[y * 24 + x]) ?? 0) + 1);
-      return hex(centres[[...count].sort((a, b) => b[1] - a[1])[0][0]]);
-    };
-    return { portrait: { rows, colors }, sampled: { hair: mode(6, 0, 18, 4), skin: mode(9, 10, 15, 15), shirt: mode(6, 21, 18, 24) } };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-let cardDraft = null;
-
-function openCard() {
-  app.cardOpen = true;
-  const current = loadPlayer();
-  cardDraft = current ? { ...current } : { name: "", look: null, portrait: null };
-  el.cardName.value = cardDraft.name ?? "";
-  el.cardPhoto.value = "";
-  drawCardPreview();
-  el.card.hidden = false;
-  el.cardName.focus();
-}
-
-function drawCardPreview() {
-  const look = cardDraft.look ?? defaultLook(el.cardName.value);
-  const pc = el.cardPortrait.getContext("2d");
-  pc.clearRect(0, 0, 24, 24);
-  if (cardDraft.portrait) art.sprite(art.canvasSurface(pc), cardDraft.portrait.rows, cardDraft.portrait.colors, 0, 0);
-  else art.text(art.canvasSurface(pc), "?", 10, 8, "#b9a7d9");
-  const sc = el.cardSprite.getContext("2d");
-  sc.clearRect(0, 0, 12, 18);
-  art.paintPlayer(art.canvasSurface(sc), look, "down", 0, 0, 0);
-}
-
-el.cardName.addEventListener("input", () => {
-  if (!cardDraft.portrait) cardDraft.look = null;
-  drawCardPreview();
-});
-el.cardPhoto.addEventListener("change", async () => {
-  const file = el.cardPhoto.files?.[0];
-  if (!file) return;
-  try {
-    const { portrait, sampled } = await photoToPortrait(file);
-    cardDraft.portrait = portrait;
-    cardDraft.look = { ...defaultLook(el.cardName.value), ...sampled };
-  } catch {
-    cardDraft.portrait = null;
-  }
-  drawCardPreview();
-});
-el.cardClear.addEventListener("click", () => {
-  cardDraft.portrait = null;
-  cardDraft.look = null;
-  el.cardPhoto.value = "";
-  drawCardPreview();
-});
-el.cardForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const name = el.cardName.value.trim().slice(0, 24) || "Owner";
-  const player = { name, look: cardDraft.look ?? defaultLook(name), portrait: cardDraft.portrait ?? null };
-  savePlayer(player);
-  usePlayer(player);
-  el.card.hidden = true;
-  app.cardOpen = false;
-  canvas.focus();
-  arrive();
+const card = createCard(el.windows, {
+  api,
+  onSave({ name, character }) {
+    writeLocal(OLD_PLAYER_KEY, JSON.stringify({ name, character }));
+    useCharacter(name, character);
+    canvas.focus();
+    arrive();
+  },
+  onClose: () => canvas.focus(),
 });
 
-function usePlayer(player) {
-  app.look = player.look ?? defaultLook(player.name);
-  app.playerInfo = player;
-  el.youLine.textContent = `${player.name}${player.portrait ? ", with a photo portrait" : ""}.`;
+const crewSettings = createCrewSettings(el.crew, {
+  api,
+  crew: CREW,
+  onChange(crew) {
+    if (app.session) app.session.crew = crew;
+    chat.setSession(app.session);
+  },
+});
+
+const chat = createChat(el.windows, {
+  api,
+  crew: CREW,
+  portrait(target, who, mood) {
+    const g = target.getContext("2d");
+    g.clearRect(0, 0, target.width, target.height);
+    const robot = art.ROBOTS[who];
+    const frame = mood === "talk" ? "talk" : mood === "blink" ? "blink" : "rest";
+    art.sprite(art.canvasSurface(g), art.portrait(who, frame), robot.colors, Math.floor((target.width - 16) / 2), Math.floor((target.height - 16) / 2));
+  },
+  speak: (who, text) => sayAs(who, text),
+  busy: (who, on) => (on ? app.thinking.add(who) : app.thinking.delete(who)),
+  inFlight: () => (app.real?.inFlight ?? []).length > 0,
+  prompt: () => nextCommand(app.real, app.model).command,
+  onClose: () => canvas.focus(),
+  onCrew(crew) {
+    if (app.session) app.session.crew = crew;
+    crewSettings.render(app.session);
+  },
+});
+
+function openChat(who, about = null) {
+  app.keys.clear();
+  app.dialogue = null;
+  el.askBar.hidden = true;
+  chat.open(who, about ?? whereabouts());
+}
+
+// What the owner stands at, for the agent: a task, a milestone, a building.
+function whereabouts() {
+  const target = nearestTarget();
+  if (play.save.hand) return { taskId: play.save.hand };
+  if (!target) return {};
+  if (target.taskId) return { taskId: target.taskId };
+  const thing = app.world?.things.find((t) => t.id === target.id);
+  if (thing?.kind === "yardsign") return { milestoneId: thing.ref };
+  return thing ? { thing: thing.title } : {};
+}
+
+function sayAs(who, text) {
+  const actor = [...app.actors.values()].find((a) => a.robot === who && a.state !== "leave");
+  if (actor) say(actor.id, text.length > 90 ? `${text.slice(0, 88).trimEnd()}…` : text);
 }
 
 // ---------------------------------------------------------------- data
@@ -262,6 +271,18 @@ async function fetchJson(url) {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return response.json();
+}
+
+async function loadSession() {
+  try {
+    app.session = await api.session();
+    app.liveSave = readSave(app.session.save);
+    chat.setSession(app.session);
+    crewSettings.render(app.session);
+  } catch {
+    app.session = null; // the city still works; nothing is saved and nobody can be written to
+    app.liveSave = newSave();
+  }
 }
 
 async function pollState() {
@@ -273,60 +294,65 @@ async function pollState() {
     app.real = state;
     if (first) {
       el.message.textContent = "";
-      if (state.example || params.get("mode") === "demo") app.mode = params.get("mode") === "live" ? "live" : "demo";
-      if (params.get("mode") === "demo") app.mode = "demo";
+      const asked = params.get("mode");
+      app.mode = asked === "demo" || asked === "live" ? asked : state.example ? "demo" : "live";
     }
     refreshWorld();
-    if (app.mode === "live" && previous && !first) diffLive(previous, state);
+    if (app.mode === "live") {
+      play.sync(state);
+      if (previous && !first) diffLive(previous, state);
+    }
     if (first) afterFirstLoad();
     renderPanel();
   } catch (error) {
     app.connection = "error";
     if (!app.real) el.message.textContent = `Could not read /state.json (${error.message}). Is the plan-view server running?`;
+    else console.warn("world:", error);
     renderPanel();
   }
 }
 
 async function pollDocs() {
   try {
-    const docs = await fetchJson("/docs.json");
+    const [docs, drawing] = await Promise.all([fetchJson("/docs.json"), fetchJson("/blueprint.json").catch(() => null)]);
     const changed = JSON.stringify(docs.files) !== JSON.stringify(app.docs?.files);
+    const redrawn = JSON.stringify(drawing?.blueprint ?? null) !== JSON.stringify(app.drawn);
     app.docs = docs;
-    if (changed) {
-      app.model = buildOverviewModel(docs.files ?? {});
-      if (app.real) refreshWorld();
-      renderPanel();
-    }
+    app.drawingErrors = drawing?.errors ?? [];
+    if (redrawn) app.drawn = drawing?.blueprint ?? null;
+    if (changed) app.model = buildOverviewModel(docs.files ?? {});
+    if ((changed || redrawn) && app.real) refreshWorld();
+    if (changed || redrawn) renderPanel();
   } catch {
-    // the world still works without the docs: no archive, no checkpoint details
+    // the city still works without the docs: no archive, no checkpoint details
   }
 }
 
+// Draws the city again only when something that shapes it changed.
 function refreshWorld() {
   if (!app.real) return;
-  const options = { biome: params.get("biome"), build: params.get("build") };
-  const next = buildWorld(app.real, app.model, options);
-  if (app.world && next.signature === app.world.signature && app.world.biome === next.biome) {
-    // the same map: keep it (statuses and robots come from the state every frame)
-    app.world.things = next.things.map((t) => t);
-    return;
-  }
+  app.plan = app.mode === "demo" ? withDemoTasks(app.real) : app.real;
+  const key = JSON.stringify([worldSignature(app.plan, app.model), params.get("biome"), app.drawn, app.mode]);
+  if (app.world && key === app.worldKey) return;
   const hadWorld = Boolean(app.world);
+  const biome = params.get("biome");
+  const next = buildWorld(app.plan, app.model, { biome, blueprint: app.drawn });
+  app.worldKey = key;
   app.world = next;
+  app.blueprint = next.site ? app.drawn ?? randomBlueprint(Number(params.get("seed")) || next.seed, { kind: params.get("build") ?? undefined, scene: next.biome }) : null;
+  play.setBuild(app.blueprint, app.plan);
   app.cache.clear();
-  const g = art.gridSurface(next.w, next.h);
-  art.paintWorldBase(g, next);
-  const base = document.createElement("canvas");
-  base.width = next.w;
-  base.height = next.h;
-  base.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(g.data.buffer), next.w, next.h), 0, 0);
-  app.base = base;
+  app.chunks.clear();
+  app.routes.clear();
+  app.buildImage = null;
   app.actors.clear();
   app.firstSync = true;
+  const saved = app.mode === "live" ? play.save.player ?? app.liveSave?.player : null;
   if (!app.player) app.player = { x: next.spawn.x, y: next.spawn.y, dir: "down", step: 0, moving: false };
-  else if (blocked(app.player.x, app.player.y)) Object.assign(app.player, { x: next.spawn.x, y: next.spawn.y });
-  app.player.x = Math.max(16, Math.min(next.w - 16, app.player.x));
-  app.player.y = Math.max(24, Math.min(next.h - 16, app.player.y));
+  if (!hadWorld && saved && !blocked(saved.x, saved.y)) Object.assign(app.player, { x: saved.x, y: saved.y });
+  if (blocked(app.player.x, app.player.y)) Object.assign(app.player, { x: next.spawn.x, y: next.spawn.y });
+  play.parkVehicles();
+  play.riding = null;
   if (app.mode === "demo" && (hadWorld || !app.sim)) startSim();
 }
 
@@ -334,15 +360,35 @@ function shown() {
   return app.mode === "demo" && app.sim ? app.sim.state : app.real;
 }
 
+// The game is saved a moment after the last change, and never in the Demo.
+function saveSoon() {
+  if (app.mode !== "live" || !app.session) return;
+  clearTimeout(app.saveTimer);
+  app.saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
+}
+async function saveNow() {
+  if (app.mode !== "live" || !app.session) return;
+  if (!play.riding) play.remember();
+  try {
+    await api.save(play.save);
+    app.saveFailed = false;
+  } catch {
+    if (!app.saveFailed) toast("Couldn't save the game: the server didn't answer. It tries again with your next move.", "warn");
+    app.saveFailed = true;
+  }
+}
+
 // ---------------------------------------------------------------- Live and Demo
 
 function startSim() {
-  if (!app.real) return;
-  app.sim = createSim(app.real, { agents: app.agents, seed: app.seed++ });
+  if (!app.plan) return;
+  app.sim = createSim(app.plan, { agents: app.agents, seed: app.seed++, loop: false });
   app.actors.clear();
   app.bubbles = [];
   app.crossAt.clear();
   app.firstSync = true;
+  play.useSave(newSave());
+  play.sync(app.sim.state);
 }
 
 function setMode(mode) {
@@ -353,12 +399,17 @@ function setMode(mode) {
   el.demoControls.hidden = !demo;
   canvas.classList.toggle("is-demo", demo);
   document.title = demo ? "DEMO · World · plan-view" : "World · plan-view";
-  if (demo) startSim();
-  else {
-    app.sim = null;
-    app.actors.clear();
-    app.bubbles = [];
-    app.firstSync = true;
+  app.sim = null;
+  app.actors.clear();
+  app.bubbles = [];
+  app.firstSync = true;
+  refreshWorld();
+  if (demo) {
+    if (!app.sim) startSim();
+  } else {
+    play.useSave(app.liveSave ?? newSave());
+    app.liveSave = play.save;
+    play.sync(app.real);
   }
   renderPanel();
 }
@@ -375,8 +426,17 @@ el.speed.addEventListener("change", () => {
 });
 el.restart.addEventListener("click", () => setMode("demo"));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => setView(Number(button.dataset.view)));
-el.youChange.addEventListener("click", () => openCard());
+el.youChange.addEventListener("click", () => card.open({ name: app.name, character: app.character }));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
+el.sound.addEventListener("click", toggleSound);
+
+function toggleSound() {
+  sound.set(!sound.isOn());
+  writeLocal(SOUND_KEY, sound.isOn() ? "on" : "off");
+  el.sound.setAttribute("aria-pressed", String(sound.isOn()));
+  el.sound.textContent = sound.isOn() ? "Sound on" : "Sound off";
+  toast(sound.isOn() ? "Sound on." : "Sound off.", "tip");
+}
 
 // ---------------------------------------------------------------- talk
 
@@ -455,6 +515,9 @@ function handleSimEvents(events) {
         say(`qa:${m}`, line("nixie", e.n ? "qa-done-found" : "qa-done", { m, n: e.n }));
         if (e.last) app.mirAt = app.t + 1.5;
         break;
+      case "tour":
+        toast(`Demo: you toured ${m}, so its pieces get their full paint.`, "tip");
+        break;
       default:
     }
   }
@@ -517,7 +580,7 @@ function desiredActors(state) {
     if (!at) continue;
     const robot = ROBOT_BY_ROLE[entry.role];
     const spot = workSpot(at.lot);
-    list.push({ id: `task:${entry.taskId}:${robot}`, robot, x: spot.x, y: spot.y, flipX: true, name: names.get(entry.taskId) ?? CREW[robot].name, taskId: entry.taskId, mode: "work", arrived: sim ? Boolean(sim.tasks?.[entry.taskId]?.arrived) : null });
+    list.push({ id: `task:${entry.taskId}:${robot}`, robot, x: spot.x, y: spot.y, flipX: true, name: names.get(entry.taskId) ?? CREW[robot].name, taskId: entry.taskId, mode: "work", runsOn: entry.provider || entry.model ? { provider: entry.provider, model: entry.model } : null, arrived: sim ? Boolean(sim.tasks?.[entry.taskId]?.arrived) : null });
   }
   const walking = (state.milestones ?? []).filter((m) => m.qa?.state === "working");
   walking.forEach((milestone, index) => {
@@ -570,15 +633,11 @@ function syncActors(dt) {
       app.actors.set(d.id, a);
       continue;
     }
-    Object.assign(a, { name: d.name, taskId: d.taskId, mode: d.mode, alert: d.alert, arrived: d.arrived, flipX: a.state === "walk" ? a.flipX : d.flipX });
+    Object.assign(a, { name: d.name, runsOn: d.runsOn ?? null, taskId: d.taskId, mode: d.mode, alert: d.alert, arrived: d.arrived, flipX: a.state === "walk" ? a.flipX : d.flipX });
     if (a.state === "leave") Object.assign(a, { state: "here", alpha: 1 });
     if (Math.abs(a.x - d.x) > 0.5 || Math.abs(a.y - d.y) > 0.5) {
       if (app.reduced) Object.assign(a, { x: d.x, y: d.y });
-      else if (a.state !== "beam") {
-        a.state = "walk";
-        a.tx = d.x;
-        a.ty = d.y;
-      }
+      else if (a.state !== "beam" && (a.tx !== d.x || a.ty !== d.y || a.state !== "walk")) setOut(a, d);
     }
   }
   for (const a of app.actors.values()) {
@@ -590,6 +649,62 @@ function syncActors(dt) {
   app.firstSync = false;
 }
 
+// Robots walk the streets: around houses, not through them. When it's too far to walk, they beam over.
+function setOut(a, to) {
+  const path = route(a, to);
+  Object.assign(a, { tx: to.x, ty: to.y });
+  if (!path) {
+    Object.assign(a, { x: to.x, y: to.y, state: "beam", since: app.t, alpha: 0 });
+    return;
+  }
+  let length = 0;
+  let at = a;
+  for (const p of path) {
+    length += Math.hypot(p.x - at.x, p.y - at.y);
+    at = p;
+  }
+  Object.assign(a, { state: "walk", path: path.map((p) => ({ ...p })), speed: Math.max(ROBOT_SPEED, Math.min(150, length / 1.3)) });
+}
+
+const ROUTE_LIMIT = 40; // tiles
+function route(from, to) {
+  const world = app.world;
+  const W = world.tilesW;
+  const tile = (p) => Math.floor((p.y - 2) / TILE) * W + Math.floor(p.x / TILE);
+  const start = tile(from);
+  const goal = tile(to);
+  if (start === goal) return [{ x: to.x, y: to.y }];
+  const key = `${start}:${goal}`;
+  if (!app.routes.has(key)) app.routes.set(key, search(world, start, goal));
+  const tiles = app.routes.get(key);
+  return tiles && [...tiles.slice(1, -1).map((i) => ({ x: (i % W) * TILE + 8, y: Math.floor(i / W) * TILE + 10 })), { x: to.x, y: to.y }];
+}
+
+// Breadth first over the free tiles, no cutting corners. The start and the goal may be marked solid (a robot at a bench).
+function search(world, start, goal) {
+  const W = world.tilesW;
+  const before = new Map([[start, null]]);
+  let edge = [start];
+  for (let depth = 0; edge.length && depth < ROUTE_LIMIT; depth += 1) {
+    const next = [];
+    for (const at of edge) {
+      for (const step of [1, -1, W, -W]) {
+        const to = at + step;
+        if (before.has(to) || (world.solid[to] !== 0 && to !== goal)) continue;
+        before.set(to, at);
+        if (to === goal) {
+          const path = [];
+          for (let i = goal; i !== null; i = before.get(i)) path.unshift(i);
+          return path;
+        }
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  return null;
+}
+
 function updateActor(a, dt) {
   const age = app.t - a.since;
   if (a.state === "beam") {
@@ -597,22 +712,35 @@ function updateActor(a, dt) {
     a.beam = Math.min(1, age / BEAM_SECONDS);
     a.alpha = Math.max(0, Math.min(1, (age - BEAM_SECONDS * 0.45) / (BEAM_SECONDS * 0.4)));
     if (done && age >= 0.6) {
-      Object.assign(a, { state: "here", alpha: 1, beam: null });
+      const hopped = a.landed;
+      Object.assign(a, { state: "here", alpha: 1, beam: null, landed: true });
+      if (hopped) return;
       if (!app.sim && a.taskId && a.mode === "work" && a.robot !== "nixie") say(a.id, line(a.robot, "start", { task: a.taskId, title: shortTitle(a.taskId) }));
     }
   } else if (a.state === "fadein") {
     a.alpha = Math.min(1, age / 0.6);
     if (a.alpha >= 1) a.state = "here";
   } else if (a.state === "walk") {
-    const dx = a.tx - a.x;
-    const dy = a.ty - a.y;
-    const dist = Math.hypot(dx, dy);
-    const stepLen = ROBOT_SPEED * dt;
-    if (dist <= stepLen) Object.assign(a, { x: a.tx, y: a.ty, state: "here" });
-    else {
-      a.x += (dx / dist) * stepLen;
-      a.y += (dy / dist) * stepLen;
+    let stepLen = a.speed * dt;
+    while (stepLen > 0) {
+      const point = a.path[0];
+      if (!point) {
+        Object.assign(a, { x: a.tx, y: a.ty, state: "here" });
+        break;
+      }
+      const dx = point.x - a.x;
+      const dy = point.y - a.y;
+      const dist = Math.hypot(dx, dy);
       if (Math.abs(dx) > 1) a.flipX = dx > 0;
+      if (dist <= stepLen) {
+        Object.assign(a, point);
+        a.path.shift();
+        stepLen -= dist;
+      } else {
+        a.x += (dx / dist) * stepLen;
+        a.y += (dy / dist) * stepLen;
+        stepLen = 0;
+      }
     }
   } else if (a.state === "leave") {
     if (a.dock) {
@@ -667,37 +795,48 @@ function blocked(x, y) {
   return false;
 }
 
-function movePlayer(dt) {
+function readInput() {
+  const keys = app.script ? app.script.keys : app.keys;
+  const held = (...codes) => codes.some((code) => keys.has(code));
+  return { dx: (held("ArrowRight", "KeyD") ? 1 : 0) - (held("ArrowLeft", "KeyA") ? 1 : 0), dy: (held("ArrowDown", "KeyS") ? 1 : 0) - (held("ArrowUp", "KeyW") ? 1 : 0), boost: held("ShiftLeft", "ShiftRight") };
+}
+
+function movePlayer(dt, { dx, dy, boost }) {
   const p = app.player;
   if (!p) return;
-  let dx = 0;
-  let dy = 0;
-  const keys = app.script ? app.script.keys : app.keys;
-  if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
-  if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
-  if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
-  if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
   p.moving = Boolean(dx || dy);
   if (!p.moving) {
     p.step = 0;
     return;
   }
   if (app.follow && !app.script) app.follow = false;
-  const speed = (keys.has("ShiftLeft") || keys.has("ShiftRight") ? RUN_SPEED : WALK_SPEED) * dt;
+  const speed = (boost ? RUN_SPEED : WALK_SPEED) * dt;
   const len = Math.hypot(dx, dy);
+  const before = { x: p.x, y: p.y };
   const nx = p.x + (dx / len) * speed;
   const ny = p.y + (dy / len) * speed;
-  const before = { x: p.x, y: p.y };
   if (!blocked(nx, p.y)) p.x = nx;
   if (!blocked(p.x, ny)) p.y = ny;
-  p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+  p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : dy > 0 ? "down" : p.dir;
   p.walked = (p.walked ?? 0) + Math.hypot(p.x - before.x, p.y - before.y);
-  p.step = Math.floor(p.walked / 7) % 2;
+  p.step = Math.floor(p.walked / 7) % 4;
   p.stuck = p.x === before.x && p.y === before.y;
 }
 
+function pose() {
+  const p = app.player;
+  const carrying = Boolean(play.save.hand);
+  if (play.cheerUntil > app.t && !p.moving) return { pose: "cheer", dir: "down", step: app.reduced ? 0 : Math.floor(app.t * 6) % 4 };
+  const climbing = play.climbing(p);
+  if (carrying) return { pose: p.moving ? "carrywalk" : "carry", dir: climbing ? "up" : p.dir, step: p.moving ? p.step : idleStep() };
+  if (climbing) return { pose: "climb", dir: "up", step: p.moving ? p.step : 0 };
+  return { pose: p.moving ? "walk" : "stand", dir: p.dir, step: p.moving ? p.step : idleStep() };
+}
+const idleStep = () => (app.reduced ? 0 : Math.floor(app.t * 1.6) % 4);
+
 function teleport(x, y) {
   if (!app.player) return;
+  if (play.riding) play.getOff();
   Object.assign(app.player, { x, y, dir: "down" });
   if (!app.reduced) app.fx.push({ kind: "beam", x, y, born: app.t, color: "#fff1a8", life: 1.2 });
 }
@@ -720,8 +859,14 @@ function nearestTarget() {
     if (d < 22) consider({ type: "robot", robot: a.robot, taskId: a.mode === "work" ? a.taskId : null, name: a.name ?? CREW[a.robot].name, milestoneId: a.milestoneId, actorId: a.id }, d);
   }
   for (const yard of world.yards) for (const lot of yard.lots) {
-    if (px < lot.x - 4 || px > lot.x + 52 || py < lot.y - 6 || py > lot.y + 60) continue;
-    consider({ type: "lot", taskId: lot.taskId }, Math.hypot(lot.x + 24 - px, lot.y + 24 - py) * 0.6 + 4);
+    if (px < lot.x - 4 || px > lot.x + 68 || py < lot.y - 6 || py > lot.y + 76) continue;
+    consider({ type: "lot", taskId: lot.taskId }, Math.hypot(lot.x + 32 - px, lot.y + 40 - py) * 0.6 + 4);
+  }
+  if (world.site && !play.riding) {
+    const plans = { x: world.site.x + SITE.plans.x + SITE.plans.w / 2, y: world.site.y + SITE.plans.y + SITE.plans.h };
+    const d = Math.hypot(plans.x - px, plans.y - py);
+    if (d < 30) consider({ type: "thing", id: "site", spot: "plans" }, d * 0.5);
+    else if (play.onSite(p)) consider({ type: "thing", id: "site" }, 60);
   }
   for (const thing of world.things) {
     const boxes = thing.solids?.length ? thing.solids : [{ x: 0, y: 0, w: thing.w, h: thing.h }];
@@ -746,6 +891,7 @@ function targetLabel(target) {
     const task = findTask(shown(), target.taskId)?.task;
     return `${target.taskId} ${task?.title ?? ""}`.trim();
   }
+  if (target.id === "site") return app.blueprint?.name ?? "The site";
   return app.world.things.find((t) => t.id === target.id)?.title ?? target.id;
 }
 
@@ -759,11 +905,17 @@ function openTalk(target) {
     const s = state.sim.tasks[target.taskId];
     extra = { acCount: s.acCount, failedAc: s.failedAc, fromQa: s.fromQa };
   }
-  const conv = conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.playerInfo?.name ?? "friend" }, { realState: app.real, demo: app.mode === "demo" });
-  const you = app.playerInfo?.portrait ? { rows: app.playerInfo.portrait.rows, colors: app.playerInfo.portrait.colors } : null;
-  app.dialogue = { ...conv, target, page: 0, typed: app.reduced ? Infinity : 0, choice: 0, ask: null, you };
+  if (target.id === "site") extra = { build: buildFacts() };
+  const conv = conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.name }, { realState: app.real, demo: app.mode === "demo" });
+  app.dialogue = { ...conv, target, page: 0, typed: app.reduced ? Infinity : 0, choice: 0, ask: null, runsOn: target.type === "robot" ? modelFor(target) : null };
   el.live.textContent = `${conv.speaker}: ${conv.lines.join(" ")}`;
   el.askBar.hidden = true;
+}
+
+function buildFacts() {
+  const p = play.progress();
+  const b = app.blueprint;
+  return b ? { name: b.name, what: b.what, why: b.why, drawn: Boolean(app.drawn), placed: p.placed, total: p.total, ready: p.ready.length, milestones: p.milestones } : null;
 }
 
 function closeTalk(sayBye = false) {
@@ -812,6 +964,15 @@ function dialogueKey(code) {
 function choose(option) {
   if (!option) return closeTalk();
   if (option.action === "bye") return closeTalk(true);
+  if (option.action === "chat") return openChat(option.who, aboutOf(app.dialogue.target));
+  if (option.action === "blueprint") {
+    closeTalk();
+    return setView(4);
+  }
+  if (option.action === "draw") {
+    closeTalk();
+    return drawBlueprint();
+  }
   if (option.action === "ask") {
     app.dialogue.ask = { prompt: option.prompt, note: option.note, copied: false };
     el.askPrompt.value = option.prompt;
@@ -821,6 +982,42 @@ function choose(option) {
     return;
   }
   if (option.next) openTalk({ ...app.dialogue.target, topic: option.next });
+}
+
+
+function aboutOf(target) {
+  if (target.taskId) return { taskId: target.taskId };
+  if (target.milestoneId) return { milestoneId: target.milestoneId };
+  const thing = app.world?.things.find((t) => t.id === target.id);
+  if (thing?.kind === "yardsign") return { milestoneId: thing.ref };
+  return target.id ? { thing: target.id === "site" ? `the project's build, ${app.blueprint?.name}` : thing?.title ?? target.id } : {};
+}
+
+// Sveta draws the project's own blueprint. It takes a few minutes; the city changes when docs/plan/blueprint.json does.
+async function drawBlueprint() {
+  if (app.thinking.has("mira")) return;
+  app.thinking.add("mira");
+  toast("Sveta is reading the plan and drawing. This takes a few minutes; keep playing.", "tip");
+  try {
+    let result = null;
+    await api.drawBlueprint({}, (event) => {
+      if (event.type === "blueprint") result = event.blueprint;
+      else if (event.type === "error") throw new Error([event.message, event.hint].filter(Boolean).join(" "));
+    });
+    if (!result) throw new Error("No drawing came back.");
+    await pollDocs();
+    app.banner = { title: result.name, sub: "your blueprint is ready: press B", born: app.t, life: 5 };
+    sound.play("part");
+  } catch (error) {
+    toast(`The blueprint didn't work out: ${error.message}`, "warn");
+  } finally {
+    app.thinking.delete("mira");
+  }
+}
+
+// Which tool and model a robot runs on: what its run says, else the crew's settings, else the agent files.
+function modelFor(actor) {
+  return actor.runsOn ?? app.session?.crew?.[actor.robot] ?? app.real?.crew?.[actor.robot] ?? null;
 }
 
 // ---------------------------------------------------------------- views and keys
@@ -858,13 +1055,27 @@ function yardIndexAt(point) {
 function goToYard(index, laneIndex = null) {
   const yard = app.world?.yards[index];
   if (!yard) return;
-  if (laneIndex != null && yard.lanes[laneIndex]) teleport(yard.rect.x + 40, yard.lanes[laneIndex].y + 4 + 40);
-  else teleport(yard.sign.x + 24, yard.sign.y + 46);
+  if (laneIndex != null && yard.lanes[laneIndex]) {
+    const sign = app.world.things.find((t) => t.id === `lanesign:${yard.lanes[laneIndex].key}`);
+    const lot = yard.lots.find((l) => l.laneKey === yard.lanes[laneIndex].key);
+    if (sign) teleport(...freeSpot(sign.x + 16, sign.y + 32));
+    else if (lot) teleport(...freeSpot(lot.x + 32, lot.y + 66));
+  }
+  else teleport(...freeSpot(yard.sign.x + 24, yard.sign.y + 52));
   setView(3);
 }
 
+// The nearest place to (x, y) where the owner can stand.
+function freeSpot(x, y) {
+  for (let r = 0; r < 160; r += 8) for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    if (!blocked(x + Math.cos(a) * r, y + Math.sin(a) * r)) return [Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r)];
+  }
+  return [app.world.spawn.x, app.world.spawn.y];
+}
+
 window.addEventListener("keydown", (event) => {
-  if (app.cardOpen) return;
+  if (windowOpen()) return;
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) {
     if (event.code === "Escape") canvas.focus();
     return;
@@ -886,9 +1097,18 @@ window.addEventListener("keydown", (event) => {
   if (code === "Digit1") return setView(1);
   if (code === "Digit2") return setView(2);
   if (code === "Digit3") return setView(3);
+  if (code === "KeyB") return setView(app.view === 4 ? 3 : 4);
+  if (code === "KeyN" && !event.metaKey && !event.ctrlKey) return toggleSound();
   if (code === "KeyM") return setView(app.view === 1 ? 3 : 1);
   if (code === "KeyF" && !event.metaKey && !event.ctrlKey) {
     app.follow = !app.follow;
+    return;
+  }
+  if (app.view === 4) {
+    const n = play.cut?.zones.length ?? 0;
+    if (n && ["ArrowRight", "ArrowDown"].includes(code)) app.sheetCursor = (app.sheetCursor + 1) % n;
+    if (n && ["ArrowLeft", "ArrowUp"].includes(code)) app.sheetCursor = (app.sheetCursor + n - 1) % n;
+    if (code === "Enter" || code === "Space") setView(3);
     return;
   }
   if (app.view === 1) {
@@ -910,9 +1130,22 @@ window.addEventListener("keydown", (event) => {
     if (code === "Enter" || code === "Space") goToYard(app.yardCursor, lanes ? app.laneCursor : null);
     return;
   }
+  if (event.repeat && !code.startsWith("Arrow")) return;
+  if (code === "KeyT" && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault(); // or the "t" lands in the chat's text box
+    const near = nearestTarget();
+    return openChat(near?.type === "robot" ? near.robot : "mira");
+  }
+  if (code === "KeyR" && !event.metaKey && !event.ctrlKey) return play.toggleRide();
+  if (code === "KeyV" && !event.metaKey && !event.ctrlKey) return play.whistle();
+  if (code === "KeyX" && !event.metaKey && !event.ctrlKey) return play.dropDown();
+  if (code === "Space") {
+    const action = play.action();
+    if (action) return action.run();
+  }
   if (["Space", "Enter", "KeyE"].includes(code)) {
     const target = nearestTarget();
-    if (target) openTalk(target);
+    if (target && !play.riding) openTalk(target);
     return;
   }
   app.keys.add(code);
@@ -967,75 +1200,76 @@ function buildScene(target) {
     if (a.robot === "nixie" && whoWaits.has("nixie")) alert = true;
     if (a.taskId && whoWaits.has(`lot:${a.taskId}`)) alert = true;
     const near = app.player && Math.hypot(a.x - app.player.x, a.y - app.player.y) < 56;
-    actors.push({ robot: a.robot, frame: frameFor(a), x: a.x, y: a.y, flipX: a.flipX, alpha: a.alpha, beam: a.beam ?? null, name: a.dock && !near ? null : a.name ?? CREW[a.robot].name, alert, tool: a.mode === "work" && a.state === "here" ? TOOL[a.robot] : a.robot === "mira" && app.castUntil > app.t ? "motes" : null });
+    actors.push({ robot: a.robot, frame: frameFor(a), x: a.x, y: a.y, flipX: a.flipX, alpha: a.alpha, beam: a.beam ?? null, name: a.dock && !near ? null : a.name ?? CREW[a.robot].name, near, runsOn: modelFor(a), thinking: app.thinking.has(a.robot), alert, tool: a.mode === "work" && a.state === "here" ? TOOL[a.robot] : a.robot === "mira" && app.castUntil > app.t ? "motes" : null });
   }
   const alerts = [];
   for (const w of waiting) {
     if (w.who.startsWith("lot:")) {
       const at = findLot(world, w.who.slice(4));
-      if (at) alerts.push({ x: at.lot.x + 24, y: at.lot.y - 13 });
+      if (at) alerts.push({ x: at.lot.x + 32, y: at.lot.y - 13 });
     } else {
       const thing = world.things.find((t) => t.id === w.who);
       if (thing && !alerts.some((a) => a.id === thing.id)) alerts.push({ id: thing.id, x: thing.x + Math.floor(thing.w / 2), y: thing.y - 14 });
     }
   }
   const board = world.things.find((t) => t.kind === "board");
-  if (board && waiting.length) alerts.push({ x: board.x + 16, y: board.y - 14 });
-  // more than one yard at work: a small Sveta marker at each, with the milestone
+  if (board && waiting.length) alerts.push({ x: board.x + Math.floor(board.w / 2), y: board.y - 14 });
+  // more than one district at work: a small Sveta marker at each, with the milestone
   const liveYards = new Set((state?.inFlight ?? []).map((e) => e.milestone).filter(Boolean));
   const markers = liveYards.size > 1 ? [...liveYards].map((id) => world.yards.find((y) => y.milestoneId === id)).filter(Boolean) : [];
-  // dependency lines for the lot the owner stands at
-  const edges = [];
-  const highlight = target?.type === "lot" ? target.taskId : target?.type === "robot" ? target.taskId : null;
-  if (highlight) {
-    const found = findTask(state, highlight);
-    const here = findLot(world, highlight);
-    if (found && here) {
-      for (const dep of found.task.dependsOn ?? []) for (const id of dep.resolved ?? []) {
-        const from = findLot(world, id);
-        if (from && from.yard === here.yard) edges.push({ kind: "needs", from: { x: from.lot.x + 44, y: from.lot.y + 26 }, to: { x: here.lot.x + 4, y: here.lot.y + 26 } });
-      }
-      for (const task of found.milestone.tasks ?? []) if ((task.dependsOn ?? []).some((d) => (d.resolved ?? []).includes(highlight))) {
-        const to = findLot(world, task.id);
-        if (to) edges.push({ kind: "waits", from: { x: here.lot.x + 44, y: here.lot.y + 20 }, to: { x: to.lot.x + 4, y: to.lot.y + 20 } });
-      }
-    }
-  }
-  const things = new Map();
-  const stand = world.things.find((t) => t.kind === "stand");
-  if (stand) things.set(stand.id, { state: (state?.inFlight ?? []).length || (state?.milestones ?? []).some((m) => m.qa?.state === "working") ? "conducting" : "idle" });
-  if (board) things.set(board.id, { state: waiting.length });
+  const conducting = (state?.inFlight ?? []).length > 0 || (state?.milestones ?? []).some((m) => m.qa?.state === "working");
   const fx = app.fx.map((f) => ({ ...f, t: f.kind === "beam" ? (app.t - f.born) / f.life : app.t }));
-  return {
-    reducedMotion: app.reduced,
-    lots,
-    things,
-    actors,
-    alerts,
-    markers,
-    edges,
-    fx,
-    highlightTaskId: target?.type === "lot" ? target.taskId : null,
-    monumentSegments: monumentSegments(world, state, progress),
-    player: app.player ? { look: app.look, dir: app.player.dir, step: app.player.moving ? app.player.step : 0, x: app.player.x, y: app.player.y } : null,
-    waiting,
-  };
+  return { reducedMotion: app.reduced, lots, actors, alerts, markers, fx, conducting, highlightTaskId: target?.type === "lot" ? target.taskId : null, waiting };
 }
 
 // ---------------------------------------------------------------- drawing
 
 function cached(key, w, h, paint) {
   let image = app.cache.get(key);
-  if (image) return image;
+  if (image) {
+    app.cache.delete(key); // the most recently used go last
+    app.cache.set(key, image);
+    return image;
+  }
   const g = art.gridSurface(Math.max(1, w), Math.max(1, h));
   paint(g);
-  image = document.createElement("canvas");
-  image.width = g.w;
-  image.height = g.h;
-  image.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(g.data.buffer), g.w, g.h), 0, 0);
-  if (app.cache.size > 1800) for (const k of [...app.cache.keys()].slice(0, 600)) app.cache.delete(k);
+  image = toCanvas(g);
+  if (app.cache.size > 1800) for (const k of [...app.cache.keys()].slice(0, 400)) app.cache.delete(k);
   app.cache.set(key, image);
   return image;
+}
+
+function toCanvas(g) {
+  const c = document.createElement("canvas");
+  c.width = g.w;
+  c.height = g.h;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(g.data.buffer), g.w, g.h), 0, 0);
+  return c;
+}
+
+// The still ground, painted piece by piece as the owner gets there.
+function drawGround(cx, cy) {
+  const world = app.world;
+  const x1 = Math.floor((cx + VIEW.w - 1) / CHUNK);
+  const y1 = Math.floor((cy + VIEW.h - 1) / CHUNK);
+  let budget = app.chunks.size ? CHUNKS_PER_FRAME : Infinity;
+  const draw = (x, y, visible) => {
+    if (x < 0 || y < 0 || x * CHUNK >= world.w || y * CHUNK >= world.h) return;
+    const key = `${x},${y}`;
+    let image = app.chunks.get(key);
+    if (!image && (visible || budget > 0)) {
+      budget -= 1;
+      const g = art.gridSurface(CHUNK, CHUNK);
+      paintCityChunk(g, world, x, y);
+      image = toCanvas(g);
+      if (app.chunks.size >= CHUNKS_KEPT) app.chunks.delete(app.chunks.keys().next().value);
+      app.chunks.set(key, image);
+    }
+    if (image && visible) ctx.drawImage(image, x * CHUNK - cx, y * CHUNK - cy);
+  };
+  for (let y = Math.floor(cy / CHUNK); y <= y1; y += 1) for (let x = Math.floor(cx / CHUNK); x <= x1; x += 1) draw(x, y, true);
+  // one more a frame around the edge, so walking on never waits for paint
+  if (budget > 0) for (let y = Math.floor(cy / CHUNK) - 1; y <= y1 + 1; y += 1) for (let x = Math.floor(cx / CHUNK) - 1; x <= x1 + 1; x += 1) if (budget > 0) draw(x, y, false);
 }
 
 function updateCamera(dt) {
@@ -1046,101 +1280,240 @@ function updateCamera(dt) {
     if (a) target = a;
   }
   if (!target) return;
-  const want = { x: Math.round(target.x - VIEW.w / 2), y: Math.round(target.y - 10 - VIEW.h / 2) };
-  const clamp = (v, max) => Math.max(0, Math.min(Math.max(0, max), v));
-  want.x = clamp(want.x, world.w - VIEW.w);
-  want.y = clamp(want.y, world.h - VIEW.h);
-  if (world.w < VIEW.w) want.x = Math.round((world.w - VIEW.w) / 2);
-  if (world.h < VIEW.h) want.y = Math.round((world.h - VIEW.h) / 2);
-  if (app.follow && !app.reduced) {
-    const k = Math.min(1, dt * 3);
+  // on a vehicle the view runs a little ahead
+  const v = play.riding ? play.vehicles?.[play.riding] : null;
+  const lead = v && !app.reduced ? { x: (v.vx ?? 0) * 0.28, y: (v.vy ?? 0) * 0.2 } : { x: 0, y: 0 };
+  const clamp = (value, size, view) => (size < view ? Math.round((size - view) / 2) : Math.max(0, Math.min(size - view, value)));
+  const want = { x: clamp(target.x + lead.x - VIEW.w / 2, world.w, VIEW.w), y: clamp(target.y + lead.y - 10 - VIEW.h / 2, world.h, VIEW.h) };
+  const far = Math.hypot(want.x - app.cam.x, want.y - app.cam.y) > VIEW.w;
+  if ((app.follow || app.gliding || v) && !app.reduced && !far) {
+    const k = Math.min(1, dt * (app.follow ? 3 : 7));
     app.cam.x += (want.x - app.cam.x) * k;
     app.cam.y += (want.y - app.cam.y) * k;
+    app.gliding = Math.hypot(want.x - app.cam.x, want.y - app.cam.y) > 1.5;
   } else app.cam = want;
+}
+
+// Standing things near the picture's edge still reach into it, so the margin is the tallest house.
+const inView = (d, cx, cy) => d.x - cx < VIEW.w && d.y - cy < VIEW.h && d.x + d.w - cx > 0 && d.y + d.h - cy > 0;
+
+function drawablesOf(scene, target, cx, cy) {
+  const world = app.world;
+  const t = app.reduced ? 0 : app.t;
+  const out = [];
+  const near = (o) => inView(o, cx, cy);
+  const p = app.player;
+  const add = (d) => {
+    if (!d) return;
+    if (Array.isArray(d)) for (const one of d) add(one);
+    else out.push(d);
+  };
+  for (const prop of world.props) if (near(prop)) add(propDrawable(prop, world, t));
+  for (const b of world.buildings) if (near({ x: b.x, y: b.y - 48, w: b.w, h: b.h + 48 })) add(buildingDrawable(b, world, t, { faded: Boolean(p && p.x > b.x - 6 && p.x < b.x + b.w + 6 && p.y > b.y - 4 && p.y < b.y + b.h - 16) }));
+  for (const thing of world.things) if (near({ x: thing.x - 16, y: thing.y - 32, w: thing.w + 32, h: thing.h + 48 })) {
+    const state = thing.kind === "board" ? scene.waiting.length : thing.kind === "stand" ? (scene.conducting ? "conducting" : "idle") : thing.state;
+    add(thingDrawable(thing, world, { state, t, extra: thing.extra }));
+  }
+  for (const yard of world.yards) for (const lot of yard.lots) if (near({ x: lot.x - 16, y: lot.y - 32, w: 96, h: 112 })) {
+    add(lotDrawables(lot, world, { ...(scene.lots.get(lot.taskId) ?? { status: "TODO" }), ...play.lotLook(lot.taskId), highlight: scene.highlightTaskId === lot.taskId }, t));
+  }
+  if (world.site && play.cut && near({ x: world.site.x - 16, y: world.site.y - 48, w: SITE.w + 32, h: SITE.h + 64 })) {
+    const progress = play.progress();
+    add(siteDrawables(world, { crane: play.craneLook(app.t), complete: progress.complete, name: app.blueprint?.name ?? "", placed: progress.placed, total: progress.total }, t));
+    add(buildDrawables());
+  }
+  for (const actor of scene.actors) {
+    const robot = art.ROBOTS[actor.robot];
+    if (!robot) continue;
+    const x = Math.round(actor.x - robot.w / 2);
+    const y = Math.round(actor.y - robot.h);
+    if (actor.beam != null && !app.reduced) out.push({ key: null, x: x - 20, y: y - 80, w: 60, h: 120, sortY: actor.y + 1, layer: 2, paint: (s) => art.paintFx(s, "beam", Math.round(actor.x), Math.round(actor.y), actor.beam, robot.color) });
+    if (actor.alpha === 0) continue;
+    const alpha = actor.alpha == null ? 1 : Math.round(actor.alpha * 4) / 4;
+    out.push({ key: `robot:${actor.robot}:${actor.frame}:${actor.flipX ? 1 : 0}:${alpha}`, x, y, w: robot.w, h: robot.h + 1, sortY: actor.y, layer: 1, paint: (s) => {
+      if (alpha >= 1) s.rect(2, robot.h - 1, robot.w - 4, 2, art.withAlpha(art.OUTLINE, 0.35));
+      art.paintRobot(s, actor.robot, actor.frame, 0, 0, { flipX: actor.flipX, alpha });
+    } });
+    if (actor.tool && !app.reduced) out.push({ key: null, x: x - 8, y: y - 8, w: robot.w + 16, h: robot.h + 16, sortY: actor.y + 0.5, layer: 1, paint: (s) => art.paintTool(s, actor, robot, t) });
+  }
+  if (p && !play.riding) {
+    const look = pose();
+    out.push({ key: `you:${app.characterKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, paint: (s) => {
+      if (look.pose !== "climb") s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
+      paintCharacter(s, app.character, look, 4, 8);
+    } });
+  }
+  add(play.drawables(app.t));
+  for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
+  return out.filter((d) => inView(d, cx, cy)).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY);
+}
+
+// The big build: a picture painted again only when a piece goes in or comes off, and a light layer for what moves.
+function buildDrawables() {
+  const { cut } = play;
+  const origin = buildOrigin(app.world.site, cut);
+  const status = play.status();
+  const key = buildKey(cut, { status });
+  if (app.buildImage?.key !== key) {
+    const g = art.gridSurface(cut.w, cut.h);
+    paintBuild(g, cut, { status, highlight: null, t: 0 });
+    app.buildImage = { key, image: toCanvas(g) };
+  }
+  const highlight = play.save.hand && !play.riding ? play.save.hand : null;
+  const close = highlight && app.player && placeDistance(app.world.site, cut, highlight, app.player) <= SNAP;
+  return [
+    { image: app.buildImage.image, x: origin.x, y: origin.y, w: cut.w, h: cut.h, sortY: origin.y, layer: 0.5 },
+    { key: null, x: origin.x, y: origin.y, w: cut.w, h: cut.h, sortY: origin.y + 1, layer: 0.52, paint: (s) => paintBuildOverlay(art.offsetSurface(s, origin.x, origin.y), cut, { status, highlight, close, t: app.reduced ? 0.25 : app.t }) },
+  ];
 }
 
 function render(target) {
   const world = app.world;
   ui.data.fill(0);
-  ctx.fillStyle = "#12162a";
+  ctx.fillStyle = art.BIOMES[world.biome]?.ground[2] ?? "#12162a";
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   const scene = buildScene(target);
   const state = shown();
   const statuses = new Map([...scene.lots].map(([id, look]) => [id, look.status]));
   const progressByMilestone = new Map((state?.milestones ?? []).map((m) => [m.id, progressOf(m.tasks)]));
+  const progress = play.cut ? play.progress() : null;
+  const build = progress && { name: app.blueprint?.name ?? "The build", placed: progress.placed, total: progress.total };
   if (app.view === 3) {
     const cx = Math.round(app.cam.x);
     const cy = Math.round(app.cam.y);
-    ctx.drawImage(app.base, -cx, -cy);
+    drawGround(cx, cy);
     const screen = art.canvasSurface(ctx);
-    for (const d of art.sceneDrawables(world, scene, app.t)) {
-      if (d.key) {
-        if (d.x - cx > VIEW.w || d.y - cy > VIEW.h || d.x + d.w - cx < 0 || d.y + d.h - cy < 0) continue;
-        ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
-      } else {
+    for (const d of drawablesOf(scene, target, cx, cy)) {
+      if (d.image) ctx.drawImage(d.image, d.x - cx, d.y - cy);
+      else if (d.key) ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
+      else {
         ctx.save();
         ctx.translate(-cx, -cy);
         d.paint(screen);
         ctx.restore();
       }
     }
-    const shifted = art.offsetSurface(ui, -cx, -cy);
-    for (const marker of scene.markers) {
-      art.paintRobot(shifted, "mira", "rest", marker.sign.x + 48, marker.sign.y - 2, { alpha: 0.75 });
-      art.paintTag(shifted, marker.sign.x + 56, marker.sign.y - 11, `SVETA · ${marker.milestoneId}`, "#d9a13a");
-    }
-    for (const o of art.sceneOverlays(world, scene, app.t)) art.paintOverlay(shifted, o, app.t);
-    for (const bubble of app.bubbles) {
-      const a = app.actors.get(bubble.actorId);
-      if (a) {
-        bubble.x = a.x;
-        bubble.y = a.y - (art.ROBOT_COLOR[a.robot] ? robotHeight(a.robot) : 20) - (a.name ? 11 : 2);
-      }
-      if (bubble.x == null) continue;
-      art.paintBubble(shifted, Math.round(bubble.x), Math.round(bubble.y), bubble.text, bubble.color);
-    }
-    art.paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, near: app.dialogue ? null : targetLabel(target), view: 3, connection: app.connection, t: app.t });
+    paintOverlays(scene, cx, cy);
+    const guide = app.dialogue ? null : play.guide();
+    if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
+    paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
+    if (!app.dialogue) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })));
+    if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
   } else if (app.view === 1) {
     const dots = [...app.actors.values()].filter((a) => a.alpha > 0).map((a) => ({ x: a.x, y: a.y - 8, color: art.ROBOT_COLOR[a.robot] }));
     const pings = scene.alerts.map((a) => ({ x: a.x, y: a.y + 14 }));
-    art.paintMapView(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, pings, player: app.player, cursor: app.mapCursor, title: hudTitle(), monumentSegments: scene.monumentSegments, t: app.t });
+    paintCityMap(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, pings, player: app.player, cursor: app.mapCursor, title: hudTitle(), build, t: app.t });
+  } else if (app.view === 4) {
+    if (play.cut) paintBlueprintSheet(ui, app.blueprint, play.cut, { x: 0, y: 0, w: VIEW.w, h: VIEW.h, status: play.status(), cursor: app.sheetCursor, t: app.t });
+    else art.text(ui, "Nothing to build yet: the blueprint comes with the plan.", 20, 40, art.INK);
   } else {
     const robots = [...app.actors.values()].filter((a) => a.taskId && a.alpha > 0).map((a) => ({ taskId: a.taskId, robot: a.robot, name: a.name }));
     const yard = world.yards[app.yardCursor];
     art.paintYardView(ui, world, app.yardCursor, { demo: app.mode === "demo", statuses, robots, cursor: app.laneCursor, progress: yard ? progressByMilestone.get(yard.milestoneId) : null, t: app.t });
   }
-  if (app.dialogue) art.paintDialogue(ui, app.dialogue, app.t, dialogueIcon());
+  if (app.dialogue) {
+    app.portrait ??= portraitPicture();
+    art.paintDialogue(ui, { ...app.dialogue, you: app.portrait }, app.t, dialogueIcon());
+  }
   uiCtx.putImageData(uiImage, 0, 0);
   ctx.drawImage(uiCanvas, 0, 0);
 }
 
-const robotHeight = (key) => ({ mira: 30, bram: 21, toma: 21, nixie: 23, mendel: 22 })[key] ?? 21;
+// Names, models, "!" marks, thinking dots and speech, over everything.
+function paintOverlays(scene, cx, cy) {
+  const shifted = art.offsetSurface(ui, -cx, -cy);
+  for (const marker of scene.markers) {
+    art.paintRobot(shifted, "mira", "rest", marker.sign.x + 48, marker.sign.y - 2, { alpha: 0.75 });
+    art.paintTag(shifted, marker.sign.x + 56, marker.sign.y - 11, `SVETA · ${marker.milestoneId}`, "#d9a13a");
+  }
+  for (const actor of scene.actors) {
+    if (actor.alpha === 0) continue;
+    const top = Math.round(actor.y - robotHeight(actor.robot));
+    const x = Math.round(actor.x);
+    let lift = 0;
+    if (actor.name) {
+      if (actor.near) {
+        paintModelTag(shifted, x, top - 9, modelOf(actor.runsOn ?? {}));
+        lift = 10;
+      }
+      art.paintTag(shifted, x, top - 9 - lift, actor.name.toUpperCase(), art.ROBOTS[actor.robot].color);
+      lift += 9;
+    }
+    if (actor.thinking) paintThinking(shifted, x, top - 14 - lift);
+    else if (actor.alert) art.paintAlert(shifted, x, top - 13 - lift, app.t);
+  }
+  for (const alert of scene.alerts) art.paintAlert(shifted, alert.x, alert.y, app.t);
+  for (const bubble of app.bubbles) {
+    const a = app.actors.get(bubble.actorId);
+    if (a) {
+      bubble.x = a.x;
+      bubble.y = a.y - robotHeight(a.robot) - (a.name ? 21 : 2);
+    }
+    if (bubble.x == null) continue;
+    art.paintBubble(shifted, Math.round(bubble.x), Math.round(bubble.y), bubble.text, bubble.color);
+  }
+}
+
+function paintThinking(s, x, y) {
+  art.box(s, x - 9, y, 19, 10, "#fff6e4");
+  for (let i = 0; i < 3; i += 1) s.rect(x - 5 + i * 5, y + 4 - (Math.floor(app.t * 4) % 3 === i ? 1 : 0), 2, 2, "#8b55c9");
+}
+
+// What the bottom line says: where the owner is, and what each key does there.
+function promptFor(target) {
+  if (app.dialogue || windowOpen()) return { near: null, keys: [] };
+  const action = play.action();
+  const keys = [];
+  if (action) keys.push(["SPACE", action.label]);
+  if (play.riding) return { near: null, keys: action?.label === "get off" ? [["ARROWS", "drive"], ["SPACE", "get off"]] : [...keys, ["R", "get off"]] };
+  if (target) keys.push([action ? "E" : "SPACE", target.type === "robot" ? "talk" : target.spot === "plans" ? "read" : "look"]);
+  if (target?.type === "robot") keys.push(["T", "write"]);
+  if (play.save.hand) keys.push(["X", "put down"]);
+  return { near: target && !play.save.hand ? targetLabel(target) : null, keys };
+}
+
+// The owner's face in the dialogue box: { rows, colors }, as paintDialogue wants it.
+function portraitPicture() {
+  const g = art.gridSurface(24, 24);
+  paintCharacterPortrait(g, app.character, 0, 0, 24);
+  const colors = {};
+  const names = new Map();
+  const rows = [];
+  for (let y = 0; y < 24; y += 1) {
+    let row = "";
+    for (let x = 0; x < 24; x += 1) {
+      const color = g.get(x, y);
+      if (!color) {
+        row += ".";
+        continue;
+      }
+      if (!names.has(color)) {
+        const name = String.fromCharCode(0x100 + names.size);
+        names.set(color, name);
+        colors[name] = color;
+      }
+      row += names.get(color);
+    }
+    rows.push(row);
+  }
+  return { rows, colors };
+}
+
+const robotHeight = (key) => art.ROBOTS[key]?.h ?? 21;
 
 function hudTitle() {
   const plan = app.real?.plan;
   if (!plan) return "No plan yet";
-  return `${plan.title}${plan.status ? ` · ${plan.status}` : ""}`;
+  return plan.title ?? "Your project";
 }
 
-// The small picture in the dialogue box for a building or a lot.
+// The small picture in the dialogue box for a building or a workshop.
 function dialogueIcon() {
   const d = app.dialogue;
   if (!d || d.robot) return null;
-  const target = d.target;
-  return (s, x, y) => {
-    const clip = { x: 0, y: 0, w: 32, h: 32 };
-    if (target.type === "lot") {
-      const look = { taskId: target.taskId, status: displayStatus(findTask(shown(), target.taskId)?.task), kind: findTask(shown(), target.taskId)?.task?.kind };
-      art.paintLot(art.offsetSurface(s, x - 8, y - 4, { x: 8, y: 4, w: 32, h: 32 }), 0, 0, look, app.t);
-      return;
-    }
-    const thing = app.world.things.find((t) => t.id === target.id);
-    if (!thing) return;
-    const k = Math.max(thing.w, thing.h) > 32 ? 2 : 1;
-    const scaled = { px: (px, py, c) => { if (px % k === 0 && py % k === 0) s.px(x + px / k + Math.round((32 - thing.w / k) / 2), y + py / k + Math.round((32 - thing.h / k) / 2), c); }, rect: (rx, ry, rw, rh, c) => { for (let yy = ry; yy < ry + rh; yy += 1) for (let xx = rx; xx < rx + rw; xx += 1) scaled.px(xx, yy, c); } };
-    art.paintThing(art.offsetSurface(scaled, 0, 0, { x: 0, y: 0, w: thing.w, h: thing.h }), thing.kind, 0, 0, thing.state, 0, { ...thing.extra, ink: "#f6e6c8" });
-    void clip;
-  };
+  const { target } = d;
+  const thing = target.type === "lot" ? { kind: "lot", taskId: target.taskId, status: displayStatus(findTask(shown(), target.taskId)?.task) } : target.id === "site" ? { kind: "site" } : app.world.things.find((t) => t.id === target.id);
+  return thing ? (s, x, y) => paintThingIcon(s, thing, app.world.biome, x, y) : null;
 }
 
 // ---------------------------------------------------------------- the panel
@@ -1152,6 +1525,8 @@ function renderPanel(force = false) {
   const plan = real?.plan;
   el.planLine.textContent = plan ? `${plan.title}${plan.status ? ` · ${plan.status}` : ""}` : "No docs/plan/PLAN.md";
   el.connection.textContent = app.connection === "error" ? "Server not reachable, retrying" : app.connection === "ok" ? `Repo read ${new Date().toLocaleTimeString()}` : "Connecting…";
+  const progress = play.cut ? play.progress() : null;
+  el.buildLine.textContent = progress ? `${app.blueprint.name}: ${progress.placed} of ${progress.total} pieces in place${progress.ready.length ? `, ${progress.ready.length} finished and waiting at the workshops` : ""}.` : "What you build here comes with the plan.";
   const waiting = waitingForYou(real, app.model);
   el.waiting.replaceChildren(
     ...(waiting.length
@@ -1175,7 +1550,8 @@ function renderPanel(force = false) {
     sw.className = "swatch";
     sw.style.background = robot ? art.ROBOT_COLOR[robot] : "#DDD6FE";
     const words = { implementer: "building", verifier: "checking", reworker: "mending", landing: "verified, waiting to land", blocked: "blocked in its copy" }[e.role] ?? e.role;
-    li.append(sw, `${robot ? `${names.get(e.taskId) ?? CREW[robot].name} · ` : ""}${e.taskId} · ${words} · ${e.branch}`);
+    const runsOn = robot ? modelFor({ robot, runsOn: e.provider || e.model ? e : null }) : null;
+    li.append(sw, `${robot ? `${names.get(e.taskId) ?? CREW[robot].name} · ` : ""}${e.taskId} · ${words}${runsOn?.model ? ` · ${modelOf(runsOn).label}` : ""} · ${e.branch}`);
     return li;
   });
   for (const m of state?.milestones ?? []) if (m.qa?.state === "working") {
@@ -1189,21 +1565,21 @@ function renderPanel(force = false) {
     rows.push(li);
   }
   el.inFlight.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement("li"), { textContent: app.mode === "demo" ? "Nothing in flight in the simulation right now." : "Nothing in flight. No task has its own copy, and .evidence/agents.json lists nobody." })]));
-  const warnings = [...(real?.warnings ?? []), ...(app.docs?.warnings ?? [])];
+  const warnings = [...(real?.warnings ?? []), ...(app.docs?.warnings ?? []), ...(app.drawingErrors ?? []).map((e) => `docs/plan/blueprint.json: ${e}`)];
   el.warningsSummary.textContent = `Parser warnings (${warnings.length || "none"})`;
   el.warnings.replaceChildren(...warnings.map((w) => Object.assign(document.createElement("li"), { textContent: w })));
 }
 
-// ---------------------------------------------------------------- arrival, calls, scripts
+// ---------------------------------------------------------------- arrival, calls, trying out
 
 function arrive() {
   const world = app.world;
   if (!world || !app.player) return;
-  teleport(world.spawn.x, world.spawn.y);
   if (app.greeted) return;
+  if (!play.save.player || app.mode === "demo") teleport(world.spawn.x, world.spawn.y);
   app.greeted = true;
   const waiting = waitingForYou(app.real, app.model);
-  const owner = app.playerInfo?.name ?? "friend";
+  const owner = app.name;
   const text = !app.real?.plan ? line("mira", "welcome-empty", { owner }) : waiting.length ? line("mira", "welcome-waiting", { owner, count: `${waiting.length} thing${waiting.length === 1 ? "" : "s"}` }) : line("mira", "welcome", { owner });
   setTimeout(() => say("mira", text), app.reduced ? 0 : 700);
 }
@@ -1213,7 +1589,7 @@ function checkCalls() {
   if (!p || app.dialogue) return;
   const waiting = waitingForYou(app.real, app.model);
   if (!waiting.length) return;
-  const owner = app.playerInfo?.name ?? "friend";
+  const owner = app.name;
   for (const a of app.actors.values()) {
     if (a.state === "leave") continue;
     let entry = null;
@@ -1224,53 +1600,30 @@ function checkCalls() {
     const key = `${a.robot}:${entry.id}`;
     if (app.called.has(key) || Math.hypot(a.x - p.x, a.y - p.y) > CALL_DISTANCE) continue;
     app.called.add(key);
-    if (a.robot === "mira") app.called.add(...waiting.map((w) => `mira:${w.id}`));
+    if (a.robot === "mira") for (const w of waiting) app.called.add(`mira:${w.id}`);
     const text = a.robot === "mira" ? line("mira", "call", { owner, count: `${waiting.length} thing${waiting.length === 1 ? "" : "s"}`, first: "" }) : callLine(a.robot, entry, owner);
     say(a.id, text);
   }
 }
 
-// ?autowalk=1: walks the owner from the Gate to Sveta along the road and opens a conversation with him. ?talk=
-// opens a conversation at once (mira, bram, a thing ID such as charter, or a task ID); ?at= puts the owner there.
-function scriptPoints() {
-  const world = app.world;
-  const road = world.roads[0];
-  const mira = world.stand;
-  if (world.empty) return [{ x: world.spawn.x, y: world.spawn.y + 30 }, { x: mira.x, y: world.spawn.y + 30 }, { x: mira.x, y: mira.y + 22 }];
-  return [{ x: world.spawn.x, y: road.y + 16 }, { x: mira.x, y: road.y + 16 }, { x: mira.x, y: mira.y + 24 }];
-}
-
-function runScript(dt) {
-  const s = app.script;
-  if (!s) return;
-  const p = app.player;
-  const point = s.points[s.index];
-  s.keys = new Set();
-  if (!point) {
-    app.script = null;
-    s.done?.();
-    return;
-  }
-  if (Math.abs(p.x - point.x) > 2) s.keys.add(p.x < point.x ? "ArrowRight" : "ArrowLeft");
-  else if (Math.abs(p.y - point.y) > 2) s.keys.add(p.y < point.y ? "ArrowDown" : "ArrowUp");
-  else {
-    s.index += 1;
-    s.stuckFor = 0;
-  }
-  s.stuckFor = p.stuck ? (s.stuckFor ?? 0) + dt : 0;
-  if (s.stuckFor > 1) s.index += 1;
-}
-
+// For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
+// ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay), ?placed= puts that
+// many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view=, ?ff= seconds
+// of the Demo ahead, ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?nosound.
 function placeAt(ref) {
   const world = app.world;
   if (!ref || !world) return;
   const lot = findLot(world, ref);
-  if (lot) return teleport(lot.lot.x + 24, lot.lot.y + 62);
-  const thing = world.things.find((t) => t.id === ref || t.kind === ref);
-  if (thing) return teleport(thing.x + Math.floor(thing.w / 2), thing.y + thing.h + 12);
-  if (ref === "mira") return teleport(world.stand.x, world.stand.y + 24);
+  if (lot) return teleport(...freeSpot(lot.lot.x + 32, lot.lot.y + 62));
+  if (ref === "site" && world.site) return teleport(world.site.x + SITE.w / 2, world.site.y + SITE.apron.y + 24);
+  if (ref === "bay" && world.site) return teleport(...freeSpot(world.site.x + SITE.bay.x + 20, world.site.y + SITE.bay.y + 30));
+  const yard = world.yards.findIndex((y) => y.milestoneId === ref);
+  if (yard >= 0) return goToYard(yard);
+  if (ref === "mira") return teleport(...freeSpot(world.stand.x, world.stand.y + 24));
   const dock = world.dock[ref];
-  if (dock) teleport(dock.x, dock.y + 24);
+  if (dock) return teleport(...freeSpot(dock.x, dock.y + 24));
+  const thing = world.things.find((t) => t.id === ref || t.kind === ref);
+  if (thing) teleport(...freeSpot(thing.x + Math.floor(thing.w / 2), thing.y + thing.h + 12));
 }
 
 function talkTo(ref) {
@@ -1282,33 +1635,52 @@ function talkTo(ref) {
     return openTalk({ type: "robot", robot: ref, taskId: actor?.mode === "work" ? actor.taskId : null, name: actor?.name ?? CREW[ref].name, milestoneId: actor?.milestoneId, actorId: actor?.id });
   }
   if (findLot(world, ref)) return openTalk({ type: "lot", taskId: ref });
+  if (ref === "site") return openTalk({ type: "thing", id: "site" });
   const thing = world.things.find((t) => t.id === ref || t.kind === ref);
   if (thing) openTalk({ type: "thing", id: thing.id });
+}
+
+function tryOut() {
+  const { save } = play;
+  const ready = () => play.progress().ready;
+  const placed = params.get("placed");
+  if (placed) for (const id of ready().slice(0, placed === "all" ? Infinity : Number(placed) || 0)) save.placed[id] = "";
+  const loaded = Number(params.get("load")) || 0;
+  for (const id of ready().slice(0, loaded)) if (!save.trailer.includes(id)) save.trailer.push(id);
+  if (params.has("hold")) save.hand = params.get("hold") || ready().find((id) => !save.trailer.includes(id)) || null;
+  if (params.get("at")) placeAt(params.get("at"));
+  const ride = params.get("ride");
+  if (ride && play.vehicles?.[ride]) {
+    Object.assign(play.vehicles[ride], { x: app.player.x, y: app.player.y });
+    play.ride(ride);
+  }
 }
 
 function afterFirstLoad() {
   setMode(app.mode);
   el.agents.value = String(app.agents);
+  el.sound.textContent = sound.isOn() ? "Sound on" : "Sound off";
+  el.sound.setAttribute("aria-pressed", String(sound.isOn()));
   const ff = Number(params.get("ff")) || 0;
   if (app.sim && ff > 0) {
     for (let i = 0; i < ff * 10; i += 1) app.sim.step(0.1);
     app.firstSync = true;
+    play.sync(app.sim.state);
   }
-  const stored = loadPlayer();
+  const stored = storedCharacter();
   const asked = params.get("player");
-  if (asked) usePlayer({ name: asked.slice(0, 24), look: defaultLook(asked) });
-  else if (stored) usePlayer(stored);
-  else if (params.has("autowalk") || params.has("talk") || params.has("nocard")) usePlayer({ name: "Owner", look: defaultLook("Owner") });
+  if (asked) useCharacter(asked.slice(0, 24), randomCharacter(art.hashString(asked)));
+  else if (stored) useCharacter(stored.name, stored.character);
   else {
-    usePlayer({ name: "friend", look: defaultLook("friend") });
-    openCard();
+    useCharacter("friend", randomCharacter(7));
+    if (!params.has("nocard") && !params.has("talk") && !params.has("chat")) card.open(null);
   }
   if (params.get("view")) setView(Number(params.get("view")) || 3);
   if (params.get("panel")) el.panel.hidden = false;
-  if (!app.cardOpen) arrive();
-  if (params.get("at")) placeAt(params.get("at"));
-  if (params.has("autowalk")) app.script = { points: scriptPoints(), index: 0, keys: new Set(), done: () => talkTo("mira") };
-  else if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
+  if (!card.isOpen()) arrive();
+  tryOut();
+  if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
+  if (params.get("chat")) setTimeout(() => openChat(params.get("chat")), 300);
   renderPanel(true);
 }
 
@@ -1324,47 +1696,65 @@ fit();
 
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame); // first, so one bad frame never stops the world
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   app.t += dt;
-  if (app.world) {
-    if (app.sim) handleSimEvents(app.sim.step(dt * app.speed));
-    if (app.mirAt && app.t >= app.mirAt) {
-      say("mira", line("mira", "clean", {}));
-      app.mirAt = null;
-    }
-    runScript(dt);
-    if (!app.dialogue && !app.cardOpen && app.view === 3) movePlayer(dt);
-    syncActors(dt);
-    app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));
-    app.bubbles = app.bubbles.filter((b) => app.t - b.born < TALK.seconds);
-    if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
-    checkCalls();
-    updateCamera(dt);
-    const target = app.view === 3 && !app.dialogue ? nearestTarget() : app.dialogue?.target ?? null;
-    render(target);
-    if (now - app.lastPanel > 500) {
-      app.lastPanel = now;
-      renderPanel();
+  if (!app.world || !app.player) return;
+  if (app.sim) {
+    const events = app.sim.step(dt * app.speed);
+    if (events.length) {
+      handleSimEvents(events);
+      play.sync(app.sim.state);
     }
   }
-  requestAnimationFrame(frame);
+  if (app.mirAt && app.t >= app.mirAt) {
+    say("mira", line("mira", "clean", {}));
+    app.mirAt = null;
+  }
+  const still = app.dialogue || windowOpen() || app.view !== 3;
+  const input = still ? { dx: 0, dy: 0, boost: false } : readInput();
+  const riding = play.step(dt, input);
+  if (riding) app.follow = app.follow && !(input.dx || input.dy);
+  else if (!still) movePlayer(dt, input);
+  else app.player.moving = false;
+  syncActors(dt);
+  app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));
+  app.bubbles = app.bubbles.filter((b) => app.t - b.born < TALK.seconds);
+  app.notes = app.notes.filter((n) => app.t - n.born < n.life);
+  if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
+  if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
+  checkCalls();
+  updateCamera(dt);
+  render(app.view === 3 && !app.dialogue ? nearestTarget() : app.dialogue?.target ?? null);
+  if (now - app.lastPanel > 500) {
+    app.lastPanel = now;
+    renderPanel();
+  }
 }
 
 window.loxperWorld = {
   app,
+  play,
+  chat,
+  card,
   setView,
   setMode,
   talkTo,
   placeAt,
   openTalk,
+  openChat,
   state: () => shown(),
   bubbles: () => app.bubbles.map((b) => ({ who: app.actors.get(b.actorId)?.name ?? b.actorId, text: b.text })),
 };
 
 canvas.focus();
+await loadSession();
 await pollDocs();
 await pollState();
 setInterval(pollState, POLL_STATE_MS);
 setInterval(pollDocs, POLL_DOCS_MS);
+window.addEventListener("pagehide", () => {
+  if (app.mode === "live" && app.saveTimer) saveNow();
+});
 requestAnimationFrame(frame);
