@@ -412,7 +412,7 @@ export function createPlay(hooks) {
     if (play.vehicles) {
       const loaded = play.save.trailer.filter((id) => !inAir(id) && play.crane?.taskId !== id).map(piece).filter(Boolean);
       const hand = play.save.hand && !inAir(play.save.hand) ? piece(play.save.hand) : null;
-      for (const kind of ["bike", "hauler"]) out.push(...vehicleDrawables(play.vehicles[kind], { biome: world.biome, t, rider: play.riding === kind ? hooks.character() : null, load: kind === "hauler" ? loaded : [], piece: kind === "bike" && play.riding === "bike" ? hand : null, reducedMotion: hooks.reduced?.() ?? false }));
+      for (const kind of ["bike", "hauler"]) out.push(...vehicleDrawables(play.vehicles[kind], { biome: world.biome, t, rider: play.riding === kind ? hooks.character() : null, load: kind === "hauler" ? loaded : [], piece: kind === "bike" && play.riding === "bike" ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (play.riding === kind && d.key ? { ...d, show: true } : d)));
     }
     if (play.save.hand && !play.riding && player && !inAir(play.save.hand)) {
       const p = piece(play.save.hand);

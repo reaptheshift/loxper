@@ -1352,13 +1352,15 @@ function drawablesOf(scene, target, cx, cy) {
   }
   if (p && !play.riding) {
     const look = pose();
-    out.push({ key: `you:${app.characterKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, paint: (s) => {
+    out.push({ key: `you:${app.characterKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
       if (look.pose !== "climb") s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
       paintCharacter(s, app.character, look, 4, 8);
     } });
   }
   add(play.drawables(app.t));
   for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
+  // behind a roof the owner still shows through: the same picture once more, faint, over everything that stands
+  for (const d of out.filter((x) => x.show)) out.push({ ...d, layer: 1.9, alpha: 0.42 });
   return out.filter((d) => inView(d, cx, cy)).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY);
 }
 
@@ -1398,6 +1400,7 @@ function render(target) {
     drawGround(cx, cy);
     const screen = art.canvasSurface(ctx);
     for (const d of drawablesOf(scene, target, cx, cy)) {
+      if (d.alpha) ctx.globalAlpha = d.alpha;
       if (d.image) ctx.drawImage(d.image, d.x - cx, d.y - cy);
       else if (d.key) ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
       else {
@@ -1406,6 +1409,7 @@ function render(target) {
         d.paint(screen);
         ctx.restore();
       }
+      ctx.globalAlpha = 1;
     }
     paintOverlays(scene, cx, cy);
     const guide = app.dialogue || windowOpen() ? null : play.guide();
