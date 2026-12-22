@@ -165,3 +165,10 @@ Every `/api/` request: Host is 127.0.0.1 or localhost with our port, Origin (whe
 
 `modelOf({ provider, model }) → { id, maker, label ("Opus 5.6"), short ("OPUS 5.6", ≤ 12 characters), color, glyph (9 rows of 9), svg }`. Known makers: Claude, OpenAI (Codex), Gemini, Cursor, Grok, Mistral, DeepSeek, Llama, Qwen, local; anything else gets a chip.
 `paintBadge(s, model, x, y)` (9×9) · `badgeElement(model)` (DOM).
+
+## Joining `main` (agreed with the other session, 2026-12-22)
+
+- `plan-project.md`, `README.md`, `CHANGELOG.md` and `CLAUDE.md` have large uncommitted changes on `main`: edit them here only after they're committed, on top of that commit.
+- `package.json` → `test`: add this branch's test files to the list `main` has by then (it gains `test/language.test.mjs`), don't replace it.
+- `src/` speaks English and Serbian on `main` (`t(en, sr)` in `src/i18n.ts`, checked by a test). This branch doesn't touch `src/`.
+- A project's language is `language` in `.loxper/manifest.json` (`en`, `sr`, or missing in older projects). The CLI's Serbian words: milestone = etapa, task = zadatak.

@@ -3,7 +3,7 @@
 
 import * as game from "./game-state.js";
 import { SITE, LOT, TILE, PERSON, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
-import { cutPieces, planOf, paintPiece } from "./build-blueprint.js";
+import { buildKey, cutPieces, planOf, paintPiece } from "./build-blueprint.js";
 import { createVehicle, stepVehicle, vehicleDrawables, vehicleSkin, seat, trailerCentre } from "./vehicles.js";
 
 const NEAR = { vehicle: 30, trailer: 36, lever: 22, bikeLot: 60, haulerLot: 96, bay: 58 };
@@ -27,6 +27,7 @@ export function createPlay(hooks) {
   function setBuild(blueprint, state) {
     play.blueprint = blueprint;
     play.cut = blueprint ? cutPieces(blueprint, planOf(state)) : null;
+    play.cutId = play.cut ? buildKey(play.cut, { status: () => "missing" }) : 0; // pictures of pieces are kept by this
   }
 
   function useSave(save) {
