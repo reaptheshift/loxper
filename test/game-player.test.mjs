@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 const { gridSurface, OUTLINE } = await import(join(PV, "world-art.js"));
-const { BIOME_NAMES, PERSON, TRAILER_CAPACITY, VEHICLE_RADIUS } = await import(join(PV, "city-kit.js"));
+const { BIOME_NAMES, PERSON, RIDES, TRAILER_CAPACITY, VEHICLE_RADIUS, ridesOf } = await import(join(PV, "city-kit.js"));
 const player = await import(join(PV, "player-art.js"));
 const vehicles = await import(join(PV, "vehicles.js"));
 
@@ -240,6 +240,80 @@ test("the owner sits on it, the load shows, and a changed piece changes the key"
   assert.ok(count(trailer(pieces)) > count(trailer([])) + 100);
 });
 
+test("every place has its own rides, each a thing you know at once, from every side and inside its picture", () => {
+  for (const biome of BIOME_NAMES) assert.ok(ridesOf(biome).length >= 2, `${biome}: ${ridesOf(biome)}`);
+  for (const [kind, { places }] of Object.entries(RIDES)) for (const biome of places) {
+    const byKey = new Map();
+    const sides = new Set();
+    let shown = 0;
+    for (let view = 0; view < 16; view += 1) for (const k of [0, 1, 2]) {
+      const vehicle = { ...vehicles.createVehicle(kind, { x: 200, y: 200, dir: view / 2 }), speed: k * 90, wheel: k * 9.4 };
+      for (const d of vehicles.vehicleDrawables(vehicle, { biome, t: k / 3, rider: k ? rider : null, step: k, piece: k > 1 ? pieces[0] : null })) {
+        assert.ok([d.x, d.y, d.w, d.h, d.sortY].every(Number.isFinite), `${kind} in ${biome}`);
+        if (d.key === null) {
+          d.paint(gridSurface(400, 400));
+          continue;
+        }
+        const s = picture(d.w, d.h, d.paint, d.key);
+        for (let i = 0; i < d.w; i += 1) assert.ok(!s.get(i, 0) && !s.get(i, d.h - 1), `${d.key} touches its box`);
+        for (let i = 0; i < d.h; i += 1) assert.ok(!s.get(0, i) && !s.get(d.w - 1, i), `${d.key} touches its box`);
+        const seen = pixels(s);
+        if (byKey.has(d.key)) assert.equal(seen, byKey.get(d.key), `${d.key} is two pictures`);
+        byKey.set(d.key, seen);
+        if (k === 0) sides.add(seen);
+      }
+      if (k) continue;
+      const seenWith = (who) => vehicles.vehicleDrawables(vehicle, { biome, rider: who, night: false }).find((d) => d.key && d.layer === 1);
+      const [empty, full] = [seenWith(null), seenWith(rider)].map((d) => ({ d, s: picture(d.w, d.h, d.paint, d.key) }));
+      for (let y = 0; y < full.d.h; y += 1) for (let x = 0; x < full.d.w; x += 1) if (full.s.get(x, y) !== empty.s.get(x + full.d.x - empty.d.x, y + full.d.y - empty.d.y)) shown += 1;
+    }
+    assert.ok(sides.size >= 14, `${kind} in ${biome}: ${sides.size} sides`);
+    assert.ok(shown > 16 * 50, `${kind} in ${biome}: the owner is seen on it, ${shown / 16} px`);
+    const skin = vehicles.rideSkin(kind, biome);
+    assert.ok(typeof skin.name === "string" && skin.name.length > 3, `${kind} in ${biome} has a name`);
+  }
+});
+
+test("legs move with the ground they cover, and stand when it stands", () => {
+  const walkers = Object.keys(RIDES).filter((kind) => vehicles.GAITS[kind]);
+  assert.ok(walkers.length >= 4, `${walkers}`);
+  for (const kind of walkers) {
+    const biome = RIDES[kind].places[0];
+    const look = (v) => vehicles.vehicleDrawables(v, { biome, t: 0 }).filter((d) => d.key).map((d) => d.key).join(" ");
+    let v = run(vehicles.createVehicle(kind, { x: 0, y: 0 }), { dx: 1, dy: 0 }, 1);
+    const steps = new Set();
+    for (let i = 0; i < 60; i += 1) {
+      v = vehicles.stepVehicle(v, { dx: 1, dy: 0 }, 1 / 60);
+      steps.add(look(v));
+    }
+    assert.ok(steps.size >= 4, `${kind}: ${steps.size} pictures in a second`);
+    const still = run(v, {}, 3);
+    assert.equal(look(still), look(run(still, {}, 1)), `${kind} stands`);
+  }
+});
+
+test("every ride reaches its speed and stops; one gets off beside it, or not at all", () => {
+  for (const kind of Object.keys(RIDES)) {
+    const { top, boost } = vehicles.DRIVE[kind];
+    const start = vehicles.createVehicle(kind, { x: 0, y: 0, dir: 0 });
+    const plain = run(start, { dx: 1, dy: 0 }, 4);
+    assert.ok(Math.abs(plain.speed - top) < top * 0.05, `${kind}: ${plain.speed} of ${top}`);
+    assert.ok(run(start, { dx: 1, dy: 0, boost: true }, 4).speed > top * 1.05 && boost > top, `${kind} goes faster with Shift`);
+    assert.ok(run(plain, {}, 3.5).speed < 1, `${kind} stops`);
+    const place = vehicles.seat(start, RIDES[kind].places[0]);
+    assert.ok(Object.values(place).every(Number.isFinite) && place.top < place.y, `${kind} has a seat`);
+
+    const here = { ...start, x: 300, y: 300 };
+    const spot = vehicles.getOffSpot(here);
+    assert.ok(Math.hypot(spot.x - 300, spot.y - 300) >= VEHICLE_RADIUS[kind], `${kind}: beside it`);
+    assert.equal(vehicles.getOffSpot(here, () => true), null, `${kind}: nowhere to stand`);
+    // from the water one reaches a jetty up to 40 px away
+    const jetty = (far) => vehicles.getOffSpot(here, (x) => x < 300 + far);
+    if (RIDES[kind].on === "water") assert.ok(jetty(34)?.x >= 334, `${kind}: onto the jetty`);
+    assert.equal(jetty(60), null, `${kind}: too far`);
+  }
+});
+
 const run = (vehicle, input, seconds, blocked, options) => {
   let v = vehicle;
   for (let i = 0; i < seconds * 60; i += 1) v = vehicles.stepVehicle(v, input, 1 / 60, blocked, options);
@@ -290,7 +364,7 @@ function maze(seed) {
 
 test("in a maze they never enter a wall, never jump, never get stuck, and the trailer stays on its bar", () => {
   for (let seed = 1; seed <= 8; seed += 1)
-    for (const kind of ["bike", "hauler"]) {
+    for (const kind of ["bike", "hauler", ...(seed < 3 ? Object.keys(RIDES) : [])]) {
       const { blocked, random } = maze(seed * 31);
       let v = vehicles.createVehicle(kind, { x: 24.5 * TILE, y: 24.5 * TILE, dir: seed % 8 });
       const bar = (vehicle) => {
@@ -304,7 +378,7 @@ test("in a maze they never enter a wall, never jump, never get stuck, and the tr
         const dt = [1 / 60, 1 / 30, 0.1, 0.002][Math.floor(random() * 4)];
         const next = vehicles.stepVehicle(v, keys, dt, blocked);
         assert.ok(!blocked(next.x, next.y, VEHICLE_RADIUS[kind]), `${kind} in a wall at ${next.x}, ${next.y}`);
-        assert.ok(Math.hypot(next.x - v.x, next.y - v.y) <= 300 * dt * 1.02 + 0.01, "no jump");
+        assert.ok(Math.hypot(next.x - v.x, next.y - v.y) <= vehicles.DRIVE[kind].boost * (1 + (vehicles.DRIVE[kind].lurch ?? 0)) * dt * 1.02 + 0.01, `${kind}: no jump`);
         for (const value of [next.x, next.y, next.vx, next.vy, next.angle, next.speed, next.wheel]) assert.ok(Number.isFinite(value));
         assert.ok(Number.isInteger(next.heading) && next.heading >= 0 && next.heading < 8);
         if (kind === "hauler") {

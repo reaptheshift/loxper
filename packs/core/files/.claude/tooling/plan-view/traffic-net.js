@@ -5,7 +5,7 @@
 export const STEP = 4; // px between two points of a path
 export const LANE = 15; // px from the middle of the road to the middle of a lane
 const CLEAR = 23; // px between the middles of two paths that don't touch
-const SHORTEST = 50; // px: a street with less than this between its crossings is part of the crossing
+const SHORTEST = 40; // px: a street with less than this between its crossings is part of the crossing
 const BEND = 105; // px/s²: how hard one takes a bend
 const EASE = 80; // px/s²: how gently one slows down for it
 const STUB = 110; // px: a dead end shorter than this is a driveway
@@ -115,8 +115,10 @@ const closest = (a, b) => {
  * (up to where one waits), out/comes (it leaves the world, it comes in there), and a way: { from, to } (lanes), at (its
  * crossing), slot, tight (the radius of its sharpest bend), turns (it goes back where it came from), mouth (how far beyond it
  * one still is in somebody's way).
- * A crossing: { id, x, y, ways, first, last }. first and last[i * ways + j]: from where up to where on way i one is in the way
- * of way j, or -1.
+ * A crossing: { id, x, y, ways, first, last, shift }. first and last[i * ways + j]: from where up to where on way i one is in the way
+ * of way j, or -1. When both begin in the same lane, first is where they meet again after they've parted, or -1.
+ * When way i joins way j and goes on with it, last is only where it has joined it: from there on one follows the other, and
+ * s on way i is s + shift on way j.
  */
 export function netOf(drive) {
   const net = { paths: [], lanes: [], crossings: [], outs: [] };
@@ -214,12 +216,18 @@ export function netOf(drive) {
     const n = ways.length;
     const first = new Float32Array(n * n).fill(-1);
     const last = new Float32Array(n * n).fill(-1);
+    const shift = new Float32Array(n * n).fill(NaN);
     for (const a of ways) {
       const beyond = net.paths[a.to];
       for (const b of ways) if (a !== b) {
         const k = a.slot * n + b.slot;
         last[k] = meets(a, b, a.to === b.to || a.from === b.from ? null : beyond);
-        if (last[k] >= 0) first[k] = comesNear(a, b);
+        if (a.from === b.from) first[k] = comesBack(a, b);
+        else if (last[k] >= 0) {
+          first[k] = comesNear(a, b);
+          const joined = joins(a, b);
+          if (joined) [last[k], shift[k]] = joined;
+        }
       }
       a.mouth = Math.max(0, ...ways.map((b) => last[a.slot * n + b.slot] - a.length));
     }
@@ -231,7 +239,7 @@ export function netOf(drive) {
       for (const way of ways) if (way.from !== lane.id) for (let i = lane.n - 1; i >= Math.max(0, lane.n - 12); i -= 1) if (near(lane, i, way)) k = Math.min(k, i - 1);
       lane.line = Math.max(lane.length * 0.6, (k / (lane.n - 1)) * lane.length);
     }
-    net.crossings.push({ id: net.crossings.length, x: cluster.x, y: cluster.y, ways: ways.map((w) => w.id), first, last });
+    net.crossings.push({ id: net.crossings.length, x: cluster.x, y: cluster.y, ways: ways.map((w) => w.id), first, last, shift });
   }
   for (const p of net.paths) caps(p);
   return net;
@@ -448,6 +456,48 @@ function meets(a, b, beyond) {
 function comesNear(a, b) {
   for (let i = 0; i < a.n; i += 2) if (near(a, i, b)) return Math.max(0, i - 2) * a.step;
   return a.length;
+}
+
+// Way a joins way b and both go on together for a while: [where a has joined, how much further that is on b], or null.
+function joins(a, b) {
+  const nearest = (i) => {
+    let best = 0;
+    let far = Infinity;
+    for (let j = 0; j < b.n; j += 1) {
+      const d = (a.x[i] - b.x[j]) ** 2 + (a.y[i] - b.y[j]) ** 2;
+      if (d < far) [far, best] = [d, j];
+    }
+    return [best, far];
+  };
+  const beside = (i) => {
+    const [best, far] = nearest(i);
+    const [i0, i1, j0, j1] = [Math.max(0, i - 2), Math.min(a.n - 1, i + 2), Math.max(0, best - 2), Math.min(b.n - 1, best + 2)];
+    const [ax, ay, bx, by] = [a.x[i1] - a.x[i0], a.y[i1] - a.y[i0], b.x[j1] - b.x[j0], b.y[j1] - b.y[j0]];
+    return far < 49 && ax * bx + ay * by > 0.85 * Math.hypot(ax, ay) * Math.hypot(bx, by);
+  };
+  let start = 0;
+  while (start < a.n && !(near(a, start, b) && beside(start))) start += 1;
+  for (let i = start; i < start + 12; i += 2) if (i >= a.n || !beside(i)) return null;
+  // and nowhere else do they come near each other
+  const shift = nearest(start)[0] * b.step - start * a.step;
+  for (let i = 0; i < a.n; i += 2) {
+    const [j, far] = nearest(i);
+    if (far < CLEAR * CLEAR && Math.abs(j * b.step - i * a.step - shift) > 48) return null;
+  }
+  return [start * a.step, shift];
+}
+
+// Way b parts from way a, goes round and crosses it once more: where that is on a, or -1.
+function comesBack(a, b) {
+  let i = 0;
+  for (let apart = 0; i < b.n; i += 2) {
+    if (!near(b, i, a)) apart += 2;
+    else if (apart >= 10) break;
+    else apart = 0;
+  }
+  if (i >= b.n) return -1;
+  for (let k = 0; k < a.n; k += 2) for (let j = i; j < b.n; j += 2) if ((a.x[k] - b.x[j]) ** 2 + (a.y[k] - b.y[j]) ** 2 < CLEAR * CLEAR) return Math.max(0, k - 2) * a.step;
+  return -1;
 }
 
 // The radius of the sharpest bend; how fast one can be at each point is worked out from the same bends.

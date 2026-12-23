@@ -667,7 +667,7 @@ export const DRIVE = {
   rover: { top: 168, boost: 215, accel: 170, coast: 120, brake: 300, turn: 4.8, grip: 4 },
   crawler: { top: 108, boost: 138, accel: 260, coast: 320, brake: 620, turn: 3.8, grip: 30 },
   beetle: { top: 138, boost: 185, accel: 320, coast: 340, brake: 680, turn: 6, grip: 20 },
-  loop: { top: 250, boost: 330, accel: 290, coast: 58, brake: 420, turn: 5, grip: 4.6 },
+  loop: { top: 250, boost: 330, accel: 290, coast: 96, brake: 420, turn: 5, grip: 4.6 },
   // in the air
   hovercar: { top: 255, boost: 345, accel: 270, coast: 85, brake: 360, turn: 4.8, grip: 2 },
   hoverboard: { top: 195, boost: 255, accel: 430, coast: 130, brake: 560, turn: 10.5, grip: 4.6 },
@@ -675,7 +675,7 @@ export const DRIVE = {
   ray: { top: 205, boost: 280, accel: 200, coast: 64, brake: 300, turn: 4, grip: 2.4, beats: { slow: 0.55, fast: 1.5 } },
   // on the water
   jetski: { top: 235, boost: 305, accel: 360, coast: 120, brake: 420, turn: 7.4, grip: 2.8 },
-  boat: { top: 205, boost: 270, accel: 150, coast: 62, brake: 260, turn: 3.4, grip: 1.9 },
+  boat: { top: 205, boost: 270, accel: 150, coast: 74, brake: 260, turn: 3.4, grip: 1.9 },
 };
 const TRAILER_LENGTH = DRAWBAR; // from the hitch to the trailer's middle
 const FOLD = (100 * Math.PI) / 180; // a trailer folds this far against its hauler, no more
@@ -807,16 +807,17 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
   const heavy = v.kind === "bike" ? (load ? drive.loaded : 1) : v.kind === "hauler" ? 1 - (1 - drive.loaded) * Math.min(1, load / TRAILER_CAPACITY) : 1;
   const top = (input.boost ? drive.boost : drive.top) * heavy;
   if (drive.hops) {
-    hop(v, drive.hops, { pushing, boost: input.boost, time });
+    hop(v, drive.hops, { pushing, boost: input.boost, time, off: pushing ? Math.abs(wrap(Math.atan2(dy, dx) - v.angle)) : 0 });
     speed = Math.hypot(v.vx, v.vy);
   }
   const flying = drive.hops && v.z > 0;
   if (flying) {
-    // in the air there's nothing to push against: it only turns a little
+    // in the air it only turns a little; and when a wall has stopped it, the jets push it on
     if (pushing) {
       const off = wrap(Math.atan2(dy, dx) - v.angle);
-      const rate = drive.turn * 0.34 * time;
+      const rate = drive.turn * (speed < 70 ? 1 : 0.34) * time;
       v.angle = wrap(v.angle + Math.max(-rate, Math.min(rate, off)));
+      if (speed < 70) speed = Math.min(70, speed + drive.accel * 0.4 * time);
     }
   } else if (pushing) {
     const want = Math.atan2(dy, dx);
@@ -914,7 +915,7 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
 }
 
 // The jet hopper: it crouches, jumps, and comes down again. v.z is how high it is, in px.
-function hop(v, { long, high }, { pushing, boost, time }) {
+function hop(v, { long, high }, { pushing, boost, time, off }) {
   v.beat = (finite(v.beat) + time) % 1;
   v.steps ??= 0;
   if (v.hop) {
@@ -935,7 +936,7 @@ function hop(v, { long, high }, { pushing, boost, time }) {
     v.crouch = 0.07;
     return;
   }
-  if (!pushing) return;
+  if (!pushing || off > 0.6) return; // it turns round first
   v.hop = { at: 0.02, long: boost ? long * 1.3 : long, high: boost ? high * 1.6 : high };
   Object.assign(v, { z: 0.08 * v.hop.high, rises: true });
   const speed = boost ? DRIVE.hopper.boost : DRIVE.hopper.top;
