@@ -305,6 +305,7 @@ const howto = createHowTo({
 // Tells the server how far this project's build is, once for each change; it keeps the collection (game-builds.mjs).
 // Only the real game counts, and only after the save it's based on has arrived.
 async function noteBuild() {
+  if (["biome", "build", "seed"].some((name) => params.has(name))) return; // a visit to another place isn't this project's build
   if (app.mode !== "live" || !app.session || app.session.example || !app.blueprint || !play.cut?.taskIds.length || app.saveTimer || app.sending) return;
   const about = JSON.stringify([app.blueprint.name, buildKey(play.cut, { status: play.status() }), app.world.biome, app.name, app.character, (app.real.inFlight ?? []).map((e) => [e.role, e.provider, e.model])]);
   if (about === app.noted) return;
