@@ -1,6 +1,8 @@
 // Loxper city: the shared kit. Sizes, places and palettes that the layout (city-plan.js), the painting (city-ground.js,
 // city-things.js), the build (build-blueprint.js), the vehicles and the game all agree on. Data only: no DOM, no drawing.
 
+import { SIGHTS, YARD_PROPS } from "./sight-kit.js";
+
 export const TILE = 16;
 // The ground is painted in square pieces of this many px, on demand (a big plan makes a big city).
 export const CHUNK = 256;
@@ -68,12 +70,36 @@ export const BIOMES = {
     lot: "#9a9eac", ink: "#16121f", glow: "#c8f4ff", accent: "#f08a3c", sky: "#07070f", night: true,
     yard: ["#7f8391", "#878b99", "#6b6f7d"], deco: ["crater", "stone", "crater", "crystal"],
   },
+  // under the mountain: houses cut into the rock, lamps, mushrooms and crystals that glow
+  cave: {
+    name: "cave", label: "The underworld", roofs: "rock",
+    ground: ["#3d3548", "#443b50", "#2d2637", "#574c66"], road: ["#6e5c4b", "#645242", "#443729"], walk: ["#7d6e63", "#726358", "#54473f"], plaza: ["#8a7a6d", "#7e6f62", "#5c5048"],
+    park: ["#2f5a50", "#376859", "#234741", "#5fd3a8"], water: ["#1d5a6b", "#5fe0d0", "#123e4d", "#2d2637"], dirt: ["#5a4a40", "#514237"],
+    wall: ["#a8917a", "#8a7562", "#c4ad94"], roof: ["#6a5a72", "#52455a", "#83728c"], roof2: ["#7a4f3a", "#5f3b2a", "#976650"], trim: "#3d2e28", door: "#b0622e", glass: "#ffbf5f", sign: "#c98a3a",
+    lot: "#6b5d54", ink: "#f6e6c8", glow: "#ffd28a", accent: "#5fe0d0", sky: "#0d0a14", night: true,
+    yard: ["#443b50", "#4b4158", "#5a4a40"], deco: ["stone", "crystal", "pebble", "stone"],
+  },
+  // another dimension: pale paths over a void full of stars, gravity is a suggestion
+  rift: {
+    name: "rift", label: "The other side", roofs: "shell",
+    ground: ["#5b3a8c", "#653f98", "#47296f", "#8f62c9"], road: ["#e4dcfb", "#d6ccf2", "#9d88cf"], walk: ["#c6b8ec", "#b9a9e2", "#8f7cc4"], plaza: ["#f0e8ff", "#e0d4fa", "#b6a0e4"],
+    park: ["#1f9c9a", "#27aaa6", "#167a7c", "#6ff0dc"], water: ["#160c33", "#ff8ad8", "#090518", "#3a2266"], dirt: ["#7a4fb0", "#6e45a2"],
+    wall: ["#f7f0ff", "#d8c8f5", "#ffffff"], roof: ["#ff7ac0", "#d8559e", "#ffa6d8"], roof2: ["#3fd6c8", "#27a89e", "#8af5ea"], trim: "#3a2266", door: "#ffcf4d", glass: "#8affea", sign: "#ff7ac0",
+    lot: "#b9a9e2", ink: "#16121f", glow: "#c8fff4", accent: "#ffcf4d", sky: "#1a0d3a", night: true,
+    yard: ["#6b45a0", "#744dab", "#c6b8ec"], deco: ["crystal", "stone", "crystal", "tuft"],
+  },
 };
 export const BIOME_NAMES = Object.keys(BIOMES);
 
 // ---------------------------------------------------------------- the ground, one code per tile (world.surface)
 
-export const SURFACE = { GROUND: 0, ROAD: 1, WALK: 2, PLAZA: 3, PARK: 4, WATER: 5, LOT: 6, ALLEY: 7, BRIDGE: 8, CROSSING: 9, SITE: 10, EDGE: 11 };
+// The land around the town has more: BEACH, the shore · CLIFF, a face of rock (nobody walks there; in the caves it's the
+// wall) · HIGH, up in the hills · SNOWCAP, higher still · RAIL, the line and its bed · FIELD, tilled · GARDEN, the yard of
+// a house · PATH, trodden, too narrow to drive.
+export const SURFACE = {
+  GROUND: 0, ROAD: 1, WALK: 2, PLAZA: 3, PARK: 4, WATER: 5, LOT: 6, ALLEY: 7, BRIDGE: 8, CROSSING: 9, SITE: 10, EDGE: 11,
+  BEACH: 12, CLIFF: 13, HIGH: 14, SNOWCAP: 15, RAIL: 16, FIELD: 17, GARDEN: 18, PATH: 19,
+};
 
 // ---------------------------------------------------------------- the things you can talk to: size and what blocks the way
 
@@ -95,6 +121,18 @@ export const THING_SIZES = {
   wayout: { w: 64, h: 72, solids: [{ x: 4, y: 26, w: 56, h: 26 }, { x: 20, y: 10, w: 24, h: 58 }] }, // the signpost to the other places, on its island in the roundabout
   busstop: { w: 40, h: 40, solids: [{ x: 3, y: 26, w: 34, h: 11 }] },
   plotsign: { w: 48, h: 40, solids: [{ x: 6, y: 30, w: 36, h: 8 }] }, // the free plot in a place the owner only visits
+  // the ways to other places (world-map.js), one kind for each kind of way
+  roadsign: { w: 48, h: 56, solids: [{ x: 21, y: 46, w: 6, h: 8 }] }, // where the road leaves the land
+  trailhead: { w: 64, h: 64, solids: [{ x: 2, y: 44, w: 12, h: 16 }, { x: 50, y: 44, w: 12, h: 16 }] }, // the mountain path begins; you walk through
+  pier: { w: 64, h: 56, solids: [{ x: 6, y: 24, w: 52, h: 28 }] }, // the ferryman's hut, on the shore beside the jetty
+  station: { w: 112, h: 80, solids: [{ x: 4, y: 30, w: 104, h: 36 }] },
+  launch: { w: 128, h: 176, solids: [{ x: 24, y: 120, w: 80, h: 50 }] }, // a rocket on its pad
+  minelift: { w: 80, h: 112, solids: [{ x: 6, y: 66, w: 68, h: 38 }] },
+  cavemouth: { w: 96, h: 80, solids: [{ x: 2, y: 30, w: 28, h: 46 }, { x: 66, y: 30, w: 28, h: 46 }, { x: 30, y: 20, w: 36, h: 38 }] }, // you walk up into the dark
+  portal: { w: 80, h: 96, solids: [{ x: 4, y: 64, w: 16, h: 26 }, { x: 60, y: 64, w: 16, h: 26 }, { x: 20, y: 56, w: 40, h: 14 }] },
+  // where a monument grows (monument.js)
+  worksign: { w: 48, h: 40, solids: [{ x: 6, y: 30, w: 36, h: 8 }] },
+  materials: { w: 64, h: 48, solids: [{ x: 3, y: 18, w: 58, h: 28 }] },
 };
 
 // ---------------------------------------------------------------- a task's workshop
@@ -155,11 +193,15 @@ export const PROPS = {
   landmark: { w: 64, h: 96, solid: { x: 8, y: 60, w: 48, h: 34 } }, // one or two per city: windmill, minaret, ski lift, holo tower, chimney, lighthouse, dish
   boat: { w: 64, h: 40, solid: null }, // on water only
   bollard: { w: 16, h: 16, solid: { x: 6, y: 8, w: 4, h: 5 } },
+  ...YARD_PROPS,
+  ...Object.fromEntries(Object.entries(SIGHTS).map(([kind, { w, h, solid }]) => [kind, { w, h, solid }])),
 };
+export { SIGHTS, YARD_PROPS };
 
-// kind: house (32-64 wide, 48-72 high) · shop (48-80, 48-72) · tower (48-64, 96-160) · hall (80-128, 64-96).
+// kind: house (32-64 wide, 48-72 high) · shop (48-80, 48-72) · tower (48-64, 96-160) · hall (80-128, 64-96) · hut (28-40,
+// 36-48) · farm (64-96, 56-72) · block (64-96, 96-136: flats) · mega (96-128, 176-240: only in the night city).
 // A house's box is its whole picture; people walk behind its top ROOF_CLEAR px and nowhere else.
-export const BUILDING_KINDS = ["house", "shop", "tower", "hall"];
+export const BUILDING_KINDS = ["house", "shop", "tower", "hall", "hut", "farm", "block", "mega"];
 export const ROOF_CLEAR = 20;
 export const buildingSolid = (b) => ({ x: b.x + 2, y: b.y + ROOF_CLEAR, w: b.w - 4, h: b.h - ROOF_CLEAR - 2 });
 
@@ -167,4 +209,29 @@ export const buildingSolid = (b) => ({ x: b.x + 2, y: b.y + ROOF_CLEAR, w: b.w -
 
 export const PERSON = { w: 16, h: 24 }; // feet at the bottom centre
 export const TRAILER_CAPACITY = 8;
-export const VEHICLE_RADIUS = { bike: 7, hauler: 10 };
+
+// What else there is to ride, each at home in its own places. on: where it goes (land · water · air: over both). radius: its
+// round body. The look and the driving: vehicles.js; the sound: sound-synth.js.
+export const RIDES = {
+  pickup: { name: "Old pickup", places: ["meadow"], on: "land", radius: 9 },
+  horse: { name: "Horse", places: ["meadow"], on: "land", radius: 7 },
+  buggy: { name: "Dune buggy", places: ["sand"], on: "land", radius: 9 },
+  camel: { name: "Camel", places: ["sand"], on: "land", radius: 7 },
+  snowmobile: { name: "Snowmobile", places: ["snow"], on: "land", radius: 8 },
+  dogsled: { name: "Dog sled", places: ["snow"], on: "land", radius: 8 },
+  hovercar: { name: "Hover car", places: ["neon"], on: "air", radius: 10 },
+  hoverboard: { name: "Hoverboard", places: ["neon"], on: "air", radius: 6 },
+  steamcar: { name: "Steam car", places: ["rust"], on: "land", radius: 9 },
+  walker: { name: "Iron walker", places: ["rust"], on: "land", radius: 10 },
+  trike: { name: "Cargo trike", places: ["harbor"], on: "land", radius: 8 },
+  jetski: { name: "Water scooter", places: ["harbor", "sand"], on: "water", radius: 7 },
+  rover: { name: "Moon rover", places: ["orbit"], on: "land", radius: 10 },
+  hopper: { name: "Jet hopper", places: ["orbit"], on: "air", radius: 8 },
+  crawler: { name: "Mine crawler", places: ["cave"], on: "land", radius: 9 },
+  beetle: { name: "Giant beetle", places: ["cave"], on: "land", radius: 9 },
+  ray: { name: "Sky ray", places: ["rift"], on: "air", radius: 9 },
+  loop: { name: "Loop wheel", places: ["rift"], on: "land", radius: 7 },
+  boat: { name: "Motorboat", places: ["meadow", "harbor", "sand"], on: "water", radius: 10 },
+};
+export const ridesOf = (place) => Object.keys(RIDES).filter((kind) => RIDES[kind].places.includes(place));
+export const VEHICLE_RADIUS = { bike: 7, hauler: 10, ...Object.fromEntries(Object.entries(RIDES).map(([kind, { radius }]) => [kind, radius])) };

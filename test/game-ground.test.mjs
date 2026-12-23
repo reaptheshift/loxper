@@ -9,7 +9,7 @@ const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", 
 const load = (file) => import(pathToFileURL(join(PV, file)).href);
 const art = await load("world-art.js");
 const kit = await load("city-kit.js");
-const ground = await load("city-ground.js");
+const ground = { ...(await load("city-ground.js")), ...(await load("city-props.js")), ...(await load("city-houses.js")), ...(await load("city-map.js")) };
 const { buildWorld } = await load("world-model.js");
 const { BIOME_NAMES, BUILDING_KINDS, CHUNK, PROPS, SITE, SURFACE: S, TILE } = kit;
 
