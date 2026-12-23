@@ -127,6 +127,7 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
   const gate = things.find((t) => t.kind === "gate");
   const spawn = { x: gate.x + 32, y: gate.y + 58 };
   const feet = buildings.flatMap((b) => houseFoot(b, biome));
+  const isles = (found.spots ?? []).filter((spot) => spot.island).map((spot) => ({ x: spot.x / TILE - world.x, y: spot.y / TILE - world.y, w: spot.w / TILE, h: spot.h / TILE }));
   const walk = (list) => {
     const mask = new Uint8Array(tilesW * PER * tilesH * PER);
     const solid = new Uint8Array(tilesW * tilesH);
@@ -192,7 +193,13 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
       seen[j] = 1;
       queue.push(j);
     }
-    for (let j = 0; j < solid.length; j += 1) if (!seen[j] && !solid[j]) fillTile(j % tilesW, Math.floor(j / tilesW));
+    // An island is the exception: whoever steps off a boat can walk about on it (the mask), and it's still no way for
+    // anybody on foot (`solid`), so no townsperson ends up there.
+    for (let j = 0; j < solid.length; j += 1) if (!seen[j] && !solid[j]) {
+      const [tx, ty] = [j % tilesW, Math.floor(j / tilesW)];
+      if (isles.some((isle) => tx >= isle.x && ty >= isle.y && tx < isle.x + isle.w && ty < isle.y + isle.h)) solid[j] = 1;
+      else fillTile(tx, ty);
+    }
     return { mask, solid, seen };
   };
   let kept = props;

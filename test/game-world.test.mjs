@@ -7,6 +7,7 @@ const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", 
 const { ROUTES, PLACES, ROUTE_KINDS, THING_OF_ROUTE, GATE_SIDE, routesFrom, routeOf, pathBetween, otherEnd } = await import(join(PV, "world-map.js"));
 const ways = await import(join(PV, "world-ways.js"));
 const { stepOnFoot, settle, MOVES } = await import(join(PV, "world-walk.js"));
+const { buildWorld } = await import(join(PV, "world-model.js"));
 const { neighboursOf } = await import(join(PV, "world-guest.js"));
 const { BIOME_NAMES, THING_SIZES, RIDES, ridesOf } = await import(join(PV, "city-kit.js"));
 
@@ -75,6 +76,26 @@ test("the ferry takes them from the jetty, and nowhere else", () => {
   assert.equal(ways.ferryAt(coast, { x: 20, y: 120 }), null, "too far from the jetty");
   assert.equal(ways.ferryAt(coast, { x: 220, y: 80 }), null, "no ferry on the road");
   assert.equal(ways.ferryAt(coast, null), null);
+});
+
+test("an island: off the boat and about, no way there on foot, and nobody is left behind", () => {
+  const port = buildWorld({ plan: { title: "x" }, milestones: [] }, null, { biome: "harbor", seed: 5, visit: true });
+  const isles = port.spots.filter((spot) => spot.island);
+  assert.ok(isles.length);
+  for (const isle of isles) {
+    let [open, landing] = [0, 0];
+    for (let ty = isle.y / 16; ty < (isle.y + isle.h) / 16; ty += 1) for (let tx = isle.x / 16; tx < (isle.x + isle.w) / 16; tx += 1) {
+      assert.ok(port.solid[ty * port.tilesW + tx], "townspeople find no way here");
+      const [x, y] = [tx * 16 + 8, ty * 16 + 8];
+      if (port.mask[Math.floor(y / 4) * port.tilesW * 4 + Math.floor(x / 4)]) continue;
+      open += 1;
+      if ([[32, 0], [-32, 0], [0, 32], [0, -32]].some(([dx, dy]) => port.sea[Math.floor((y + dy) / 16) * port.tilesW + Math.floor((x + dx) / 16)])) landing += 1;
+    }
+    assert.ok(open > 60 && landing > 10, `${isle.name}: ${open} tiles to walk on, ${landing} to land at`);
+    const jetty = ways.offTheIsland(port, { x: isle.x + isle.w / 2, y: isle.y + isle.h / 2 });
+    assert.ok(port.exits.some((exit) => exit.kind === "sea" && exit.arrive === jetty));
+  }
+  assert.equal(ways.offTheIsland(port, port.spawn), port.spawn);
 });
 
 test("the smallest place with a name wins, and hidden doors are found close by", () => {

@@ -14,6 +14,14 @@ export const exitAt = (world, at) => (at && world?.exits.find((exit) => exit.ask
 // On foot nobody gets out to sea: the ferry takes them from the jetty.
 export const ferryAt = (world, at, reach = 26) => (at && world?.exits.find((exit) => exit.kind === "sea" && Math.hypot(exit.arrive.x - at.x, exit.arrive.y - at.y) < reach)) || null;
 
+// Whoever left the game on an island finds the boat back at its jetty: they are there too then.
+export function offTheIsland(world, at) {
+  if (!world.spots.some((spot) => spot.island && within(at, spot))) return at;
+  const jetties = world.exits.filter((exit) => exit.kind === "sea").map((exit) => exit.arrive);
+  const far = (jetty) => Math.hypot(jetty.x - at.x, jetty.y - at.y);
+  return jetties.length ? jetties.reduce((a, b) => (far(b) < far(a) ? b : a)) : world.spawn;
+}
+
 // Driven or sailed into, a way asks by itself; at all the others one gets in on purpose.
 export const asksByItself = (exit) => exit.kind === "road" || exit.kind === "sea";
 

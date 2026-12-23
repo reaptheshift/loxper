@@ -23,7 +23,7 @@ import { createTraffic } from "./traffic.js";
 import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { movesIn, settle, stepOnFoot } from "./world-walk.js";
-import { asksByItself, comesIn, endsOn, exitAt, ferryAt, foundNear, labelOf, legBy, legsTo, spotAt } from "./world-ways.js";
+import { asksByItself, comesIn, endsOn, exitAt, ferryAt, foundNear, labelOf, legBy, legsTo, spotAt, offTheIsland } from "./world-ways.js";
 import { routeOf } from "./world-map.js";
 import { createAnimals } from "./animals.js";
 import { createMonuments } from "./monument.js";
@@ -928,7 +928,7 @@ function refreshWorld({ moved = false } = {}) {
 function standWhereSaved() {
   const { spawn } = app.world;
   const saved = play.save.player;
-  const at = saved && !blocked(saved.x, saved.y) ? saved : spawn;
+  const at = saved && !blocked(saved.x, saved.y) ? offTheIsland(app.world, saved) : spawn;
   Object.assign(app.player, { x: at.x, y: at.y });
 }
 
