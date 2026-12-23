@@ -35,6 +35,12 @@ function rustProject() {
   return dir;
 }
 
+test("installing the package gives both commands: create-loxper (what npx runs) and loxper", () => {
+  const { bin } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(bin, { "create-loxper": "dist/index.js", loxper: "dist/index.js" });
+  assert.match(readFileSync(CLI, "utf8"), /^#!\/usr\/bin\/env node\n/);
+});
+
 test("--help and --version", () => {
   assert.equal(cli(["--help"]).status, 0);
   assert.match(cli(["--version"]).stdout, /^\d+\.\d+\.\d+/);

@@ -68,6 +68,8 @@ ${violet("Usage")}
   ${sky(`${RUN} remove`)} [directory] take Loxper out of a project (your code stays)
   ${sky(GAME)} [directory]          play: your project as a game, or the sample one (--example)
 
+  Shorter: ${sky("npm install -g create-loxper")} once, then ${sky("loxper")} does all of this (${sky("loxper game")}).
+
 ${violet("Options")}
   --language <en|sr>     the language Loxper and the agents talk to you in: en (default) | sr (Serbian).
                          A project keeps the one it was set up with
