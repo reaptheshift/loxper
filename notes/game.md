@@ -64,6 +64,9 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `townsfolk.js`, `folk-wear.js`, `folk-voice.js` | pure: how the townspeople live (ways, meetings, jumping aside), what they wear and carry in each environment, and who they are and what they say |
 | `world-folk.js` | the townspeople on the page: drawn, heard, spoken to |
 | `game-folk.mjs` | the server's side of free talk: a small model in Ollama on this computer, never another one |
+| `game-builds.mjs` | the server's side of the collection: one record per project in `~/.loxper/builds`, and the PNG |
+| `world-collection.js`, `build-scenes.js` | the collection's screen, its pictures, and the seven places behind a finished build |
+| `world-howto.js` | Sveta's round: the steps, what to practise with, the card |
 | `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
 | `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
 | `game-server.mjs`, `game-agents.mjs` | the server's writing side: session, save, uploads, chat, character, blueprint |
@@ -211,6 +214,17 @@ Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`
 - **The small model, tried** on an M3 Pro with `gemma3` (4B, 3.3 GB): the first answer takes 1.5 to 4 s (it loads), later ones 0.6 to 1.2 s; it stays in character and says when it doesn't know. `mistral` (4.4 GB) takes about 1.2 s, `qwen3.5` (6.6 GB) about 1.9 s. Its Serbian has mistakes.
 - **Not for people talking to each other:** the model took 3 s for four lines, repeated the examples it was given and got a number wrong. The written lines are quicker, funnier and always true.
 - **Nobody has listened yet** except through measurements and spectrograms: how it sounds is for the owner's ears.
+
+## Collection and how to play (2026-12-23)
+
+- **Which record is a project's** (`matchProject`): its id in `.loxper/world/build.json`, else the same first commit and name, else the same folder and name. A copied folder that got another name is a new project; while both copies exist, a renamed original is taken for a new one too.
+- **The page only says which build it draws.** What's placed and planned is read on the server from `save.json` and the plan, so a page can't put a finished build in. It's sent after the save it's based on, once per change.
+- **Finished means every milestone has tasks and every piece is in.** 14 of 14 with two milestones still unplanned stays on paper, and the screen says why. A finished build whose plan grows keeps its picture and its date; the picture changes when the bigger one is complete.
+- **A record holds the whole blueprint,** so a picture can be drawn again, bigger or in a new style, and task 6 can compare builds by kind (`kind` is in the list). Two versions of Loxper share the folder: a record that can't be read is left alone.
+- **The saved picture has no project name on it:** it may be a client's.
+- **How to play ends steps by doing.** A new step is one entry in `STEPS`; with `If` for what the city must have. It never touches the save: the practice thing lives in `world-howto.js` only. A new environment needs its own thing in `PRACTICE` (a test fails without one), a scene in `build-scenes.js`, and clothes in `folk-wear.js`.
+- **How far the owner is** is kept by the browser (`loxper.world.howto`), for every project on the same port.
+- **Sveta's stand is Sveta:** walking up to its front used to open the stand, not her.
 
 ## Joining `main`
 

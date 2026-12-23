@@ -2,7 +2,7 @@
 
 The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place.
 
-**Scope of the game:** the idea is complete. Tasks 3 to 8 and 14 finish and polish it; new game ideas go to the owner first (14 is the owner's, from 2026-12-23).
+**Scope of the game:** the idea is complete. Tasks 3 to 8, 14 and 15 finish and polish it; new game ideas go to the owner first (14 and 15 are the owner's, from 2026-12-23).
 
 | # | Task | Waits for | Release |
 |---|------|-----------|---------|
@@ -12,9 +12,10 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **4** | Game: sounds | – | 0.7.0 |
 | **5** | Game: every visual flow checked, then improved | 3 | 0.7.0 |
 | **6** | Game: builds that really differ | – | 0.7.0 |
-| **7** | Game: achievements screen | – | 0.7.0 |
+| **7** | Game: achievements screen | the owner looks at it | 0.7.0 |
 | **14** | Game: townspeople | the owner tries them | 0.7.0 |
-| **8** | Game: test everything, then join `main` | 3–7, 14 | 0.7.0 |
+| **15** | Game: how to play | the owner plays it through | 0.7.0 |
+| **8** | Game: test everything, then join `main` | 3–7, 14, 15 | 0.7.0 |
 | **9** | Design module: web apps first, then websites | the owner's principles | 0.8.0 |
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
@@ -119,11 +120,12 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** what you build should stay. Today a build lives only inside its project's folder; delete the project and it's gone.
 
-- [ ] Save every finished build on the computer, outside the project: the picture, the blueprint, the project's name, the dates, how many milestones and tasks, who built it and on which models.
-- [ ] A screen in the game that shows all of them, across projects, with a closer look at each.
-- [ ] Unfinished projects appear as blueprints with how far they are.
-- [ ] Finishing a build shows it going into the collection.
-- [ ] Save the picture as a file.
+- [x] Save every finished build on the computer, outside the project: the picture, the blueprint, the project's name, the dates, how many milestones and tasks, who built it and on which models.
+- [x] A screen in the game that shows all of them, across projects, with a closer look at each.
+- [x] Unfinished projects appear as blueprints with how far they are.
+- [x] Finishing a build shows it going into the collection.
+- [x] Save the picture as a file.
+- [ ] **The owner looks at it** with a real finished project.
 
 **Done when** a finished build appears by itself, is there from another project and after its own project is deleted, never appears twice, and Demo adds nothing.
 
@@ -139,10 +141,22 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] Talking to anyone with Space, with questions to pick from.
 - [x] **Free talk** through Ollama on the same computer, off until it's turned on.
 - [ ] **The owner tries it:** enough people or too many, what they say, whether free talk is worth having.
+- [x] The owner's own character dresses for the place too, with a switch in the menu.
 - [ ] Lines in Serbian, when the game gets Serbian.
 - [ ] Ideas for later, only if the owner wants them: people who remember you, sitting on benches, going home at night, small errands for you.
 
 **Done when** the owner has walked through a few cities and says the town feels alive.
+
+### 15. How to play
+
+**Why:** a new player doesn't know what there is to do (the owner, 2026-12-23).
+
+- [x] Sveta shows it one thing at a time on the first visit; each step ends by doing it.
+- [x] Works before any task is finished (something to practise with, another one in each environment), without a plan, and in the Demo.
+- [x] `H` hides it and brings it back; it goes on where it was, also another day.
+- [ ] **The owner plays it through once,** as someone who has never seen the game: what's unclear, too long or missing.
+
+**Done when** someone who has never seen the game places a piece without asking anybody.
 
 ### 8. Test everything, then join `main`
 
@@ -236,6 +250,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 | 13 | One setting on GitHub |
 | 4 | Your ears on the seven environments, the new steps and engines first |
 | 14 | An hour in the city: how many people, what they say, whether free talk stays |
+| 15 | The first two minutes with Sveta, as if you had never seen the game |
 | 9 | The design principles, web apps first |
 | 11 | Which tools 1.0.0 must support |
 | 12 | The domain, and what's public |
