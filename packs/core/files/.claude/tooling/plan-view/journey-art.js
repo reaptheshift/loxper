@@ -420,7 +420,7 @@ SCENERY["desert-road"] = ({ w, h, gy, rt, u }) => {
   const heavens = { 0: ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], 0.3: ["#7a3f22", "#c0682e", "#e89a4c", "#f7c97e"], 0.54: ["#d9763c", "#eda052", "#f8c878", "#fde3aa"], 0.78: ["#e98a4e", "#f3ad62", "#f9d08a", "#fdecc0"] };
   return {
     moods: [0, 0.3, 0.54, 0.78], pose: 0.34,
-    skyDepth: 0.06, skyHigh: gy + 8,
+    skyDepth: 0.06, skyHigh: Math.ceil(gy + 9 * u),
     sky(b, m) {
           const k = () => m;
           bands(b.grid, heavens[m]);
@@ -1733,7 +1733,7 @@ SCENERY["night-train"] = (env) => {
     },
     strips: [
       {
-        name: "mid", depth: 0.24, y: 0, h: rail, mood: true,
+        name: "mid", depth: 0.24, y: 0, h, mood: true, // seen through the arches too
         paint(b, k, m) {
           const color = { 0: "#1c1238", 0.27: "#122040", 0.6: "#2c1814", 0.8: "#4a2614" }[m];
           ridge(b, () => 0, { base: gy + 9 * u, high: 11 * u, shape: (x) => 0.3 + 0.7 * wave(x, 4, 24 * u), tones: fade(color, color), rim: fade(mix(color, "#8fa0ff", 0.16), "#000000") });

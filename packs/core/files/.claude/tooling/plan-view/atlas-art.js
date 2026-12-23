@@ -80,7 +80,7 @@ export function lineOf(id, w, h) {
     for (let n = 0; n < many; n += 1) {
       const t = n / many;
       const at = (q) => 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t * t + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t ** 3);
-      const next = { x: at("x"), y: at("y") };
+      const next = { x: clamp(at("x"), 2, w - 3), y: clamp(at("y"), 2, h - 3) }; // a bend may not leave the map
       const last = out.at(-1);
       if (!last || Math.hypot(next.x - last.x, next.y - last.y) >= 1) out.push(next);
     }

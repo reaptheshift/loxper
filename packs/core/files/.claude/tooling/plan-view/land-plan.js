@@ -711,11 +711,19 @@ class Land {
       const i = width >= 3 && board.has(Math.floor(x), Math.floor(y)) ? board.at(Math.floor(x), Math.floor(y)) : -1;
       return i < 0 || board.occ[i] === WAY || [BRIDGE, RAIL].includes(board.surf[i]) || (board.occ[i] !== FLOOR && board.surf[i] === ROAD);
     };
-    for (const [part, wide] of [[dense.filter(driven), width], [dense.filter((p) => !driven(p)), Math.min(width, 2)]]) {
-      if (!part.length) continue;
-      const mark = (own ? 2 : 1) | (wide >= 3 ? 4 : 0);
+    const runs = [];
+    for (const p of dense) {
+      const wide = driven(p) ? width : Math.min(width, 2);
+      if (runs.at(-1)?.wide !== wide) runs.push({ wide, part: [] });
+      runs.at(-1).part.push(p);
+    }
+    const longest = Math.max(0, ...runs.filter((run) => run.wide >= 3).map((run) => run.part.length));
+    for (const { wide, part } of runs) {
+      // (nor on the bit that's left behind the square)
+      const cars = wide >= 3 && (part.length === longest || part.length > 9);
+      const mark = (own ? 2 : 1) | (cars ? 4 : 0);
       for (const [x, y] of part) for (const [tx, ty] of [[Math.floor(x), Math.floor(y)], [Math.floor(x - 0.6), Math.floor(y - 0.6)]]) if (board.has(tx, ty)) core[board.at(tx, ty)] |= mark;
-      this.lines.push({ width: wide, own, points: part });
+      this.lines.push({ width: cars ? wide : Math.min(wide, 2), own, points: part });
     }
   }
 
@@ -844,7 +852,9 @@ class Land {
         const t = j / 8;
         const bend = (a) => 0.5 * (2 * p[1][a] + (p[2][a] - p[0][a]) * t + (2 * p[0][a] - 5 * p[1][a] + 4 * p[2][a] - p[3][a]) * t * t + (3 * p[1][a] - p[0][a] - 3 * p[2][a] + p[3][a]) * t * t * t);
         const at = [bend(0), bend(1)];
-        if (m > 1 && m < marks.length - 1 && !clear(...at)) free = false;
+        // (right at its ends it leaves a gate or meets a street: there it can't be clear)
+        const [first, last] = [cells[0], cells.at(-1)];
+        if (!clear(...at) && Math.hypot(at[0] - first[0], at[1] - first[1]) > 3 && Math.hypot(at[0] - last[0], at[1] - last[1]) > 1.6) free = false;
         curve.push(at);
       }
       if (free) out.push(...curve);

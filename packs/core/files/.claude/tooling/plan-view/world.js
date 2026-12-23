@@ -670,7 +670,7 @@ function goTo(place, kept = null, { legs = null, full = false } = {}) {
   app.trips += 1;
   app.journey = {
     ...createJourney({
-      legs: way, w: VIEW.w, h: VIEW.h, rider: () => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(place, app.character)),
+      legs: way, w: VIEW.w, h: VIEW.h, rider: (at = place) => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(at, app.character)), // the coat comes off on the way down
       vehicle: riding, load: riding === "hauler" ? play.loaded() : [], seed: app.trips, still: app.reduced, full,
     }),
     to: place,
@@ -759,6 +759,7 @@ const places = createPlaces(el.windows, {
   note: () => (app.drawn ? "What you build stays the same: it has its own drawing." : anyPlaced() ? "What you've built so far moves along." : "") + (app.session?.saving?.kept === false ? " Kept until you stop the game." : ""),
   found: () => app.found,
   taken: () => app.neighbours,
+  drawing: async (build) => drawingOf(await api.build(build.id)),
   go: (place, { route = null } = {}) => {
     const exit = route && app.world.exits.find((one) => one.route === route);
     if (exit && exit.to === place) leaveBy(exit);

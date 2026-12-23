@@ -367,7 +367,6 @@ export function createCollection(hooks) {
     const wide = keysLine(s, [["C", "back"]], 0, 0, false);
     keysLine(s, [["C", "back"]], s.w - 8 - wide, 5);
     const w = Math.min(s.w - 24, 260);
-    const x = Math.round((s.w - w) / 2);
     const y = Math.round(s.h / 2) - 52;
     const frame = gridSurface(CARD.w, 84);
     paintPaper(frame);

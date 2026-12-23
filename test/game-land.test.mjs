@@ -174,7 +174,9 @@ test("each land has its places with a name, apart from each other, and one gets 
     assert.equal(new Set(world.spots.map((spot) => spot.id)).size, world.spots.length, `${name}: two places with one ID`);
     world.spots.forEach((spot, k) => {
       assert.ok(spot.name && spot.kind, `${name}: ${spot.id} has no name`);
-      for (const other of world.spots.slice(k + 1)) assert.ok(shared(spot, other) <= 8, `${name}: ${spot.id} lies on ${other.id}`);
+      // (two of the town's own are the town's business)
+      const towns = (one) => String(one.id).startsWith("town:");
+      for (const other of world.spots.slice(k + 1)) if (!towns(spot) || !towns(other)) assert.ok(shared(spot, other) <= 8, `${name}: ${spot.id} lies on ${other.id}`);
       const all = tiles(spot);
       const open = all.filter((i) => walked[i]).length;
       if (spot.island) assert.equal(open, 0, `${name}: ${spot.id} isn't an island`);

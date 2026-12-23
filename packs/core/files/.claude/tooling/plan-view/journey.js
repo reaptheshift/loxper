@@ -83,7 +83,7 @@ function trail(leg, list, where = (one) => ({ x: one.X - leg.cam(), y: one.y }))
         if (x < -80 || x > trip.w + 80 || y < -80 || y > trip.h + 80) continue;
         if (one.spark) {
           if (one.met === undefined) {
-            const beat = one.X ?? one.at;
+            const beat = one.X ?? one.at ?? one.Y;
             const frame = trip.still ? 0 : Math.floor(t * 6 + beat) & 3;
             out.push(drawn(spark(leg.kind, frame), `spark:${leg.kind}:${frame}`, x - 7, y - 7 + (trip.still ? 0 : Math.round(Math.sin(t * 3 + beat) * 1.4)), sortOf(one, y)));
           } else {

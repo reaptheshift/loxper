@@ -10,7 +10,7 @@ import zlib from "node:zlib";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 const { buildsFolder, createBuilds, encodePng, isBuildId, matchProject, nextRecord, readRecord, summaryOf } = await import(join(PV, "game-builds.mjs"));
-const { buildersOf, createCollection, dateText, daysText, inOrder } = await import(join(PV, "world-collection.js"));
+const { buildersOf, createCollection, dateText, daysText, drawingOf, inOrder } = await import(join(PV, "world-collection.js"));
 const { paintPaper, paintPlinth, paintScene } = await import(join(PV, "build-scenes.js"));
 const { buildPicture, cutPieces, finishedPicture, fitPicture, planOf, validateBlueprint } = await import(join(PV, "build-blueprint.js"));
 const { randomBlueprint } = await import(join(PV, "build-library.js"));
@@ -84,6 +84,32 @@ test("the models seen at work add up", () => {
   assert.deepEqual(by.bram, ["Opus", "GPT-6 Codex"]);
   assert.deepEqual(by.toma, ["Sonnet"], "nobody was seen: what its file says");
   assert.deepEqual(by.mira, []);
+});
+
+test("a build knows its place, also one from before the places were connected", () => {
+  const there = recordOf({ place: "harbor" }, snapshotOf({ biome: "sand", placed: 2 }));
+  assert.equal(there.place, "harbor", "where the project is, whatever it was drawn for");
+  assert.deepEqual([summaryOf(there).place, summaryOf(there).biome], ["harbor", "harbor"]);
+  assert.equal(drawingOf(there).place, "harbor");
+  assert.equal(recordOf({}, snapshotOf({ biome: "sand" })).place, "sand", "nobody said: the place in the drawing");
+
+  const { place: _, ...old } = recordOf({}, snapshotOf({ biome: "snow" }));
+  const read = readRecord(JSON.stringify(old), "one");
+  assert.deepEqual([read.place, summaryOf(read).place, drawingOf(read).place], ["snow", "snow", "snow"]);
+  for (const place of ["../x", "Sand", "", 7, null, {}]) assert.equal(readRecord(JSON.stringify({ ...old, place }), "one").place, "snow", `${place} isn't a place`);
+  assert.equal(drawingOf({ ...old, place: "constructor" }).place, "snow", "nor is a word that only looks like one");
+
+  const moved = nextRecord(there, factsOf({ place: "orbit" }, snapshotOf({ biome: "sand", placed: 2 })));
+  assert.deepEqual([moved.changed, moved.record.place], [true, "orbit"], "a project that moves takes its build along");
+});
+
+test("a build is drawn as far as it is, and one that can't be read isn't", () => {
+  const [half, whole] = [drawingOf(recordOf({}, snapshotOf({ placed: 3 }))), drawingOf(recordOf())];
+  assert.deepEqual([half.finished, whole.finished], [false, true]);
+  assert.deepEqual([half.picture.w, half.picture.h], [whole.picture.w, whole.picture.h]);
+  assert.notDeepEqual(half.picture.data, whole.picture.data);
+  assert.equal(drawingOf(null), null);
+  assert.equal(drawingOf({ ...recordOf(), finished: { ...snapshotOf(), blueprint: { name: "no" } } }), null);
 });
 
 test("a file somebody broke isn't a build", () => {
@@ -198,7 +224,7 @@ test("a picture is made smaller by whole steps, and keeps its lines", () => {
   assert.equal(fitPicture(ghost, 400, 300).w, ghost.w, "never bigger than it is");
 });
 
-test("a build stands in the place it was made in: seven places, all different", () => {
+test("a build stands in the place it was made in: nine places, all different", () => {
   const seen = new Set();
   for (const biome of BIOME_NAMES) for (const [w, h] of [[118, 78], [320, 184], [640, 360]]) {
     const s = gridSurface(w, h);
@@ -207,7 +233,7 @@ test("a build stands in the place it was made in: seven places, all different", 
     paintPlinth(s, biome, w / 2, h - 20, w / 2, 4);
     if (w === 320) seen.add(Buffer.from(s.data.buffer).toString("base64"));
   }
-  assert.equal(seen.size, 7);
+  assert.equal(seen.size, 9);
   const s = gridSurface(100, 60);
   paintScene(s, "nowhere", 50);
   paintPaper(s);
@@ -399,7 +425,13 @@ test("the server keeps a real project's build and nothing from the example", asy
   assert.deepEqual([kept.kept, kept.finished, kept.fresh], [true, false, false], "how far it is comes from the project, not from the page");
   const { body: list } = await example.call("GET", "/api/builds");
   assert.deepEqual(list.builds.map((b) => [b.id, b.placed, b.here]), [[kept.id, 0, false]], "seen from another project");
-  assert.equal((await example.call("GET", `/api/builds/${kept.id}`)).body.now.blueprint.name, blueprint.name);
+  const { body: whole } = await example.call("GET", `/api/builds/${kept.id}`);
+  assert.equal(whole.now.blueprint.name, blueprint.name);
+  assert.deepEqual([list.builds[0].place, whole.place], ["sand", "sand"], "nobody chose: where the page says it stands");
+  for (const answer of [list.builds[0], whole]) assert.ok(!("folder" in answer) && !("commit" in answer) && !JSON.stringify(answer).includes(root), "where it is on the disk stays here");
+  assert.equal((await live.call("PUT", "/api/place", { place: "harbor" })).status, 200);
+  assert.equal((await live.call("PUT", "/api/builds", { blueprint, biome: "sand" })).body.id, kept.id);
+  assert.equal((await example.call("GET", "/api/builds")).body.builds[0].place, "harbor", "the owner's choice wins, and the others see it moved");
   assert.equal((await live.call("DELETE", `/api/builds/${kept.id}`)).status, 409);
   assert.equal((await example.call("DELETE", `/api/builds/${kept.id}`)).status, 200);
   assert.equal((await example.call("GET", `/api/builds/${kept.id}`)).status, 404);

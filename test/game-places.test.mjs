@@ -1,4 +1,5 @@
-// Where the project is built: the owner's choice, visits that leave the game at home alone, and what moves along.
+// Where the project is built: the owner's choice, visits that leave the game at home alone, what moves along, and the
+// window with the map of the world. The ways between the places are in game-journey.test.mjs.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,9 +12,11 @@ const { BIOMES, BIOME_NAMES, gridSurface, textWidth, VIEW } = await import(join(
 const { BUILD_KINDS, kindFor, randomBlueprint } = await import(join(PV, "build-library.js"));
 const { bringBack, newSave, setAside } = await import(join(PV, "game-state.js"));
 const { buildWorld, ownPlace, seedOf } = await import(join(PV, "world-model.js"));
-const { choicesFor, createJourney, inPlace, journeyScene, placeName, placeTitle, placeWords } = await import(join(PV, "world-places.js"));
+const { anotherPlace, choicesFor, fitMap, inPlace, knownPlaces, mayBuild, placeName, placeTitle, placeWords, suggestPlace, takenWords, wayLabel, wayWords } = await import(join(PV, "world-places.js"));
+const { ICON, atlasBuild, atlasLand, atlasTown, atlasUnknown, boxOf, isWide, lineOf, nextPlace, paintAtlas, paintWay, spotOf, wayIcon } = await import(join(PV, "atlas-art.js"));
+const { ROUTES, ROUTE_KINDS, pathBetween, routeOf, routesFrom } = await import(join(PV, "world-map.js"));
+const { finishedPicture } = await import(join(PV, "build-blueprint.js"));
 const { vehicleSkin } = await import(join(PV, "vehicles.js"));
-const { normalizeCharacter } = await import(join(PV, "player-art.js"));
 const { paintHud } = await import(join(PV, "world-hud.js"));
 
 const scratch = mkdtempSync(join(tmpdir(), "loxper-places-"));
@@ -94,13 +97,17 @@ test("a project has a place by itself, and a chosen one wins", () => {
 // ---------------------------------------------------------------- the window's words
 
 test("what can be done with a place", () => {
-  const at = (selected, here, home, first) => Object.values(choicesFor({ selected, here, home, first }));
+  const at = (selected, here, home, more) => Object.values(choicesFor({ selected, here, home, ...more }));
   assert.deepEqual(at("neon", "neon", "neon"), [null, null, null], "already there, and that's home");
   assert.deepEqual(at("sand", "neon", "neon"), ["Go there", "Build here", "go"]);
   assert.deepEqual(at("sand", "sand", "neon"), [null, "Build here", "stay"], "on a visit");
   assert.deepEqual(at("neon", "sand", "neon"), ["Go home", null, "go"]);
   assert.deepEqual(at("snow", "sand", "neon"), ["Go there", "Build here", "go"]);
-  assert.deepEqual(at("neon", "neon", "neon", true), [null, "Build here", "stay"], "the question before the first walk in");
+  assert.deepEqual(at("neon", "neon", "neon", { first: true }), [null, "Build here", "stay"], "the question before the first walk in");
+  assert.deepEqual(at("sand", "neon", "neon", { free: false }), ["Go there", null, "go"], "another project builds there: a visit only");
+  assert.deepEqual(at("sand", "sand", "neon", { free: false }), [null, null, null]);
+  assert.deepEqual(at("sand", "neon", "neon", { first: true, free: false }), [null, null, null]);
+  for (const first of [true, false]) assert.deepEqual(at("rift", "neon", "neon", { first, known: false }), [null, null, null], "nobody knows the way");
 });
 
 test("every place has its words", () => {
@@ -111,10 +118,139 @@ test("every place has its words", () => {
     abouts.add(about);
     assert.ok(ride.toLowerCase().includes(vehicleSkin(place, "hauler").trailer.toLowerCase()), ride);
     assert.equal(placeTitle(place), BIOMES[place].label);
-    assert.match(inPlace(place), /^(in|at) the (?!the )[a-z]/);
+    assert.match(inPlace(place), /^(in|at|on) the (?!the )[a-z]/);
     assert.ok(inPlace(place).endsWith(placeName(place)));
+    assert.match(anotherPlace(place), /^another (?!the )[a-z]/);
   }
   assert.equal(abouts.size, BIOME_NAMES.length);
+});
+
+test("every way has its words, both ways round", () => {
+  for (const place of BIOME_NAMES) for (const { route, to } of routesFrom(place)) {
+    assert.match(wayLabel(route, place), /^[A-Z][a-z ]+ to the [a-z]/, route.id);
+    assert.ok(wayLabel(route, place).endsWith(placeName(to)));
+    assert.match(wayWords([{ route, from: place, to }]), /^[A-Z][^A-Z]+\.$/, route.id);
+  }
+  for (const a of BIOME_NAMES) for (const b of BIOME_NAMES) {
+    const legs = pathBetween(a, b);
+    assert.ok(legs, `${a} to ${b}: everything is connected`);
+    assert.doesNotMatch(wayWords(legs), /undefined|(by \w+), then \1/i, `${a} to ${b}`);
+  }
+  assert.equal(wayWords([]), "");
+  const leg = (id) => { const [from, to] = Object.keys(routeOf(id).ends); return { route: routeOf(id), from, to }; };
+  assert.equal(wayWords([leg("bay")]), "By boat.");
+  assert.equal(wayWords([leg("bay"), leg("warm-sea")]), "By boat.", "said once");
+  assert.equal(wayWords([leg("bay"), leg("night-train"), leg("rocket")]), "By boat, then by train and by rocket.");
+});
+
+// ---------------------------------------------------------------- who builds where
+
+const takenBy = (...places) => new Map(places.map((place) => [place, { id: place, name: "The Old Mill", project: "a bakery", placed: 3, total: 9, finishedAt: null }]));
+
+test("the other side is a secret until they have found a door", () => {
+  const rest = BIOME_NAMES.filter((place) => place !== "rift");
+  assert.deepEqual(knownPlaces(), rest);
+  for (const route of ROUTES.filter((one) => one.hidden)) assert.deepEqual(knownPlaces({ found: new Set([route.id]) }), BIOME_NAMES, route.id);
+  assert.deepEqual(knownPlaces({ here: "rift" }), BIOME_NAMES);
+  assert.deepEqual(knownPlaces({ home: "rift" }), BIOME_NAMES);
+});
+
+test("every place is another project's, as long as there are free ones", () => {
+  const known = knownPlaces();
+  const taken = takenBy("neon", "sand");
+  assert.equal(mayBuild("sand", { home: "meadow", taken, known }), false);
+  assert.equal(mayBuild("snow", { home: "meadow", taken, known }), true);
+  assert.equal(mayBuild("neon", { home: "neon", taken, known }), true, "it's their home, whoever else is there");
+  assert.equal(mayBuild("rift", { home: "meadow", taken, known }), false, "nobody knows it yet");
+  const all = takenBy(...known);
+  for (const place of known) assert.equal(mayBuild(place, { home: "meadow", taken: all, known }), true, `all are taken: ${place} gets one more town`);
+  assert.equal(mayBuild("sand", { home: "meadow", taken: takenBy(...known.filter((p) => p !== "meadow")), known }), true, "only their own is left");
+});
+
+test("a new project is sent where nobody builds", () => {
+  const known = knownPlaces();
+  assert.equal(suggestPlace({ home: "sand", known }), "sand", "its own place, when it's free");
+  for (const home of known) {
+    const taken = takenBy(home);
+    const place = suggestPlace({ home, taken, known });
+    assert.ok(place !== home && known.includes(place) && mayBuild(place, { taken, known }), `${home} is taken: ${place}`);
+  }
+  for (const free of known) assert.equal(suggestPlace({ home: "neon", taken: takenBy(...known.filter((p) => p !== free)), known }), free, "the last free one");
+  assert.equal(suggestPlace({ home: "neon", taken: takenBy(...known), known }), "neon", "all taken: where it belongs");
+});
+
+test("what another project does there", () => {
+  const build = takenBy("sand").get("sand");
+  assert.equal(takenWords(build), " is building The Old Mill here: 3 of 9 pieces are in.");
+  assert.equal(takenWords({ ...build, placed: 0 }), " will build The Old Mill here. No piece is in yet.");
+  assert.equal(takenWords({ ...build, placed: 9, finishedAt: "2026-12-23" }), " built The Old Mill here, all 9 pieces of it.");
+});
+
+// ---------------------------------------------------------------- the map
+
+const SIZES = [[540, 230], [430, 196], [330, 180], [300, 140]];
+
+test("the arrow keys reach every place, from every place", () => {
+  const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const from of BIOME_NAMES) {
+    const reached = new Set([from]);
+    for (const place of reached) for (const side of sides) {
+      const next = nextPlace(place, ...side);
+      assert.notEqual(next, place);
+      if (next) reached.add(next);
+    }
+    assert.equal(reached.size, BIOME_NAMES.length, from);
+  }
+});
+
+test("the map fits into its box, as large as it can", () => {
+  for (const [wide, high] of [[1200, 560], [900, 420], [640, 300], [460, 260], [340, 220]]) for (const ratio of [1, 2]) {
+    const { scale, w, h } = fitMap(wide, high, ratio);
+    assert.ok(w * scale <= wide && h * scale <= high, `${wide}×${high}: ${w}×${h} at ${scale}`);
+    assert.ok(w >= 300 && h >= 140, `${wide}×${high}: room for the small towns`);
+  }
+  const big = ([wide, high]) => { const { w, h } = fitMap(wide, high); return isWide(w, h); };
+  assert.deepEqual([[1200, 560], [900, 420], [640, 300], [340, 220]].map(big), [true, true, false, false], "the big towns where there's room for them");
+});
+
+test("every town has its own spot on the map, and every way runs from one to the other", () => {
+  for (const [w, h] of SIZES) {
+    const spots = BIOME_NAMES.map((place) => [place, spotOf(place, w, h), boxOf(place, w, h)]);
+    for (const [place, , box] of spots) assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= w && box.y + box.h <= h, `${place} at ${w}×${h}`);
+    for (const [a, p] of spots) for (const [b, q] of spots) if (a < b) assert.ok(Math.hypot((p.x - q.x) / 2, p.y - q.y) > 20, `${a} and ${b} at ${w}×${h}`);
+    for (const { id, ends } of ROUTES) {
+      const line = lineOf(id, w, h);
+      const [a, b] = Object.keys(ends).map((place) => spotOf(place, w, h));
+      assert.ok(Math.hypot(line[0].x - a.x, line[0].y - a.y) < 3 && Math.hypot(line.at(-1).x - b.x, line.at(-1).y - b.y) < 3, id);
+      assert.ok(line.every((p) => p.x >= 0 && p.x < w && p.y >= 0 && p.y < h), `${id} stays on the map`);
+    }
+  }
+});
+
+test("the map: whole, the same every time, and it shows what's chosen, who's where and what nobody knows", () => {
+  for (const [w, h] of [SIZES[0], SIZES[3]]) {
+    const land = atlasLand(w, h);
+    for (const { id } of ROUTES) paintWay(land, id, w, h);
+    const paint = (facts) => {
+      const g = gridSurface(w, h);
+      paintAtlas(g, { land, here: "meadow", ...facts });
+      assert.ok(g.data.every((color) => color >>> 24 === 255), "no holes");
+      return g.data;
+    };
+    const plain = paint({});
+    assert.deepEqual(paint({}), plain);
+    assert.notDeepEqual(paint({ t: 4 }), plain, "boats, trains and smoke");
+    assert.deepEqual(paint({ t: 4, still: true }), paint({ t: 9, still: true }), "nothing moves for who wants it still");
+    const picture = atlasBuild(finishedPicture(randomBlueprint(5, { scene: "neon" })), w, h);
+    for (const facts of [{ here: "sand" }, { selected: "orbit" }, { legs: pathBetween("meadow", "orbit") }, { known: new Set(knownPlaces()) }, { builds: new Map([["neon", { picture }]]) }]) assert.notDeepEqual(paint(facts), plain, Object.keys(facts)[0]);
+    const towns = BIOME_NAMES.map((place) => atlasTown(place, w, h));
+    assert.equal(new Set(towns.map(({ g }) => g.data.join())).size, BIOME_NAMES.length, "each its own");
+    assert.ok(picture.w <= 40 && picture.h <= 36, "a build stands beside the town, it doesn't cover it");
+  }
+  assert.ok(atlasUnknown(104, 62).data.every((color) => color >>> 24 === 255));
+  const icons = ROUTE_KINDS.map((kind) => wayIcon(kind));
+  assert.ok(icons.every((icon) => icon.w === ICON.w && icon.h === ICON.h));
+  assert.equal(new Set(icons.map((icon) => icon.data.join())).size, icons.length);
 });
 
 test("a visit is always seen, in windows of any width", () => {
@@ -136,61 +272,6 @@ test("a visit is always seen, in windows of any width", () => {
   } finally {
     Object.assign(VIEW, before);
   }
-});
-
-// ---------------------------------------------------------------- the ride
-
-test("the ride: a whole picture of every place, and it ends", () => {
-  for (const place of BIOME_NAMES) for (const [w, h] of [[320, 180], [480, 270]]) {
-    const scene = journeyScene(place, w, h);
-    assert.ok(scene.data.every((c) => c >>> 24 === 255), `${place} ${w}×${h}: no holes`);
-    for (const still of [false, true]) {
-      const ride = createJourney({ place, w, h, rider: () => normalizeCharacter(null), still });
-      let open = 0;
-      let time = 0;
-      for (; !ride.over() && time < 10; time += 1 / 60) {
-        assert.ok(ride.drawables(time).length > 0);
-        assert.ok(ride.opening() >= open, "it only opens");
-        open = ride.opening();
-        ride.step(1 / 60);
-      }
-      assert.ok(time < (still ? 1.3 : 2.6), `${time} s`);
-      if (still) assert.equal(open, 0, "nothing moves");
-    }
-  }
-});
-
-test("on the ride there's everybody: cars, buses and motorcycles, both ways, whatever the owner drives", () => {
-  for (const place of BIOME_NAMES) for (const vehicle of ["bike", "hauler"]) {
-    const ride = createJourney({ place, w: 480, h: 270, rider: () => normalizeCharacter(null), vehicle, seed: 3 });
-    assert.equal(ride.kind, vehicle);
-    const seen = new Set();
-    const ways = new Set();
-    for (let t = 0; !ride.over() && t < 5; t += 1 / 60) {
-      for (const v of ride.others()) if (v.x > 0 && v.x < 480) (seen.add(v.kind), ways.add(v.angle ? "towards" : "along"));
-      ride.step(1 / 60);
-    }
-    assert.deepEqual([...seen].sort(), ["bike", "bus", "car"], `${place}, on the ${vehicle}`);
-    assert.equal(ways.size, 2, place);
-  }
-  const who = (seed) => createJourney({ place: "sand", w: 480, h: 270, rider: () => normalizeCharacter(null), seed }).others().map((v) => `${v.kind}${v.paint}`).join();
-  assert.equal(who(1), who(1));
-  assert.notEqual(who(1), who(2), "another trip, other people");
-});
-
-test("the ride can be skipped, and its blinds cover the whole width", () => {
-  const ride = createJourney({ place: "snow", w: 470, h: 270, rider: () => normalizeCharacter(null) });
-  const covered = (open) => ride.slats(open).reduce((sum, { w }) => sum + w, 0);
-  assert.ok(covered(0) >= 470);
-  assert.equal(covered(1), 0);
-  assert.ok(covered(0.5) < covered(0.1));
-  ride.step(0.1);
-  assert.ok(ride.speed() > 0, "the engine is heard");
-  ride.skip();
-  ride.step(0.01);
-  assert.ok(ride.opening() > 0);
-  ride.step(0.4);
-  assert.ok(ride.over());
 });
 
 // ---------------------------------------------------------------- the server and the agents' tool
