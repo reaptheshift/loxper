@@ -30,7 +30,7 @@ packs/
                             docs/ (constitution templates, guide)
     files/.claude/tooling/plan-view/  the local server and its two pages: the game (`/`) and the Plan overview
                             (`/overview`). The game: `world*.js`, `game-*`, `city-*`, `build-*`, `player-art.js`,
-                            `vehicles.js`, `sound-*`, `townsfolk.js`, `folk-voice.js`. No packages, no build step, no sound files. The game can write: its save, the blueprint,
+                            `vehicles.js`, `sound-*`, `townsfolk.js`, `folk-wear.js`, `folk-voice.js`. No packages, no build step, no sound files. The game can write: its save, the blueprint,
                             and files when the owner sends a robot a message as Work. Contracts: notes/game.md; the
                             songs, which aren't in the repo: notes/music.md
   web-app/                  the Next.js + Supabase template, with a starter app

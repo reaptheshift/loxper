@@ -4,7 +4,8 @@
 
 import * as art from "./world-art.js";
 import { paintCharacter } from "./player-art.js";
-import { cheer, createTown, findPerson, hold, lineSeconds, poseOf, release, stepTown } from "./townsfolk.js";
+import { cheer, createTown, findPerson, hold, liftOf, lineSeconds, poseOf, release, stepTown } from "./townsfolk.js";
+import { paintHeld } from "./folk-wear.js";
 import { answer, callOut, exchange, factLines, farewell, topicLabel } from "./folk-voice.js";
 import { folkVoice } from "./sound-recipes.js";
 
@@ -67,9 +68,14 @@ export function createFolk(hooks, { on = false } = {}) {
       const [x, y] = [Math.round(p.x) - 12, Math.round(p.y) - 32];
       if (!near({ x, y, w: 24, h: 34 })) continue;
       const look = poseOf(town, p, { still: hooks.reduced() });
-      out.push({ key: `folk:${p.look}:${look.pose}:${look.dir}:${look.step}`, x, y, w: 24, h: 34, sortY: p.y, layer: 1, paint: (s) => {
-        s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
+      const shadow = (s, sy) => s.rect(7, sy, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
+      // who floats leaves the shadow on the ground
+      const floats = Boolean(town.manners.float);
+      if (floats) out.push({ key: "folk-shadow", x, y: y + 30, w: 24, h: 4, sortY: p.y - 0.1, layer: 1, paint: (s) => shadow(s, 1) });
+      out.push({ key: `folk:${p.look}:${look.pose}:${look.dir}:${look.step}`, x, y: y - liftOf(town, p, { still: hooks.reduced() }), w: 24, h: 34, sortY: p.y, layer: 1, paint: (s) => {
+        if (!floats) shadow(s, 31);
         paintCharacter(s, p.character, look, 4, 8);
+        paintHeld(s, p.holds, look, 4, 8);
       } });
     }
     return out;
@@ -79,6 +85,7 @@ export function createFolk(hooks, { on = false } = {}) {
   function overlays(s, { x, y, w, h }) {
     if (!town) return;
     const seen = (p) => p.x > x - 10 && p.x < x + w + 10 && p.y > y && p.y < y + h + 30;
+    if (town.manners.breath && !hooks.reduced()) for (const p of town.people) if (seen(p)) paintBreath(s, p, town.t);
     const said = town.chats.filter((c) => c.says && town.t - c.says.born < lineSeconds(c.says.text) - 0.15).map((c) => ({ person: c.says.id === c.a.id ? c.a : c.b, text: c.says.text })).filter((c) => seen(c.person));
     said.sort((a, b) => distance(a.person) - distance(b.person));
     const nearest = town.people.filter((p) => seen(p) && distance(p) < NEAR + 8).sort((a, b) => distance(a) - distance(b))[0];
@@ -90,6 +97,20 @@ export function createFolk(hooks, { on = false } = {}) {
       else paintDots(s, Math.round(person.x), Math.round(person.y) - 35, town.t);
     });
     for (const { person, text } of shouts) if (seen(person)) art.paintBubble(s, Math.round(person.x), Math.round(person.y) - 25, text, "#fff1a8", { within, maxWidth: 130 });
+  }
+
+  // A little cloud in the cold, every few seconds, in front of the mouth.
+  function paintBreath(s, p, t) {
+    const age = (t + (p.seed % 37) / 10) % 3.7;
+    if (age > 1.1 || p.dir === "up" || p.state === "cheer" || p.state === "hop") return;
+    const out = Math.floor(age * 5);
+    const bx = Math.round(p.x) + (p.dir === "left" ? -8 - out : 5 + out);
+    const by = Math.round(p.y) - 15 - Math.floor(age * 3);
+    const size = age < 0.25 ? 2 : 3;
+    // white with a blue edge, or it wouldn't show against the snow
+    const fade = 1 - age / 1.25;
+    s.rect(bx, by + 1, size + 2, size, art.withAlpha("#5f8cb0", 0.6 * fade));
+    s.rect(bx + 1, by, size, size + 1, art.withAlpha("#ffffff", 0.95 * fade));
   }
 
   function paintDots(s, x, y, t) {

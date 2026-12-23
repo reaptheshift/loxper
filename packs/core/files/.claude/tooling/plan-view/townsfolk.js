@@ -3,9 +3,10 @@
 // piece goes in. They never block the owner. Pure: no DOM, no canvas; world.js draws them.
 
 import { SURFACE, TILE } from "./city-kit.js";
-import { newGait, normalizeCharacter, randomCharacter, standStill, walkOn } from "./player-art.js";
+import { newGait, standStill, walkOn } from "./player-art.js";
 import { createRandom, hashString } from "./world-art.js";
 import { personality } from "./folk-voice.js";
+import { dress } from "./folk-wear.js";
 
 // ---------------------------------------------------------------- finding the way
 
@@ -109,6 +110,18 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface }) {
 const dirTo = (dx, dy) => (Math.abs(dx) > Math.abs(dy) * 0.9 ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
 export const FOLK = { least: 12, most: 130, tilesEach: 18 };
 
+// How people move in each place. pace: how quick; stay: how long they stand about; float: px off the ground in the middle
+// of a step, where there's little to hold them down; breath: it shows in the cold.
+export const MANNERS = {
+  meadow: { pace: 0.95, stay: 1 },
+  sand: { pace: 0.8, stay: 1.35 },
+  snow: { pace: 1.15, stay: 0.7, breath: true },
+  neon: { pace: 1.25, stay: 0.7 },
+  rust: { pace: 1, stay: 1 },
+  harbor: { pace: 0.92, stay: 1.2 },
+  orbit: { pace: 0.85, stay: 1, float: 5 },
+};
+
 // Where people go: doors, stalls, squares, parks, and the fence around the big build. dir: where they look there.
 function placesOf(world, router, random) {
   const places = [];
@@ -143,16 +156,18 @@ export function createTown(world, { count = null, voice = () => [] } = {}) {
   const router = createRouter(world);
   const { places, streets } = placesOf(world, router, random);
   const wanted = count ?? (world.empty ? 5 : Math.max(FOLK.least, Math.min(FOLK.most, Math.round(streets / FOLK.tilesEach))));
-  const town = { t: 0, router, places, random, people: [], chats: [], voice, nextMeet: 1.5, nextLook: 0 };
-  const spots = [...places].sort(() => random() - 0.5);
+  const manners = MANNERS[world.biome] ?? MANNERS.meadow;
+  const town = { t: 0, manners, router, places, random, people: [], chats: [], voice, nextMeet: 1.5, nextLook: 0 };
+  // nobody stands where the owner walks in
+  const spots = places.filter((at) => !world.spawn || Math.hypot(at.x - world.spawn.x, at.y - world.spawn.y) > 40).sort(() => random() - 0.5);
   for (let i = 0; i < Math.min(wanted, spots.length); i += 1) {
     const at = spots[i];
     const seed = Math.floor(random() * 1e6);
     const who = personality(world.biome, i, seed);
     const person = {
-      id: `folk:${i}`, ...who, character: normalizeCharacter(randomCharacter(seed)), look: `${world.biome}:${seed}`,
+      id: `folk:${i}`, ...who, ...dress(world.biome, who.job, seed), look: `${world.biome}:${seed}`,
       x: at.x, y: at.y, dir: at.dir, gait: newGait(), state: "stay", until: 1 + random() * 9, since: 0,
-      pace: 27 + random() * 17, lane: { x: Math.round(random() * 8 - 4), y: Math.round(random() * 4 - 2) },
+      pace: (27 + random() * 17) * manners.pace, lane: { x: Math.round(random() * 8 - 4), y: Math.round(random() * 4 - 2) },
       place: at, path: null, chat: null, social: random() * 12, hop: null, held: false,
     };
     at.taken = person.id;
@@ -205,6 +220,7 @@ export function stepTown(town, dt, now = {}) {
 }
 
 function rest(town, p, seconds) {
+  p.fall = liftOf(town, p); // stopped in the middle of a step: down from there
   p.gait = standStill(p.gait);
   Object.assign(p, { state: "stay", until: town.t + seconds, since: town.t, path: null });
 }
@@ -224,7 +240,7 @@ function setOut(town, p, player) {
   if (!path) return rest(town, p, 1.5 + random() * 3);
   if (p.place) p.place.taken = null;
   goal.taken = p.id;
-  Object.assign(p, { state: "walk", path, place: goal, since: town.t });
+  Object.assign(p, { fall: liftOf(town, p), state: "walk", path, place: goal, since: town.t });
 }
 
 // One moment towards a point; true when it's there.
@@ -245,7 +261,7 @@ function walk(town, p, time) {
   if (!goTo(p, p.path[0], time)) return;
   p.path.shift();
   if (p.path.length) return;
-  rest(town, p, 3 + town.random() * (p.place.kind === "build" ? 16 : 10));
+  rest(town, p, (3 + town.random() * (p.place.kind === "build" ? 16 : 10)) * town.manners.stay);
   p.dir = p.place.dir;
 }
 
@@ -312,8 +328,9 @@ function endChat(town, chat) {
   town.chats = town.chats.filter((c) => c !== chat);
   for (const [p, other] of [[chat.a, chat.b], [chat.b, chat.a]]) {
     if (p.chat !== chat) continue;
-    Object.assign(p, { chat: null, last: other.id, social: town.t + 14 + town.random() * 30 });
-    if (p.state === "talk" || p.state === "come") rest(town, p, 0.4 + town.random() * 2.5);
+    const social = town.t + 14 + town.random() * 30;
+    if (p.state === "talk" || p.state === "come") rest(town, p, 0.4 + town.random() * 2.5); // while it's still known where they were going
+    Object.assign(p, { chat: null, last: other.id, social });
   }
 }
 
@@ -333,9 +350,10 @@ function dodge(town, { x, y, vx, vy }, events) {
     if (ahead < -8 || ahead > reach || Math.abs(beside) > 19) continue;
     if (p.chat) endChat(town, p.chat);
     const side = beside === 0 ? 1 : Math.sign(beside);
-    const go = [[side, 0], [-side, 0], [side * 0.7, 0.7]].map(([s, on]) => ({ x: (-uy * s + ux * on) * 120, y: (ux * s + uy * on) * 120 }));
-    const hop = go.find((g) => town.router.free(p.x + g.x * 0.18, p.y + g.y * 0.18 - 1)) ?? { x: 0, y: 0 };
-    Object.assign(p, { state: "hop", hop, until: town.t + 0.24, since: town.t, path: null, held: false, dir: dirTo(-dx, -dy) });
+    const slow = town.manners.float ? 2.4 : 1; // just as far, but it takes longer to come down
+    const go = [[side, 0], [-side, 0], [side * 0.7, 0.7]].map(([s, on]) => ({ x: ((-uy * s + ux * on) * 120) / slow, y: ((ux * s + uy * on) * 120) / slow }));
+    const hop = go.find((g) => town.router.free(p.x + g.x * 0.18 * slow, p.y + g.y * 0.18 * slow - 1)) ?? { x: 0, y: 0 };
+    Object.assign(p, { fall: liftOf(town, p), state: "hop", hop, until: town.t + 0.24 * slow, since: town.t, path: null, held: false, dir: dirTo(-dx, -dy) });
     events.push({ type: "jump", person: p });
   }
 }
@@ -367,6 +385,28 @@ export function cheer(town, { x, y }, reach = 300, seconds = 2.2) {
     Object.assign(p, { state: "cheer", dir: "down" });
   }
   return seen;
+}
+
+// How far off the ground someone is, in px: only where there's little to hold them down.
+export function liftOf(town, p, { still = false } = {}) {
+  const { float } = town.manners;
+  if (!float || still) return 0;
+  const since = town.t - p.since;
+  const arc = (part) => Math.abs(Math.sin(Math.PI * part));
+  let up = 0;
+  if (p.state === "walk" || p.state === "come") {
+    // 0 as a foot comes down; lower over the first and the last step, so nobody starts or stops in the air
+    let [left, from] = [0, p];
+    for (const point of p.state === "come" ? [p.chat.spot] : p.path) {
+      left += Math.hypot(point.x - from.x, point.y - from.y);
+      if (left > 10) break;
+      from = point;
+    }
+    const ease = Math.min(1, since / 0.4, left / 10);
+    up = float * ease * arc((p.gait.at - 1) / 2);
+  } else if (p.state === "hop") up = float * 2.4 * arc(Math.min(1, since / Math.max(0.01, p.until - p.since)));
+  else if (p.state === "cheer") up = float * 1.4 * arc(since * 0.8);
+  return Math.round(Math.max(up, (p.fall ?? 0) - since * 24));
 }
 
 // What someone looks like right now, for paintCharacter.

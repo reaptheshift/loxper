@@ -2,6 +2,7 @@
 // what is really true in the project (the build, what was finished, who works on what). A small model on this computer
 // can take over the talking when the owner wants that (game-folk.mjs); these lines are always there. Pure: no DOM.
 
+import { DYED } from "./folk-wear.js";
 import { createRandom, hashString } from "./world-art.js";
 
 const NAMES = [
@@ -95,7 +96,7 @@ const JOBS = {
 const NATURES = {
   cheerful: { hello: ["Hello, {owner}! What a day.", "There you are, {owner}! I was hoping you'd come by.", "{owner}! Good to see you."], bye: ["See you around!", "Come by again!"] },
   grumpy: { hello: ["Hm. {owner}. Mind the pavement, I've just walked on it.", "Yes? Ah, it's you, {owner}. That's all right then.", "If it's about the noise, it isn't me."], bye: ["Right. Back to it.", "Hm. Take care, then."] },
-  dreamy: { hello: ["Oh! {owner}. I was just looking at the clouds.", "Hello, {owner}. Did you hear that? No? Never mind.", "Sometimes I stand here and forget where I was going."], bye: ["Where was I…", "Until next time, whenever that is."] },
+  dreamy: { hello: ["Oh! {owner}. I was just looking at the {sky}.", "Hello, {owner}. Did you hear that? No? Never mind.", "Sometimes I stand here and forget where I was going."], bye: ["Where was I…", "Until next time, whenever that is."] },
   curious: { hello: ["{owner}! Is it true that you plan all of this?", "Hello, {owner}. What are you carrying today?", "I have so many questions, {owner}. But you start."], bye: ["I'll think of ten more questions now.", "Tell me how it ends!"] },
   practical: { hello: ["Good day, {owner}. What can I do for you?", "{owner}. Quick word? I've got a minute.", "Hello. If you need a hand, say so."], bye: ["Good. On we go.", "Work's waiting. Bye, {owner}."] },
   shy: { hello: ["Oh. Hello.", "Um. Hi, {owner}.", "Hello, {owner}. I didn't think you'd stop."], bye: ["That was nice. Bye.", "Bye, then."] },
@@ -105,7 +106,8 @@ export const NATURE_NAMES = Object.keys(NATURES);
 // Person number i of this city.
 export function personality(biome, i, seed) {
   const random = createRandom(hashString(`${biome}:${seed}:${i}`));
-  const jobs = [...(JOBS[biome] ?? JOBS.meadow), ...JOBS.any];
+  const local = JOBS[biome] ?? JOBS.meadow;
+  const jobs = [...local, ...JOBS.any, ...local]; // most people do what's done here
   const [job, about] = jobs[(i * 5 + (hashString(biome) % 7)) % jobs.length];
   return { name: NAMES[(i * 37 + (hashString(biome) % NAMES.length)) % NAMES.length], job, about, nature: NATURE_NAMES[Math.floor(random() * NATURE_NAMES.length)], seed };
 }
@@ -114,6 +116,7 @@ export function personality(biome, i, seed) {
 
 // facts: { owner, build (the name of what's being built) | null, what ("a brass locomotive"), placed, total, done: { id,
 // title } | null, doing: { robot, id, title } | null, waiting: how many things wait for the owner, biome }.
+const SKY = { meadow: "clouds", sand: "dunes", snow: "snowflakes", neon: "signs", rust: "smoke rings", harbor: "gulls", orbit: "Earth" };
 const fillIn = (text, words) => text.replace(/\{(\w+)\}/g, (_, key) => String(words[key] ?? ""));
 const short = (title, most = 34) => {
   const text = String(title ?? "").trim();
@@ -125,7 +128,7 @@ function wordsOf(facts) {
   const left = Math.max(0, (facts.total ?? 0) - (facts.placed ?? 0));
   return {
     owner: facts.owner || "friend", build: facts.build ?? "", what: facts.what ?? "", placed: facts.placed ?? 0, total: facts.total ?? 0, left, parts: left === 1 ? "part" : "parts",
-    done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "",
+    done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "", sky: SKY[facts.biome] ?? SKY.meadow,
   };
 }
 
@@ -163,7 +166,6 @@ const TALK = [
   [null, "You look tired, {b}.", "I got up early to be lazy for longer."],
   [null, "Have you eaten?", "Twice. But I'm open to talks."],
   [null, "I had something to tell you.", "Go on.", "It's gone. It was good, too."],
-  [null, "Is that a new hat?", "It's an old hat with a new mood."],
   [null, "Did you lock the door?", "Now I have to go back. Thank you, {a}.", "Any time."],
   [null, "My neighbour has bought a trumpet.", "Oh no.", "He's bought two."],
   [null, "I walked all the way around the town.", "What did you see?", "Mostly my own feet. And {b}, now."],
@@ -172,32 +174,122 @@ const TALK = [
   [null, "Somebody is driving that motorbike again.", "That's {owner}.", "Then I'll wave. And then I'll jump."],
   [null, "Which way are you going?", "The same as you, if you're going for a coffee."],
 ];
-const WEATHER = {
-  meadow: [["Smells like rain.", "You say that every day, {a}.", "And one day I'll be right."], ["The apples are early this year.", "Or we're late."]],
-  sand: [["Warm today.", "It's a desert, {a}.", "Still. Worth mentioning."], ["I've got sand in my shoes.", "I've got shoes in my sand."]],
-  snow: [["Is it colder than yesterday?", "My nose says yes.", "Mine stopped answering."], ["It snowed on my clean steps.", "The snow doesn't know they're yours."]],
-  neon: [["I haven't seen the stars for a year.", "Look down. The puddles have better ones."], ["The big sign flickers again.", "It's not broken. It's winking."]],
-  rust: [["Everything squeaks today.", "That's the town saying good morning."], ["Is that rust on your sleeve?", "That's the local colour, {a}."]],
-  harbor: [["The gulls took my sandwich.", "They have a system, {a}.", "They have my sandwich."], ["The tide's going out.", "It'll be back. It forgot its boats."]],
-  orbit: [["Beautiful Earth tonight.", "Every night, {a}.", "Every night I say it."], ["I jumped and came down on the next roof.", "That's low gravity for you.", "That's what I told the roof."]],
+// Only heard in one place. {a}, {b}, {ja} and {jb} as above. { b: "scarf" } first: said only when that one wears it.
+const LOCAL = {
+  meadow: [
+    ["Smells like rain.", "You say that every day, {a}.", "And one day I'll be right."],
+    ["The apples are early this year.", "Or we're late."],
+    [{ b: "sunhat" }, "The bees like you.", "They like my hat. There's a flower on it."],
+    ["Somebody left the gate open again.", "Which one?", "All of them. The sheep say thank you."],
+    ["The mill's turning on its own today.", "That's the wind, {a}.", "I know. I just like to give it credit."],
+    ["I planted carrots.", "And?", "And the rabbits planted themselves."],
+    ["Is that hay in your hair?", "It's a long story and a short nap."],
+    ["The nightingale kept me up.", "Lucky you.", "Till five, {b}. It has a big repertoire."],
+    ["Coming to the harvest dance?", "I have two left feet.", "Bring them both."],
+  ],
+  sand: [
+    ["Warm today.", "It's a desert, {a}.", "Still. Worth mentioning."],
+    ["I've got sand in my shoes.", "I've got shoes in my sand."],
+    ["That dune wasn't there yesterday.", "It says the same about you."],
+    ["Stand on this side, there's shade.", "Since when?", "Since you stood there, {b}."],
+    ["The camel ate my list.", "What was on it?", "I'll ask the camel."],
+    ["More tea?", "That's my ninth.", "So, a small one."],
+    ["The well's sweet this week.", "Don't tell everyone.", "I'm telling you."],
+    ["I saw a lake on the way here!", "There's no lake, {a}.", "It was very convincing."],
+    [{ b: "robe" }, "How do you stay so cool in that robe?", "I walk slowly and I worry later."],
+  ],
+  snow: [
+    ["Is it colder than yesterday?", "My nose says yes.", "Mine stopped answering."],
+    ["It snowed on my clean steps.", "The snow doesn't know they're yours."],
+    ["I've lost a mitten.", "Left or right?", "The warm one."],
+    ["How many pairs of socks today?", "Three.", "Summer already?"],
+    ["The lake's frozen solid.", "Did you test it?", "The dog did. He's very pleased with himself."],
+    ["I built a snowman.", "I met him. He said you were in a hurry."],
+    ["Come in for a minute, the stove's on.", "A minute?", "Till March, then."],
+    ["Did you see the lights in the sky?", "The green ones?", "I thought it was my neighbour's kitchen."],
+    [{ b: "scarf" }, "You've got an icicle on your scarf.", "It's holding the scarf together."],
+  ],
+  neon: [
+    ["I haven't seen the stars for a year.", "Look down. The puddles have better ones."],
+    ["The big sign flickers again.", "It's not broken. It's winking."],
+    [{ a: "visor" }, "My visor updated itself.", "What's new?", "Now it's pink and it knows my birthday."],
+    ["Noodles?", "It's three in the morning.", "So, breakfast."],
+    ["The lift says it's on floor minus four.", "We don't have a minus four.", "It sounded so sure."],
+    [{ b: "dyed hair" }, "I like the hair.", "It's called Tuesday.", "What's Wednesday?", "Green."],
+    ["Did you hear the bass last night?", "Hear it? It moved my fridge."],
+    ["My door wants a password now.", "What is it?", "That's what I asked the door."],
+    ["The vending machine said good night to me.", "It never says that to me.", "You kicked it, {b}."],
+  ],
+  rust: [
+    ["Everything squeaks today.", "That's the town saying good morning."],
+    ["Is that rust on your sleeve?", "That's the local colour, {a}."],
+    ["The boiler's singing again.", "Is that good?", "It's good till it stops, or gets to the chorus."],
+    ["I found a perfectly good spring.", "What's it from?", "I'll know when something falls over."],
+    ["Pass me the seven-eighths.", "This one?", "That's a spoon, {b}.", "It's a seven-eighths spoon."],
+    [{ b: "goggles" }, "Are those goggles new?", "New to me. Old to three other people."],
+    ["The chimney made a smoke ring.", "How big?", "The pigeons flew through it. Twice."],
+    ["What are you making?", "I don't know yet. It's already dangerous."],
+    ["Mind your step, that's fresh paint.", "On rust?", "Under it, by now."],
+  ],
+  harbor: [
+    ["The gulls took my sandwich.", "They have a system, {a}.", "They have my sandwich."],
+    ["The tide's going out.", "It'll be back. It forgot its boats."],
+    ["How was the catch?", "Two fish and a boot.", "A good boot?", "It fits, if that's what you mean."],
+    ["Fog tomorrow.", "How do you know?", "My knee and the radio agree for once."],
+    ["Who painted that boat pink?", "I did.", "It's lovely. I can see it with my eyes shut."],
+    ["Ever been past the lighthouse?", "Once. There's more water."],
+    ["Your knot came undone.", "That's a slip knot, {a}.", "It slipped."],
+    ["The ferry was on time today.", "No!", "The captain was as surprised as anyone."],
+    ["I named my boat after you, {b}.", "I'm touched.", "It leaks a bit."],
+  ],
+  orbit: [
+    ["Beautiful Earth tonight.", "Every night, {a}.", "Every night I say it."],
+    ["I jumped and came down on the next roof.", "That's low gravity for you.", "That's what I told the roof."],
+    ["My nose itches.", "And you're in a helmet.", "This is the worst part of space, {b}."],
+    ["How much air have you got?", "Plenty. Why?", "Then I've got time to tell you about my holiday."],
+    ["I dropped my spanner yesterday.", "Did you find it?", "It's still coming down."],
+    ["The tomatoes in the dome are ripe.", "All of them?", "Both of them."],
+    ["I weigh twelve kilos here.", "You look lighter.", "I never want to go home."],
+    ["There's dust in my visor again.", "It's moon dust. People paid billions for that."],
+    ["Can you hear me?", "You're on the wrong channel, {a}.", "Then how did you answer?"],
+  ],
 };
+
+const wears = ({ character: c }, what) => Boolean(c) && (what === "dyed hair" ? DYED.has(c.hair.color) && c.hair.style !== "bald" && !["headscarf", "turban"].includes(c.hat.style) : [c.top.style, c.hat.style, c.glasses.style, ...c.extras].includes(what));
 
 // A little conversation: [{ who: 0 | 1, text }]. pick: 0–1, so a test can ask for every one.
 export function exchange(a, b, facts = {}, pick = Math.random()) {
-  const fits = [...TALK.filter(([when]) => !when || when(facts)).map(([when, ...lines]) => ({ lines, weight: when ? 2 : 1 })), ...(WEATHER[facts.biome] ?? WEATHER.meadow).map((lines) => ({ lines, weight: 1.5 }))];
+  const fits = [...TALK.filter(([when]) => !when || when(facts)).map(([when, ...lines]) => ({ lines, weight: when ? 2 : 1 })), ...(LOCAL[facts.biome] ?? LOCAL.meadow).flatMap((entry) => {
+    const only = typeof entry[0] === "object" ? entry[0] : null;
+    if (only && ((only.a && !wears(a, only.a)) || (only.b && !wears(b, only.b)))) return [];
+    return [{ lines: only ? entry.slice(1) : entry, weight: 2.5 }];
+  })];
   let at = Math.min(0.999999, Math.max(0, pick)) * fits.reduce((sum, f) => sum + f.weight, 0);
   const { lines } = fits.find((f) => (at -= f.weight) < 0) ?? fits[0];
   const words = { ...wordsOf(facts), a: a.name, b: b.name, ja: a.job, jb: b.job };
   return lines.map((text, i) => ({ who: i % 2, text: fillIn(text, words) }));
 }
 
-// What someone calls out: jumping aside, cheering, or just seeing the owner.
+// What someone calls out: jumping aside, cheering, or just seeing the owner. Half of it only in one place.
 const CALLS = {
-  jump: ["Whoa!", "Hey! Pavement!", "Easy, {owner}!", "I'm walking here!", "My hat!", "Slow down!", "Nice bike! Too close!"],
+  jump: ["Whoa!", "Hey! Pavement!", "Easy, {owner}!", "I'm walking here!", "Slow down!", "Nice bike! Too close!"],
   cheer: ["It fits!", "Bravo!", "Another one in!", "Did you see that?", "Look at it!", "Well done, {owner}!"],
-  hello: ["Hi, {owner}!", "Morning, {owner}!", "Good to see you!", "Hello there!", "Looking good, {owner}!"],
+  hello: ["Hi, {owner}!", "Good to see you!", "Hello there!", "Looking good, {owner}!"],
 };
-export const callOut = (kind, facts = {}, pick = Math.random()) => fillIn(CALLS[kind][Math.min(CALLS[kind].length - 1, Math.floor(pick * CALLS[kind].length))], wordsOf(facts));
+const LOCAL_CALLS = {
+  meadow: { jump: ["Mind the flowers!", "My good shoes!", "You'll scare the bees!"], hello: ["Morning, {owner}! Lovely day.", "Take an apple, {owner}!", "Mind the puddle!"] },
+  sand: { jump: ["My carpets!", "You've got sand in my tea!", "Not even the camels do that!"], hello: ["Peace and shade, {owner}!", "Drink something, {owner}!", "Come and sit in the shade!"] },
+  snow: { jump: ["Careful, ice!", "Brrr-akes, {owner}!", "Snow in my collar!"], hello: ["Button up, {owner}!", "Cold enough for you?", "Mind the ice, {owner}!"] },
+  neon: { jump: ["Watch the paint!", "Red light, {owner}!", "Lag! Lag!"], hello: ["Evening, {owner}. It's always evening.", "Nice glow, {owner}!", "Yo, {owner}!"] },
+  rust: { jump: ["Steam and thunder!", "Mind the pipes!", "Brakes, {owner}, brakes!"], hello: ["Good steam, {owner}!", "Sounds like a healthy engine!", "Morning! Mind the sparks!"] },
+  harbor: { jump: ["Man overboard!", "Starboard, {owner}!", "Mind the nets!"], hello: ["Ahoy, {owner}!", "Fair winds, {owner}!", "Fresh fish, {owner}!"] },
+  orbit: { jump: ["Whooooa!", "I'll be down in a minute!", "My helmet!"], hello: ["Loud and clear, {owner}!", "Check your air, {owner}!", "Small step, {owner}!"] },
+};
+export function callOut(kind, facts = {}, pick = Math.random()) {
+  const local = (LOCAL_CALLS[facts.biome] ?? LOCAL_CALLS.meadow)[kind] ?? [];
+  const all = [...CALLS[kind], ...local, ...local];
+  return fillIn(all[Math.min(all.length - 1, Math.floor(pick * all.length))], wordsOf(facts));
+}
 
 // ---------------------------------------------------------------- with the owner
 
@@ -210,7 +302,18 @@ const OPINIONS = {
   shy: "I think it's beautiful. I haven't told anyone.",
 };
 
-// What someone answers. topic: null (hello) | "job" | "build" | "news" | "crew". → { lines, topics: what can be asked next }
+// What it's like to live here.
+const LIFE = {
+  meadow: ["Quiet, green, and everyone knows what you had for lunch. I wouldn't swap it.", "You wake up with the birds here. You don't get a say in it.", "In spring it smells of flowers, in autumn of apples. In winter it smells of people waiting for spring."],
+  sand: ["In the day you look for shade, in the evening everyone comes out. You learn to do things slowly and well.", "The robe keeps the sun off, the tea keeps you talking. That's really all there is to it.", "At night the sand's still warm and the sky's enormous. Stay for that."],
+  snow: ["Cold outside, warm inside, and there's always soup. You make friends quickly when it's minus twenty.", "You dress like an onion. It takes a quarter of an hour to go out for bread.", "It's so quiet after it snows that you can hear the bakery."],
+  neon: ["Bright. Loud. You sleep when you find a moment, and there's always someone awake to talk to.", "It rains light here. After a week you stop noticing, and after a year you can't sleep anywhere darker.", "Everybody's somebody else at night. I like that about it."],
+  rust: ["Nothing's new and everything works. That's more than most places can say.", "It's loud, it's warm, and nobody here ever throws anything away.", "You get used to the noise. When it stops, everyone runs out to see what's wrong."],
+  harbor: ["The sea decides what kind of day it'll be. We only decide on the jacket.", "Everybody leaves, and everybody comes back with a story. Some of them are even true.", "It smells of salt, tar and frying fish. I'd know it with my eyes closed."],
+  orbit: ["You put the suit on before you go out, and you never, ever forget. After that it's mostly like anywhere else.", "Everything's light here, except the paperwork.", "You can see home from every window. It helps. Some days it doesn't."],
+};
+
+// What someone answers. topic: null (hello) | "job" | "build" | "news" | "place" | "crew". → { lines, topics: what can be asked next }
 export function answer(person, topic, facts = {}) {
   const words = wordsOf(facts);
   const nature = NATURES[person.nature] ?? NATURES.cheerful;
@@ -231,17 +334,27 @@ export function answer(person, topic, facts = {}) {
     if (facts.done) lines.push(`They finished "${words.done}", so I hear.`);
     if (!lines.length) lines.push("It's quiet. The robots are resting. I didn't know they could.");
   } else if (topic === "crew") lines.push(pick(["Sveta sees everything. I tried to jump the queue at the bakery once, and she knew.", "I like Spasa best. Whatever comes back broken, he's glad to see it.", "Vida pressed every button in the lift. All of them. Twice.", "Toma never says hello. He says \"confirmed\". I take it as a hello.", "Rade builds exactly what's on the paper. So draw carefully."], "crew"));
+  else if (topic === "place") lines.push(pick(LIFE[facts.biome] ?? LIFE.meadow, "place"));
   else lines.push(pick(nature.hello, "hello"));
-  return { lines: lines.map((text) => fillIn(text, words)), topics: ["job", "build", "news", "crew"].filter((t) => t !== topic) };
+  return { lines: lines.map((text) => fillIn(text, words)), topics: ["job", "build", "news", "place", "crew"].filter((t) => t !== topic) };
 }
-export const TOPIC_LABEL = { job: "What do you do here?", build: "What do you think of it?", news: "Anything new?", crew: "And the robots?" };
+export const TOPIC_LABEL = { job: "What do you do here?", build: "What do you think of it?", news: "Anything new?", place: "What's it like to live here?", crew: "And the robots?" };
 export const topicLabel = (topic, facts = {}) => (topic === "build" ? (building(facts) ? `What about ${short(facts.build, 24)}?` : "What's going on here?") : TOPIC_LABEL[topic]);
 export const farewell = (person, facts = {}) => fillIn((NATURES[person.nature] ?? NATURES.cheerful).bye[hashString(person.name) % 2], wordsOf(facts));
 
 // The truth in plain sentences, for a small model: it may know this about the project and nothing else.
+const WHERE = {
+  meadow: "The town lies among green meadows, with a mill, bees and orchards.",
+  sand: "The town lies in a hot desert, among dunes. People wear long robes and look for shade.",
+  snow: "The town lies in deep snow, and it's freezing. People wear thick coats, fur hats and mittens.",
+  neon: "It's a city of neon signs where it's always night. People wear jackets with strips of light.",
+  rust: "It's an old town of steam, pipes and rusty metal. People wear overalls, goggles and flat caps.",
+  harbor: "The town is a harbour by the sea, with boats, gulls and a lighthouse. People wear oilskins and striped jerseys.",
+  orbit: "The town is a base on the moon, and the Earth is in the sky. Outside everyone wears a spacesuit with a glass helmet.",
+};
 export function factLines(facts = {}) {
   const words = wordsOf(facts);
-  const lines = [`The person who plans everything is called ${words.owner}.`];
+  const lines = [WHERE[facts.biome], `The person who plans everything is called ${words.owner}.`].filter(Boolean);
   if (building(facts)) lines.push(`The town is building ${words.what ? `${words.what} called ${words.build}` : words.build}. ${words.placed} of ${words.total} parts are in place.`);
   else lines.push("Nothing is being built yet: the plan comes first.");
   if (facts.done) lines.push(`Already finished, among other things: "${words.done}".`);

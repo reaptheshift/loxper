@@ -15,8 +15,8 @@ const NAMES = {
   hair: { buzz: "Buzz cut", sidepart: "Side part", longcurly: "Long curls", mohawk: "Mohawk", receding: "High hairline", balding: "Bald on top" },
   beard: { none: "No beard", short: "Trimmed", full: "Full beard", long: "Long beard" },
   glasses: { none: "No glasses", sun: "Sunglasses", aviator: "Aviators" },
-  hat: { none: "No hat", sunhat: "Straw hat", hardhat: "Hard hat", helmet: "Motorbike helmet" },
-  top: { tee: "T-shirt", tank: "Tank top", striped: "Stripes", vest: "Work vest" },
+  hat: { none: "No hat", sunhat: "Straw hat", hardhat: "Hard hat", helmet: "Motorbike helmet", furhat: "Fur hat", flatcap: "Flat cap", bowler: "Bowler hat", souwester: "Rain hat", bubble: "Glass helmet" },
+  top: { tee: "T-shirt", tank: "Tank top", striped: "Stripes", vest: "Work vest", parka: "Winter coat", glowjacket: "Light jacket" },
   bottom: { longskirt: "Long skirt" },
   build: { regular: "Average" },
 };

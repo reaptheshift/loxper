@@ -133,7 +133,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Decided by measuring:** the game can draw hundreds; the default is up to 130, so the streets stay clear. Between themselves people say written lines, with real facts from the project. A small model on your computer answers only when you talk to someone, and only when you turn it on. The measurements are in `notes/game.md`.
 
-- [x] People with their own look, name, job and character, about 20 jobs in each environment.
+- [x] People with their own look, name, job and character, 17 jobs in each environment.
+- [x] **They change with the environment** (the owner, 2026-12-23): clothes, what they carry, how they move and what they talk about.
 - [x] They keep to the pavements, meet and talk, jump aside, cheer, and say hello.
 - [x] Talking to anyone with Space, with questions to pick from.
 - [x] **Free talk** through Ollama on the same computer, off until it's turned on.

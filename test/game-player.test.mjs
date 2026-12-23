@@ -134,6 +134,13 @@ test("the first version's five colours become a character", () => {
   assert.deepEqual(player.characterFromLook(null), player.normalizeCharacter({}));
 });
 
+test("a character made by chance wears everyday clothes: nobody in a meadow is an astronaut", () => {
+  const seen = { top: new Set(), hat: new Set(), glasses: new Set() };
+  for (let i = 0; i < 3000; i += 1) for (const [slot, styles] of Object.entries(seen)) styles.add(player.randomCharacter(i)[slot].style);
+  assert.deepEqual([seen.top.size, seen.hat.size, seen.glasses.size], [11, 10, 5]);
+  for (const style of ["parka", "robe", "raincoat", "glowjacket", "spacesuit"]) assert.ok(!seen.top.has(style) && player.CHARACTER_OPTIONS.top[style], style);
+});
+
 test("the same seed is the same person; a black shirt is not the outline", () => {
   assert.deepEqual(player.randomCharacter(12), player.randomCharacter(12));
   assert.ok(new Set(Array.from({ length: 50 }, (_, i) => JSON.stringify(player.randomCharacter(i)))).size > 48);

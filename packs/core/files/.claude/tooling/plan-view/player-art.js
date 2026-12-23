@@ -49,6 +49,7 @@ export const CHARACTER_OPTIONS = {
     square: "square or thick frames",
     sun: "dark sunglasses",
     aviator: "big tinted aviators, thin metal frame",
+    visor: "a glowing strip across both eyes",
   },
   hat: {
     none: "nothing on the head",
@@ -61,6 +62,12 @@ export const CHARACTER_OPTIONS = {
     crown: "a golden crown",
     headscarf: "headscarf (hijab): covers the hair and neck",
     turban: "wrapped turban: covers the hair",
+    furhat: "winter hat with fur and ear flaps",
+    flatcap: "flat tweed cap",
+    bowler: "round bowler hat with a band",
+    souwester: "rain hat, the brim long at the back",
+    goggles: "work goggles pushed up on the forehead",
+    bubble: "a spacesuit's glass helmet, the head shows through",
   },
   top: {
     tee: "T-shirt",
@@ -74,6 +81,11 @@ export const CHARACTER_OPTIONS = {
     overalls: "overalls over a shirt (accent: the shirt)",
     striped: "striped long-sleeved top (accent: the stripes)",
     vest: "work vest with bright strips (accent: the shirt under it)",
+    parka: "padded winter coat (accent: the fur and the mittens)",
+    robe: "long loose robe to the ankles (accent: the sash)",
+    raincoat: "oilskin raincoat to the knee (accent: the clasps)",
+    glowjacket: "dark jacket with strips of light (accent: the light)",
+    spacesuit: "spacesuit with a pack on the back (accent: the stripes)",
   },
   bottom: {
     trousers: "long trousers or jeans",
@@ -96,6 +108,14 @@ export const CHARACTER_OPTIONS = {
   },
 };
 
+// What a character made by chance may wear. The rest belongs to a place (folk-wear.js) or is picked by hand. Don't add to
+// these lists: someone who never chose a character gets theirs from their name, and it would become another person.
+const EVERYDAY = {
+  glasses: ["round", "square", "sun", "aviator"],
+  hat: ["cap", "beanie", "fedora", "sunhat", "hardhat", "helmet", "crown", "headscarf", "turban"],
+  top: ["tee", "shirt", "hoodie", "jacket", "suit", "sweater", "tank", "dress", "overalls", "striped", "vest"],
+};
+
 // The colours the card offers first; any #rrggbb is fine.
 export const CHARACTER_COLORS = {
   skin: ["#ffe0c4", "#f6cba4", "#eab68c", "#d59b6c", "#b97a4b", "#94592f", "#6f3f22", "#4d2b1a"],
@@ -116,15 +136,15 @@ const DEFAULTS = {
   shoes: "#6b4226",
   build: "regular",
 };
-const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f" };
+const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de" };
 
 // What an agent may write instead of our words.
 const SAME = {
   hair: { none: "bald", shaved: "bald", crewcut: "buzz", crew: "buzz", buzzcut: "buzz", pompadour: "quiff", slicked: "quiff", slickedback: "quiff", combover: "sidepart", parted: "sidepart", fade: "undercut", spikes: "spiky", messy: "spiky", straight: "long", medium: "wavy", shoulder: "wavy", pixie: "short", locs: "dreads", dreadlocks: "dreads", plaits: "braids", pigtails: "braids", topknot: "bun", curls: "curly", coily: "afro", thinning: "receding" },
   beard: { no: "none", clean: "none", shaven: "none", cleanshaven: "none", mustache: "moustache", trimmed: "short", thick: "full", big: "full", shadow: "stubble", light: "stubble", vandyke: "goatee" },
-  glasses: { no: "none", sunglasses: "sun", shades: "sun", dark: "sun", thick: "square", rectangular: "square", hornrimmed: "square", thin: "round", wire: "round", oval: "round", yes: "square", true: "square" },
-  hat: { no: "none", baseball: "cap", baseballcap: "cap", snapback: "cap", knit: "beanie", wool: "beanie", trilby: "fedora", cowboy: "fedora", straw: "sunhat", bucket: "sunhat", helmethard: "hardhat", hard: "hardhat", construction: "hardhat", hijab: "headscarf", scarf: "headscarf", veil: "headscarf", dastar: "turban", motorbike: "helmet" },
-  top: { tshirt: "tee", polo: "shirt", blouse: "shirt", buttondown: "shirt", button: "shirt", sweatshirt: "hoodie", coat: "jacket", leather: "jacket", denim: "jacket", blazer: "suit", tuxedo: "suit", jumper: "sweater", pullover: "sweater", turtleneck: "sweater", cardigan: "jacket", sleeveless: "tank", singlet: "tank", gown: "dress", dungarees: "overalls", stripes: "striped", stripy: "striped", hivis: "vest", waistcoat: "vest" },
+  glasses: { no: "none", sunglasses: "sun", shades: "sun", dark: "sun", thick: "square", rectangular: "square", hornrimmed: "square", thin: "round", wire: "round", oval: "round", yes: "square", true: "square", cyber: "visor", glowing: "visor" },
+  hat: { no: "none", baseball: "cap", baseballcap: "cap", snapback: "cap", knit: "beanie", wool: "beanie", trilby: "fedora", cowboy: "fedora", straw: "sunhat", bucket: "sunhat", helmethard: "hardhat", hard: "hardhat", construction: "hardhat", hijab: "headscarf", scarf: "headscarf", veil: "headscarf", dastar: "turban", motorbike: "helmet", ushanka: "furhat", fur: "furhat", trapper: "furhat", newsboy: "flatcap", tweed: "flatcap", derby: "bowler", rainhat: "souwester", space: "bubble", astronaut: "bubble" },
+  top: { tshirt: "tee", polo: "shirt", blouse: "shirt", buttondown: "shirt", button: "shirt", sweatshirt: "hoodie", coat: "jacket", leather: "jacket", denim: "jacket", blazer: "suit", tuxedo: "suit", jumper: "sweater", pullover: "sweater", turtleneck: "sweater", cardigan: "jacket", sleeveless: "tank", singlet: "tank", gown: "dress", dungarees: "overalls", stripes: "striped", stripy: "striped", hivis: "vest", waistcoat: "vest", puffer: "parka", anorak: "parka", winter: "parka", kaftan: "robe", caftan: "robe", djellaba: "robe", thobe: "robe", oilskin: "raincoat", rain: "raincoat", space: "spacesuit", astronaut: "spacesuit" },
   bottom: { jeans: "trousers", pants: "trousers", chinos: "trousers", leggings: "trousers", short: "shorts", miniskirt: "skirt", maxi: "longskirt" },
   build: { thin: "slim", skinny: "slim", slender: "slim", petite: "slim", average: "regular", normal: "regular", medium: "regular", athletic: "broad", muscular: "broad", stocky: "broad", heavy: "broad", large: "broad", big: "broad" },
   extras: { headphone: "headphones", headset: "headphones", necktie: "tie", bag: "backpack", rucksack: "backpack", earring: "earrings", hoops: "earrings", scarves: "scarf" },
@@ -216,9 +236,9 @@ export function randomCharacter(seed = 0) {
     eyes: pick(C.eyes),
     hair: { style: hairStyle, color: hairColor },
     beard: { style: longHair ? "none" : often(0.55, Object.keys(CHARACTER_OPTIONS.beard).slice(1), "none"), color: hairColor },
-    glasses: { style: often(0.3, Object.keys(CHARACTER_OPTIONS.glasses).slice(1), "none"), color: pick(["#2b2a36", "#7a4a26", "#b5342f", "#c9a44a"]) },
-    hat: { style: often(0.22, Object.keys(CHARACTER_OPTIONS.hat).slice(1), "none") },
-    top: { style: pick(Object.keys(CHARACTER_OPTIONS.top)), color, accent: pick(C.cloth.filter((c) => c !== color)) },
+    glasses: { style: often(0.3, EVERYDAY.glasses, "none"), color: pick(["#2b2a36", "#7a4a26", "#b5342f", "#c9a44a"]) },
+    hat: { style: often(0.22, EVERYDAY.hat, "none") },
+    top: { style: pick(EVERYDAY.top), color, accent: pick(C.cloth.filter((c) => c !== color)) },
     bottom: { style: longHair ? pick(["trousers", "trousers", "shorts", "skirt", "longskirt"]) : pick(["trousers", "trousers", "trousers", "shorts"]), color: pick(["#3b4468", "#2b2a36", "#5b6478", "#7a5a3c", "#8d8468", "#4a3a5a", "#3f5a48"]) },
     shoes: pick(["#6b4226", "#2b2a36", "#c0392f", "#e8e2d6", "#3d6fb0"]),
     build: pick(["slim", "regular", "regular", "broad"]),
@@ -520,6 +540,37 @@ const HATS = {
     back: [".....HHHHHH.....", "...HH444H333H...", "..H444433333HH..", "..H4244333233H..", "..H4422332233H2.", "...H444223332...", "...2H3333332....", "....22222222...."],
     side: [".....HHHHHH.....", "...HH444H333H...", "..H444433233HH..", "..H4442333233H..", "..H4423344233H2.", "...H32344332.2..", "...HH2H........."],
   },
+  furhat: {
+    cut: 6,
+    front: ["", ".....HHHHHH.....", "....H444HHHH....", "...ABABABABAB...", "...AAAAAAAAAA...", "...BB......BB...", "...AA......AA...", "...BA......AB...", "....B......B...."],
+    back: ["", ".....HHHHHH.....", "....H444HHHH....", "...HHHHHHHHHH...", "...ABABABABAB...", "...AAAAAAAAAA...", "...BABABABABA...", "....AAAAAAAA...."],
+    side: ["", ".....HHHHHH.....", "....H444HHHHH...", "...HHHABABABA...", "...BABAAAAAAA...", "...AAAAA........", "...ABABB........", "....AAA........."],
+  },
+  flatcap: {
+    cut: 6,
+    front: ["", "", "....HHHHHHHH....", "...H434343432...", "...4343434342...", "....11111111...."],
+    back: ["", "", "....HHHHHHHH....", "...H434343432...", "...4343434342...", "...2222222222..."],
+    side: ["", "", ".....HHHHHHH....", "...H43434343H...", "...434343434332.", "...2222...11111."],
+  },
+  bowler: {
+    cut: 6,
+    front: ["", ".....HHHHHH.....", "....H455333H....", "....H453333H....", "....AAAAAAAA....", "..444333333322.."],
+    back: ["", ".....HHHHHH.....", "....H444333H....", "....H433333H....", "....AAAAAAAA....", "..444333333322.."],
+    side: ["", ".....HHHHHH.....", "....H4553333H...", "....H4533333H...", "....AAAAAAAAA...", "..4443333333322."],
+  },
+  souwester: {
+    cut: 6,
+    front: ["", ".....HHHHHH.....", "....H455333H....", "...H45333333H...", "...1111111111...", "..444333333322..", "..2..........2.."],
+    back: ["", ".....HHHHHH.....", "....H455333H....", "...H45333333H...", "...1111111111...", "..443333333322..", "..443333333322..", "...4433333322...", "....22222222...."],
+    side: ["", ".....HHHHHH.....", "....H455333H....", "...H45333333H...", "...1111111111...", "..44333333333H..", ".4433.......2...", ".433............", "..2............."],
+  },
+  goggles: {
+    cut: 0,
+    front: ["", "", "", "...1344134421...", "...13BA13BA21...", "....222..222...."],
+    back: ["", "", "", "", "...3222222222..."],
+    side: ["", "", "", ".........3442...", "...222223BAA2...", ".........222...."],
+  },
+  bubble: { cut: 0, front: [], back: [], side: [] }, // glass: paintGlass
 };
 
 const COVERS_HAIR = new Set(["headscarf", "turban", "helmet"]);
@@ -546,10 +597,14 @@ function lookOf(character) {
     accent: ramp(c.top.accent),
     bottom: ramp(c.top.style === "overalls" ? c.top.color : c.bottom.color),
     shoes: ramp(c.shoes),
+    // mittens and gloves; the pack of a spacesuit, or a backpack
+    hands: c.top.style === "parka" || c.top.style === "spacesuit" ? ramp(c.top.accent) : skin,
+    pack: c.top.style === "spacesuit" ? ramp(mix(c.top.color, "#8d95a8", 0.45)) : c.extras.includes("backpack") ? ramp("#8a5a34") : null,
     glass: c.glasses.color,
+    helmet: c.hat.style === "bubble",
     has: (extra) => c.extras.includes(extra),
   };
-  if (LOOKS.size > 60) LOOKS.clear();
+  if (LOOKS.size > 400) LOOKS.clear();
   LOOKS.set(key, look);
   return look;
 }
@@ -563,7 +618,7 @@ function hairPart(look, view, dy, cut) {
   if (!rows || COVERS_HAIR.has(c.hat.style)) return null;
   const part = drawing(rows, 0, 1, style.scalp ? look.scalp : look.hair, { a: look.scalp[3], B: look.accent[3] });
   const out = newPart();
-  for (const [at, color] of part) if (Math.floor(at / W) >= cut) put(out, at % W, Math.floor(at / W) + dy, color);
+  for (const [at, color] of part) if (Math.floor(at / W) >= cut && (!look.helmet || Math.floor(at / W) < 11)) put(out, at % W, Math.floor(at / W) + dy, color);
   return out;
 }
 
@@ -618,10 +673,11 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
   if (hair) lay(pic, hair, 0.5);
   if (view !== "back") paintGlasses(pic, look, side, dy);
   if (hatArt) {
-    const band = c.hat.style === "helmet" ? "#9fd8ea" : c.hat.style === "sunhat" ? "#c0392f" : mix(look.hat[1], OUTLINE, 0.35);
-    lay(pic, drawing(hatArt[view], 0, 1 + dy, look.hat, { A: band, B: mix(band, OUTLINE, 0.25), R: "#e2443f" }), c.hat.style === "headscarf" ? 0.34 : 0.6);
+    const band = { helmet: "#9fd8ea", sunhat: "#c0392f", furhat: "#efe2cc", goggles: "#ffb03a" }[c.hat.style] ?? mix(look.hat[1], OUTLINE, 0.35);
+    lay(pic, drawing(hatArt[view], 0, 1 + dy, look.hat, { A: band, B: c.hat.style === "goggles" ? "#ffe9b0" : mix(band, OUTLINE, 0.25), R: "#e2443f" }), c.hat.style === "headscarf" ? 0.34 : 0.6);
   }
-  if (look.has("headphones") && c.hat.style !== "helmet") {
+  if (look.helmet) paintGlass(pic, look, dy);
+  if (look.has("headphones") && c.hat.style !== "helmet" && !look.helmet) {
     const phones = newPart();
     const cup = look.accent;
     const top = hatArt ? 1 : 1;
@@ -644,10 +700,41 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
   }
 }
 
+// A spacesuit's helmet: a ring of glass around the head, a light on it, the metal collar below. Whatever stands out of it
+// (big hair) is inside now.
+const GLASS = [[5, 10], [3, 12], [2, 13], [1, 14], [1, 14], [1, 14], [1, 14], [1, 14], [1, 14], [2, 13], [3, 12]]; // rows 1–11: from, to
+function paintGlass(pic, look, dy) {
+  GLASS.forEach(([from, to], i) => {
+    const y = i + 1 + dy;
+    const wider = i === 0 ? null : GLASS[i - 1];
+    for (let x = 0; x < W; x += 1) {
+      const at = y * W + x;
+      const next = GLASS[i + 1];
+      const rim = x === from || x === to || (i === 0 && x > from && x < to) || (wider && i < 5 && ((x > from && x < wider[0]) || (x < to && x > wider[1]))) || (next && i > 5 && ((x > from && x < next[0]) || (x < to && x > next[1])));
+      if (x < from || x > to) pic[at] = x === from - 1 || x === to + 1 ? OUTLINE : null;
+      else if (rim) pic[at] = x > 8 && i > 2 ? "#86b4cc" : i > 8 ? "#a9cfdf" : "#d3effa";
+      else if (pic[at]) pic[at] = mix(pic[at], "#a8dcf4", 0.13);
+    }
+  });
+  for (let x = GLASS[0][0]; x <= GLASS[0][1]; x += 1) if (dy >= 0) pic[dy * W + x] = OUTLINE;
+  for (const [x, y] of [[4, 3], [3, 4], [3, 5]]) pic[(y + dy) * W + x] = mix(pic[(y + dy) * W + x] ?? "#bfe6f5", "#ffffff", 0.78);
+  const collar = newPart();
+  const metal = ramp(look.c.hat.color);
+  for (let x = 4; x < 12; x += 1) put(collar, x, 12 + dy, metal[x < 6 ? 5 : x > 9 ? 2 : 4]);
+  lay(pic, collar, 0.6, 12 + dy);
+}
+
 function paintGlasses(pic, look, side, dy) {
   const { style } = look.c.glasses;
   if (style === "none") return;
   const part = newPart();
+  if (style === "visor") {
+    const glow = ramp(look.glass);
+    for (let x = side ? 8 : 4; x < 12; x += 1) for (const y of [7, 8]) put(part, x, y + dy, y === 7 ? (x === (side ? 10 : 6) ? "#ffffff" : glow[5]) : glow[x > 9 ? 3 : 4]);
+    if (side) fill(part, 5, 7 + dy, 3, 1, "#2b2a36");
+    lay(pic, part, 0.45);
+    return;
+  }
   const frame = luminance(look.glass) < 40 ? mix(look.glass, OUTLINE, 0.2) : look.glass;
   const dark = style === "sun" || style === "aviator";
   const lens = style === "aviator" ? "#43263a" : "#23212f";
@@ -746,6 +833,29 @@ function torsoCell(look, view, u, v, w) {
       if (front && near === 0) return v === 0 ? skin[2] : accent[u === w / 2 ? 2 : 3];
       if (v === 3) return "#fff6c8";
       return near === w / 2 - 2 && v < 3 ? "#fff6c8" : base;
+    case "parka":
+      if (v === 0) return accent[u % 2 ? 5 : 3];
+      if (front && u === w / 2 - 1) return top[1];
+      return v === 2 || v === 4 ? top[tone === 2 ? 1 : 2] : top[u === 0 || v % 2 ? Math.min(4, tone + 1) : tone];
+    case "robe":
+      if (front && v === 0 && near === 0) return skin[2];
+      if (v === 4) return accent[u < 2 ? 4 : u >= w - 1 ? 2 : 3];
+      if (front && v < 4 && near === 1) return top[v === 0 ? 5 : 2];
+      return u === 1 && v > 1 ? top[4] : base;
+    case "raincoat":
+      if (v === 0) return top[near <= 1 ? 2 : 5];
+      if (front && near === 0) return v % 2 ? accent[u === w / 2 ? 2 : 4] : top[1];
+      return u === 1 && v < 4 ? top[5] : base;
+    case "glowjacket":
+      if (v === 0) return top[near <= 1 ? 1 : 4];
+      if (v === 3) return accent[near > 1 || !front ? 5 : 3];
+      if (front && near === 0) return u === w / 2 ? top[1] : accent[4];
+      return base;
+    case "spacesuit":
+      if (v === 5) return top[1];
+      if (front && v >= 2 && v <= 3 && near <= 1) return v === 2 ? (u === w / 2 ? "#ff6a5a" : u === w / 2 - 1 ? "#7df0c0" : "#39405a") : near === 1 ? "#39405a" : "#8fd0e6";
+      if (v === 1 && near >= w / 2 - 2) return accent[u < w / 2 ? 4 : 3];
+      return base;
     default:
       return base;
   }
@@ -761,21 +871,25 @@ function sleeveTone(look, row, near) {
   if (style === "striped") return row % 2 ? accent[n] : top[n];
   if (style === "sweater" && row === 2) return accent[n];
   if (style === "suit" && row === 3) return "#e4dfd6";
+  if (style === "glowjacket" && row === 2) return accent[near ? 5 : 4];
+  if (style === "spacesuit" && row === 1) return accent[n];
+  if (style === "robe" && row === 3) return accent[n];
+  if (style === "parka" && row === 2) return top[n - 1];
   return row === 0 && near ? top[4] : top[n];
 }
 
 // One leg's cell: r is the row on the picture without the bob, so shorts end at the same height in every step.
 function legTone(look, r, dark) {
   const { c, bottom, skin } = look;
+  if (c.top.style === "spacesuit") return r === 19 ? look.accent[dark ? 2 : 3] : look.top[dark ? 2 : 3];
+  if (c.top.style === "robe") return look.top[2];
   const bare = c.top.style === "dress" || c.bottom.style === "skirt" || c.bottom.style === "longskirt" || (c.bottom.style === "shorts" && c.top.style !== "overalls" && r >= 20);
   return (bare && c.top.style !== "overalls" ? skin : bottom)[dark ? 2 : 3];
 }
 
 // The skirt of a dress or a skirt, front and back: a trapezoid from the waist.
-function skirtPart(look, x, w, y, long, swing) {
-  const tones = look.c.top.style === "dress" ? look.top : look.bottom;
+function skirtPart({ rows, tones }, x, w, y, swing) {
   const part = newPart();
-  const rows = long ? 5 : 3;
   for (let r = 0; r < rows; r += 1) {
     const grow = Math.min(1, r);
     const from = x - grow;
@@ -788,13 +902,20 @@ function skirtPart(look, x, w, y, long, swing) {
   return part;
 }
 
-const skirtOf = (look) => (look.c.top.style === "dress" ? "short" : look.c.top.style === "overalls" ? null : look.c.bottom.style === "skirt" ? "short" : look.c.bottom.style === "longskirt" ? "long" : null);
+// What hangs from the waist: rows of cloth, their colour, and whether the legs under it are bare.
+const HEM = { dress: 3, parka: 2, raincoat: 3, robe: 5 };
+function skirtOf(look) {
+  const { top, bottom } = look.c;
+  if (HEM[top.style]) return { rows: HEM[top.style], tones: look.top, bare: top.style === "dress" };
+  if (top.style === "overalls" || top.style === "spacesuit" || !bottom.style.endsWith("skirt")) return null;
+  return { rows: bottom.style === "longskirt" ? 5 : 3, tones: look.bottom, bare: true };
+}
 
 function armDown(pic, look, x, y0, len, near) {
   const part = newPart();
   for (let r = 0; r < len; r += 1) {
     const hand = r >= len - 1;
-    for (let i = 0; i < 2; i += 1) put(part, x + i, y0 + r, hand ? look.skin[near ? (i ? 3 : 4) : 2] : sleeveTone(look, r, near && i === 0) );
+    for (let i = 0; i < 2; i += 1) put(part, x + i, y0 + r, hand ? look.hands[near ? (i ? 3 : 4) : 2] : sleeveTone(look, r, near && i === 0) );
   }
   lay(pic, part, 0.6);
 }
@@ -805,7 +926,7 @@ function armUp(pic, look, x, from, top, near) {
   for (let y = from; y >= top; y -= 1) {
     const r = from - y;
     const hand = y <= top + 1;
-    for (let i = 0; i < 2; i += 1) put(part, x + i, y, hand ? look.skin[i ? 3 : 4] : sleeveTone(look, r >= 9 ? 8 : r, near && i === 0));
+    for (let i = 0; i < 2; i += 1) put(part, x + i, y, hand ? look.hands[i ? 3 : 4] : sleeveTone(look, r >= 9 ? 8 : r, near && i === 0));
   }
   lay(pic, part, 0.85);
 }
@@ -817,8 +938,8 @@ function paintFrontOrBack(pic, look, view, st) {
   const dy = st.bob;
   if (front) {
     const under = HAIR[c.hair.style].under;
-    if (under && !COVERS_HAIR.has(c.hat.style)) lay(pic, drawing(under, 0, 1 + dy, look.hair));
-    if (look.has("backpack")) lay(pic, drawing(["..222222222222..", "..222222222222..", "..222222222222..", "..222222222222.."], 0, 13 + dy, ramp("#8a5a34")));
+    if (under && !look.helmet && !COVERS_HAIR.has(c.hat.style)) lay(pic, drawing(under, 0, 1 + dy, look.hair));
+    if (look.pack) lay(pic, drawing(["..222222222222..", "..222222222222..", "..222222222222..", "..222222222222.."], 0, 13 + dy, look.pack));
   }
   // legs
   const skirt = skirtOf(look);
@@ -841,7 +962,7 @@ function paintFrontOrBack(pic, look, view, st) {
   if (st.sit) {
     // the thighs come towards you: knees out to the sides
     const knees = newPart();
-    for (const [x, tone] of [[b.legL - 1, 4], [b.legR + b.legW - 2, 3]]) fill(knees, x, 17 + dy, 3, 2, skirt ? look.skin[3] : look.bottom[tone]);
+    for (const [x, tone] of [[b.legL - 1, 4], [b.legR + b.legW - 2, 3]]) fill(knees, x, 17 + dy, 3, 2, skirt?.bare ? look.skin[3] : (skirt && skirt.rows > 2 ? skirt.tones : look.c.top.style === "spacesuit" ? look.top : look.bottom)[tone]);
     lay(pic, knees);
   }
   // torso
@@ -850,7 +971,7 @@ function paintFrontOrBack(pic, look, view, st) {
   if (look.has("tie") && front && c.top.style !== "suit") for (let v = 1; v < 5; v += 1) for (const u of [b.w / 2 - 1, b.w / 2]) put(torso, b.torso + u, 12 + v + dy, look.accent[u === b.w / 2 ? 2 : 3]);
   if (look.has("backpack") && front) for (let v = 0; v < 5; v += 1) for (const u of [1, b.w - 2]) put(torso, b.torso + u, 12 + v + dy, "#8a5a34");
   lay(pic, torso);
-  if (skirt) lay(pic, skirtPart(look, b.torso, b.w, 17 + dy, skirt === "long", st.step === 1 || st.step === 3), 0.6, 18 + dy);
+  if (skirt) lay(pic, skirtPart(skirt, b.torso, b.w, 17 + dy, st.step === 1 || st.step === 3), 0.6, 18 + dy);
   if (look.has("apron")) {
     const apron = newPart();
     const tones = ramp("#d9b98a");
@@ -862,7 +983,7 @@ function paintFrontOrBack(pic, look, view, st) {
     } else fill(apron, b.torso, 15 + dy, b.w, 1, tones[3]);
     lay(pic, apron, front ? 0.45 : 0);
   }
-  if (look.has("backpack") && !front) lay(pic, drawing(["....H444333H....", "....H433333H....", "....11111111....", "....H4H33H3H....", "....H432233H....", "....22222222...."], 0, 12 + dy, ramp("#8a5a34")));
+  if (look.pack && !front) lay(pic, drawing(["....H444333H....", "....H433333H....", "....11111111....", "....H4H33H3H....", "....H432233H....", "....22222222...."], 0, 12 + dy, look.pack));
   // arms that hang or hold a bar
   const [al, ar] = st.arms;
   const right = 15 - b.armL - 1;
@@ -873,7 +994,7 @@ function paintFrontOrBack(pic, look, view, st) {
       const part = newPart();
       fill(part, x, 12 + dy + 1, 2, 3, sleeveTone(look, 1, near));
       put(part, x + (near ? 1 : 0), 12 + dy, sleeveTone(look, 0, near));
-      fill(part, x, 16 + dy, 2, 1, look.skin[near ? 4 : 3]);
+      fill(part, x, 16 + dy, 2, 1, look.hands[near ? 4 : 3]);
       lay(pic, part, 0.6);
     }
   }
@@ -931,7 +1052,7 @@ const SIDE_ARM = {
 };
 function sideArm(pic, look, name, dy, near) {
   const part = newPart();
-  for (const [x, y, hand] of SIDE_ARM[name]) put(part, x, y + dy, hand ? look.skin[near ? 3 : 2] : sleeveTone(look, Math.max(0, y - 13), near));
+  for (const [x, y, hand] of SIDE_ARM[name]) put(part, x, y + dy, hand ? look.hands[near ? 3 : 2] : sleeveTone(look, Math.max(0, y - 13), near));
   lay(pic, part, 0.42);
 }
 
@@ -941,7 +1062,7 @@ function paintSide(pic, look, st) {
   const dy = st.bob;
   if (st.arms[1] === "up") armUp(pic, look, 10, 13 + dy, st.reach[1], false);
   else if (st.sideArms[1]) sideArm(pic, look, st.sideArms[1], dy, false);
-  if (look.has("backpack")) lay(pic, drawing([".HHH", "H443", "H433", "1111", "H433", ".222"], Math.max(1, b.sideX - 3), 12 + dy, ramp("#8a5a34")));
+  if (look.pack) lay(pic, drawing([".HHH", "H443", "H433", "1111", "H433", ".222"], Math.max(1, b.sideX - 3), 12 + dy, look.pack));
   const legs = SIDE_LEGS[st.sideLegs];
   const skirt = skirtOf(look);
   if (legs.far.length) lay(pic, sideLeg(look, legs.far, 17 + (st.sideLegs === "tuck" ? 0 : 0), true));
@@ -953,7 +1074,7 @@ function paintSide(pic, look, st) {
       put(torso, b.sideX + u, 12 + v + dy, sideTorsoCell(look, u, v, b.sideW));
     }
   lay(pic, torso);
-  if (skirt) lay(pic, skirtPart(look, b.sideX, b.sideW, 17 + dy, skirt === "long" && !st.sit, st.step === 1 || st.step === 3), 0.6, 18 + dy);
+  if (skirt) lay(pic, skirtPart(st.sit ? { ...skirt, rows: Math.min(3, skirt.rows) } : skirt, b.sideX, b.sideW, 17 + dy, st.step === 1 || st.step === 3), 0.6, 18 + dy);
   if (look.has("apron")) {
     const apron = newPart();
     fill(apron, b.sideX + b.sideW - 3, 13 + dy, 3, 6, "#d9b98a");
@@ -997,6 +1118,16 @@ function sideTorsoCell(look, u, v, w) {
       return v % 2 ? accent[tone === 4 ? 3 : tone] : top[tone];
     case "vest":
       return v === 3 ? "#fff6c8" : u >= w - 1 ? accent[2] : top[tone];
+    case "parka":
+      return v === 0 ? accent[u % 2 ? 5 : 3] : v === 2 || v === 4 ? top[tone === 2 ? 1 : 2] : top[u && v === 1 ? 4 : tone];
+    case "robe":
+      return v === 4 ? accent[tone] : v === 0 && u >= w - 2 ? top[5] : top[tone];
+    case "raincoat":
+      return v === 0 ? top[5] : u === w - 1 ? accent[v % 2 ? 3 : 2] : u === 1 && v < 4 ? top[5] : top[tone];
+    case "glowjacket":
+      return v === 0 ? top[1] : v === 3 ? accent[5] : top[tone];
+    case "spacesuit":
+      return v === 5 ? top[1] : u === w - 1 && v >= 2 && v <= 3 ? (v === 2 ? "#7df0c0" : "#39405a") : v === 1 ? accent[tone] : top[tone];
     default:
       return top[tone];
   }
@@ -1180,7 +1311,28 @@ const PORTRAIT_HATS = {
   crown: { cut: 0, shapes: [["p", 8, 8.6, 7.4, 0.6, 11, 4, 13, 0.4, 16, 3.8, 19, 0.4, 21, 4, 24.6, 0.6, 24, 8.6]], over: [["p", 7.8, 6.6, 24.2, 6.6, 24.2, 9.6, 7.8, 9.6]] },
   headscarf: { cut: 99, shapes: [["e", 16, 13, 10.4, 11], ["p", 5.6, 13, 26.4, 13, 27.6, 25, 30, 32, 2, 32, 4.4, 25], ["-e", 16, 16.4, 6.9, 7.8]], over: [] },
   turban: { cut: 99, shapes: [["e", 16, 8, 11.6, 7.8], ["-p", 0, 32, 0, 12.6, 7.6, 12.6, 12, 11.2, 16, 9.8, 20, 11.2, 24.4, 12.6, 32, 12.6, 32, 32]], over: [] },
+  furhat: { cut: 10, shapes: [["e", 16, 8.6, 9.4, 7.8], ["-p", 0, 8.4, 32, 8.4, 32, 32, 0, 32]], over: [["p", 6, 6.8, 26, 6.8, 26.8, 11.6, 5.2, 11.6], ...both(["e", 7, 16, 2.7, 6.2])] },
+  flatcap: { cut: 10, shapes: [["e", 15.4, 8.6, 10.6, 5.8], ["-p", 0, 10.6, 32, 10.6, 32, 32, 0, 32]], over: [["p", 7, 9.4, 25, 9.4, 27, 12.6, 21, 11.6, 14, 11.6, 6.4, 12.6]] },
+  bowler: { cut: 10, shapes: [["e", 16, 8, 8, 7], ["-p", 0, 9.8, 32, 9.8, 32, 32, 0, 32]], over: [["e", 16, 10.4, 11.6, 1.9]] },
+  souwester: { cut: 10, shapes: [["e", 16, 9.4, 9.2, 8.4], ["-p", 0, 9.6, 32, 9.6, 32, 32, 0, 32]], over: [["p", 6.6, 8.8, 25.4, 8.8, 29, 14.4, 26, 14.8, 22, 11.8, 10, 11.8, 6, 14.8, 3, 14.4]] },
+  goggles: { cut: 0, shapes: [["p", 7.2, 7.8, 24.8, 7.8, 25, 10.2, 7, 10.2]], over: [...both(["e", 11.7, 8.8, 4.2, 3.2])] },
 };
+// The glass helmet: everything of the head is inside it.
+const DOME = { x: 16, y: 14.4, rx: 11.6, ry: 11.4 };
+const inDome = (x, y, grow = 0) => ((x + 0.5 - DOME.x) / (DOME.rx + grow)) ** 2 + ((y + 0.5 - DOME.y) / (DOME.ry + grow)) ** 2 <= 1;
+function portraitGlass(pic, look) {
+  for (let y = 0; y < 25; y += 1)
+    for (let x = 0; x < PW; x += 1) {
+      const at = y * PW + x;
+      if (!inDome(x, y, 1)) pic[at] = null;
+      else if (!inDome(x, y)) pic[at] = OUTLINE;
+      else if (!inDome(x, y, -1.2)) pic[at] = x > 20 ? "#86b4cc" : y > 18 ? "#a9cfdf" : "#d3effa";
+      else pic[at] = pic[at] ? mix(pic[at], "#a8dcf4", 0.12) : mix("#2b3a52", "#a8dcf4", x + y < 22 ? 0.3 : 0.12);
+    }
+  for (const [x, y] of [[9, 7], [8, 8], [8, 9], [7, 10], [7, 11], [10, 6], [24, 19], [23, 20]]) pic[y * PW + x] = mix(pic[y * PW + x] ?? "#a8dcf4", "#ffffff", 0.72);
+  const metal = ramp(look.c.hat.color);
+  lay(pic, paintArea(area([["p", 7.6, 24, 24.4, 24, 25.4, 27, 6.6, 27]]), (x, y, edge) => metal[edge.up ? 5 : edge.down || x > 21 ? 2 : x < 11 ? 4 : 3]), 0.62);
+}
 
 function portraitHat(pic, look) {
   const { style } = look.c.hat;
@@ -1194,6 +1346,10 @@ function portraitHat(pic, look) {
     sunhat: (x, y, edge) => (y >= 7 ? (x > 20 ? "#96281c" : "#c0392f") : tones[(x + y) % 4 === 0 ? 2 : lit(x, y, edge)]),
     hardhat: (x, y, edge) => tones[x === 15 || x === 16 ? 5 : x === 12 || x === 19 ? 2 : lit(x, y, edge)],
     crown: (x, y, edge) => tones[edge.up ? 5 : lit(x, y, edge)],
+    flatcap: (x, y, edge) => tones[x % 4 === 0 || y % 4 === 1 ? 2 : lit(x, y, edge)],
+    bowler: (x, y, edge) => (y >= 7 ? mix(tones[1], OUTLINE, 0.45) : tones[(x === 11 || x === 12) && y > 2 && y < 6 ? 5 : lit(x, y, edge)]),
+    souwester: (x, y, edge) => tones[(x === 10 || x === 11) && y > 2 && y < 8 ? 5 : x === 16 ? 2 : lit(x, y, edge)],
+    goggles: (x, y, edge) => tones[edge.up ? 3 : 2],
     cap: (x, y, edge) => tones[(x === 11 || x === 20) && y > 3 ? 2 : x >= 14 && x <= 17 && y >= 5 && y <= 8 ? 5 : lit(x, y, edge)],
     helmet: (x, y, edge) => tones[(x === 10 || x === 11) && y > 2 && y < 6 ? 5 : lit(x, y, edge)],
     turban: (x, y, edge) => {
@@ -1217,6 +1373,11 @@ function portraitHat(pic, look) {
     sunhat: (x, y, edge) => tones[edge.up ? 5 : edge.down ? 2 : (x * 2 + y) % 5 === 0 ? 2 : x > 22 ? 2 : 3],
     hardhat: (x, y, edge) => tones[edge.up ? 5 : edge.down || x > 23 ? 2 : 3],
     helmet: (x, y, edge) => (edge.up ? "#e4f6fa" : x - y > 0 && x - y < 4 ? "#ffffff" : x > 20 ? "#5fa3bd" : "#8fd0e6"),
+    furhat: (x, y, edge) => ["#c9b797", "#efe2cc", "#fffaf0", "#dfcdb0"][(x * 3 + y * 5 + (x * y) % 3) % 4 && !edge.down && x < 25 ? 1 + ((x * 7 + y * 3) % 3) : 0],
+    flatcap: (x, y, edge) => tones[edge.up ? 4 : 1],
+    bowler: (x, y, edge) => tones[edge.up ? 5 : edge.down || x > 22 ? 2 : 3],
+    souwester: (x, y, edge) => tones[edge.up ? 1 : edge.down ? 2 : x < 10 ? 4 : x > 23 ? 2 : 3],
+    goggles: (x, y, edge) => (edge.up || edge.left ? tones[5] : edge.down || edge.right ? tones[1] : (x < 16 ? x - 10 : x - 18) + (y - 8) <= 0 ? "#fff0c0" : y > 9 ? "#d9761e" : "#ffb03a"),
     crown: (x, y, edge) => ((x === 11 || x === 20) && y === 8 ? "#3d7bd9" : (x === 15 || x === 16) && y >= 7 && y <= 8 ? "#e2443f" : tones[edge.up ? 5 : edge.down ? 1 : x > 20 ? 2 : 3]),
   };
   lay(pic, paintArea(area(art.over), overs[style]), 0.62);
@@ -1237,7 +1398,7 @@ function portraitBody(pic, look) {
   const tone = (x, y, edge) => (edge.up && x < 16 ? 4 : x > to - 5 || edge.right ? 2 : x < from + 3 ? 4 : 3);
   const arm = (x) => x < from + 4 || x > to - 5;
   const v = (x, y) => Math.abs(x - 15.5) - 0.5; // 0 in the two middle columns
-  const necks = { tee: 4, striped: 4, sweater: 0, hoodie: 0, tank: 5, dress: 5, overalls: 4, vest: 3, shirt: 3, jacket: 4, suit: 3 };
+  const necks = { tee: 4, striped: 4, sweater: 0, hoodie: 0, tank: 5, dress: 5, overalls: 4, vest: 3, shirt: 3, jacket: 4, suit: 3, robe: 3 };
   const open = necks[style] ?? 3;
   lay(pic, paintArea(cells, (x, y, edge) => {
     const n = tone(x, y, edge);
@@ -1285,6 +1446,37 @@ function portraitBody(pic, look) {
       if (arm(x)) return skin[n];
       if (style === "dress" && y === 31) return accent[x < 16 ? 3 : 2];
       return top[y === 29 ? 4 : n];
+    }
+    if (style === "parka") {
+      if (y <= 27 && m <= 9 - (y === 25 ? 2 : 0)) return accent[(x * 3 + y * 5) % 4 === 0 ? 2 : (x + y) % 3 ? 4 : 5];
+      if (y === 28 && m <= 10) return top[1];
+      if (m === 0) return top[x === 15 ? 1 : 4];
+      return top[(y === 30 && !edge.up) || seam ? Math.max(1, n - 1) : n];
+    }
+    if (style === "raincoat") {
+      if (y <= 26 && m <= 7) return top[m <= 3 ? 1 : 5];
+      if (y === 27 && m <= 8) return top[1];
+      if (m <= 1 && y % 3 === 2) return accent[x < 16 ? 4 : 2];
+      if (m === 0) return top[x === 15 ? 1 : 3];
+      return top[x === from + 5 || x === from + 6 ? 5 : seam ? 2 : n];
+    }
+    if (style === "glowjacket") {
+      if (y <= 27 && m <= 6) return top[m <= 3 ? 1 : y === 25 ? 5 : 3];
+      if (y === 27 && m === 7) return top[1];
+      if (m === 0 && x === 15) return accent[5];
+      if (y === 30) return accent[m > 2 ? 5 : 3];
+      return top[seam ? 1 : n];
+    }
+    if (style === "spacesuit") {
+      if (y >= 29 && m <= 5) return y === 29 ? top[1] : m === 5 ? top[1] : y === 30 && x === 12 ? "#7df0c0" : y === 30 && x === 14 ? "#ffd35a" : y === 30 && x === 16 ? "#ff6a5a" : "#39405a";
+      if (arm(x) && y >= 28 && y <= 29) return accent[n];
+      return top[seam ? 1 : n];
+    }
+    if (style === "robe") {
+      if (m <= 2 - (y - 25) * 0.6) return skin[x < 16 ? 2 : 1];
+      if (m <= 4 - (y - 25) * 0.6) return accent[x < 16 ? 4 : 2];
+      if (m === 0 && y > 28) return accent[y % 2 ? 3 : 2];
+      return top[(x + 40) % 5 === 0 && y > 27 ? 2 : n];
     }
     if (inNeck) return skin[x < 16 ? (y > 26 ? 3 : 2) : 2];
     if (style === "overalls") {
@@ -1399,6 +1591,12 @@ function portraitGlasses(pic, look) {
   if (style === "none") return;
   const frame = luminance(look.glass) < 40 ? mix(look.glass, "#4a4860", 0.25) : look.glass;
   const part = newPart(PW, PW);
+  if (style === "visor") {
+    const glow = ramp(look.glass);
+    const strip = area([["p", 7.6, 13, 24.4, 13, 24, 17.6, 18, 17.6, 16, 16.4, 14, 17.6, 8, 17.6]]);
+    lay(pic, paintArea(strip, (x, y, edge) => (y === 14 && x > 9 && x < 14 ? "#ffffff" : edge.up ? glow[5] : edge.down ? glow[2] : x > 19 ? glow[3] : glow[4])), 0.5);
+    return;
+  }
   const dark = style === "sun" || style === "aviator";
   for (const left of [9, 18]) {
     // each lens is a 5×5 box from row 13, the frame on its rim
@@ -1430,7 +1628,7 @@ export function paintCharacterPortrait(s, character, x = 0, y = 0, size = 32) {
   const hat = PORTRAIT_HATS[c.hat.style];
   const covered = COVERS_HAIR.has(c.hat.style);
   const cut = hat?.cut ?? 0;
-  const under = (cells) => new Set([...cells].filter((at) => Math.floor(at / PW) >= cut));
+  const under = (cells) => new Set([...cells].filter((at) => Math.floor(at / PW) >= cut && (!look.helmet || inDome(at % PW, Math.floor(at / PW)))));
   if (art.back && !covered) lay(pic, paintArea(under(area(art.back)), art.way === "curl" ? (px, py, edge) => look.hair[Math.max(1, hairTone("curl", art)(px, py, edge) - 1)] : (px, py) => look.hair[(px + 40) % 4 === 0 || py > 20 ? 1 : 2]));
   portraitBody(pic, look);
   if (look.has("scarf") && c.hat.style !== "headscarf") lay(pic, paintArea(area([["p", 9, 24, 23, 24, 24, 28, 20, 29.4, 8, 28.6], ["p", 18, 27, 23, 27, 23.4, 32, 18, 32]]), (px, py, edge) => look.accent[edge.up || (px + py) % 5 === 0 ? 4 : px > 19 || edge.down ? 2 : 3]), 0.62);
@@ -1455,7 +1653,8 @@ export function paintCharacterPortrait(s, character, x = 0, y = 0, size = 32) {
   if (c.hair.style === "bald" && !hat) lay(pic, paintArea(area([["e", 13, 8.4, 1.8, 1.2]]), () => look.skin[5]), 0);
   portraitGlasses(pic, look);
   portraitHat(pic, look);
-  if (look.has("headphones") && c.hat.style !== "helmet") {
+  if (look.helmet) portraitGlass(pic, look);
+  if (look.has("headphones") && c.hat.style !== "helmet" && !look.helmet) {
     const band = area([["e", 16, 12, 11, 11.4], ["-e", 16, 12.6, 9.4, 10.2], ["-p", 0, 13, 32, 13, 32, 32, 0, 32]]);
     lay(pic, paintArea(band, (px, py) => (px < 12 && py < 6 ? "#7a7a90" : "#3f3f50")), 0.6);
     lay(pic, paintArea(area([...both(["e", 6.6, 16, 2.8, 3.8])]), (px, py, edge) => look.accent[edge.left ? 4 : px > 16 || edge.down ? 2 : 3]), 0.62);
