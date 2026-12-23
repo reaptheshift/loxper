@@ -182,17 +182,10 @@ Built, reviewed twice (a security review of the server, a bug hunt in the page; 
 - Work can run next to an `/autopilot` run and touch the same files: nothing stops the owner.
 - The plan page and the overview still load three.js, marked, DOMPurify and mermaid from jsDelivr; they can't reach `/api/*`.
 
-## Joining `main` (agreed with the other session, 2026-12-22)
+## Joining `main`
 
-- `plan-project.md`, `README.md`, `CHANGELOG.md` and `CLAUDE.md` have large uncommitted changes on `main`: edit them here only after they're committed, on top of that commit.
-- `package.json` → `test`: add this branch's test files to the list `main` has by then (it gains `test/language.test.mjs`), don't replace it.
-- `src/` speaks English and Serbian on `main` (`t(en, sr)` in `src/i18n.ts`, checked by a test). This branch doesn't touch `src/`.
+Done 2026-12-23: `main` is merged into `game`, `/plan-project` designs the build after setup (step 7), and the README, CHANGELOG, `CLAUDE.md` and the in-project guide describe the game. What's left before `game` goes into `main` is in `notes/tasks.md`, tasks 3 to 8.
+
+- `src/` speaks English and Serbian (`t(en, sr)` in `src/i18n.ts`, checked by a test). This branch doesn't touch `src/`.
 - A project's language is `language` in `.loxper/manifest.json` (`en`, `sr`, or missing in older projects). The CLI's Serbian words: milestone = etapa, task = zadatak.
-
-### Left to do there, in this order
-
-1. Merge `main` into `game` (the only file both change is `package.json` → `test`: keep both lists).
-2. `plan-project.md`: after the plan is approved, one step: "Design what this project builds with the `project-build` skill (`docs/plan/blueprint.json`) and show me the picture." Its hand-over line is in the skill.
-3. `docs/agents/loxper/README.md`: the plan-view row says "Read-only"; add the game and "open the address it prints, with its `#k=` part".
-4. `README.md`: a short section on the world with the new hero (`assets/loxper.png` is already the game). `CHANGELOG.md` → `## Unreleased`. `CLAUDE.md` → Layout: the `project-build` skill, plan-view's game files, the `game-*` tests, and that the world is no longer read-only. `notes/loxper-world.md`: a pointer to this file.
-5. `pnpm test`, `pnpm test:e2e`, then a real `/plan-project` run.
+- If 0.6.0 is published from `main` first, move the changelog's game lines to the next version when joining.
