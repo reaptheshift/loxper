@@ -58,8 +58,12 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `game-state.js` | pure: the rules (who holds what, what fits where, what's saved) |
 | `model-badges.js` | which model an agent runs on: name, colour, mark (pixels and SVG) |
 | `world-screen.js` | pure: `fitView` (a window → the view, whole pixels), `paintTitle`; browser: `createFullScreen` |
-| `sound-recipes.js` | pure: every sound as data, the robots' voices, each environment's air, which song comes next |
-| `world-sound.js` | the browser's audio: plays the recipes, the engines, the air and the songs through four volumes |
+| `sound-recipes.js` | pure: the short sounds as data, everyone's voices, each environment's air, which song comes next |
+| `sound-synth.js` | pure: footsteps and engines computed sample by sample, and what an engine does while you drive (revs, gears, throttle) |
+| `world-sound.js` | the browser's audio: plays the recipes, the computed sounds, the air and the songs through four volumes |
+| `townsfolk.js`, `folk-voice.js` | pure: how the townspeople live (ways, meetings, jumping aside), and who they are and what they say |
+| `world-folk.js` | the townspeople on the page: drawn, heard, spoken to |
+| `game-folk.mjs` | the server's side of free talk: a small model in Ollama on this computer, never another one |
 | `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
 | `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
 | `game-server.mjs`, `game-agents.mjs` | the server's writing side: session, save, uploads, chat, character, blueprint |
@@ -194,6 +198,17 @@ Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`
 - **Loudness lives in two places:** `g` in a recipe (one sound against another) and `BUS` in `world-sound.js` (effects, voices, air and music against each other).
 - **Full screen** was tested in Chromium's headless shell, also the case where the browser takes Esc for itself. Not tried in Safari, Firefox or on Windows.
 - Chrome's new headless mode refuses full screen ("not granted"); the older headless shell allows it.
+
+## Footsteps, engines, townspeople (2026-12-23)
+
+- **A step belongs to the picture:** `walkOn()` in `player-art.js` moves the legs and says which foot came down (pictures 1 and 3; on the scaffold 0 and 2). The sound follows that and nothing else. `PACE` is how many px one picture lasts.
+- **Footsteps:** 7 grounds × 3 gaits (walk, run, something in the hands) × 9. Heel, sole and push-off are separate touches; each board, plate and stone has its own pitch. Computed when first needed (about 1 ms each), never one of the last four.
+- **Engines:** 14, one for each vehicle, from how it fires (a V-twin's 315/405°, a tractor's three cylinders, a single's thump). Each has recordings at four speeds, pulling and let go, mixed by revs and throttle. `stepEngine()` reads the throttle from what the vehicle does. Measured: idle around the music's loudness, pulling 8 to 15 dB above idle.
+- **Driving changed with it:** pulling away takes about a second (it was half), and letting go coasts (`coast` in `DRIVE`); the other way still brakes hard.
+- **How many people:** the town costs 0.004 ms a frame for 50 people; drawing 279 instead of none adds 0.4 ms of the 16 a frame has. The limit is how full the streets look: one for every 18 street tiles, at most 130 (`FOLK`).
+- **The small model, tried** on an M3 Pro with `gemma3` (4B, 3.3 GB): the first answer takes 1.5 to 4 s (it loads), later ones 0.6 to 1.2 s; it stays in character and says when it doesn't know. `mistral` (4.4 GB) takes about 1.2 s, `qwen3.5` (6.6 GB) about 1.9 s. Its Serbian has mistakes.
+- **Not for people talking to each other:** the model took 3 s for four lines, repeated the examples it was given and got a number wrong. The written lines are quicker, funnier and always true.
+- **Nobody has listened yet** except through measurements and spectrograms: how it sounds is for the owner's ears.
 
 ## Joining `main`
 

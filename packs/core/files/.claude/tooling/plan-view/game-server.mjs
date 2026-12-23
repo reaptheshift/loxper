@@ -31,6 +31,7 @@ import {
   startRun,
   turnMessage,
 } from "./game-agents.mjs";
+import { FolkError, createFolk } from "./game-folk.mjs";
 
 const MB = 1024 * 1024;
 const LIMITS = { save: MB, character: 64 * 1024, crew: 16 * 1024, chat: 256 * 1024, small: 16 * 1024, upload: 20 * MB, blueprint: 2 * MB, stored: 8 * MB };
@@ -841,7 +842,25 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     };
   }
 
+  // Someone in town answers with the small model on this computer. When it can't, the page says one of the written lines.
+  const folk = createFolk();
+  async function folkTalk(given) {
+    const text = label(given.text, 400);
+    const person = Object.fromEntries([["name", 40], ["job", 40], ["nature", 20], ["about", 300]].map(([key, most]) => [key, label(given.person?.[key], most)]));
+    if (!text || !person.name) throw new Refusal(400, "Who is asked, and what?");
+    const facts = (Array.isArray(given.facts) ? given.facts : []).slice(0, 12).map((line) => label(line, 240)).filter(Boolean);
+    const history = (Array.isArray(given.history) ? given.history : []).slice(-6).map((m) => ({ from: m?.from === "you" ? "you" : "them", text: label(m?.text, 400) })).filter((m) => m.text);
+    try {
+      return { line: await folk.talk({ person, facts, history, text, owner: label(given.owner, 40) || "a visitor" }) };
+    } catch (error) {
+      if (!(error instanceof FolkError)) throw error;
+      return { line: null, why: error.kind, reason: error.message };
+    }
+  }
+
   const ROUTES = {
+    "GET /api/folk": async (request, response) => sendJson(response, 200, await folk.look({ fresh: true })),
+    "POST /api/folk/talk": async (request, response) => sendJson(response, 200, await folkTalk(await readJsonBody(request, LIMITS.small))),
     "GET /api/session": async (request, response) => sendJson(response, 200, await showSession()),
     // Two windows can have the game open. A save counts up from the one it was made from; an older window gets the newer
     // game back instead of writing over it.
@@ -930,6 +949,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     // Ends every agent we started. `now` is for the moment the process itself goes.
     close({ now = false } = {}) {
       closed = true;
+      folk.stop();
       for (const turn of running.values()) {
         turn.stopped = true;
         if (now) turn.run?.killNow();

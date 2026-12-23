@@ -1,5 +1,6 @@
-// Loxper world: every sound the game makes by itself, as data (world-sound.js plays it), and the choices behind them:
-// what a step sounds like where, how a robot's sentence sounds, which song comes next. Pure: no audio, no DOM.
+// Loxper world: the sounds the game makes by itself, as data (world-sound.js plays it), and the choices behind them:
+// what's underfoot where, how a robot's sentence sounds, which song comes next. Footsteps and engines are computed in
+// sound-synth.js. Pure: no audio, no DOM.
 
 import { SURFACE } from "./city-kit.js";
 
@@ -32,9 +33,11 @@ export const EFFECTS = {
   ],
 
   // vehicles
-  "start-petrol": [tone("sawtooth", 62, 58, 0, 0.09, 0.3, { lp: 500 }), tone("sawtooth", 64, 58, 0.12, 0.09, 0.3, { lp: 500 }), tone("sawtooth", 52, 128, 0.26, 0.38, 0.34, { lp: 900 }), hiss("lowpass", 500, 900, 0.26, 0.3, 0.3)],
+  "start-petrol": [0, 0.1, 0.2].flatMap((at) => [tone("sawtooth", 172, 138, at, 0.085, 0.16, { lp: 900, a: 0.012 }), hiss("bandpass", 950, 700, at, 0.08, 0.3, { q: 1.6, a: 0.012 })]), // the starter; the engine itself follows (sound-synth.js)
   "start-electric": [tone("sine", 180, 520, 0, 0.4, 0.22, { a: 0.03 }), tone("triangle", 360, 1040, 0.06, 0.36, 0.07, { a: 0.04 }), tone("square", 1320, 1320, 0.4, 0.05, 0.06)],
-  "stop-petrol": [tone("sawtooth", 92, 34, 0, 0.36, 0.28, { lp: 600 }), hiss("lowpass", 600, 200, 0.05, 0.3, 0.2)],
+  "stop-petrol": [tone("triangle", 1250, 1190, 0, 0.03, 0.12), tone("sine", 118, 62, 0.42, 0.09, 0.3), tone("triangle", 2060, 2020, 0.62, 0.035, 0.07), tone("triangle", 1840, 1810, 0.88, 0.035, 0.05)], // the key, a last shake, hot metal ticking
+  pop: [hiss("lowpass", 1500, 260, 0, 0.055, 0.85, { a: 0.002 }), tone("sine", 168, 74, 0, 0.07, 0.55, { a: 0.002 })],
+  shift: [hiss("bandpass", 1900, 1300, 0, 0.022, 0.5, { q: 2 }), tone("triangle", 330, 250, 0, 0.035, 0.2)],
   "stop-electric": [tone("sine", 480, 120, 0, 0.36, 0.2), tone("triangle", 900, 240, 0, 0.3, 0.05)],
   whistle: [tone("sine", 1250, 2250, 0, 0.16, 0.2, { a: 0.015 }), tone("sine", 2250, 1500, 0.18, 0.2, 0.2, { a: 0.015 }), hiss("bandpass", 2600, 2200, 0, 0.36, 0.05, { q: 4 })],
   rattle: [hiss("bandpass", 2100, 1500, 0, 0.035, 0.75, { q: 3 }), tone("triangle", 520, 470, 0, 0.05, 0.24)],
@@ -58,16 +61,6 @@ export const EFFECTS = {
   scan: [tone("sine", 880, 1320, 0, 0.22, 0.13, { a: 0.03 }), tone("sine", 1760, 1760, 0.26, 0.05, 0.11)],
   wrench: [0, 0.055, 0.11, 0.165].map((at) => hiss("bandpass", 3400, 2600, at, 0.022, 0.8, { q: 4 })),
   poke: [tone("square", 740, 1480, 0, 0.05, 0.1), tone("square", 1110, 370, 0.06, 0.1, 0.1)],
-};
-
-export const STEPS = {
-  grass: [hiss("bandpass", 1000, 520, 0, 0.07, 0.88, { q: 0.8, a: 0.008 }), hiss("highpass", 3200, 2600, 0.01, 0.035, 0.2)],
-  sand: [hiss("bandpass", 1700, 850, 0, 0.11, 0.6, { q: 0.6, a: 0.02 })],
-  snow: [hiss("bandpass", 2300, 1500, 0, 0.05, 0.95, { q: 1.4, a: 0.006 }), hiss("bandpass", 1500, 800, 0.05, 0.07, 0.85, { q: 1.2, a: 0.012 })],
-  stone: [hiss("bandpass", 1500, 1100, 0, 0.03, 0.36, { q: 1.8 }), tone("sine", 150, 80, 0, 0.05, 0.4)],
-  gravel: [hiss("bandpass", 1300, 1000, 0, 0.04, 0.85, { q: 0.9 }), hiss("bandpass", 2300, 1700, 0.03, 0.04, 0.55, { q: 1.4 }), hiss("bandpass", 1700, 1300, 0.06, 0.03, 0.4, { q: 1.4 })],
-  metal: [tone("triangle", 415, 392, 0, 0.09, 0.16), tone("sine", 1090, 1070, 0, 0.12, 0.06), hiss("bandpass", 2500, 1900, 0, 0.02, 0.28, { q: 2.5 }), tone("sine", 130, 85, 0, 0.05, 0.32)],
-  wood: [tone("sine", 205, 115, 0, 0.07, 0.36), hiss("bandpass", 760, 500, 0, 0.04, 0.4, { q: 1.8 })],
 };
 
 // What's underfoot, by environment: [the open ground and parks, roads, pavements and squares].
@@ -99,9 +92,13 @@ export const VOICES = {
   mendel: { w: "sawtooth", base: 196, scale: [0, 2, 3, 7], every: 3, gap: 0.094, d: 0.09, bend: 0.94, g: 0.24, lp: 1300 }, // Spasa: warm, slides down
 };
 
+// A townsperson's voice: softer than a robot's, high or low, always the same for the same person.
+const SCALES = [[0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 2, 5, 7], [0, 4, 5, 9]];
+export const folkVoice = (seed) => ({ w: seed % 3 ? "triangle" : "sine", base: 150 + ((seed * 53) % 190), scale: SCALES[seed % SCALES.length], every: 3, gap: 0.074 + (seed % 5) * 0.006, d: 0.07, bend: 0.94 + (seed % 7) * 0.025, g: 0.26, lp: 1900 });
+
 // A sentence → [{ at, f, to, d, w, g, lp }], never longer than `most` seconds. The same sentence always sounds the same.
 export function voiceOf(who, sentence, { most = 1.7 } = {}) {
-  const v = VOICES[who];
+  const v = typeof who === "string" ? VOICES[who] : who;
   if (!v) return [];
   const out = [];
   const letters = [...String(sentence)];

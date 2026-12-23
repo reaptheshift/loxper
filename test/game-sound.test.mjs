@@ -12,7 +12,9 @@ import { after, test } from "node:test";
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 const { fitView, paintTitle } = await import(join(PV, "world-screen.js"));
 const { shortName } = await import(join(PV, "world-hud.js"));
-const { AIR, EFFECTS, STEPS, VOICES, engineOf, footing, nextSong, restBefore, songOf, voiceOf } = await import(join(PV, "sound-recipes.js"));
+const { AIR, EFFECTS, VOICES, engineOf, folkVoice, footing, nextSong, restBefore, songOf, voiceOf } = await import(join(PV, "sound-recipes.js"));
+const synth = await import(join(PV, "sound-synth.js"));
+const { newGait, standStill, walkOn } = await import(join(PV, "player-art.js"));
 const { SURFACE } = await import(join(PV, "city-kit.js"));
 const { gridSurface } = await import(join(PV, "world-art.js"));
 const { listSongs, musicFolder, readRange } = await import(join(PV, "game-music.mjs"));
@@ -86,7 +88,6 @@ function checkSound(name, parts, longest) {
 
 test("every sound can be played: known waves, frequencies people hear, never too loud or endless", () => {
   for (const [name, parts] of Object.entries(EFFECTS)) checkSound(name, parts, name === "complete" ? 3.5 : 1.7);
-  for (const [name, parts] of Object.entries(STEPS)) checkSound(`step on ${name}`, parts, 0.2);
 });
 
 test("every environment has its own air, and a sound for every surface", () => {
@@ -100,13 +101,157 @@ test("every environment has its own air, and a sound for every surface", () => {
       checkSound(`${biome} now and then`, parts, 2.6);
       assert.ok(from > 0 && to > from && loud > 0 && loud <= 1, biome);
     }
-    for (const surface of Object.values(SURFACE)) assert.ok(STEPS[footing(biome, surface)], `${biome}, surface ${surface}`);
+    for (const surface of Object.values(SURFACE)) assert.ok(synth.GROUNDS.includes(footing(biome, surface)) && synth.ROLL[footing(biome, surface)], `${biome}, surface ${surface}`);
     assert.equal(footing(biome, SURFACE.BRIDGE), "wood");
     assert.equal(footing(biome, SURFACE.ROAD, { climbing: true }), "wood");
     assert.ok(["petrol", "electric"].includes(engineOf(biome)));
     assert.ok(EFFECTS[`start-${engineOf(biome)}`] && EFFECTS[`stop-${engineOf(biome)}`]);
+    for (const kind of ["bike", "hauler"]) assert.equal(synth.isElectric(synth.engineFor(kind, biome)), engineOf(biome) === "electric", `${biome} ${kind}: the starter and the engine agree`);
   }
-  assert.ok(STEPS[footing("somewhere new", SURFACE.ROAD)]);
+  assert.ok(synth.GROUNDS.includes(footing("somewhere new", SURFACE.ROAD)));
+});
+
+// ---------------------------------------------------------------- footsteps
+
+const loudest = (samples) => samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+const rms = (samples) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+
+test("nine different footsteps for every ground and gait, about as loud as each other, clean at both ends", () => {
+  assert.equal(synth.VARIANTS, 9);
+  for (const ground of synth.GROUNDS) for (const gait of ["walk", "run", "heavy"]) {
+    const steps = Array.from({ length: synth.VARIANTS }, (_, i) => synth.makeStep(ground, i, gait));
+    for (const [i, step] of steps.entries()) {
+      const at = `${ground}, ${gait}, ${i}`;
+      assert.ok(step.every(Number.isFinite), at);
+      const peak = loudest(step);
+      assert.ok(peak > 0.12 && peak <= 0.9, `${at}: peak ${peak.toFixed(2)}`);
+      assert.ok(Math.abs(step[0]) < 0.001 && Math.abs(step.at(-1)) < 0.001, `${at}: clicks`);
+      assert.ok(loudest(step.subarray(0, synth.RATE * 0.03)) > peak * 0.3, `${at}: it has to be heard as the foot lands, not later`);
+      for (const other of steps.slice(0, i)) assert.ok(rms(step.map((v, k) => v - other[k])) > rms(step) * 0.5, `${at}: the same as another one`);
+    }
+    assert.deepEqual(synth.makeStep(ground, 3, gait), steps[3]);
+  }
+});
+
+test("a footstep never comes back within the next four", () => {
+  const recent = [];
+  const heard = Array.from({ length: 400 }, () => synth.nextVariant(recent));
+  for (let i = 1; i < heard.length; i += 1) assert.ok(!heard.slice(Math.max(0, i - 4), i).includes(heard[i]), `step ${i}`);
+  assert.equal(new Set(heard).size, synth.VARIANTS);
+});
+
+test("every footstep is heard as a foot lands in the picture: left, right, left", () => {
+  for (const [how, speed, lands, slowest, fastest] of [["walk", 72, [1, 3], 2.5, 4.5], ["run", 124, [1, 3], 3.5, 5.5], ["carry", 72, [1, 3], 2.5, 4.5], ["climb", 72, [0, 2], 3, 6]]) {
+    let gait = newGait();
+    const heard = [];
+    for (let frame = 0; frame < 600; frame += 1) {
+      const before = gait.step;
+      gait = walkOn(gait, speed / 60, how);
+      if (gait.foot === null) assert.ok(gait.step === before || !lands.includes(gait.step), `${how}: a silent landing`);
+      else {
+        assert.ok(lands.includes(gait.step) && gait.step !== before, `${how}: a sound on picture ${gait.step}`);
+        heard.push(gait.foot);
+      }
+    }
+    heard.forEach((foot, i) => i && assert.notEqual(foot, heard[i - 1], `${how}: the same foot twice`));
+    assert.ok(heard.length / 10 > slowest && heard.length / 10 < fastest, `${how}: ${heard.length / 10} steps a second`);
+  }
+});
+
+test("when you stop, a foot in the air comes down once, and the next walk starts with the other one", () => {
+  for (let px = 1; px < 80; px += 3) {
+    let gait = newGait();
+    let last = null;
+    for (let i = 0; i < px; i += 1) {
+      gait = walkOn(gait, 1);
+      last = gait.foot ?? last;
+    }
+    const lifted = gait.step % 2 === 1;
+    gait = standStill(gait);
+    assert.equal(gait.foot !== null, lifted);
+    if (lifted) assert.notEqual(gait.foot, last);
+    last = gait.foot ?? last;
+    gait = standStill(gait);
+    assert.equal(gait.foot, null);
+    while (gait.foot === null) gait = walkOn(gait, 1);
+    if (last !== null) assert.notEqual(gait.foot, last, `after ${px} px`);
+  }
+});
+
+// ---------------------------------------------------------------- engines
+
+const vehicles = BIOMES.flatMap((biome) => ["bike", "hauler"].map((kind) => [`${biome} ${kind}`, synth.engineFor(kind, biome)]));
+
+test("every vehicle has an engine of its own, and its recordings go around without a click", () => {
+  assert.equal(new Set(vehicles.map(([, engine]) => engine.name)).size, 14);
+  for (const [name, engine] of vehicles) {
+    const speeds = synth.loopSpeeds(engine);
+    assert.ok(Math.abs(speeds[0] - engine.idle) < 1e-6 && Math.abs(speeds.at(-1) - engine.red) < 1e-6, name);
+    for (const [point, pulling] of [[0, false], [1, true], [3, true], [3, false]]) {
+      const loop = synth.makeLoop(engine, point, pulling);
+      const at = `${name}, ${point}, ${pulling}`;
+      assert.ok(loop.every(Number.isFinite) && loudest(loop) <= 0.91 && rms(loop) > 0.08, at);
+      const jumps = Array.from(loop.subarray(1), (v, i) => Math.abs(v - loop[i]));
+      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= Math.max(...jumps) * 1.05, `${at}: a seam`);
+      if (!synth.isElectric(engine)) {
+        const cycles = (loop.length / synth.RATE) * (speeds[point] / 120);
+        assert.ok(Math.abs(cycles - Math.round(cycles)) < 0.01, `${at}: ${cycles} cycles`);
+      }
+    }
+  }
+});
+
+test("between two recordings the engine is mixed from both, always about as loud", () => {
+  for (const [name, engine] of vehicles)
+    for (let rpm = engine.idle; rpm <= engine.red; rpm += (engine.red - engine.idle) / 23)
+      for (const pull of [0, 0.3, 1]) {
+        const mix = synth.mixLoops(engine, rpm, pull);
+        const power = mix.reduce((sum, m) => sum + m.g * m.g, 0);
+        assert.ok(power > 0.95 && power < 1.05, `${name} at ${Math.round(rpm)}: ${power}`);
+        for (const m of mix) if (m.g > 0.01) assert.ok(m.rate > 0.3 && m.rate < 3.2, `${name}: played at ${m.rate}`);
+      }
+});
+
+// One drive: standing, pulling away to the top, holding it, letting go. speed: 1 = the usual top.
+function drive(engine, { seconds = [1.5, 2.5, 1.5, 2.5], load = 0 } = {}) {
+  let state = synth.newEngine();
+  let speed = 0;
+  const log = [];
+  const [stand, pull, hold, off] = seconds;
+  for (let t = 0; t < stand + pull + hold + off; t += 1 / 60) {
+    const pushing = t >= stand && t < stand + pull + hold;
+    speed = pushing ? Math.min(1, speed + (1.2 - 0.85 * speed) * 1.6 / 60) : Math.max(0, speed - 1.8 / 60);
+    state = synth.stepEngine(engine, state, { pushing, boost: false, speed, load }, 1 / 60, () => 0.5);
+    log.push({ t, speed, ...state });
+  }
+  return { at: (t) => log[Math.min(log.length - 1, Math.round(t * 60))], log };
+}
+
+test("an engine starts, idles, revs up, holds, and runs down when you let go", () => {
+  for (const [name, engine] of vehicles) {
+    const { at, log } = drive(engine);
+    assert.ok(log.every((e) => Number.isFinite(e.rpm) && e.rpm >= 0 && e.rpm <= engine.red * 1.03 && e.pull >= 0 && e.pull <= 1), name);
+    const [idle, top, held, end] = [at(1.45), at(3), at(5.4), at(7.95)];
+    assert.ok(idle.rpm < engine.idle * 1.5 && idle.pull < 0.15, `${name} idles at ${idle.rpm}`);
+    assert.ok(held.rpm > engine.red * 0.5, `${name}: ${held.rpm} at speed`);
+    assert.ok(top.rpm > idle.rpm * 1.4, name);
+    assert.ok(at(1.7).pull > 0.8, `${name}: the throttle opens at once`);
+    assert.ok(held.pull > 0.2 && held.pull < 0.6, `${name}: at speed it only holds (${held.pull})`);
+    assert.ok(at(5.8).pull < 0.1 && at(6.1).rpm < held.rpm * 0.93, `${name}: letting go is heard`);
+    assert.ok(end.rpm < engine.idle * 1.3, `${name}: back to idle (${end.rpm})`);
+  }
+});
+
+test("gears: the revs drop at every shift up, and it comes back down through them", () => {
+  for (const [name, engine] of vehicles) {
+    const events = drive(engine).log.flatMap((e, i, all) => e.events.map((event) => ({ event, before: all[i - 1]?.rpm, after: all[Math.min(all.length - 1, i + 9)].rpm })));
+    const ups = events.filter((e) => e.event === "shift");
+    assert.equal(ups.length, engine.gears ? engine.gears.length - 1 : 0, name);
+    assert.equal(events.filter((e) => e.event === "blip").length, ups.length, name);
+    for (const up of ups) assert.ok(up.after < up.before * 0.95, `${name}: ${up.before} → ${up.after}`);
+    assert.equal(events.filter((e) => e.event === "catch").length, synth.isElectric(engine) ? 0 : 1, name);
+    assert.equal(events.some((e) => e.event === "pop"), Boolean(engine.pops), `${name}: it pops when you let go`);
+  }
 });
 
 test("the sounds the page asks for all exist", () => {
@@ -135,6 +280,16 @@ test("each robot has its own voice, and says the same sentence the same way", ()
     heard.add(notes.map((n) => `${n.w}${Math.round(n.f)}`).join(" "));
   }
   assert.equal(heard.size, 5);
+});
+
+test("townspeople have voices of their own, softer than the crew's", () => {
+  const heard = new Set();
+  for (let seed = 0; seed < 60; seed += 1) {
+    const notes = voiceOf(folkVoice(seed), "Did you see the crane move today?");
+    checkSound(`person ${seed}`, notes, 1.8);
+    heard.add(notes.map((n) => Math.round(n.f)).join(" "));
+  }
+  assert.ok(heard.size > 40, `${heard.size} voices`);
 });
 
 test("a voice copes with anything: nothing, signs only, Serbian, an endless line", () => {

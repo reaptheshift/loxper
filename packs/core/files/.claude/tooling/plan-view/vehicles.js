@@ -810,10 +810,12 @@ const LOAD_SLOTS = Array.from({ length: TRAILER_CAPACITY }, (_, i) => {
 
 // ---------------------------------------------------------------- driving
 
-// px, seconds, radians. turn: how fast it comes around; grip: how fast it stops sliding sideways (low = drift).
-const DRIVE = {
-  bike: { top: 230, boost: 300, loaded: 0.86, accel: 520, brake: 760, turn: 8, grip: 7.5, hitch: 0 },
-  hauler: { top: 140, boost: 170, loaded: 0.72, accel: 260, brake: 460, turn: 4.4, grip: 14, hitch: 17 },
+// px, seconds, radians. accel: how it pulls away (less and less towards its top speed); coast: how it slows when you let
+// go; brake: when you hold the other way. turn: how fast it comes around; grip: how fast it stops sliding sideways (low =
+// drift).
+export const DRIVE = {
+  bike: { top: 230, boost: 300, loaded: 0.86, accel: 380, coast: 430, brake: 760, turn: 8, grip: 7.5, hitch: 0 },
+  hauler: { top: 140, boost: 170, loaded: 0.72, accel: 210, coast: 250, brake: 460, turn: 4.4, grip: 14, hitch: 17 },
 };
 const TRAILER_LENGTH = DRAWBAR; // from the hitch to the trailer's middle
 const FOLD = (100 * Math.PI) / 180; // a trailer folds this far against its hauler, no more
@@ -885,8 +887,8 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
     v.angle = wrap(v.angle + Math.max(-rate, Math.min(rate, off)));
     const left = Math.abs(wrap(want - v.angle));
     const goal = top * Math.max(left > 2 ? 0 : 0.3, Math.cos(Math.min(left, Math.PI / 2)));
-    speed = speed < goal ? Math.min(goal, speed + drive.accel * time) : Math.max(goal, speed - drive.brake * time);
-  } else speed = Math.max(0, speed - drive.brake * time);
+    speed = speed < goal ? Math.min(goal, speed + drive.accel * (1.2 - 0.85 * Math.min(1, speed / top)) * time) : Math.max(goal, speed - drive.brake * time);
+  } else speed = Math.max(0, speed - drive.coast * time);
   // the motion follows the nose, a moment later: that moment is the drift
   const grip = 1 - Math.exp(-drive.grip * time);
   const moving = Math.hypot(v.vx, v.vy);

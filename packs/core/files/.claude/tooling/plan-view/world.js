@@ -13,9 +13,11 @@ import { paintCityChunk, propDrawable, buildingDrawable, paintCityMap } from "./
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
 import { randomBlueprint } from "./build-library.js";
 import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlueprintTable, SHEET } from "./build-blueprint.js";
-import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, walkStep } from "./player-art.js";
+import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, newGait, standStill, walkOn } from "./player-art.js";
 import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
+import { DRIVE } from "./vehicles.js";
 import { createPlay } from "./world-play.js";
+import { createFolk } from "./world-folk.js";
 import { createSound } from "./world-sound.js";
 import { engineOf, footing } from "./sound-recipes.js";
 import { paintYardView } from "./world-yard.js";
@@ -33,6 +35,7 @@ const NO_CARD_KEY = "loxper.world.no-card"; // the first card was closed without
 const OLD_PLAYER_KEY = "loxper.world.player"; // where the character lived before the server kept it
 const SOUND_KEY = "loxper.world.sound";
 const LEVELS_KEY = "loxper.world.levels"; // how loud each kind of sound is
+const FOLK_KEY = "loxper.world.folk"; // "on" when the townspeople may use the small model on this computer
 const FULL_KEY = "loxper.world.full"; // "off" when the owner plays in a window
 const TALK = { seconds: 2.5, max: 6 };
 const WALK_SPEED = 72;
@@ -42,8 +45,6 @@ const BEAM_SECONDS = 1.6;
 const CALL_DISTANCE = 6 * TILE;
 const CHUNKS_PER_FRAME = 1;
 const CHUNKS_KEPT = 60;
-const STRIDE = 28; // px between two footsteps that are heard
-const TOP_SPEED = { bike: 230, hauler: 140 };
 const WORK_SOUND = { bram: ["hammer", 2.6, 2], toma: ["scan", 0.8, 2], mendel: ["wrench", 3.5, 6], nixie: ["poke", 1.4, 4] }; // sound, pictures a second, every how many
 
 const params = new URLSearchParams(location.search);
@@ -80,6 +81,10 @@ const el = {
   full: $("full-toggle"),
   songs: $("songs-line"),
   levels: [...document.querySelectorAll("[data-level]")],
+  folk: $("folk-toggle"),
+  folkLine: $("folk-line"),
+  sayBar: $("say-bar"),
+  sayText: $("say-text"),
   warnings: $("warnings-list"),
   warningsSummary: $("warnings-summary"),
   askBar: $("ask-bar"),
@@ -201,9 +206,43 @@ const play = createPlay({
   sound(name) {
     sound.play(["start", "stop"].includes(name) ? `${name}-${engineOf(app.world?.biome)}` : name);
     if (name === "complete") sound.music.finale();
+    if (["place", "part", "assembly", "complete"].includes(name) && app.world?.site) folk.cheer({ x: app.world.site.x + SITE.w / 2, y: app.world.site.y + SITE.h });
   },
   changed: saveSoon,
 });
+
+const folk = createFolk({
+  player: () => app.player,
+  moving: () => app.player?.moving,
+  vehicle: () => (play.riding ? play.vehicles?.[play.riding] : null),
+  facts: folkFacts,
+  sound,
+  api,
+  toast,
+  reduced: () => app.reduced,
+  still: () => app.title || Boolean(app.dialogue) || windowOpen(),
+  demo: () => app.mode === "demo",
+}, { on: readLocal(FOLK_KEY) === "on" });
+
+// What the townspeople may know: only what is true right now.
+function folkFacts() {
+  const state = shown();
+  const tasks = (state?.milestones ?? []).flatMap((m) => m.tasks ?? []);
+  const done = tasks.filter((t) => t.status === "DONE");
+  const working = (state?.inFlight ?? []).find((e) => e.taskId && ROBOT_BY_ROLE[e.role]);
+  const progress = app.blueprint && play.cut ? play.progress() : null;
+  return {
+    owner: app.name,
+    biome: app.world?.biome,
+    build: progress ? app.blueprint.name : null,
+    what: progress ? app.blueprint.what : null,
+    placed: progress?.placed ?? 0,
+    total: progress?.total ?? 0,
+    done: done.length ? done[Math.floor(app.t / 40) % done.length] : null,
+    doing: working ? { robot: CREW[ROBOT_BY_ROLE[working.role]].name, id: working.taskId, title: findTask(state, working.taskId)?.task?.title ?? working.taskId } : null,
+    waiting: waitingForYou(app.real, app.model).length,
+  };
+}
 
 // ---------------------------------------------------------------- the owner's character, and the windows
 
@@ -399,6 +438,8 @@ function refreshWorld() {
   app.buildImage = null;
   app.actors.clear();
   app.firstSync = true;
+  if (app.dialogue?.target.type === "folk") closeTalk();
+  folk.settle(next, params.has("folk") ? Math.max(0, Math.min(400, Number(params.get("folk")) || 0)) : null);
   if (!app.player) app.player = { x: next.spawn.x, y: next.spawn.y, dir: "down", step: 0, moving: false };
   const riding = play.riding;
   play.riding = null;
@@ -544,6 +585,7 @@ for (const button of document.querySelectorAll("[data-view]")) button.addEventLi
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", andPlay(toggleSound));
+el.folk.addEventListener("click", andPlay(() => setFolkModel(!folk.model.on)));
 el.full.addEventListener("click", andPlay(toggleFull));
 for (const input of el.levels) {
   input.addEventListener("input", () => {
@@ -944,8 +986,14 @@ function movePlayer(dt, { dx, dy, boost }) {
   const p = app.player;
   if (!p) return;
   p.moving = Boolean(dx || dy);
+  const climbing = play.climbing(p);
+  const carrying = Boolean(play.save.hand);
+  // every footstep is heard as the foot comes down in the picture
+  const land = (soft) => p.gait.foot !== null && sound.step(footing(app.world.biome, surfaceAt(p), { climbing }), { gait: carrying ? "heavy" : boost ? "run" : "walk", foot: p.gait.foot, soft });
   if (!p.moving) {
+    p.gait = standStill(p.gait ?? newGait());
     p.step = 0;
+    if (!climbing) land(0.45);
     return;
   }
   if (app.follow && !app.script) app.follow = false;
@@ -957,10 +1005,9 @@ function movePlayer(dt, { dx, dy, boost }) {
   if (!blocked(nx, p.y)) p.x = nx;
   if (!blocked(p.x, ny)) p.y = ny;
   p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : dy > 0 ? "down" : p.dir;
-  const strides = Math.floor((p.walked ?? 0) / STRIDE);
-  p.walked = (p.walked ?? 0) + Math.hypot(p.x - before.x, p.y - before.y);
-  if (Math.floor(p.walked / STRIDE) !== strides) sound.step(footing(app.world.biome, surfaceAt(p), { climbing: play.climbing(p) }), { running: boost, carrying: Boolean(play.save.hand) });
-  p.step = walkStep(p.walked);
+  p.gait = walkOn(p.gait ?? newGait(), Math.hypot(p.x - before.x, p.y - before.y), climbing ? "climb" : boost ? "run" : carrying ? "carry" : "walk");
+  p.step = p.gait.step;
+  land(1);
   p.stuck = p.x === before.x && p.y === before.y;
 }
 
@@ -1005,6 +1052,7 @@ function nearestTarget() {
     if (px < lot.x - 4 || px > lot.x + 68 || py < lot.y - 6 || py > lot.y + 76) continue;
     consider({ type: "lot", taskId: lot.taskId }, Math.hypot(lot.x + 32 - px, lot.y + 40 - py) * 0.6 + 4);
   }
+  if (!play.riding) folk.near(px, py, consider);
   if (world.site && !play.riding) {
     const plans = { x: world.site.x + SITE.plans.x + SITE.plans.w / 2, y: world.site.y + SITE.plans.y + SITE.plans.h };
     const d = Math.hypot(plans.x - px, plans.y - py);
@@ -1030,6 +1078,7 @@ function nearestTarget() {
 function targetLabel(target) {
   if (!target) return null;
   if (target.type === "robot") return target.taskId ? `${target.name} · ${target.taskId}` : target.name;
+  if (target.type === "folk") return `${target.name}, ${target.job}`;
   if (target.type === "lot") {
     const task = findTask(shown(), target.taskId)?.task;
     return `${target.taskId} ${task?.title ?? ""}`.trim();
@@ -1049,8 +1098,10 @@ function openTalk(target) {
     extra = { acCount: s.acCount, failedAc: s.failedAc, fromQa: s.fromQa };
   }
   if (target.id === "site") extra = { build: buildFacts() };
-  const conv = conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.name }, { realState: app.real, demo: app.mode === "demo" });
+  const conv = target.type === "folk" ? folk.talk(target) : conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.name }, { realState: app.real, demo: app.mode === "demo" });
+  if (!conv) return; // they have just jumped aside
   sound.play("open");
+  if (target.type === "folk") folk.speak(conv.lines[0], { box: true });
   if (target.type === "robot") sound.talk(target.robot, conv.lines[0] ?? "", { box: true });
   app.dialogue = { ...conv, target, page: 0, typed: app.reduced ? Infinity : 0, choice: 0, ask: null, runsOn: target.type === "robot" ? modelFor(target) : null };
   el.live.textContent = `${conv.speaker}: ${conv.lines.join(" ")}`;
@@ -1067,8 +1118,10 @@ function closeTalk(sayBye = false) {
   const d = app.dialogue;
   app.dialogue = null;
   el.askBar.hidden = true;
+  el.sayBar.hidden = true;
   sound.hush();
   canvas.focus();
+  if (d?.target?.type === "folk") folk.close(sayBye);
   if (sayBye && d?.target?.type === "robot") {
     const actor = d.target.actorId ?? (d.target.robot === "mira" ? "mira" : null);
     if (actor) say(actor, line(d.target.robot, "bye", { cmd: nextCommand(app.real, app.model).command }));
@@ -1098,7 +1151,7 @@ function dialogueKey(code) {
   const last = d.page >= d.lines.length - 1;
   const up = code === "ArrowUp" || code === "KeyW";
   if (up || code === "ArrowDown" || code === "KeyS") {
-    d.choice = (d.choice + (up ? d.options.length - 1 : 1)) % d.options.length;
+    if (d.options.length) d.choice = (d.choice + (up ? d.options.length - 1 : 1)) % d.options.length;
     if (typedAll && last && d.options.length > 1) sound.play("tick");
   } else if (["Space", "Enter", "KeyE"].includes(code)) {
     if (!typedAll) {
@@ -1108,6 +1161,7 @@ function dialogueKey(code) {
       d.page += 1;
       d.typed = app.reduced ? Infinity : 0;
       if (d.target.type === "robot") sound.talk(d.target.robot, d.lines[d.page] ?? "", { box: true });
+      if (d.target.type === "folk") folk.speak(d.lines[d.page] ?? "", { box: true });
     } else {
       sound.play("choose");
       choose(d.options[d.choice]);
@@ -1118,6 +1172,7 @@ function dialogueKey(code) {
 function choose(option) {
   if (!option) return closeTalk();
   if (option.action === "bye") return closeTalk(true);
+  if (option.action === "say") return openSay();
   if (option.action === "chat") return openChat(option.who, aboutOf(app.dialogue.target));
   if (option.action === "blueprint") {
     closeTalk();
@@ -1138,6 +1193,51 @@ function choose(option) {
   if (option.next) openTalk({ ...app.dialogue.target, topic: option.next });
 }
 
+// ---------------------------------------------------------------- your own words to a townsperson
+
+function openSay() {
+  const d = app.dialogue;
+  Object.assign(d, { options: [], choice: 0 });
+  const { name } = d.target;
+  el.sayBar.querySelector("label").textContent = `Say to ${name}:`;
+  // in the lower part of the dialogue box, whatever the window's size
+  const box = canvas.getBoundingClientRect();
+  el.sayBar.style.bottom = `${Math.round(window.innerHeight - box.bottom + (box.height / VIEW.h) * 9)}px`;
+  el.sayText.value = "";
+  el.sayText.disabled = false;
+  el.sayBar.hidden = false;
+  el.sayText.focus();
+}
+
+el.sayBar.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const d = app.dialogue;
+  const text = el.sayText.value.trim();
+  if (!text || !d || el.sayText.disabled) return;
+  el.sayText.value = "";
+  el.sayText.disabled = true;
+  Object.assign(d, { lines: ["Hm…"], page: 0, typed: app.reduced ? Infinity : 0 });
+  const line = await folk.reply(text);
+  if (app.dialogue !== d || !line) return;
+  Object.assign(d, { lines: [line], page: 0, typed: app.reduced ? Infinity : 0 });
+  el.live.textContent = `${d.speaker}: ${line}`;
+  folk.speak(line, { box: true });
+  el.sayText.disabled = false;
+  if (!el.sayBar.hidden) el.sayText.focus();
+});
+
+async function setFolkModel(on) {
+  folk.model.on = on;
+  writeLocal(FOLK_KEY, on ? "on" : "off");
+  showFolk();
+  if (on) await folk.look();
+  showFolk();
+}
+function showFolk() {
+  el.folk.textContent = folk.model.on ? "Free talk on" : "Free talk off";
+  el.folk.setAttribute("aria-pressed", String(folk.model.on));
+  el.folkLine.textContent = folk.status();
+}
 
 // Sveta draws the project's own blueprint. It takes a few minutes; the city changes when docs/plan/blueprint.json does.
 async function drawBlueprint() {
@@ -1239,6 +1339,7 @@ window.addEventListener("keydown", (event) => {
     if (event.code === "Escape") canvas.focus();
     return;
   }
+  if (event.target === el.sayText && event.code === "Escape") return closeTalk();
   const code = event.code;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(code)) event.preventDefault();
   heldInGame.add(code);
@@ -1447,7 +1548,7 @@ function cached(key, w, h, paint) {
   const g = art.gridSurface(Math.max(1, w), Math.max(1, h));
   paint(g);
   image = toCanvas(g);
-  if (app.cache.size > 1800) for (const k of [...app.cache.keys()].slice(0, 400)) app.cache.delete(k);
+  if (app.cache.size > 2600) for (const k of [...app.cache.keys()].slice(0, 400)) app.cache.delete(k);
   app.cache.set(key, image);
   return image;
 }
@@ -1578,6 +1679,7 @@ function drawablesOf(scene, target, cx, cy) {
     } });
   }
   add(play.drawables(app.t));
+  add(folk.drawables(near));
   for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
   // behind a roof the owner still shows through: the same picture once more, faint, over everything that stands
   for (const d of out.filter((x) => x.show)) out.push({ ...d, layer: 1.9, alpha: 0.42 });
@@ -1704,6 +1806,7 @@ function paintOverlays(scene, cx, cy) {
     else if (actor.alert) art.paintAlert(shifted, x, top - 13 - lift, app.t);
   }
   for (const alert of scene.alerts) art.paintAlert(shifted, alert.x, alert.y, app.t);
+  folk.overlays(shifted, { x: cx, y: cy, w: VIEW.w, h: VIEW.h });
   for (const bubble of app.bubbles) {
     const a = app.actors.get(bubble.actorId);
     if (a) {
@@ -1727,16 +1830,16 @@ function promptFor(target) {
   const keys = [];
   if (action) keys.push(["SPACE", action.label]);
   if (play.riding) return { near: null, keys: action?.label === "get off" ? [["ARROWS", "drive"], ["SPACE", "get off"]] : [...keys, ["R", "get off"]] };
-  if (target) keys.push([action ? "E" : "SPACE", target.type === "robot" ? "talk" : target.spot === "plans" ? "read" : "look"]);
+  if (target) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? "talk" : target.spot === "plans" ? "read" : "look"]);
   if (target?.type === "robot") keys.push(["T", "write"]);
   if (play.save.hand) keys.push(["X", "put down"]);
   return { near: target && !play.save.hand ? targetLabel(target) : null, keys };
 }
 
 // The owner's face in the dialogue box: { rows, colors }, as paintDialogue wants it.
-function portraitPicture() {
+function portraitPicture(character = app.character) {
   const g = art.gridSurface(24, 24);
-  paintCharacterPortrait(g, app.character, 0, 0, 24);
+  paintCharacterPortrait(g, normalizeCharacter(character), 0, 0, 24);
   const colors = {};
   const names = new Map();
   const rows = [];
@@ -1773,6 +1876,10 @@ function dialogueIcon() {
   const d = app.dialogue;
   if (!d || d.robot) return null;
   const { target } = d;
+  if (target.type === "folk") {
+    const face = (d.face ??= portraitPicture(folk.person(target.id)?.character ?? null));
+    return (s, x, y) => art.sprite(s, face.rows, face.colors, x + 4, y + 4);
+  }
   const thing = target.type === "lot" ? { kind: "lot", taskId: target.taskId, status: displayStatus(findTask(shown(), target.taskId)?.task) } : target.id === "site" ? { kind: "site" } : app.world.things.find((t) => t.id === target.id);
   return thing ? (s, x, y) => paintThingIcon(s, thing, app.world.biome, x, y) : null;
 }
@@ -1876,7 +1983,7 @@ function listen(dt) {
   sound.update(dt, { listener: app.player, biome, moment: app.title ? "title" : `${biome}-${busy ? "work" : "calm"}`, quiet: Boolean(app.dialogue) || windowOpen() });
   const kind = play.riding;
   const v = kind ? play.vehicles?.[kind] : null;
-  sound.drive(v ? { kind, engine: engineOf(biome), speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / TOP_SPEED[kind], load: play.save.trailer.length / 8 } : null, dt);
+  sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, load: play.save.trailer.length / 8 } : null, dt);
   if (app.reduced || app.view !== 3 || app.title) return;
   for (const a of app.actors.values()) {
     if (a.mode !== "work" || a.state !== "here" || a.alert) continue;
@@ -1909,7 +2016,7 @@ function showLevels() {
 // For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
 // ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay), ?placed= puts that
 // many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view=, ?ff= seconds
-// of the Demo ahead, ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
+// of the Demo ahead, ?folk= (how many townspeople; 0 for none; ?talk=folk speaks to one), ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
 function placeAt(ref) {
   const world = app.world;
   if (!ref || !world) return;
@@ -1930,6 +2037,10 @@ function talkTo(ref) {
   const world = app.world;
   if (!ref || !world) return;
   if (ref === "mira") return openTalk({ type: "robot", robot: "mira", actorId: "mira" });
+  if (ref === "folk") {
+    const people = [...(folk.town()?.people ?? [])].sort((a, b) => Math.hypot(a.x - app.player.x, a.y - app.player.y) - Math.hypot(b.x - app.player.x, b.y - app.player.y));
+    return people[0] && openTalk({ type: "folk", id: people[0].id, name: people[0].name, job: people[0].job });
+  }
   if (CREW[ref]) {
     const actor = [...app.actors.values()].find((a) => a.robot === ref && a.state !== "leave");
     return openTalk({ type: "robot", robot: ref, taskId: actor?.mode === "work" ? actor.taskId : null, name: actor?.name ?? CREW[ref].name, milestoneId: actor?.milestoneId, actorId: actor?.id });
@@ -2035,10 +2146,12 @@ function frame(now) {
   const still = app.title || app.dialogue || windowOpen() || app.view !== 3;
   const input = still ? { dx: 0, dy: 0, boost: false } : readInput();
   const riding = play.step(dt, input);
+  Object.assign(app, { pushing: Boolean(input.dx || input.dy), boosting: input.boost });
   if (riding) app.follow = app.follow && !(input.dx || input.dy);
   else if (!still) movePlayer(dt, input);
   else app.player.moving = false;
   syncActors(dt);
+  folk.step(dt);
   app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));
   app.bubbles = app.bubbles.filter((b) => app.t - b.born < TALK.seconds);
   if (app.banner || app.dialogue) for (const n of app.notes) n.born += dt; // they wait until they can be read
@@ -2063,6 +2176,7 @@ window.loxperWorld = {
   begin,
   fullScreen,
   sound,
+  folk,
   setView,
   setMode,
   talkTo,
@@ -2080,5 +2194,7 @@ await pollState();
 setInterval(pollState, POLL_STATE_MS);
 setInterval(pollDocs, POLL_DOCS_MS);
 void loadSongs();
+showFolk();
+if (folk.model.on) void folk.look().then(showFolk);
 window.addEventListener("pagehide", () => saveNow({ leaving: true }));
 requestAnimationFrame(frame);

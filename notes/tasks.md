@@ -2,7 +2,7 @@
 
 The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place.
 
-**Scope of the game:** the idea is complete. Tasks 3 to 8 finish and polish it; new game ideas go to the owner first.
+**Scope of the game:** the idea is complete. Tasks 3 to 8 and 14 finish and polish it; new game ideas go to the owner first (14 is the owner's, from 2026-12-23).
 
 | # | Task | Waits for | Release |
 |---|------|-----------|---------|
@@ -13,7 +13,8 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **5** | Game: every visual flow checked, then improved | 3 | 0.7.0 |
 | **6** | Game: builds that really differ | – | 0.7.0 |
 | **7** | Game: achievements screen | – | 0.7.0 |
-| **8** | Game: test everything, then join `main` | 3–7 | 0.7.0 |
+| **14** | Game: townspeople | the owner tries them | 0.7.0 |
+| **8** | Game: test everything, then join `main` | 3–7, 14 | 0.7.0 |
 | **9** | Design module: web apps first, then websites | the owner's principles | 0.8.0 |
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
@@ -73,8 +74,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 **Decided (2026-12-23):** effects, voices and the air of each environment are made in code; the songs come from Suno. The owner makes them with the prompts in `notes/music.md`.
 
 - [x] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
-- [x] **Walking:** steps by surface (grass, sand, snow, metal, wood), faster when running.
-- [x] **Driving:** the motorbike and the tractor each have an engine that follows the speed, with start and stop; the trailer rattles, more when it's loaded.
+- [x] **Walking:** steps by surface. Redone 2026-12-23 after the owner listened: nine different ones for each surface, heard exactly when a foot comes down, heavier with something in the hands.
+- [x] **Driving:** redone 2026-12-23 after the owner listened: every vehicle has its own engine that starts, idles, pulls away through its gears, holds, slows down and stops; the trailer rattles, more when it's loaded.
 - [x] **Pieces:** pick up, put down, load, unload, crane, set in place; a bigger one for a finished part, a finished milestone and the whole build.
 - [x] **Robots talking:** each of the five has its own voice, in time with the text.
 - [x] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
@@ -82,7 +83,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] **Songs, the player:** plays what's in `~/.loxper/music/` by place and by whether the crew works, with a finale.
 - [x] **Songs, the first 16:** title, finale, one calm and one work song for each environment (made in Suno 2026-12-23).
 - [ ] **A second calm song** for each environment: already made in Suno, not downloaded (7 downloads).
-- [ ] **The owner listens** to all seven environments; what's too loud, too quiet or annoying is changed.
+- [ ] **The owner listens** to all seven environments, the new steps and engines first; what's too loud, too quiet or annoying is changed.
 - [ ] **A music pack** other people can get: attached to a GitHub release, downloaded once per computer after a yes. First ask Suno whether that's allowed.
 
 **Done when**
@@ -125,6 +126,22 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [ ] Save the picture as a file.
 
 **Done when** a finished build appears by itself, is there from another project and after its own project is deleted, never appears twice, and Demo adds nothing.
+
+### 14. Townspeople
+
+**Why:** the owner wants the city to be full of people who walk about, talk to each other and to you (2026-12-23).
+
+**Decided by measuring:** the game can draw hundreds; the default is up to 130, so the streets stay clear. Between themselves people say written lines, with real facts from the project. A small model on your computer answers only when you talk to someone, and only when you turn it on. The measurements are in `notes/game.md`.
+
+- [x] People with their own look, name, job and character, about 20 jobs in each environment.
+- [x] They keep to the pavements, meet and talk, jump aside, cheer, and say hello.
+- [x] Talking to anyone with Space, with questions to pick from.
+- [x] **Free talk** through Ollama on the same computer, off until it's turned on.
+- [ ] **The owner tries it:** enough people or too many, what they say, whether free talk is worth having.
+- [ ] Lines in Serbian, when the game gets Serbian.
+- [ ] Ideas for later, only if the owner wants them: people who remember you, sitting on benches, going home at night, small errands for you.
+
+**Done when** the owner has walked through a few cities and says the town feels alive.
 
 ### 8. Test everything, then join `main`
 
@@ -216,7 +233,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
 | 13 | One setting on GitHub |
-| 4 | The songs from Suno (`notes/music.md`), and your ears on the seven environments |
+| 4 | Your ears on the seven environments, the new steps and engines first |
+| 14 | An hour in the city: how many people, what they say, whether free talk stays |
 | 9 | The design principles, web apps first |
 | 11 | Which tools 1.0.0 must support |
 | 12 | The domain, and what's public |

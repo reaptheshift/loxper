@@ -118,6 +118,15 @@ select {
   display: none;
 }
 
+.say-bar {
+  padding: 4px 6px;
+  border-color: var(--line);
+}
+
+.say-bar .button {
+  white-space: nowrap;
+}
+
 .ask-bar label {
   color: var(--muted);
   white-space: nowrap;

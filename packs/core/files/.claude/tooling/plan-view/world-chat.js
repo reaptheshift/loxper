@@ -667,6 +667,9 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     saveCharacter: (character) => json("PUT", "/api/character", { json: character }),
     // leaving: the page is going away, and the browser finishes the request without it
     saveGame: (save, { leaving = false } = {}) => json("PUT", "/api/save", { json: save, keepalive: leaving }),
+    // The townspeople's small model: → { model: { name, gb } | null, reason } and { line | null, why, reason }
+    folk: () => json("GET", "/api/folk"),
+    folkTalk: (question) => json("POST", "/api/folk/talk", { json: question }),
     drawCharacter: (uploadId, onEvent, signal) => stream("/api/character/draw", { upload: uploadId }, onEvent, signal),
     drawBlueprint: ({ wish, replace = false } = {}, onEvent = () => {}, signal) => stream("/api/blueprint/draw", { ...(wish ? { wish } : {}), ...(replace ? { replace } : {}) }, onEvent, signal),
   };

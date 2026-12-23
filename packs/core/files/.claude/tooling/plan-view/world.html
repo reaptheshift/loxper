@@ -22,6 +22,12 @@
         <button type="button" id="ask-copy" class="button">Copy</button>
       </div>
 
+      <form id="say-bar" class="ask-bar say-bar" autocomplete="off" hidden>
+        <label for="say-text">Say:</label>
+        <input id="say-text" type="text" maxlength="300" />
+        <button type="submit" class="button">Say it</button>
+      </form>
+
       <aside id="panel" class="panel" aria-label="Menu" hidden>
         <header class="panel-header">
           <h1>Menu</h1>
@@ -85,6 +91,12 @@
           <p id="songs-line" class="muted small"></p>
         </section>
 
+        <section class="panel-section" aria-labelledby="folk-heading">
+          <h2 id="folk-heading">Townspeople</h2>
+          <button type="button" id="folk-toggle" class="button" aria-pressed="false">Free talk off</button>
+          <p id="folk-line" class="muted small" role="status"></p>
+        </section>
+
         <section class="panel-section" aria-labelledby="views-heading">
           <h2 id="views-heading">Views</h2>
           <div class="view-buttons" role="group" aria-label="Views">
@@ -99,7 +111,7 @@
           <dl class="keys">
             <dt>Arrows, WASD</dt><dd>walk and drive (Shift is faster)</dd>
             <dt>Space</dt><dd>pick up, put in place, load, ride, talk</dd>
-            <dt>E, Enter</dt><dd>talk, look, next</dd>
+            <dt>E, Enter</dt><dd>talk to anyone, look, next</dd>
             <dt>T</dt><dd>write to a robot</dd>
             <dt>X</dt><dd>put the piece down</dd>
             <dt>R</dt><dd>ride, get off</dd>

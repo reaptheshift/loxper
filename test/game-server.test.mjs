@@ -284,6 +284,43 @@ test("wrong ways in: methods, addresses, bodies that aren't JSON", async () => {
   assert.equal((await fetch(`${main.url}/world-art.js`)).status, 200);
 });
 
+// ---------------------------------------------------------------- the townspeople's small model
+
+test("free talk: only our page may ask, the answer comes from this computer's Ollama, and without one there's a reason", async () => {
+  const asked = [];
+  const ollama = http.createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      asked.push([request.url, body]);
+      response.end(JSON.stringify(request.url === "/api/tags" ? { models: [{ name: "gemma3:latest", size: 3.3e9 }] } : { message: { content: "Fresh bread, as always!" } }));
+    });
+  });
+  await new Promise((resolve) => ollama.listen(0, "127.0.0.1", resolve));
+  const server = await startServer({ name: "folk", env: { OLLAMA_HOST: `127.0.0.1:${ollama.address().port}` } });
+  try {
+    assert.deepEqual(await server.json("GET", "/api/folk"), { model: { name: "gemma3:latest", gb: 3.3 }, reason: null });
+    const question = { text: "What's\nnew?", person: { name: "Milena <b>", job: "baker", nature: "shy", about: "I bake." }, facts: ["A van is being built.", 7, "x".repeat(900)], owner: "Ana", history: [{ from: "you", text: "Hi" }, null] };
+    assert.equal((await server.call("POST", "/api/folk/talk", question, { "x-loxper-token": "wrong" })).status, 403);
+    assert.equal((await server.call("POST", "/api/folk/talk", question, { origin: "https://evil.example" })).status, 403);
+    assert.equal(asked.filter(([url]) => url === "/api/chat").length, 0);
+    assert.deepEqual(await server.json("POST", "/api/folk/talk", question), { line: "Fresh bread, as always!" });
+    const { messages } = JSON.parse(asked.at(-1)[1]);
+    assert.equal(messages.at(-1).content, "What's new?");
+    assert.ok(messages[0].content.includes("Milena b, baker") && messages[0].content.includes("A van is being built.") && !messages[0].content.includes("x".repeat(300)));
+    assert.equal((await server.call("POST", "/api/folk/talk", { text: "Hi" })).status, 400);
+    assert.equal((await server.call("GET", "/api/folk/talk")).status, 405);
+    ollama.closeAllConnections();
+    await new Promise((resolve) => ollama.close(resolve));
+    const off = await server.json("POST", "/api/folk/talk", question);
+    assert.deepEqual([off.line, off.why], [null, "off"]);
+    assert.equal((await server.json("GET", "/api/folk")).model, null);
+  } finally {
+    ollama.close();
+    await server.stop();
+  }
+});
+
 // ---------------------------------------------------------------- saving
 
 test("the game is saved in the project, in a folder git ignores, and comes back", async () => {

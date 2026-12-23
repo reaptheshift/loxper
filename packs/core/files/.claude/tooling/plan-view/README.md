@@ -75,7 +75,7 @@ The game opens with its title. **Space** starts it, in full screen and with soun
 | --- | --- |
 | Arrows, WASD (Shift runs) | walk, climb, drive |
 | Space | the main thing here: pick up, put in place, load, unload, ride, talk |
-| E, Enter | talk to a robot, read a building, look at a task |
+| E, Enter | talk to a robot or a townsperson, read a building, look at a task |
 | T | write to the nearest robot (to Sveta when nobody is near) |
 | R · V | get on or off · call your motorbike (twice: the tractor) |
 | X | put the piece down |
@@ -86,7 +86,7 @@ The game opens with its title. **Space** starts it, in full screen and with soun
 
 The browser owns Esc: Chrome and Edge let the game use it, others leave full screen at once. Then the window you had open is closed, and the next key goes back in.
 
-**Sounds** are made in code: steps by surface, engines that follow the speed, pieces, a voice for each robot, and the air of each environment. The menu has a volume for each of effects, robots, city and music.
+**Sounds** are made in code: footsteps in time with your feet (nine for each kind of ground), an engine of its own for every vehicle, with gears, throttle and slowing down, pieces, a voice for each robot, and the air of each environment. The menu has a volume for each of effects, robots, city and music.
 
 **Songs** aren't included. Put your own in `~/.loxper/music/`, once for all projects, named for when they play: `title-1.mp3`, `finale-1.mp3`, `<environment>-calm-1.mp3` and `<environment>-work-1.mp3` (more with `-2`, `-3`; also `.m4a`, `.ogg`, `.opus`). Calm plays while nobody works, work while the crew builds, the finale once when the whole build is in place. Another folder: `LOXPER_MUSIC=<folder>`. Songs with other names are left alone.
 
@@ -100,6 +100,12 @@ The crew are the five robots of the README picture: Sveta (orchestrator), Rade (
 - **Work**: the robot may edit the project, under the rules of your own tool. Nothing is committed for you.
 
 The answers come from the coding tools on this computer, signed in as you: Claude Code, Codex, Cursor's agent (untested so far). Each robot can run on a different one: pick the tool and the model in the window or in the menu under **Who runs on what**. A small mark and the model's name show next to every robot. Without a tool, the window hands you the prompt to paste instead. This choice is for the conversations; `/autopilot` keeps running its builds the way it always did, and the view shows other models at work when `.evidence/agents.json` names them.
+
+### The townspeople
+
+Up to 130 people live in the city, fewer in a small one. They walk the pavements, stop to talk when they meet, jump aside when you ride at them and cheer when a piece goes in. Come close and press **Space** or **E** to talk. Everything they say is written in the game and filled in with what's true in your project; nothing is sent anywhere.
+
+**Free talk** (in the menu, off until you turn it on) lets you type your own words to them, in your language. A small model on this computer answers, through [Ollama](https://ollama.com), when it's running there and has one (0.5 to 8.5 GB, for example `gemma3`). The game never downloads a model, never uses Ollama's cloud models and only asks this computer. To choose the model: `LOXPER_FOLK_MODEL=<name>`. It takes about as much memory as its size while you talk and for five minutes after. Small models make mistakes: ask Sveta when it matters.
 
 ### You
 
@@ -120,9 +126,9 @@ Live polls every 3 seconds, and your game is saved. Demo plays the simulated run
 
 The rest of the writing side is just as closed: other websites can't read or send anything, uploads are never served as pages, a robot in **Talk** can only read (no hooks, no outside servers, not your `.env` files when it runs on Claude Code), and your words reach the tools as input, never as part of a command.
 
-**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, menu), `world-screen.js` (how much a window shows, full screen, the title), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `sound-recipes.js` (every sound as data, which song when) and `world-sound.js` (plays them). Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`, `game-music.mjs`. Everything but the page's own files runs in Node.
+**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, menu), `world-screen.js` (how much a window shows, full screen, the title), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `sound-recipes.js` (short sounds as data, which song when), `sound-synth.js` (footsteps and engines, computed) and `world-sound.js` (plays them). Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say), `townsfolk.js` (how the townspeople live), `folk-voice.js` (what they say), `world-folk.js` (both on the page). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`, `game-music.mjs`, `game-folk.mjs` (free talk). Everything but the page's own files runs in Node.
 
-**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4`, `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?title` (with any of these the title is skipped, unless you ask for it), `?notitle`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
+**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4`, `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?folk=<how many>` (0 for none; `?talk=folk` speaks to one), `?title` (with any of these the title is skipped, unless you ask for it), `?notitle`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
 
 ## What it reads
 

@@ -1480,5 +1480,21 @@ export function idleStep(t) {
   if ((cycle > 3.1 && cycle < 3.24) || (cycle > 6.6 && cycle < 6.72)) return 3;
   return Math.floor(cycle / 0.9) % 2 ? 1 : 0;
 }
-// The step of a walk (or a climb) after so many px.
-export const walkStep = (distance) => Math.floor(distance / 7) % 4;
+
+// Walking, as the feet do it. px for each of the four pictures of a stride; two of them are a foot coming down: on the
+// ground as the body drops (the second and the fourth), on the scaffold as the next rung is reached (the first and third).
+export const PACE = { walk: 10, run: 14, carry: 9, climb: 7 };
+export const newGait = () => ({ at: 0.6, step: 0, foot: null });
+// foot: the one that came down just now (0 or 1), or null.
+export function walkOn(gait, px, how = "walk") {
+  const at = gait.at + px / (PACE[how] ?? PACE.walk);
+  const lands = how === "climb" ? 0 : 1;
+  let foot = null;
+  for (let i = Math.floor(gait.at) + 1; i <= Math.floor(at); i += 1) if (i % 2 === lands) foot = (i % 4) >> 1;
+  return { at: at % 4, step: Math.floor(at) % 4, foot };
+}
+// Standing still: a foot in the air comes down, and the next walk starts with the other one.
+export function standStill(gait) {
+  const step = Math.floor(gait.at) % 4;
+  return { at: (step & 2) + 0.6, step: 0, foot: step % 2 ? (step >> 1) ^ 1 : null };
+}

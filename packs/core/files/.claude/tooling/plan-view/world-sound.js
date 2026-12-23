@@ -1,8 +1,10 @@
-// Loxper world: plays what sound-recipes.js describes. Four volumes (effects, voices, the environment's air, music), all
-// through one limiter. Nothing exists before the owner's first key press (browsers don't allow it), and everything
-// stops while the page is hidden or the sound is off. The songs are the owner's own files; without any, there's the air.
+// Loxper world: plays what sound-recipes.js describes and sound-synth.js computes. Four volumes (effects, voices, the
+// environment's air, music), all through one limiter. Nothing exists before the owner's first key press (browsers don't
+// allow it), and everything stops while the page is hidden or the sound is off. The songs are the owner's own files;
+// without any, there's the air.
 
-import { AIR, EFFECTS, STEPS, nextSong, restBefore, songOf, voiceOf } from "./sound-recipes.js";
+import { AIR, EFFECTS, nextSong, restBefore, songOf, voiceOf } from "./sound-recipes.js";
+import { RATE, ROLL, engineFor, isElectric, loopSpeeds, makeLoop, makeStep, mixLoops, newEngine, nextVariant, stepEngine } from "./sound-synth.js";
 
 export const LEVELS = { effects: 0.8, voices: 0.7, air: 0.6, music: 0.6 };
 // What a volume of 1 means. Finished songs are mastered loud, so they are taken down the most: what the owner does and what
@@ -12,6 +14,8 @@ const HEAR = 330; // px: how far a sound in the city reaches
 const MOST = 70; // parts at once; beyond it only what the owner does is heard
 const SONG = { in: 2.5, cross: 4, out: 3.5, settle: 12 }; // seconds
 const QUIET = 0.0001;
+const STEP = 0.4; // a footstep's loudness
+const ENGINE = { bike: 0.3, hauler: 0.32 }; // an engine pulling at full revs
 
 // One part of a sound into the audio graph. Every one starts and ends at silence, so nothing clicks.
 function addPart(context, noise, out, part, when, loud, rate) {
@@ -160,17 +164,45 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
 
   const play = (name, options) => start(EFFECTS[name], "effects", options);
 
-  let foot = 0;
-  function step(kind, { running = false, carrying = false } = {}) {
-    foot += 1;
-    start(STEPS[kind], "effects", { loud: (running ? 0.55 : 0.42) * (carrying ? 1.25 : 1), rate: (foot % 2 ? 1 : 0.93) * (0.96 + Math.random() * 0.08) * (carrying ? 0.88 : 1) });
+  // A computed sound, kept once it's made.
+  const made = new Map();
+  function bufferOf(key, make) {
+    if (!made.has(key)) {
+      const samples = make();
+      const buffer = context.createBuffer(1, samples.length, RATE);
+      buffer.copyToChannel(samples, 0);
+      made.set(key, buffer);
+    }
+    return made.get(key);
+  }
+
+  // A foot comes down. gait: "walk", "run" or "heavy" (something in the hands); foot: 0 left, 1 right; soft: 0–1.
+  const lastSteps = {};
+  function step(ground, { gait = "walk", foot = 0, soft = 1 } = {}) {
+    if (!ready()) return;
+    const kind = `${ground}:${gait}`;
+    const variant = nextVariant((lastSteps[kind] ??= []));
+    const source = context.createBufferSource();
+    source.buffer = bufferOf(`step:${kind}:${variant}`, () => makeStep(ground, variant, gait));
+    source.playbackRate.value = (foot ? 1.025 : 0.975) * (0.97 + Math.random() * 0.06);
+    const gain = context.createGain();
+    gain.gain.value = STEP * soft * (0.88 + Math.random() * 0.24);
+    const pan = context.createStereoPanner?.();
+    if (pan) {
+      pan.pan.value = foot ? 0.13 : -0.13;
+      source.connect(gain).connect(pan).connect(bus.effects);
+    } else source.connect(gain).connect(bus.effects);
+    live += 1;
+    source.addEventListener("ended", () => (live -= 1), { once: true });
+    source.start();
   }
 
   // A robot says something. In the dialogue box (box: true) it lasts as long as the letters are typed.
-  function talk(who, sentence, { at = null, box = false, letters = 70 } = {}) {
+  // who: a robot's key, or a townsperson's own voice (folkVoice).
+  function talk(who, sentence, { at = null, box = false, letters = 70, loud = 1 } = {}) {
     const notes = voiceOf(who, sentence, { most: box ? Math.max(0.2, String(sentence).length / letters) : 1.5 });
     if (box) hush();
-    const out = start(notes.map((n) => ({ ...n, a: 0.008 })), "voices", { at });
+    const out = start(notes.map((n) => ({ ...n, a: 0.008 })), "voices", { at, loud });
     if (box) voice = out;
   }
   function hush() {
@@ -180,80 +212,92 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
 
   // ---------------------------------------------------------------- engines
 
-  // now: { kind: "bike" | "hauler", engine: "petrol" | "electric", speed: 0–1, load: 0–1 } | null
-  function drive(now, dt = 0) {
-    if (motor && (!now || motor.kind !== now.kind || motor.engine !== now.engine)) {
-      const old = motor;
-      motor = null;
-      glide(old.out.gain, 0, 0.05);
-      for (const node of old.sources) node.stop(context.currentTime + 0.4);
+  const LOOPS = 8; // four speeds, pulling and let go
+  const loopKey = (engine, i) => `engine:${engine.name}:${i}`;
+  const loopOf = (engine, i) => bufferOf(loopKey(engine, i), () => makeLoop(engine, i >> 1, i % 2 === 0));
+
+  // The two engines of this environment are computed one piece a frame, so getting on never makes the game wait.
+  let garage = null;
+  function warmUp(biome) {
+    if (garage?.biome !== biome) {
+      for (const key of made.keys()) if (key.startsWith("engine:")) made.delete(key);
+      garage = { biome, left: ["bike", "hauler"].flatMap((kind) => Array.from({ length: LOOPS }, (_, i) => [engineFor(kind, biome), i])) };
     }
-    if (!now || !ready()) return;
-    motor ??= startMotor(now);
-    const s = Math.max(0, Math.min(1.2, now.speed));
-    if (now.engine === "electric") {
-      const f = now.kind === "bike" ? 150 + s * 430 : 95 + s * 190;
-      glide(motor.one.frequency, f, 0.08);
-      glide(motor.two.frequency, f * 2.01, 0.08);
-      glide(motor.filter.frequency, 500 + s * 1700);
-      glide(motor.out.gain, 0.035 + s * 0.07);
-      glide(motor.road.gain, s * 0.3);
-    } else if (now.kind === "bike") {
-      // three gears: the note climbs, drops back a little and climbs again
-      const gear = Math.min(2, Math.floor(s * 3));
-      const f = 40 + gear * 13 + (s * 3 - gear) * 40;
-      glide(motor.one.frequency, f, 0.05);
-      glide(motor.two.frequency, f * 0.502, 0.05);
-      glide(motor.chop.frequency, 11 + s * 34);
-      glide(motor.filter.frequency, 260 + s * 1300);
-      glide(motor.out.gain, 0.09 + s * 0.09);
-      glide(motor.road.gain, s * 0.12);
-    } else {
-      const f = 29 + s * 27 - now.load * 3;
-      glide(motor.one.frequency, f, 0.09);
-      glide(motor.two.frequency, f * 1.49, 0.09);
-      glide(motor.chop.frequency, 7.5 + s * 11, 0.09);
-      glide(motor.filter.frequency, 210 + s * 480);
-      glide(motor.out.gain, 0.12 + s * 0.09);
-      glide(motor.road.gain, 0.06 + s * 0.16);
-    }
-    // the trailer: more often when it's fast, louder when it's loaded
-    if (now.kind === "hauler" && s > 0.08 && Math.random() < dt * (2 + s * 9)) start(EFFECTS.rattle, "effects", { loud: 0.2 + now.load * 0.35, rate: 0.8 + Math.random() * 0.5 });
+    const next = garage.left.pop();
+    if (next) loopOf(...next);
   }
 
-  function startMotor({ kind, engine }) {
+  // now: { kind: "bike" | "hauler", biome, ground, pushing, boost, speed (1 = its usual top), load: 0–1 } | null
+  function drive(now, dt = 0) {
+    const engine = now && engineFor(now.kind, now.biome);
+    if (motor && motor.engine !== engine) {
+      switchOff(motor);
+      motor = null;
+    }
+    if (!now || !ready()) return;
+    motor ??= startMotor(now.kind, engine);
+    const before = motor.state;
+    const e = (motor.state = stepEngine(engine, before, now, dt));
+    const revs = e.rpm / engine.red;
+    for (const [i, { g, rate }] of mixLoops(engine, e.rpm, e.pull).entries()) {
+      glide(motor.loops[i].gain.gain, g, 0.02);
+      glide(motor.loops[i].source.playbackRate, Math.max(0.05, rate), 0.018);
+    }
+    const electric = isElectric(engine);
+    const loud = electric ? 0.16 + 0.62 * Math.min(1, revs * 1.3) + 0.2 * e.pull : 0.36 + 0.34 * Math.min(1, revs) + 0.3 * e.pull;
+    glide(motor.out.gain, ENGINE[now.kind] * loud * (electric ? 0.62 : 1), 0.03);
+    // the tyres on what's under them, more when it brakes hard; the wind past a fast bike
+    const [hz, rough] = ROLL[now.ground] ?? ROLL.stone;
+    const s = Math.min(1.4, e.speed);
+    glide(motor.tone.frequency, hz * (0.6 + s * 0.6), 0.06);
+    glide(motor.road.gain, engine.air > 0.5 ? 0 : rough * s * (now.kind === "hauler" ? 0.1 : 0.075) * (e.gain < -2.2 && s > 0.15 ? 2.4 : 1), 0.05);
+    glide(motor.wind.gain, now.kind === "bike" ? s * s * 0.035 : 0, 0.12);
+    for (const event of e.events) {
+      if (event === "pop") start(EFFECTS.pop, "effects", { loud: 0.22 + Math.random() * 0.2, rate: 0.8 + Math.random() * 0.5 });
+      else if (event !== "catch") start(EFFECTS.shift, "effects", { loud: now.kind === "hauler" ? 0.36 : 0.2, rate: now.kind === "hauler" ? 0.62 : 1.1 });
+    }
+    // the trailer: more often when it's fast, louder when it's loaded
+    if (now.kind === "hauler" && s > 0.08 && Math.random() < dt * (2 + s * 9)) start(EFFECTS.rattle, "effects", { loud: 0.16 + now.load * 0.3, rate: 0.8 + Math.random() * 0.5 });
+  }
+
+  function startMotor(kind, engine) {
     const out = context.createGain();
     out.gain.value = 0;
     out.connect(bus.effects);
-    const filter = context.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 300;
-    const oscillator = (type) => Object.assign(context.createOscillator(), { type });
-    const one = oscillator(engine === "electric" ? "sine" : "sawtooth");
-    const two = oscillator(engine === "electric" ? "triangle" : "square");
-    const second = context.createGain();
-    second.gain.value = engine === "electric" ? 0.25 : 0.45;
-    // the strokes of a petrol engine: it gets louder and softer a few times a second
-    const beat = context.createGain();
-    beat.gain.value = engine === "electric" ? 1 : 0.62;
-    const chop = oscillator("triangle");
-    const depth = context.createGain();
-    depth.gain.value = engine === "electric" ? 0 : kind === "hauler" ? 0.38 : 0.26;
-    chop.connect(depth).connect(beat.gain);
-    one.connect(filter);
-    two.connect(second).connect(filter);
-    filter.connect(beat).connect(out);
-    // tyres
-    const road = context.createGain();
-    road.gain.value = 0;
-    const tyres = Object.assign(context.createBufferSource(), { buffer: noise, loop: true });
-    const soft = context.createBiquadFilter();
-    soft.type = "lowpass";
-    soft.frequency.value = kind === "hauler" ? 380 : 700;
-    tyres.connect(soft).connect(road).connect(out);
-    const sources = [one, two, chop, tyres];
-    for (const node of sources) node.start();
-    return { kind, engine, out, filter, one, two, chop, road, sources };
+    const loops = Array.from({ length: LOOPS }, (_, i) => {
+      const source = Object.assign(context.createBufferSource(), { buffer: loopOf(engine, i), loop: true });
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      source.playbackRate.value = 0.2;
+      source.connect(gain).connect(out);
+      source.start(0, Math.random() * source.buffer.duration);
+      return { source, gain };
+    });
+    const rush = Object.assign(context.createBufferSource(), { buffer: noise, loop: true });
+    const through = (type, hz, q) => {
+      const filter = Object.assign(context.createBiquadFilter(), { type });
+      filter.frequency.value = hz;
+      filter.Q.value = q;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      rush.connect(filter).connect(gain).connect(bus.effects);
+      return [filter.frequency, gain];
+    };
+    const [frequency, road] = through("bandpass", 700, 0.7);
+    const [, wind] = through("bandpass", 1500, 0.5);
+    rush.start();
+    return { kind, engine, out, loops, road, wind, tone: { frequency }, rush, state: newEngine() };
+  }
+
+  // The key is turned: the engine runs down, the wheels are already still.
+  function switchOff({ engine, loops, out, road, wind, rush, state }) {
+    const electric = isElectric(engine);
+    const speeds = loopSpeeds(engine);
+    for (const [i, { source }] of loops.entries()) glide(source.playbackRate, Math.min(0.3, (state.rpm * 0.3) / speeds[i >> 1]), electric ? 0.25 : 0.16);
+    glide(out.gain, 0, electric ? 0.16 : 0.13);
+    glide(road.gain, 0, 0.05);
+    glide(wind.gain, 0, 0.05);
+    for (const node of [rush, ...loops.map((l) => l.source)]) node.stop(context.currentTime + 1.4);
   }
 
   // ---------------------------------------------------------------- the air
@@ -429,7 +473,10 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
         ducked = quiet;
         mix();
       }
-      if (biome) blow(biome, dt);
+      if (biome) {
+        blow(biome, dt);
+        if (on && context?.state === "running") warmUp(biome);
+      }
       if (moment) music.follow(moment, dt);
     },
     // Has to be called from a key press or a click.
@@ -449,7 +496,7 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
       volume[name] = Math.max(0, Math.min(1, Number(value) || 0));
       mix();
     },
-    state: () => ({ on, allowed, context: context?.state ?? null, live, motor: motor?.kind ?? null, air: air?.biome ?? null, song: music.state() }),
+    state: () => ({ on, allowed, context: context?.state ?? null, live, motor: motor?.kind ?? null, engine: motor && { name: motor.engine.name, rpm: Math.round(motor.state.rpm), gear: motor.state.gear, pull: Number(motor.state.pull.toFixed(2)) }, air: air?.biome ?? null, song: music.state() }),
     stop() {
       document.removeEventListener("visibilitychange", hidden);
       void context?.close();
