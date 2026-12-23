@@ -119,6 +119,14 @@ test("a thing's state, count and label change its picture", () => {
   }
 });
 
+test("the plot's sign says whose build stands there, however long its name is", () => {
+  for (const biome of BIOME_NAMES) {
+    const sign = (guest) => picture(thingDrawable({ kind: "plotsign", x: 0, y: 0, extra: guest ? { guest } : {} }, world(biome)));
+    const guests = [["Bookshop", 8, true], ["Kite club", 5], ["Kite club", 6], ["Donaudampfschifffahrt", 1], ["", 2], ["  A very long name for a shop", 3]].map(([project, placed, finished = false]) => ({ project, placed, total: 8, finished }));
+    assert.equal(new Set([sign(null), ...guests.map(sign)]).size, guests.length + 1, biome);
+  }
+});
+
 test("Sveta's stand is livelier while they conduct, and what moves stands still at t 0", () => {
   for (const biome of BIOME_NAMES) {
     const frames = (state) => new Set([0, 0.25, 0.5, 0.75].map((t) => thingDrawable({ kind: "stand", x: 0, y: 0, state }, world(biome), { t }).key)).size;

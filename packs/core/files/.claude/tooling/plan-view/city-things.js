@@ -1944,12 +1944,35 @@ function busStop(s, S, f) {
   if (S.b.night && f % 2) glow(s, x + 7, y + 5, 7, S.b.glow, 0.25);
 }
 
-function plotSign(s, S) {
+// `guest`: another project of the owner's stands here: its name, and how far it is.
+function plotSign(s, S, guest = null) {
   shadow(s, 7, 37, 36, 2);
   for (const x of [9, 36]) post(s, S, x, 24, 14);
   board(s, S, 1, 3, 46, 25, "#d6bf98");
+  const ink = S.name === "neon" ? "#ffffff" : K;
+  const small = (words, y) => text(s, words, 24 - Math.ceil(textWidth(words, "3x5") / 2), y, ink, { font: "3x5" });
+  if (guest) {
+    small(guest.name, 8);
+    signText(s, guest.done, 24, 15, "#ffffff");
+    return;
+  }
   signText(s, "FREE", 24, 7, "#ffffff");
-  text(s, "PLOT", 24 - Math.ceil(textWidth("PLOT", "3x5") / 2), 18, S.name === "neon" ? "#ffffff" : K, { font: "3x5" });
+  small("PLOT", 18);
+}
+
+// A project's name as it fits on a small sign: whole words when at least one does, else the start of the first.
+function signName(name) {
+  const words = String(name ?? "").toUpperCase().trim().split(/\s+/);
+  let out = "";
+  for (const word of words) {
+    const more = out ? `${out} ${word}` : word;
+    if (textWidth(more, "3x5") > 42) break;
+    out = more;
+  }
+  if (out) return out;
+  let part = words[0];
+  while (part && textWidth(part, "3x5") > 42) part = part.slice(0, -1);
+  return part || "TAKEN";
 }
 
 // ---------------------------------------------------------------- a hall that isn't written yet
@@ -2058,7 +2081,11 @@ const THINGS = {
   lanesign: (state, extra) => ({ look: String(extra?.id ?? "").slice(0, 6), paint: (s, S) => laneSign(s, S, extra) }),
   wayout: (state, extra, S) => ({ look: "", frames: { neon: 4, rust: 4, harbor: 4, orbit: 2, rift: 4 }[S.name] ?? 1, rate: { orbit: 1, neon: 2, rift: 2 }[S.name], paint: signpost }),
   busstop: (state, extra, S) => ({ look: "", frames: S.b.night ? 2 : 1, rate: 1, paint: busStop }),
-  plotsign: () => ({ look: "", paint: plotSign }),
+  plotsign: (state, extra) => {
+    if (!extra?.guest) return { look: "", paint: (s, S) => plotSign(s, S) };
+    const guest = { name: signName(extra.guest.project), done: extra.guest.finished ? "DONE" : `${num(extra.guest.placed)}/${num(extra.guest.total)}` };
+    return { look: `${guest.name}:${guest.done}`, paint: (s, S) => plotSign(s, S, guest) };
+  },
 };
 // the ways to other places, and what lies ready for the monument
 for (const kind of PASSAGE_KINDS) THINGS[kind] = (state, extra, S) => passage(kind, S, extra);

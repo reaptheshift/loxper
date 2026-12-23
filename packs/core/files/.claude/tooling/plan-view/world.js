@@ -708,7 +708,7 @@ async function bringGuest() {
     if (!picture || app.world !== world) return;
     app.guest = { build, picture };
     const sign = world.things.find((t) => t.kind === "plotsign");
-    if (sign) sign.title = build.name;
+    if (sign) Object.assign(sign, { title: build.name, extra: { ...sign.extra, guest: { project: build.project, placed: build.placed, total: build.total, finished: Boolean(build.finishedAt) } } });
     standsOn(world, picture);
     if (blocked(app.player.x, app.player.y)) [app.player.x, app.player.y] = freeSpot(app.player.x, app.player.y);
   } catch {
