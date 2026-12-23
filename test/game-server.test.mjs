@@ -223,7 +223,7 @@ test("only the game's own page can ask: address, origin and token", async () => 
   for (const site of ["cross-site", "same-site"]) assert.equal((await raw(main, { path: "/api/session", headers: { host: own, "sec-fetch-site": site, ...key } })).status, 403, site);
   assert.equal((await raw(main, { path: "/api/session", headers: { host: own, origin: `http://${own}`, "sec-fetch-site": "same-origin", ...key } })).status, 200);
 
-  const requests = [["PUT", "/api/save"], ["PUT", "/api/crew"], ["PUT", "/api/character"], ["POST", "/api/uploads?name=a.txt"], ["POST", "/api/chat"], ["POST", "/api/chat/stop"], ["GET", "/api/chat/mira"], ["DELETE", "/api/chat/mira"], ["POST", "/api/character/draw"], ["POST", "/api/blueprint/draw"], ["GET", `/api/uploads/${"a".repeat(32)}`], ["GET", "/api/nothing"]];
+  const requests = [["PUT", "/api/save"], ["PUT", "/api/crew"], ["PUT", "/api/character"], ["PUT", "/api/place"], ["POST", "/api/uploads?name=a.txt"], ["POST", "/api/chat"], ["POST", "/api/chat/stop"], ["GET", "/api/chat/mira"], ["DELETE", "/api/chat/mira"], ["POST", "/api/character/draw"], ["POST", "/api/blueprint/draw"], ["GET", `/api/uploads/${"a".repeat(32)}`], ["GET", "/api/nothing"]];
   for (const [method, path] of requests)
     for (const headers of [{}, { "x-loxper-token": "" }, { "x-loxper-token": "wrong" }, { "x-loxper-token": `${main.session.token}x` }])
       assert.equal((await raw(main, { method, path, headers: { host: own, ...headers }, body: /^P/.test(method) ? "{}" : undefined })).status, 403, `${method} ${path}`);
@@ -805,7 +805,11 @@ test("the crew designs the build: checked, corrected, written into the plan, rep
   // a sound drawing that could be better (three parts are few) gets one more round, and only one
   for (const name of ["first.json", "second.json"]) writeFileSync(join(main.home, name), JSON.stringify({ ...good, name: "Another" }));
   const start = main.calls().length;
-  assert.equal((await main.events("/api/blueprint/draw", { replace: true })).at(-1).blueprint.name, "Another");
+  assert.doesNotMatch(first.input, /The owner chose where/);
+  assert.equal((await main.call("PUT", "/api/place", { place: "snow" })).status, 200);
+  const { blueprint: another } = (await main.events("/api/blueprint/draw", { replace: true })).at(-1);
+  assert.deepEqual([another.name, another.scene], ["Another", "snow"], "it's drawn for the place the owner chose");
+  assert.match(main.calls()[start].input, /The owner chose where it is built: Mountain village\..*"scene": "snow"/);
   assert.equal(main.calls().length, start + 2);
   assert.match(main.calls().at(-1).input, /Only 3 parts/);
   if (randomBlueprint) assert.ok(randomBlueprint("x"));

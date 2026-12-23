@@ -61,6 +61,15 @@ async function readPlan() {
     return [];
   }
 }
+// Where the owner chose to build, in the game's menu; null when they haven't.
+async function chosenPlace() {
+  try {
+    const { place } = JSON.parse(await readFile(path.join(process.cwd(), ".loxper", "world", "place.json"), "utf8"));
+    return BIOME_NAMES.includes(place) ? place : null;
+  } catch {
+    return null;
+  }
+}
 // Without a plan: the milestones the drawing itself names, so the sheet still shows who builds what.
 const planFromParts = (blueprint) => [...new Set(blueprint.parts.map((part) => part.milestone).filter(Boolean))].sort().map((id) => ({ id, title: blueprint.parts.find((part) => part.milestone === id).name, objectives: [], taskIds: [] }));
 
@@ -73,6 +82,8 @@ async function check(file) {
     for (const id of used) if (!known.has(id)) warnings.push(`${id} is not in the plan (it has ${[...known].join(", ")}): its parts go to another milestone.`);
     for (const id of known) if (!used.has(id)) warnings.push(`${id} has no part of its own: the world gives it a share of the others. Set "milestone": "${id}" on at least one part.`);
   }
+  const place = await chosenPlace();
+  if (blueprint && place && blueprint.scene !== place) warnings.push(`The owner chose to build in "${place}" (${BIOMES[place].label}): set "scene": "${place}".`);
   for (const error of errors) console.error(`error: ${error}`);
   for (const warning of warnings) console.log(`look at this: ${warning}`);
   if (!ok) {
@@ -133,7 +144,11 @@ function random() {
 const [command, file = DEFAULT_FILE] = positionals;
 try {
   if (values.help || !command) console.log(HELP);
-  else if (command === "guide") console.log(BLUEPRINT_GUIDE);
+  else if (command === "guide") {
+    const place = await chosenPlace();
+    console.log(BLUEPRINT_GUIDE);
+    if (place) console.log(`\nThe owner chose where it's built: ${BIOMES[place].label}. Draw something that belongs there, with "scene": "${place}".`);
+  }
   else if (command === "check") await check(file);
   else if (command === "preview") await preview(file);
   else if (command === "random") random();

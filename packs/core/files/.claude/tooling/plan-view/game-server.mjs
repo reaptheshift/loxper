@@ -752,6 +752,21 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     });
   }
 
+  // Where the owner chose to build: { place (an environment), build (the kind of build that moved along, or null) }, or
+  // null when the project stands where it does by itself.
+  async function cleanPlace(value) {
+    const [kit, library] = await Promise.all(["city-kit.js", "build-library.js"].map(loadModule));
+    if (!kit?.BIOME_NAMES.includes(value?.place)) return null;
+    return { place: value.place, build: typeof value.build === "string" && Object.hasOwn(library?.BUILD_KINDS ?? {}, value.build) ? value.build : null };
+  }
+  const chosenPlace = async () => cleanPlace(await store.read("place.json"));
+  async function savePlace(given) {
+    const place = await cleanPlace(given);
+    if (!place) throw new Refusal(400, "There is no such place.");
+    await store.write("place.json", place);
+    return place;
+  }
+
   const blueprintFile = async () => (example ? path.join((await store.open()).folder, "blueprint.json") : path.join(root, BLUEPRINT_PATH));
 
   async function readBlueprint() {
@@ -791,7 +806,9 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       const format = String(builder.BLUEPRINT_GUIDE ?? BLUEPRINT_FORMAT);
       const milestoneIds = state.milestones.map((milestone) => milestone.id);
       const ends = Date.now() + TIME_LIMIT.blueprint;
-      let message = blueprintPrompt({ milestones: state.milestones, wish, format });
+      const chosen = await chosenPlace();
+      const place = chosen && { id: chosen.place, label: (await loadModule("city-kit.js")).BIOMES[chosen.place].label };
+      let message = blueprintPrompt({ milestones: state.milestones, wish, format, place });
       let best = null;
       for (let round = 0; round <= FIX_ROUNDS; round += 1) {
         const result = await runTool(turn, { providerId, model, kind: "once", message, images: [], limitMs: Math.max(MINUTE, ends - Date.now()), onEvent: onlyTools(turn) });
@@ -814,6 +831,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       }
       if (!best) return turn.emit({ type: "error", code: "no-drawing", message: "I drew something, but it doesn't hold together.", hint: "Try once more, or let the game pick a build." });
       if (body.replace !== true && (await exists())) return turn.emit({ type: "error", code: "exists", message: "Somebody made a blueprint while I was drawing. I left it alone.", hint: "Ask me to replace it if you want mine." });
+      if (place) best.scene = place.id;
       await saveBlueprint(best, builder.blueprintText);
       turn.emit({ type: "blueprint", blueprint: best });
     });
@@ -891,7 +909,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
   // ------------------------------------------------ the routes
 
   async function showSession() {
-    const [place, providers, crew, character, save, state] = await Promise.all([store.open(), detector.list(), resolveCrew(), store.read("character.json"), store.read("save.json"), readState().catch(() => null)]);
+    const [folder, providers, crew, character, save, place, state] = await Promise.all([store.open(), detector.list(), resolveCrew(), store.read("character.json"), store.read("save.json"), chosenPlace(), readState().catch(() => null)]);
     return {
       token,
       project: nameOf(state),
@@ -900,7 +918,8 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       crew,
       character,
       save,
-      saving: { kept: place.kept, where: place.kept ? ".loxper/world" : null, note: place.note },
+      place,
+      saving: { kept: folder.kept, where: folder.kept ? ".loxper/world" : null, note: folder.note },
       busy: [...running.keys()],
       warnings: [...warnings],
     };
@@ -938,6 +957,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       sendJson(response, 200, { ok: true, rev: saved.rev });
     },
     "PUT /api/character": async (request, response) => sendJson(response, 200, { ok: true, character: await saveCharacter(await readJsonBody(request, LIMITS.character)) }),
+    "PUT /api/place": async (request, response) => sendJson(response, 200, { ok: true, place: await savePlace(await readJsonBody(request, LIMITS.small)) }),
     "GET /api/builds": async (request, response) => sendJson(response, 200, await builds.list(nameOf(await readState().catch(() => null)))),
     "PUT /api/builds": async (request, response) => sendJson(response, 200, await recordBuild(await readJsonBody(request, LIMITS.blueprint))),
     "PUT /api/crew": async (request, response) => sendJson(response, 200, { ok: true, crew: await saveCrew(await readJsonBody(request, LIMITS.crew)) }),

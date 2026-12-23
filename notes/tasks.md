@@ -158,6 +158,17 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Done when** someone who has never seen the game places a piece without asking anybody.
 
+### 16. Choosing the place
+
+**Why:** the owner wants to visit the other environments, and to choose where a project is built (2026-12-23).
+
+- [x] A window with the seven places, each with your build in it, from the menu and with `P`.
+- [x] Visit one: a ride there, the same pieces, and home exactly as you left it.
+- [x] Build there from now on; asked once, before the first walk in.
+- [ ] **The owner tries it:** the ride's length, and whether the build should change with the place.
+
+**Done when** the owner has moved a project and gone on building in the new place.
+
 ### 8. Test everything, then join `main`
 
 - [ ] Play one real project from an empty field to the finished build, with a real `/plan-project` that draws the blueprint and a real `/autopilot`.

@@ -1748,10 +1748,131 @@
 
 /* ---------------------------------------------------------------- small screens: the window is the page */
 
+/* Where do we build? (world-places.js) */
+.lx-places {
+  width: min(928px, 100%);
+}
+
+.lx-places-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 24px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+.lx-places-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 208px);
+  justify-content: space-between;
+  gap: 14px 6px;
+}
+
+.lx-place {
+  position: relative;
+  display: block;
+  background: var(--floor);
+  box-shadow: 0 0 0 var(--u) #000;
+  cursor: pointer;
+}
+
+.lx-place:hover {
+  box-shadow: 0 0 0 var(--u) var(--edge);
+}
+
+.lx-place.is-on {
+  background: var(--raised);
+  box-shadow: 0 0 0 var(--u) var(--gold);
+}
+
+.lx-place:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.lx-place input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.lx-place canvas {
+  display: block;
+  width: 208px;
+  height: 140px;
+  background: var(--night);
+  image-rendering: pixelated;
+}
+
+.lx-place-name {
+  display: block;
+  height: 34px;
+  padding: 9px 10px 0;
+  color: var(--soft);
+}
+
+.lx-place.is-on .lx-place-name {
+  color: #fff1a8;
+}
+
+.lx-place-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 5px 6px;
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #000;
+}
+
+.lx-place-about {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.lx-place-about strong {
+  color: #fff1a8;
+}
+
+.lx-place-about p {
+  margin: 4px 0 0;
+}
+
+.lx-places .lx-card-foot {
+  min-height: 74px;
+}
+
+.lx-places-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-places-words .lx-field-error {
+  display: block;
+}
+
+.lx-places-words .lx-field-error:empty {
+  display: none;
+}
+
+.lx-places-words .lx-field-error:not(:empty) + .lx-note {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .lx-layer {
     --u: 2px;
     background: var(--night);
+  }
+
+  .lx-places-grid {
+    justify-content: center;
+    gap: 14px;
   }
 
   .lx-chat {

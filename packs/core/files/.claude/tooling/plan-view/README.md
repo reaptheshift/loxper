@@ -67,6 +67,15 @@ Every project builds **one big thing** on the pedestal in the middle of its city
 
 **The city** is laid out from the plan and different for every project, in one of seven environments (meadow, desert town, winter village, neon city, rust works, harbor, moon base), each with its own houses, workshops, street furniture and vehicles. One district per milestone, one workshop per task. The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) is staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait are all there to walk up to. Without `docs/plan/PLAN.md` it's a clearing with the Gate and Sveta, who names `/plan-project`.
 
+### Where you build
+
+A project stands where its blueprint says (`scene`), or in a place picked by its title. **You choose:** the game asks once, before your first walk in, and **P** (or **Where you build** in the menu) opens the seven places at any time, each as a picture with your build in it.
+
+- **Look round** takes you there for a visit. The crew, your plan and your pieces are the same, and what you put in place counts. Where you stood, your vehicles and pieces lying on the ground wait for you at home as you left them; a piece you put down on the visit goes back to its workshop.
+- **Build here** makes it the project's place from now on. The choice is kept in `.loxper/world/place.json`, so it's yours only: git ignores it.
+
+A build with its own drawing stays the same everywhere. One the world picked moves along when it suits the new place, or as soon as one piece of it is in; otherwise the new place gets something that belongs there. The agents who draw a blueprint are told which place you chose.
+
 ### Learning it
 
 On your first visit Sveta shows you round: walking, talking, a workshop, your first piece, the blueprint, the vehicles, what needs you, writing to the crew, your collection. Each step ends when you've done it, so there's nothing to read twice, and what you've already done isn't asked. When no task is finished yet, there's something to practise with, and it changes nothing in your project. **H** hides her and brings her back; the button is in the menu too.
@@ -90,6 +99,7 @@ The game opens with its title. **Space** starts it, in full screen and with soun
 | R · V | get on or off · call your motorbike (twice: the tractor) |
 | X | put the piece down |
 | B · M or 1 · 2 · 3 | the blueprint · the map · one district's tasks · back to walking |
+| P | places: visit one, or build there |
 | C · H | your collection · how to play |
 | F · N | full screen · sound |
 | G | follow the work |
@@ -139,9 +149,9 @@ Live polls every 3 seconds, and your game is saved. Demo plays the simulated run
 
 The rest of the writing side is just as closed: other websites can't read or send anything, uploads are never served as pages, a robot in **Talk** can only read (no hooks, no outside servers, not your `.env` files when it runs on Claude Code), and your words reach the tools as input, never as part of a command.
 
-**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, menu), `world-screen.js` (how much a window shows, full screen, the title), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `world-collection.js` (your collection), `world-howto.js` (Sveta's round), `sound-recipes.js` (short sounds as data, which song when), `sound-synth.js` (footsteps and engines, computed) and `world-sound.js` (plays them). Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say), `townsfolk.js` (how the townspeople live), `folk-wear.js` (what they wear and carry in each place), `folk-voice.js` (what they say), `world-folk.js` (both on the page). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `build-scenes.js` (the places behind a finished one), `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`, `game-music.mjs`, `game-folk.mjs` (free talk), `game-builds.mjs` (the collection's files). Everything but the page's own files runs in Node.
+**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, menu), `world-screen.js` (how much a window shows, full screen, the title), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `world-collection.js` (your collection), `world-howto.js` (Sveta's round), `world-places.js` (the seven places and the ride between them), `sound-recipes.js` (short sounds as data, which song when), `sound-synth.js` (footsteps and engines, computed) and `world-sound.js` (plays them). Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say), `townsfolk.js` (how the townspeople live), `folk-wear.js` (what they wear and carry in each place), `folk-voice.js` (what they say), `world-folk.js` (both on the page). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `build-scenes.js` (the places behind a finished one), `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`, `game-music.mjs`, `game-folk.mjs` (free talk), `game-builds.mjs` (the collection's files). Everything but the page's own files runs in Node.
 
-**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4|5` (5 is the collection), `?howto=<step>|off` (Sveta's round), `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?folk=<how many>` (0 for none; `?talk=folk` speaks to one), `?title` (with any of these the title is skipped, unless you ask for it), `?notitle`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
+**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4|5` (5 is the collection), `?howto=<step>|off` (Sveta's round), `?biome=meadow|sand|snow|neon|rust|harbor|orbit` (a visit there), `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?folk=<how many>` (0 for none; `?talk=folk` speaks to one), `?title` (with any of these the title is skipped, unless you ask for it), `?notitle`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
 
 ## What it reads
 

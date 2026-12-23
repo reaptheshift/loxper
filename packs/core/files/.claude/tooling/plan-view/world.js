@@ -5,21 +5,22 @@
 
 import { buildOverviewModel } from "./overview-model.js";
 import * as art from "./world-art.js";
-import { LOT, SITE, CHUNK } from "./city-kit.js";
-import { buildWorld, worldSignature, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
+import { LOT, SITE, CHUNK, SURFACE } from "./city-kit.js";
+import { buildWorld, worldSignature, ownPlace, seedOf, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
 import { createSim, withDemoTasks } from "./world-sim.js";
 import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js";
 import { paintCityChunk, propDrawable, buildingDrawable, paintCityMap } from "./city-ground.js";
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
-import { randomBlueprint } from "./build-library.js";
+import { kindFor, randomBlueprint } from "./build-library.js";
 import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlueprintTable, SHEET } from "./build-blueprint.js";
 import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, newGait, standStill, walkOn } from "./player-art.js";
-import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
+import { newSave, readSave, setAside, bringBack, buildOrigin, SNAP, placeDistance } from "./game-state.js";
 import { DRIVE } from "./vehicles.js";
 import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { createFolk } from "./world-folk.js";
 import { createCollection } from "./world-collection.js";
+import { createJourney, createPlaces, inPlace, journeyScene, placeName, placeTitle } from "./world-places.js";
 import { createHowTo, readKept } from "./world-howto.js";
 import { createSound } from "./world-sound.js";
 import { engineOf, footing } from "./sound-recipes.js";
@@ -69,6 +70,9 @@ const el = {
   planLine: $("plan-line"),
   connection: $("connection"),
   buildLine: $("build-line"),
+  placeLine: $("place-line"),
+  placeOpen: $("place-open"),
+  placeHome: $("place-home"),
   waiting: $("waiting"),
   next: $("next-command"),
   inFlight: $("in-flight"),
@@ -114,6 +118,9 @@ const app = {
   blueprint: null, // the one being built: the drawn one, or one picked for this project
   world: null,
   worldKey: null,
+  visit: null, // { place, build }: looking round somewhere else than where the project is built
+  home: null, // { save, places }: where everything stands at home, while the owner is on a visit
+  journey: null, // the ride between two places
   session: null,
   liveSave: null,
   mode: "live",
@@ -166,7 +173,7 @@ window.loxperWorld = { app };
 const sound = createSound({ enabled: readLocal(SOUND_KEY) !== "off" && !params.has("nosound"), levels: readLevels(), onSongs: () => showSongs() });
 for (const name of ["keydown", "pointerdown"]) window.addEventListener(name, () => sound.allow(), { capture: true });
 const api = createApi();
-const windowOpen = () => chat.isOpen() || card.isOpen();
+const windowOpen = () => chat.isOpen() || card.isOpen() || places.isOpen();
 
 function readLocal(key) {
   try {
@@ -232,7 +239,7 @@ const folk = createFolk({
   api,
   toast,
   reduced: () => app.reduced,
-  still: () => app.title || Boolean(app.dialogue) || windowOpen(),
+  still: () => app.title || Boolean(app.dialogue || app.journey) || windowOpen(),
   demo: () => app.mode === "demo",
 }, { on: readLocal(FOLK_KEY) === "on" });
 
@@ -305,7 +312,7 @@ const howto = createHowTo({
 // Tells the server how far this project's build is, once for each change; it keeps the collection (game-builds.mjs).
 // Only the real game counts, and only after the save it's based on has arrived.
 async function noteBuild() {
-  if (["biome", "build", "seed"].some((name) => params.has(name))) return; // a visit to another place isn't this project's build
+  if (app.visit || app.journey || params.has("build") || params.has("seed")) return; // what stands in another place isn't this project's build
   if (app.mode !== "live" || !app.session || app.session.example || !app.blueprint || !play.cut?.taskIds.length || app.saveTimer || app.sending) return;
   const about = JSON.stringify([app.blueprint.name, buildKey(play.cut, { status: play.status() }), app.world.biome, app.name, app.character, (app.real.inFlight ?? []).map((e) => [e.role, e.provider, e.model])]);
   if (about === app.noted) return;
@@ -378,10 +385,12 @@ const card = createCard(el.windows, {
     writeLocal(OLD_PLAYER_KEY, JSON.stringify({ name, character }));
     useCharacter(name, character);
     canvas.focus();
-    arrive();
+    if (!app.greeted && mayAskPlace()) places.open({ first: true });
+    else arrive();
   },
   // Closed without choosing: somebody walks in anyway, and isn't asked again. The panel has "Change your character".
   onClose() {
+    if (places.isOpen()) return; // the next question is up already
     canvas.focus();
     if (app.greeted || !app.world) return;
     writeLocal(NO_CARD_KEY, "1");
@@ -483,6 +492,8 @@ async function pollState() {
       el.message.textContent = "";
       const asked = params.get("mode");
       app.mode = asked === "demo" || asked === "live" ? asked : state.example ? "demo" : "live";
+      const place = params.get("biome");
+      if (art.BIOME_NAMES.includes(place) && place !== homePlace()) app.visit = { place, build: kindIn(place) };
     }
     refreshWorld();
     if (app.saveFailed) saveNow(); // the server is back
@@ -522,22 +533,158 @@ async function pollDocs() {
   }
 }
 
-// Draws the city again only when something that shapes it changed.
-function refreshWorld() {
+// ---------------------------------------------------------------- places: where the project is built, and visits
+
+const shownPlan = () => app.plan ?? app.real;
+const ownHome = () => ownPlace(shownPlan(), app.model, app.drawn);
+const homePlace = () => app.session?.place?.place ?? ownHome();
+const placeNow = () => app.visit?.place ?? homePlace();
+const buildSeed = () => Number(params.get("seed")) || seedOf(shownPlan(), app.model);
+const anyPlaced = () => [play.save, app.liveSave].some((save) => Object.keys(save?.placed ?? {}).length > 0);
+
+// What kind of build stands in a place, when the project has no drawing of its own. Something that belongs there; but
+// once a piece is in, the thing itself moves along: nobody's half-built ship turns into a castle.
+function kindIn(place) {
+  if (place === app.visit?.place) return app.visit.build;
+  const by = (where) => kindFor(buildSeed(), where, ownHome());
+  return place === homePlace() || anyPlaced() ? app.session?.place?.build ?? by(homePlace()) : by(place);
+}
+const buildIn = (place) => app.drawn ?? randomBlueprint(buildSeed(), { kind: params.get("build") ?? kindIn(place), scene: place });
+const worldKeyNow = () => JSON.stringify([worldSignature(app.plan, app.model), placeNow(), (app.visit ?? app.session?.place)?.build ?? null, app.drawn, app.mode]);
+
+// On a visit the game goes on with the same pieces, but where things stand is another city's. What's saved is always
+// the way it is at home (game-state.js).
+const toKeep = (save) => (app.home?.save === save ? bringBack({ ...save }, app.home.places) : save);
+function settleHome() {
+  if (app.home) bringBack(app.home.save, app.home.places);
+  app.home = null;
+}
+function useHere(save) {
+  settleHome();
+  if (app.visit) app.home = { save, places: setAside(save) };
+  play.useSave(save);
+}
+
+// Off to a place: for a look round, or to build there from now on (kept: what the server saved as the project's place).
+function goTo(place, kept = null) {
+  if (app.journey || !app.world) return;
+  const build = kindIn(place);
+  if (new URLSearchParams(location.search).has("biome")) {
+    const address = new URL(location.href);
+    address.searchParams.delete("biome"); // or the next reload would go there again
+    history.replaceState(null, "", address);
+  }
+  const settled = () => {
+    if (app.greeted) app.banner = { title: placeTitle(place), sub: `${app.blueprint?.name ?? "your project"} is built here`, born: app.t, life: 3.6 }; // the first time, Sveta's hello is next
+    el.live.textContent = `${app.blueprint?.name ?? "Your project"} is built ${inPlace(place)} now.`;
+    sound.play("assembly");
+    if (app.world.site) folk.cheer({ x: app.world.site.x + SITE.w / 2, y: app.world.site.y + SITE.h });
+  };
+  if (place === placeNow()) {
+    if (!kept) return;
+    // The owner stays: where everything is now is where it is at home.
+    Object.assign(app, { visit: null, home: null });
+    app.session.place = kept;
+    app.worldKey = worldKeyNow();
+    saveSoon();
+    settled();
+    renderPanel();
+    return;
+  }
+  const back = !kept && place === homePlace();
+  const change = () => {
+    if (!app.visit) play.remember();
+    Object.assign(play, { riding: null, crane: null, flights: [] });
+    if (back) settleHome();
+    else {
+      const here = setAside(play.save);
+      app.home = kept ? null : { save: play.save, places: app.home?.places ?? here };
+    }
+    if (kept) app.session.place = kept;
+    app.visit = back || kept ? null : { place, build };
+    refreshWorld({ moved: true });
+    saveSoon();
+    renderPanel();
+  };
+  app.keys.clear();
+  if (app.dialogue) closeTalk();
+  Object.assign(app, { view: 3, follow: false, banner: null, notes: [], bubbles: [] });
+  el.panel.hidden = true;
+  sound.play(`start-${engineOf(place)}`);
+  const words = back ? "home again" : kept ? "you build here from now on" : "just looking round";
+  el.live.textContent = `${placeTitle(place)}: ${words}.`;
+  app.journey = {
+    ...createJourney({ place, w: VIEW.w, h: VIEW.h, rider: () => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(place, app.character)), still: app.reduced }),
+    words,
+    picture: null,
+    change,
+    after() {
+      if (kept) settled();
+      else if (!back) toast("Look round as long as you like. P: build here, or go home.", "tip");
+      if (!app.greeted) arrive();
+    },
+  };
+}
+
+async function buildHere(place) {
+  const { place: kept } = await api.savePlace({ place, build: anyPlaced() && !app.drawn ? kindIn(place) : null });
+  goTo(place, kept);
+}
+
+// One frame of the ride. The new city is made once the picture covers the screen.
+function stepJourney(dt) {
+  const { journey } = app;
+  if (journey.picture && journey.change) {
+    const { change } = journey;
+    journey.change = null;
+    change();
+  }
+  journey.step(dt);
+  if (!journey.over()) return;
+  app.journey = null;
+  journey.after();
+}
+
+// Before the first walk in, in a project of the owner's own: where should it stand?
+const mayAskPlace = () => Boolean(app.session && !app.session.example && !app.session.place && app.mode === "live" && !app.visit && !anyPlaced());
+
+const places = createPlaces(el.windows, {
+  here: placeNow,
+  home: homePlace,
+  preview: (place) => (app.world?.site ? buildIn(place) : null),
+  locked: () => (app.session ? null : "To build somewhere else, open the game with the address in your terminal, the one that ends in #k=…"),
+  note: () => (app.drawn ? "What you build stays the same: it has its own drawing." : anyPlaced() ? "What you've built so far moves along." : "") + (app.session?.saving?.kept === false ? " Kept until you stop the game." : ""),
+  go: (place) => goTo(place),
+  stay: buildHere,
+  sound: (name) => sound.play(name),
+  onClose() {
+    canvas.focus();
+    if (!app.greeted && !app.journey && app.world) arrive();
+  },
+});
+function openPlaces() {
+  if (app.journey || !app.world) return;
+  app.keys.clear();
+  el.panel.hidden = true;
+  places.open();
+}
+
+// Draws the city again only when something that shapes it changed. moved: the owner went somewhere else, so what's
+// remembered is already right.
+function refreshWorld({ moved = false } = {}) {
   if (!app.real) return;
   // A Demo that is running keeps the plan it started with: what changes in the real one must not end it.
   if (app.mode !== "demo") app.plan = app.real;
   else if (!app.sim) app.plan = withDemoTasks(app.real);
-  const key = JSON.stringify([worldSignature(app.plan, app.model), params.get("biome"), app.drawn, app.mode]);
+  const key = worldKeyNow();
   if (app.world && key === app.worldKey) return;
   const hadWorld = Boolean(app.world);
-  if (hadWorld) play.remember(); // where everything is now, before the city moves under it
-  const biome = params.get("biome");
-  const next = buildWorld(app.plan, app.model, { biome, blueprint: app.drawn });
+  if (hadWorld && !moved) play.remember(); // where everything is now, before the city moves under it
+  const next = buildWorld(app.plan, app.model, { biome: placeNow(), blueprint: app.drawn });
   app.worldKey = key;
   app.world = next;
   dressUp();
-  app.blueprint = next.site ? app.drawn ?? randomBlueprint(Number(params.get("seed")) || next.seed, { kind: params.get("build") ?? undefined, scene: next.biome }) : null;
+  app.blueprint = next.site ? buildIn(next.biome) : null;
   play.setBuild(app.blueprint, app.plan);
   app.cache.clear();
   app.chunks.clear();
@@ -545,6 +692,7 @@ function refreshWorld() {
   app.buildImage = null;
   app.actors.clear();
   app.firstSync = true;
+  if (moved) Object.assign(app, { fx: [], frame: undefined });
   if (app.dialogue?.target.type === "folk") closeTalk();
   folk.settle(next, params.has("folk") ? Math.max(0, Math.min(400, Number(params.get("folk")) || 0)) : null);
   if (!app.player) app.player = { x: next.spawn.x, y: next.spawn.y, dir: "down", step: 0, moving: false };
@@ -588,7 +736,7 @@ function saveNow({ leaving = false } = {}) {
   if (app.mode !== "live" || !app.session) return;
   play.remember();
   // A window where nothing happened has nothing to say: another one may have the newer game.
-  if (contentOf(play.save) !== app.savedContent) void send(play.save, leaving);
+  if (contentOf(toKeep(play.save)) !== app.savedContent) void send(play.save, leaving);
 }
 // One save at a time: each counts up from the one before it (`rev`).
 async function send(save, leaving = false) {
@@ -598,9 +746,10 @@ async function send(save, leaving = false) {
   }
   app.sending = true;
   let noteSoon = false;
-  const content = contentOf(save);
+  const kept = toKeep(save);
+  const content = contentOf(kept);
   try {
-    const answer = await api.saveGame(save, { leaving });
+    const answer = await api.saveGame(kept, { leaving });
     app.savedContent = content;
     if (Number.isInteger(answer?.rev)) save.rev = answer.rev;
     app.saveFailed = false;
@@ -621,10 +770,10 @@ async function send(save, leaving = false) {
   else if (noteSoon) void noteBuild();
 }
 function startFrom(save) {
-  play.useSave(save);
+  useHere(save);
   if (app.world) standWhereSaved();
   play.remember();
-  app.savedContent = contentOf(save);
+  app.savedContent = contentOf(toKeep(save));
   play.sync(app.real); // what comes back from this is new, and gets saved
 }
 // The game went on in another window: this one takes that game over instead of writing its own older one.
@@ -644,7 +793,7 @@ function startSim() {
   app.bubbles = [];
   app.crossAt.clear();
   app.firstSync = true;
-  play.useSave(newSave());
+  useHere(newSave());
   play.sync(app.sim.state);
 }
 
@@ -653,7 +802,7 @@ function setMode(mode) {
     // The Demo has its own city: put the real game away first.
     play.remember();
     saveNow();
-    play.useSave(newSave());
+    useHere(newSave());
   }
   app.mode = mode;
   const demo = mode === "demo";
@@ -697,6 +846,8 @@ el.dress.addEventListener("click", () => {
   dressUp();
 });
 el.howto.addEventListener("click", andPlay(showHowTo));
+el.placeOpen.addEventListener("click", openPlaces);
+el.placeHome.addEventListener("click", andPlay(() => goTo(homePlace())));
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", andPlay(toggleSound));
@@ -1467,6 +1618,10 @@ window.addEventListener("keydown", (event) => {
     if (code === "Space" || code === "Enter") begin();
     return;
   }
+  if (app.journey) {
+    if (["Space", "Enter", "Escape"].includes(code) && !app.journey.change) app.journey.skip();
+    return;
+  }
   if (code === "Tab") {
     el.panel.hidden = !el.panel.hidden;
     sound.play(el.panel.hidden ? "back" : "open");
@@ -1523,6 +1678,10 @@ window.addEventListener("keydown", (event) => {
     const near = nearestTarget();
     return openChat(near?.type === "robot" ? near.robot : "mira");
   }
+  if (code === "KeyP") {
+    event.preventDefault();
+    return openPlaces();
+  }
   if (code === "KeyR") return play.toggleRide();
   if (code === "KeyV") return play.whistle();
   if (code === "KeyX") return howto.drop() || play.dropDown();
@@ -1560,6 +1719,7 @@ const wantsFull = () => fullScreen.possible && readLocal(FULL_KEY) !== "off";
 function closeTop() {
   if (chat.isOpen()) chat.close();
   else if (card.isOpen()) card.close();
+  else if (places.isOpen()) places.close();
   else if (app.dialogue) closeTalk();
   else if (!el.panel.hidden) el.panel.hidden = true;
   else if (app.view === 5 && collection.back()) return true;
@@ -1831,6 +1991,32 @@ function buildDrawables() {
   ];
 }
 
+function drawOne(d, screen, cx = 0, cy = 0) {
+  if (d.alpha) ctx.globalAlpha = d.alpha;
+  if (d.image) ctx.drawImage(d.image, d.x - cx, d.y - cy);
+  else if (d.key) ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
+  else {
+    ctx.save();
+    ctx.translate(-cx, -cy);
+    d.paint(screen);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The road into another place, over the city; open: from 0 (all of the picture) to 1 (all of the city).
+function renderJourney(screen, open) {
+  const { journey } = app;
+  if (journey.picture?.width !== VIEW.w || journey.picture.height !== VIEW.h) journey.picture = toCanvas(journeyScene(journey.place, VIEW.w, VIEW.h));
+  if (open > 0) for (const { x, w } of journey.slats(open)) w && ctx.drawImage(journey.picture, x, 0, w, VIEW.h, x, 0, w, VIEW.h);
+  else {
+    ctx.drawImage(journey.picture, 0, 0);
+    for (const d of journey.drawables(app.t).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY)) drawOne(d, screen);
+  }
+  paintBanner(ui, { title: placeTitle(journey.place), sub: journey.words, age: journey.age(), life: journey.lasts }, app.t);
+  show();
+}
+
 function render(target) {
   const world = app.world;
   ui.data.fill(0);
@@ -1847,18 +2033,9 @@ function render(target) {
     const cy = Math.round(app.cam.y);
     drawGround(cx, cy);
     const screen = art.canvasSurface(ctx);
-    for (const d of drawablesOf(scene, target, cx, cy)) {
-      if (d.alpha) ctx.globalAlpha = d.alpha;
-      if (d.image) ctx.drawImage(d.image, d.x - cx, d.y - cy);
-      else if (d.key) ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
-      else {
-        ctx.save();
-        ctx.translate(-cx, -cy);
-        d.paint(screen);
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
-    }
+    const open = app.journey?.opening() ?? 1;
+    if (open > 0) for (const d of drawablesOf(scene, target, cx, cy)) drawOne(d, screen, cx, cy);
+    if (app.journey) return renderJourney(screen, open);
     if (app.title) {
       paintTitle(ui, { title: hudTitle(), build: app.blueprint ? `Building ${app.blueprint.name}` : "", full: wantsFull(), sound: sound.isOn() }, app.t, app.reduced);
       return show();
@@ -1867,7 +2044,7 @@ function render(target) {
     const busy = app.dialogue || windowOpen();
     const guide = busy ? null : howto.target() ?? play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
-    const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
+    const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", visiting: app.visit ? placeName(app.visit.place) : null, waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under);
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
     if (!busy && !app.banner && !collection.arriving()) howto.paint(ui, app.t, { x: cx, y: cy });
@@ -2029,6 +2206,11 @@ function renderPanel(force = false) {
   el.connection.textContent = app.connection === "error" ? "Server not reachable, retrying" : app.connection === "ok" ? `Repo read ${new Date().toLocaleTimeString()}${app.locked ? " · not saved: opened without your key" : ""}` : "Connecting…";
   const progress = play.cut ? play.progress() : null;
   el.buildLine.textContent = progress ? `${app.blueprint.name}: ${progress.placed} of ${progress.total} pieces in place${progress.ready.length ? `, ${progress.ready.length} finished and waiting at the workshops` : ""}.` : "What you build here comes with the plan.";
+  if (app.world) {
+    const home = `Your project is built ${inPlace(homePlace())}.`;
+    el.placeLine.textContent = app.visit ? `You're visiting ${placeName(app.visit.place)}. ${home}` : home;
+    el.placeHome.hidden = !app.visit;
+  }
   const learned = howto.progress();
   el.howtoLine.textContent = learned.on ? `Sveta is showing you round: ${learned.done} of ${learned.total}.` : learned.total && learned.done === learned.total ? "You've done it all. Sveta can show you again." : "Sveta shows you round the city: walking, pieces, the trailer, the crew. About two minutes.";
   el.howto.textContent = learned.on ? "Hide it (H)" : "Show me (H)";
@@ -2128,8 +2310,10 @@ function listen(dt) {
   sound.update(dt, { listener: app.player, biome, moment: app.title ? "title" : `${biome}-${busy ? "work" : "calm"}`, quiet: Boolean(app.dialogue) || windowOpen() });
   const kind = play.riding;
   const v = kind ? play.vehicles?.[kind] : null;
-  sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, load: play.save.trailer.length / 8 } : null, dt);
-  if (app.reduced || app.view !== 3 || app.title) return;
+  const road = app.journey?.speed() ?? null;
+  if (road !== null) sound.drive({ kind: "bike", biome: app.journey.place, ground: footing(app.journey.place, SURFACE.ROAD), pushing: true, boost: false, speed: road, load: 0 }, dt);
+  else sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, load: play.save.trailer.length / 8 } : null, dt);
+  if (app.reduced || app.view !== 3 || app.title || app.journey) return;
   for (const a of app.actors.values()) {
     if (a.mode !== "work" || a.state !== "here" || a.alert) continue;
     const [name, rate, every] = WORK_SOUND[a.robot] ?? [];
@@ -2288,7 +2472,8 @@ function frame(now) {
     say("mira", line("mira", "clean", {}));
     app.mirAt = null;
   }
-  const still = app.title || app.dialogue || windowOpen() || app.view !== 3;
+  if (app.journey) stepJourney(dt);
+  const still = app.title || app.dialogue || app.journey || windowOpen() || app.view !== 3;
   const input = still ? { dx: 0, dy: 0, boost: false } : readInput();
   const riding = play.step(dt, input);
   Object.assign(app, { pushing: Boolean(input.dx || input.dy), boosting: input.boost });
@@ -2303,8 +2488,8 @@ function frame(now) {
   app.notes = app.notes.filter((n) => app.t - n.born < n.life);
   if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
   if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
-  if (!app.title) checkCalls();
-  if (!app.title) howto.update();
+  if (!app.title && !app.journey) checkCalls();
+  if (!app.title && !app.journey) howto.update();
   updateCamera(dt);
   listen(dt);
   render(app.view === 3 && !app.dialogue ? nearestTarget() : app.dialogue?.target ?? null);
@@ -2325,6 +2510,8 @@ window.loxperWorld = {
   folk,
   collection,
   howto,
+  places,
+  goTo,
   setView,
   setMode,
   talkTo,

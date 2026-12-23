@@ -912,14 +912,15 @@ size: 96-224 wide, 72-144 high, in pixels. x grows to the right, y down from the
 Shape: { "type", "color": a palette name or "#rrggbb", "shade": "flat" | "lit" | "round" | "metal" | "glass", "outline": true | false, "light": true (glows when finished), "cut": true (removes from this part), "repeat": { "dx", "dy", "count" }, "mirror": the x to mirror at }, and by type:
 rect: x, y, w, h · ellipse: cx, cy, rx, ry · poly: points [[x, y], …] · line: points, width · ring: cx, cy, r, width · arc: cx, cy, r, from, to (degrees), width · pixels: x, y, rows ["..aa..", …], colors { "a": "#rrggbb" }`;
 
-export function blueprintPrompt({ milestones, wish, format }) {
+// place: where the owner chose to build ({ id, label }), or null.
+export function blueprintPrompt({ milestones, wish, format, place = null }) {
   const list = milestones.map((milestone) => `- ${milestone.id}: ${oneLine(milestone.title, 120)}`).join("\n");
   return `You are Sveta, the orchestrator of the Loxper crew. This project has a town in a game, and in its middle stands one big thing that the crew builds while the project is built: every finished task adds a piece. You decide what that thing is and draw its blueprint.
 
 1. Read docs/plan/PLAN.md, and docs/constitution/PRD.md if it exists, to learn what this project is and who it is for. If .claude/skills/project-build/SKILL.md exists, read how to choose the thing and how to draw it there. You can't run its commands: we check your drawing for you.
 2. Choose one object, seen from the side, that someone would stop to look at. Choose it from what this project is for, not from what it is made of: a bakery's ordering app builds a brick oven on wheels, a logistics tool a cargo airship. Think of five, drop the two anyone would think of (a rocket for a launch, a robot for AI, a laptop, a phone, a logo), and take the one with the best silhouette. Nobody's brand or character, no real people, nothing the owner couldn't show a client.
 3. Draw it. The outline alone must say what it is, and it isn't symmetrical: a chimney on one side, a ladder, a leaning mast. Each milestone below is one or more major parts, in the order they'd be assembled: the first ones are what everything stands on, the last ones make it complete. A part is big enough to be cut into many pieces, and has a name the owner would use ("The keel"). Few colours, chosen: one main, one that fights it, materials in their own tones. Then the details that make it this thing and no other, in clusters, with calm areas between them. In the last parts something lights up.
-${wish ? `\nThe owner's wish for it (follow it where it can be drawn): ${oneLine(wish, 500)}\n` : ""}
+${wish ? `\nThe owner's wish for it (follow it where it can be drawn): ${oneLine(wish, 500)}\n` : ""}${place ? `\nThe owner chose where it is built: ${place.label}. Choose a thing that belongs there, and set "scene": "${place.id}".\n` : ""}
 The milestones, each needs at least one part with its "milestone" set to that ID:
 ${list}
 

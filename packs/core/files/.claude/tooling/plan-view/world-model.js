@@ -115,12 +115,12 @@ export function nextCommand(state, docsModel) {
 
 // ---------------------------------------------------------------- the layout
 
-// The environment: asked for, or the blueprint's scene, or picked by the project's title.
-function pickBiome(state, docsModel, override, blueprint) {
-  for (const name of [override, blueprint?.scene]) if (BIOME_NAMES.includes(name)) return name;
-  if (state?.example) return "neon";
-  const title = String(state?.plan?.title ?? docsModel?.project ?? "Your project");
-  return BIOME_NAMES[hashString(title) % BIOME_NAMES.length];
+export const seedOf = (state, docsModel) => hashString(String(state?.plan?.title ?? docsModel?.project ?? "Your project"));
+
+// The environment a project has by itself, before its owner chooses one: the blueprint's scene, or picked by its title.
+export function ownPlace(state, docsModel, blueprint) {
+  if (BIOME_NAMES.includes(blueprint?.scene)) return blueprint.scene;
+  return state?.example ? "neon" : BIOME_NAMES[seedOf(state, docsModel) % BIOME_NAMES.length];
 }
 
 // A milestone's lanes: its objectives with their tasks, then whatever belongs to none. A task has one workshop, so it's
@@ -174,8 +174,8 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
   const plan = state?.plan ?? null;
   const milestones = (Array.isArray(state?.milestones) ? state.milestones : []).filter((m) => m && m.id != null);
   const model = docsModel ?? {};
-  const worldSeed = seed ?? hashString(String(plan?.title ?? model.project ?? "Your project"));
-  const biomeName = pickBiome(state, model, biome, blueprint);
+  const worldSeed = seed ?? seedOf(state, model);
+  const biomeName = BIOME_NAMES.includes(biome) ? biome : ownPlace(state, model, blueprint);
   const empty = !plan && !milestones.length;
   const city = empty ? planClearing({ seed: worldSeed, biome: biomeName }) : planCity({ seed: worldSeed, biome: biomeName, milestones: milestones.map(districtOf), archive: Boolean(plan || model.prd || model.tech || model.db || model.foundation) });
   const place = (kind) => city.things.find((t) => t.kind === kind);

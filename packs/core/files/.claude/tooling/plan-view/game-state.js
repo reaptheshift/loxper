@@ -59,6 +59,21 @@ export function moveWithCity(save, site, free = () => true) {
   return save;
 }
 
+// A visit to another place (another city): the save forgets where things are, and gives that back for bringBack().
+export function setAside(save) {
+  const { player, vehicles, ground, site } = save;
+  Object.assign(save, { player: null, vehicles: null, ground: {}, site: null });
+  return { player, vehicles, ground, site };
+}
+
+// Home again: everything stands where it was left. A piece put down on the visit is at its workshop; one that has since
+// been picked up, loaded or placed stays where it went.
+export function bringBack(save, places) {
+  save.ground = {};
+  const ground = Object.fromEntries(Object.entries(places.ground).filter(([id]) => whereIs(save, id) === "bench"));
+  return Object.assign(save, { player: places.player, vehicles: places.vehicles, ground, site: places.site });
+}
+
 // Really finished: verified, and nobody is working on it or landing it any more.
 export const pieceReady = (task) => Boolean(task) && !task.inFlight && (task.status === "QA" || task.status === "DONE");
 

@@ -74,15 +74,20 @@ function drawingOf(record) {
   return { finished, blueprint, place: placeOf(snapshot), picture: buildPicture(cut, { status }), cut, status };
 }
 
-// A frame's inside: the build in its place, or its blueprint.
-function paintSmall(drawing, w, h) {
+// A frame's inside: the build in its place (or the place alone, without a picture), or its blueprint. floor: how much
+// ground is seen.
+export function paintSmall(drawing, w, h, floor = 6) {
   const g = gridSurface(w, h);
-  const ground = h - 6;
+  const ground = h - floor;
   if (!drawing) {
     paintPaper(g);
     return g;
   }
-  const picture = fitPicture(drawing.picture, w - 6, h - 6);
+  if (!drawing.picture) {
+    paintScene(g, drawing.place, ground);
+    return g;
+  }
+  const picture = fitPicture(drawing.picture, w - 6, ground);
   const x = Math.round((w - picture.w) / 2);
   if (drawing.finished) {
     paintScene(g, drawing.place, ground);

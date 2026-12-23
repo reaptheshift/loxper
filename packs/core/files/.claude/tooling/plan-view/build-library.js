@@ -2271,13 +2271,22 @@ const KINDS = {
 };
 export const BUILD_KINDS = Object.fromEntries(Object.entries(KINDS).map(([id, { label, scenes }]) => [id, { label, scenes }]));
 
+const kindsIn = (place) => Object.keys(KINDS).filter((id) => !place || KINDS[id].scenes.includes(place));
+
+// What a project builds when it moves to another place: the same thing when that belongs there too, otherwise what the
+// new place would have picked. from: the place the project had by itself.
+export function kindFor(seed, place, from = place) {
+  const own = randomBlueprint(seed, { scene: from }).kind;
+  return KINDS[own].scenes.includes(place) ? own : randomBlueprint(seed, { scene: place }).kind;
+}
+
 // The same seed always gives the same build. kind: one of BUILD_KINDS; scene: only builds that suit that environment.
 export function randomBlueprint(seed, { kind, scene } = {}) {
   const start = typeof seed === "number" && Number.isFinite(seed) ? seed >>> 0 : hashString(String(seed ?? "loxper"));
   const r = dice(hashString(`build:${start}`));
   const place = BIOME_NAMES.includes(scene) ? scene : null;
-  const suits = Object.keys(KINDS).filter((id) => !place || KINDS[id].scenes.includes(place));
-  const chosen = Object.hasOwn(KINDS, kind ?? "") ? kind : r.pick(suits);
+  const picked = r.pick(kindsIn(place)); // drawn also when the kind is given: the rest of the dice, so its name, stays the same
+  const chosen = Object.hasOwn(KINDS, kind ?? "") ? kind : picked;
   const made = KINDS[chosen].make(dice(hashString(`${chosen}:${start}`)));
   const used = JSON.stringify(made.parts);
   const palette = {};

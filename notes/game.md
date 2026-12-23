@@ -66,6 +66,7 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `game-folk.mjs` | the server's side of free talk: a small model in Ollama on this computer, never another one |
 | `game-builds.mjs` | the server's side of the collection: one record per project in `~/.loxper/builds`, and the PNG |
 | `world-collection.js`, `build-scenes.js` | the collection's screen, its pictures, and the seven places behind a finished build |
+| `world-places.js` | the window with the seven places, their words, and the ride between them |
 | `world-howto.js` | Sveta's round: the steps, what to practise with, the card |
 | `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
 | `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
@@ -225,6 +226,15 @@ Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`
 - **How to play ends steps by doing.** A new step is one entry in `STEPS`; with `If` for what the city must have. It never touches the save: the practice thing lives in `world-howto.js` only. A new environment needs its own thing in `PRACTICE` (a test fails without one), a scene in `build-scenes.js`, and clothes in `folk-wear.js`.
 - **How far the owner is** is kept by the browser (`loxper.world.howto`), for every project on the same port.
 - **Sveta's stand is Sveta:** walking up to its front used to open the stand, not her.
+
+## Places (the owner, 2026-12-23)
+
+- **The owner chooses where the project is built:** `.loxper/world/place.json` = `{ place, build }`. It wins over the blueprint's `scene`; without it nothing changes (`ownPlace` in `world-model.js`). `build` is only there when pieces were in at the move: the kind that moved along.
+- **Every place is another city,** so positions of one mean nothing in another. On a visit the save forgets them (`setAside`) and everything sent to the server has the ones from home (`toKeep`, `bringBack`); pieces, hands and trailer go on. Closing the page on a visit brings you home at the next start.
+- **A visit is never recorded in the collection.** `?biome=` is a visit too, and going anywhere takes it out of the address.
+- **What stands there:** `kindFor` keeps the project's own kind when the new place suits it. The same seed and kind give the same build to the last pixel in every place, its name included.
+- **The ride** (2.4 s, Space skips it) covers the moment the new city is made (about 0.3 s with 130 people). With reduced motion it's a still picture, 1.1 s.
+- **A new environment** also needs a line in `ABOUT` in `world-places.js` (a test fails without one).
 
 ## Joining `main`
 

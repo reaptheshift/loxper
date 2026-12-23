@@ -665,6 +665,8 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     clearChat: (who) => json("DELETE", `/api/chat/${encodeURIComponent(who)}`),
     saveCrew: (crew) => json("PUT", "/api/crew", { json: crew }),
     saveCharacter: (character) => json("PUT", "/api/character", { json: character }),
+    // Where the project is built from now on: { place, build } → { place }
+    savePlace: (place) => json("PUT", "/api/place", { json: place }),
     // leaving: the page is going away, and the browser finishes the request without it
     saveGame: (save, { leaving = false } = {}) => json("PUT", "/api/save", { json: save, keepalive: leaving }),
     // The collection, across projects: → { builds: [summary], folder } · one whole record · { kept, id, finished, fresh }

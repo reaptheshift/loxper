@@ -87,7 +87,7 @@ npx create-loxper game            # your project
 npx create-loxper game --example  # a sample one, with a simulated run
 ```
 
-It prints one link: open it in your browser. The crew stands at the tasks being built, checked and mended, and every finished task leaves a piece for the big thing your project builds. On your first visit Sveta shows you how to play (`H`), and finished builds from all your projects hang in your collection (`C`). Ctrl+C stops the game. Play often? `npm install -g create-loxper` once, then it's `loxper game`. Details: `.claude/tooling/plan-view/README.md`.
+It prints one link: open it in your browser. The crew stands at the tasks being built, checked and mended, and every finished task leaves a piece for the big thing your project builds. You choose where it stands, from a desert bazaar to a moon base (`P`). On your first visit Sveta shows you how to play (`H`), and finished builds from all your projects hang in your collection (`C`). Ctrl+C stops the game. Play often? `npm install -g create-loxper` once, then it's `loxper game`. Details: `.claude/tooling/plan-view/README.md`.
 
 ## The flow in one picture
 

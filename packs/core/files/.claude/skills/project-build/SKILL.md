@@ -18,6 +18,7 @@ One object, seen from the side, that someone would stop to look at. Choose it fr
 - A picture, not a logo or a diagram: a bakery's ordering app builds a brick oven on wheels, a logistics tool a cargo airship, a language school a talking parrot automaton, a booking site for a dentist a tooth-shaped submarine.
 - **Not the first idea.** Write down five, drop the two anyone would think of (a rocket for a startup, a robot for anything with AI, a laptop for an app), and take the one with the best silhouette.
 - It has as many natural major parts as the plan has milestones, and they stack or lean on each other: the first milestones are what everything stands on, the last ones are what makes it complete (the sail, the lights, the flag).
+- It belongs where it stands (`scene`). When the owner chose a place in the game, `guide` below names it: use that one. Otherwise choose the place that suits the thing.
 - Nothing from someone else's world: no logos, brands or characters that belong to somebody. No real people. Nothing the owner couldn't show a client.
 
 ## 2. Draw it
