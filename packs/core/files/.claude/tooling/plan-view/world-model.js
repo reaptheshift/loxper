@@ -3,6 +3,7 @@
 
 import { TILE, LOT, SITE, THING_SIZES, BIOME_NAMES } from "./city-kit.js";
 import { planCity, planClearing } from "./city-plan.js";
+import { THING_OF_ROUTE, routeOf, verbOf } from "./world-map.js";
 import { hashString } from "./world-art.js";
 
 export { TILE, LOT };
@@ -188,6 +189,14 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
   const live = (state?.inFlight ?? []).length > 0 || milestones.some((m) => m.qa?.state === "working");
   things.push(thing("gate", place("gate"), { title: "The Gate" }), thing("wayout", place("wayout"), { title: "The signpost" }));
   if (place("busstop")) things.push(thing("busstop", place("busstop"), { title: "The bus stop" }));
+  const exits = (city.exits ?? []).map((exit) => {
+    const route = routeOf(exit.route);
+    const { name, kind } = route;
+    return { ...exit, kind, name, verb: verbOf(route, biomeName), thing: `exit:${exit.route}` };
+  });
+  // the ways to the other places, each with what stands where it begins
+  for (const exit of exits) things.push(thing(THING_OF_ROUTE[exit.kind], exit.at, { id: exit.thing, title: exit.name, state: exit.kind, extra: { route: exit.route, to: exit.to, side: exit.side } }));
+  for (const [kind, title] of [["worksign", "The monument"], ["materials", "Building materials"]]) city.things.filter((t) => t.kind === kind).forEach((at, index) => things.push(thing(kind, at, { id: `${kind}:${index + 1}`, title, extra: { site: index } })));
   if (visit) things.push(thing("plotsign", place("plotsign"), { title: "A free plot" }));
   else things.push(thing("stand", place("stand"), { title: "Sveta's stand", state: live ? "conducting" : "idle" }));
   if (!empty && !visit) {
@@ -280,6 +289,15 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     parking: city.parking,
     wayout: city.wayout,
     plot: city.plot,
+    mask: city.mask ?? null,
+    sea: city.sea ?? null,
+    exits,
+    drive: city.drive ?? { nodes: [], edges: [] },
+    stops: city.stops ?? [],
+    spots: city.spots ?? [],
+    habitats: city.habitats ?? [],
+    rides: city.rides ?? [],
+    worksites: city.worksites ?? [],
     things,
     yards,
     dock,
@@ -288,6 +306,18 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     signature: worldSignature(state, model),
   };
 }
+
+// Whether a round body can't stand here. The mask has cells of 4 px, so a wall stops whoever walks where it is seen to
+// stand; a world without one (a test's) goes by whole tiles.
+const CELL = 4;
+export function blockedAt(world, x, y) {
+  if (!world) return true;
+  if (x < 0 || y < 0 || x >= world.w || y >= world.h) return true;
+  if (world.mask) return world.mask[Math.floor(y / CELL) * world.tilesW * (TILE / CELL) + Math.floor(x / CELL)] === 1;
+  return Boolean(world.solid[Math.floor(y / TILE) * world.tilesW + Math.floor(x / TILE)]);
+}
+// Where a boat can't go: anything but open water.
+export const noBoatAt = (world, x, y) => !world?.sea || x < 0 || y < 0 || x >= world.w || y >= world.h || world.sea[Math.floor(y / TILE) * world.tilesW + Math.floor(x / TILE)] !== 1;
 
 // What decides the layout and the signs (the environment asked for and the blueprint's come on top): when this changes
 // between two polls, the map is rebuilt.
