@@ -190,7 +190,7 @@ Built, reviewed twice (a security review of the server, a bug hunt in the page; 
 
 Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`.
 
-- **Measured, not heard:** every sound was rendered and checked for loudness, clipping and clean starts and ends; the live mix too. A song mastered at -14 dB plays around -28 dB, engines about the same, the air 10 to 14 dB under them. How it sounds is for the owner's ears.
+- **Measured, not heard:** every sound was rendered and checked for loudness, clipping and clean starts and ends; the live mix too. A song mastered at -14 dB plays around -33 dB, engines about 5 dB over it, the air 2 to 9 dB under it (measured with the real songs). How it sounds is for the owner's ears.
 - **Loudness lives in two places:** `g` in a recipe (one sound against another) and `BUS` in `world-sound.js` (effects, voices, air and music against each other).
 - **Full screen** was tested in Chromium's headless shell, also the case where the browser takes Esc for itself. Not tried in Safari, Firefox or on Windows.
 - Chrome's new headless mode refuses full screen ("not granted"); the older headless shell allows it.

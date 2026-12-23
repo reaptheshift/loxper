@@ -15,11 +15,17 @@ What plays, and when:
 | `<environment>-work` | the same place, busier, with a beat | the crew is building, checking or mending |
 | `finale` | the main theme, big | once, when the last piece of the whole build is in place |
 
-- Between songs only the city is heard, for 10 to 26 seconds. That silence is on purpose: it's what keeps music from getting tiring over hours.
+- Between songs only the city is heard: 10 to 26 seconds, or 45 to 100 when the same song would come again. That silence is on purpose: it's what keeps music from getting tiring over hours.
 - The change from calm to work waits 12 seconds, so the music doesn't jump at every task, then fades over 4.
 - The same song never plays twice in a row while there's another one. With one song for a moment it repeats, with a pause. Without a work song the calm one plays.
 - While somebody talks to you, the music and the city get quieter.
 - Songs don't need to loop perfectly: each one ends or fades, and the next begins.
+
+## Where it stands (2026-12-23)
+
+All 16 prompts were run in Suno (v6.1, on a paid plan), two songs from each. Downloaded one of each: title, finale, and a calm and a work song for every environment, 16 in all. They're in the owner's `~/.loxper/music/`, with their Suno links in `songs.md` next to them. They were picked by length, not by ear: the owner still has to listen. The other version of each is in Suno; a second calm song per environment is the best next thing to add.
+
+Measured: -14 to -16 LUFS, a loudness range of 2 to 9, no clipping.
 
 ## What to make
 

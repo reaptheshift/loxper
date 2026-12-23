@@ -181,17 +181,25 @@ export function songOf(file) {
   return found ? { file, moment: found[1], number: Number(found[2]) } : null;
 }
 
-// What to play now: the moment's own songs, else what's closest to it. Never the last one again while there's another.
-export function nextSong(files, moment, last = null, random = Math.random) {
+// The songs that fit a moment: its own, else what's closest to it.
+function fittingSongs(files, moment) {
   const songs = (files ?? []).map(songOf).filter(Boolean);
   const [biome, mood] = moment.split("-");
   const wishes = mood ? [moment, `${biome}-${mood === "work" ? "calm" : "work"}`] : [moment];
-  for (const wish of wishes) {
-    const fitting = songs.filter((s) => s.moment === wish);
-    if (!fitting.length) continue;
-    const others = fitting.filter((s) => s.file !== last);
-    const from = others.length ? others : fitting;
-    return from[Math.min(from.length - 1, Math.floor(random() * from.length))].file;
-  }
-  return null;
+  return wishes.map((wish) => songs.filter((s) => s.moment === wish)).find((fitting) => fitting.length) ?? [];
+}
+
+// What to play now. Never the last one again while there's another.
+export function nextSong(files, moment, last = null, random = Math.random) {
+  const fitting = fittingSongs(files, moment);
+  const others = fitting.filter((s) => s.file !== last);
+  const from = others.length ? others : fitting;
+  return from.length ? from[Math.min(from.length - 1, Math.floor(random() * from.length))].file : null;
+}
+
+// Seconds with only the city before the next song. When the same one would come again, it stays away longer: a tune
+// heard every four minutes stops being the background.
+export function restBefore(files, moment, random = Math.random) {
+  const [from, to] = fittingSongs(files, moment).length > 1 ? [10, 26] : [45, 100];
+  return from + random() * (to - from);
 }

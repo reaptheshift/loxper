@@ -80,8 +80,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
 - [x] **The rest:** opening the blueprint and the map, a task that landed, a finding, a robot calling you.
 - [x] **Songs, the player:** plays what's in `~/.loxper/music/` by place and by whether the crew works, with a finale.
-- [ ] **Songs, the first 16:** title, finale and two calm ones for each environment (the owner, in Suno).
-- [ ] **Songs, the seven for work** (the owner, in Suno).
+- [x] **Songs, the first 16:** title, finale, one calm and one work song for each environment (made in Suno 2026-12-23).
+- [ ] **A second calm song** for each environment: already made in Suno, not downloaded (7 downloads).
 - [ ] **The owner listens** to all seven environments; what's too loud, too quiet or annoying is changed.
 - [ ] **A music pack** other people can get: attached to a GitHub release, downloaded once per computer after a yes. First ask Suno whether that's allowed.
 

@@ -2,15 +2,15 @@
 // through one limiter. Nothing exists before the owner's first key press (browsers don't allow it), and everything
 // stops while the page is hidden or the sound is off. The songs are the owner's own files; without any, there's the air.
 
-import { AIR, EFFECTS, STEPS, nextSong, songOf, voiceOf } from "./sound-recipes.js";
+import { AIR, EFFECTS, STEPS, nextSong, restBefore, songOf, voiceOf } from "./sound-recipes.js";
 
 export const LEVELS = { effects: 0.8, voices: 0.7, air: 0.6, music: 0.6 };
 // What a volume of 1 means. Finished songs are mastered loud, so they are taken down the most: what the owner does and what
 // the crew says is always heard over them.
-const BUS = { effects: 0.9, voices: 0.8, air: 0.6, music: 0.34 };
+const BUS = { effects: 0.9, voices: 0.8, air: 0.6, music: 0.26 };
 const HEAR = 330; // px: how far a sound in the city reaches
 const MOST = 70; // parts at once; beyond it only what the owner does is heard
-const SONG = { in: 2.5, cross: 4, out: 3.5, settle: 12, rest: [10, 26] }; // seconds
+const SONG = { in: 2.5, cross: 4, out: 3.5, settle: 12 }; // seconds
 const QUIET = 0.0001;
 
 // One part of a sound into the audio graph. Every one starts and ends at silence, so nothing clicks.
@@ -361,7 +361,7 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
     }
     function finish() {
       playing = null;
-      rest = SONG.rest[0] + Math.random() * (SONG.rest[1] - SONG.rest[0]); // the city alone for a while
+      rest = restBefore(files, wanted ?? ""); // the city alone for a while
     }
 
     // moment: "title", "finale" or "<environment>-<calm|work>". Called every frame.

@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 const { fitView, paintTitle } = await import(join(PV, "world-screen.js"));
 const { shortName } = await import(join(PV, "world-hud.js"));
-const { AIR, EFFECTS, STEPS, VOICES, engineOf, footing, nextSong, songOf, voiceOf } = await import(join(PV, "sound-recipes.js"));
+const { AIR, EFFECTS, STEPS, VOICES, engineOf, footing, nextSong, restBefore, songOf, voiceOf } = await import(join(PV, "sound-recipes.js"));
 const { SURFACE } = await import(join(PV, "city-kit.js"));
 const { gridSurface } = await import(join(PV, "world-art.js"));
 const { listSongs, musicFolder, readRange } = await import(join(PV, "game-music.mjs"));
@@ -168,6 +168,14 @@ test("the next song fits the moment, isn't the last one, and falls back within t
   assert.equal(nextSong(files, "finale"), null);
   assert.equal(nextSong([], "title"), null);
   assert.equal(nextSong(files, "neon-calm", null, () => 1), "neon-calm-2.mp3", "a random number of 1 is still a song");
+});
+
+test("a song that has no other to take turns with stays away longer", () => {
+  const files = ["neon-calm-1.mp3", "neon-calm-2.mp3", "neon-work-1.mp3", "snow-calm-1.mp3"];
+  assert.deepEqual([restBefore(files, "neon-calm", () => 0), restBefore(files, "neon-calm", () => 1)], [10, 26]);
+  assert.deepEqual([restBefore(files, "neon-work", () => 0), restBefore(files, "neon-work", () => 1)], [45, 100]);
+  assert.equal(restBefore(files, "snow-work", () => 0), 45, "the calm one stands in, alone");
+  assert.equal(restBefore([], "title", () => 0), 45);
 });
 
 test("the music folder: the owner's, or the one LOXPER_MUSIC names; missing is just no songs", async () => {
