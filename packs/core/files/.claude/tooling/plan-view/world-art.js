@@ -645,6 +645,7 @@ export function paintTool(s, actor, robot, t) {
 
 // ---------------------------------------------------------------- the views drawn as maps (1 and 2), the HUD, the dialogue
 
+// How much of the world the window shows, in the game's pixels. The page changes it to fit the window (world-screen.js).
 export const VIEW = { w: 480, h: 270 };
 export const STAGE_COLOR = { draft: "#d6bf98", approved: "#3d7bd9", verified: "#2DD4BF", done: "#4ADE80" };
 export const STAGE_LABEL = { draft: "Draft", approved: "Approved", verified: "Verified", done: "Done" };
@@ -652,10 +653,12 @@ export const STAGE_LABEL = { draft: "Draft", approved: "Approved", verified: "Ve
 // The dialogue box. dlg: { speaker, color, portrait (rows) | null, robot, lines, page, typed (chars shown),
 // options, choice, ask: { prompt, note, copied } | null, you: { rows, colors } | null }
 export function paintDialogue(s, dlg, t = 0, thingIcon = null) {
-  const x = 6;
-  const h = 70;
+  // Never wider than what's easy to read, and as high as the page needs.
+  const w = Math.min(VIEW.w - 12, 500);
+  const x = Math.floor((VIEW.w - w) / 2);
+  const room = w - 58 - (dlg.you ? 34 : 0);
+  const h = Math.max(70, 18 + 10 * Math.min(12, dlg.ask ? 0 : wrapText(dlg.lines?.[dlg.page] ?? "", "5x7", room).length));
   const y = VIEW.h - h - 6;
-  const w = VIEW.w - 12;
   paintPanel(s, x, y, w, h, { fill: "#16121f", border: "#f6e6c8" });
   // portrait
   box(s, x + 6, y + 8, 36, 36, "#2b2b36", dlg.color ?? "#f6e6c8");
@@ -670,7 +673,7 @@ export function paintDialogue(s, dlg, t = 0, thingIcon = null) {
   text(s, name, x + 9, y - 7, OUTLINE);
   // the text, typed out
   const tx = x + 50;
-  const maxWidth = w - 58 - (dlg.you ? 34 : 0);
+  const maxWidth = room;
   if (dlg.ask) {
     text(s, dlg.ask.note, tx, y + 8, "#93a1b2", { maxWidth });
     box(s, tx - 2, y + 20, maxWidth + 4, 28, "#0f1419", "#6ff0dc");
@@ -680,7 +683,7 @@ export function paintDialogue(s, dlg, t = 0, thingIcon = null) {
   } else {
     const page = dlg.lines[dlg.page] ?? "";
     const shown = page.slice(0, dlg.typed ?? page.length);
-    text(s, shown, tx, y + 8, INK, { maxWidth, maxLines: 6, lineHeight: 10 });
+    text(s, shown, tx, y + 8, INK, { maxWidth, maxLines: 12, lineHeight: 10 });
     const more = dlg.page < dlg.lines.length - 1;
     const done = (dlg.typed ?? page.length) >= page.length;
     if (done && more && Math.floor(t * 3) % 2) for (let i = 0; i < 4; i += 1) hline(s, x + w - 14 + i, y + h - 12 + i, 7 - i * 2, "#fff1a8");

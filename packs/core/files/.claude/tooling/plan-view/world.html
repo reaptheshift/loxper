@@ -12,7 +12,7 @@
   </head>
   <body>
     <main class="world">
-      <canvas id="world-canvas" class="world-canvas" width="480" height="270" tabindex="0" role="img" aria-label="The project as an 8-bit city. Arrow keys walk, Space picks up, places and talks, T writes to a robot, Tab opens the panel with everything as text."></canvas>
+      <canvas id="world-canvas" class="world-canvas" width="480" height="270" tabindex="0" role="img" aria-label="The project as an 8-bit city. Arrow keys walk, Space picks up, places and talks, T writes to a robot, Tab opens the menu with everything as text."></canvas>
       <p id="world-message" class="world-message">Loading the plan…</p>
       <p id="world-live" class="sr-only" aria-live="polite"></p>
 
@@ -22,14 +22,14 @@
         <button type="button" id="ask-copy" class="button">Copy</button>
       </div>
 
-      <aside id="panel" class="panel" aria-label="World panel" hidden>
+      <aside id="panel" class="panel" aria-label="Menu" hidden>
         <header class="panel-header">
-          <h1>World</h1>
+          <h1>Menu</h1>
           <p id="plan-line" class="muted"></p>
           <p id="connection" class="connection" role="status"></p>
           <nav class="links" aria-label="Pages">
-            <a href="/overview">Plan overview</a>
-            <a href="/">Task graph (3D)</a>
+            <a href="/overview" target="_blank" rel="noopener">Plan overview</a>
+            <a href="/" target="_blank" rel="noopener">Task graph (3D)</a>
           </nav>
         </header>
 
@@ -71,6 +71,21 @@
           </div>
         </section>
 
+        <section class="panel-section" aria-labelledby="screen-heading">
+          <h2 id="screen-heading">Screen and sound</h2>
+          <div class="view-buttons">
+            <button type="button" id="full-toggle" class="button">Full screen</button>
+            <button type="button" id="sound-toggle" class="button" aria-pressed="true">Sound on</button>
+          </div>
+          <div class="levels">
+            <label for="level-effects">Effects</label><input type="range" id="level-effects" data-level="effects" min="0" max="100" step="5" />
+            <label for="level-voices">Robots</label><input type="range" id="level-voices" data-level="voices" min="0" max="100" step="5" />
+            <label for="level-air">City</label><input type="range" id="level-air" data-level="air" min="0" max="100" step="5" />
+            <label for="level-music">Music</label><input type="range" id="level-music" data-level="music" min="0" max="100" step="5" />
+          </div>
+          <p id="songs-line" class="muted small"></p>
+        </section>
+
         <section class="panel-section" aria-labelledby="views-heading">
           <h2 id="views-heading">Views</h2>
           <div class="view-buttons" role="group" aria-label="Views">
@@ -92,9 +107,10 @@
             <dt>V</dt><dd>call your bike (twice: the trailer)</dd>
             <dt>B</dt><dd>the blueprint</dd>
             <dt>1 2 3</dt><dd>map, objectives, walk</dd>
-            <dt>F</dt><dd>follow the work</dd>
+            <dt>G</dt><dd>go along with the work</dd>
+            <dt>F</dt><dd>full screen, in and out</dd>
             <dt>N</dt><dd>sound on or off</dd>
-            <dt>Tab, Esc</dt><dd>this panel, close</dd>
+            <dt>Tab, Esc</dt><dd>this menu, close</dd>
           </dl>
         </section>
 
@@ -108,7 +124,6 @@
           <p id="you-line" class="muted"></p>
           <div class="view-buttons">
             <button type="button" id="you-change" class="button">Change your character</button>
-            <button type="button" id="sound-toggle" class="button" aria-pressed="true">Sound on</button>
           </div>
           <p class="muted small">Your character, your chats and the game are kept in this project's .loxper/world/ folder, which git ignores.</p>
         </section>

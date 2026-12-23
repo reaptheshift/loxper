@@ -12,15 +12,17 @@ import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js
 import { paintCityChunk, propDrawable, buildingDrawable, paintCityMap } from "./city-ground.js";
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
 import { randomBlueprint } from "./build-library.js";
-import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet } from "./build-blueprint.js";
+import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlueprintTable, SHEET } from "./build-blueprint.js";
 import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, walkStep } from "./player-art.js";
 import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
 import { createPlay } from "./world-play.js";
 import { createSound } from "./world-sound.js";
+import { engineOf, footing } from "./sound-recipes.js";
 import { paintYardView } from "./world-yard.js";
 import { paintHud, paintGuide, paintNotes, paintBanner } from "./world-hud.js";
+import { fitView, createFullScreen, paintTitle } from "./world-screen.js";
 import { modelOf, paintModelTag } from "./model-badges.js";
-import { createApi, createChat } from "./world-chat.js";
+import { createApi, createChat, pixelText } from "./world-chat.js";
 import { createCard, createCrewSettings } from "./world-card.js";
 
 const { VIEW } = art;
@@ -30,6 +32,8 @@ const SAVE_AFTER_MS = 900;
 const NO_CARD_KEY = "loxper.world.no-card"; // the first card was closed without choosing
 const OLD_PLAYER_KEY = "loxper.world.player"; // where the character lived before the server kept it
 const SOUND_KEY = "loxper.world.sound";
+const LEVELS_KEY = "loxper.world.levels"; // how loud each kind of sound is
+const FULL_KEY = "loxper.world.full"; // "off" when the owner plays in a window
 const TALK = { seconds: 2.5, max: 6 };
 const WALK_SPEED = 72;
 const RUN_SPEED = 124;
@@ -38,17 +42,17 @@ const BEAM_SECONDS = 1.6;
 const CALL_DISTANCE = 6 * TILE;
 const CHUNKS_PER_FRAME = 1;
 const CHUNKS_KEPT = 60;
+const STRIDE = 28; // px between two footsteps that are heard
+const TOP_SPEED = { bike: 230, hauler: 140 };
+const WORK_SOUND = { bram: ["hammer", 2.6, 2], toma: ["scan", 0.8, 2], mendel: ["wrench", 3.5, 6], nixie: ["poke", 1.4, 4] }; // sound, pictures a second, every how many
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById("world-canvas");
 const ctx = canvas.getContext("2d");
-ctx.imageSmoothingEnabled = false;
-const ui = art.gridSurface(VIEW.w, VIEW.h);
 const uiCanvas = document.createElement("canvas");
-uiCanvas.width = VIEW.w;
-uiCanvas.height = VIEW.h;
 const uiCtx = uiCanvas.getContext("2d");
-const uiImage = new ImageData(new Uint8ClampedArray(ui.data.buffer), VIEW.w, VIEW.h);
+let ui; // what lies over the picture; as big as the view, made in fit()
+let uiImage;
 const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const $ = (id) => document.getElementById(id);
@@ -73,6 +77,9 @@ const el = {
   youChange: $("you-change"),
   crew: $("crew-settings"),
   sound: $("sound-toggle"),
+  full: $("full-toggle"),
+  songs: $("songs-line"),
+  levels: [...document.querySelectorAll("[data-level]")],
   warnings: $("warnings-list"),
   warningsSummary: $("warnings-summary"),
   askBar: $("ask-bar"),
@@ -80,6 +87,9 @@ const el = {
   askCopy: $("ask-copy"),
   windows: $("windows"),
 };
+
+// The menu's headings, in the game's own letters.
+for (const heading of document.querySelectorAll(".panel h1, .panel h2")) heading.replaceChildren(pixelText(heading.textContent, { scale: heading.tagName === "H1" ? 3 : 2 }));
 
 const app = {
   real: null, // the server's last answer
@@ -113,6 +123,7 @@ const app = {
   banner: null,
   fx: [],
   dialogue: null,
+  title: false, // the title is up: nobody plays yet
   t: 0,
   keys: new Set(),
   reduced: reducedQuery.matches,
@@ -138,7 +149,8 @@ const app = {
 };
 window.loxperWorld = { app };
 
-const sound = createSound({ enabled: readLocal(SOUND_KEY) !== "off" && !params.has("nosound") });
+const sound = createSound({ enabled: readLocal(SOUND_KEY) !== "off" && !params.has("nosound"), levels: readLevels(), onSongs: () => showSongs() });
+for (const name of ["keydown", "pointerdown"]) window.addEventListener(name, () => sound.allow(), { capture: true });
 const api = createApi();
 const windowOpen = () => chat.isOpen() || card.isOpen();
 
@@ -154,6 +166,15 @@ function writeLocal(key, value) {
     localStorage.setItem(key, value);
   } catch {
     // see readLocal
+  }
+}
+
+function readLevels() {
+  try {
+    const kept = JSON.parse(readLocal(LEVELS_KEY) ?? "{}");
+    return Object.fromEntries(Object.entries(kept ?? {}).filter(([, value]) => Number.isFinite(value)));
+  } catch {
+    return {};
   }
 }
 
@@ -177,7 +198,10 @@ const play = createPlay({
     el.live.textContent = `${title}: ${sub}.`;
   },
   fx: (f) => app.reduced || app.fx.push({ ...f, born: app.t }),
-  sound: (name) => sound.play(name),
+  sound(name) {
+    sound.play(["start", "stop"].includes(name) ? `${name}-${engineOf(app.world?.biome)}` : name);
+    if (name === "complete") sound.music.finale();
+  },
   changed: saveSoon,
 });
 
@@ -234,7 +258,11 @@ const chat = createChat(el.windows, {
   api,
   crew: CREW,
   speak: (who, text) => sayAs(who, text),
-  busy: (who, on) => (on ? app.thinking.add(who) : app.thinking.delete(who)),
+  busy(who, on) {
+    if (on && !app.thinking.has(who)) sound.play("sent");
+    if (on) app.thinking.add(who);
+    else app.thinking.delete(who);
+  },
   inFlight: () => app.real?.inFlight ?? [],
   owner: () => app.name,
   prompt: () => nextCommand(app.real, app.model).command,
@@ -249,6 +277,8 @@ function openChat(who, about = null) {
   app.keys.clear();
   app.dialogue = null;
   el.askBar.hidden = true;
+  sound.hush();
+  sound.play("open");
   chat.open(who, about ?? whereabouts());
 }
 
@@ -335,7 +365,7 @@ async function pollDocs() {
     const redrawn = usable && JSON.stringify(drawing.blueprint ?? null) !== JSON.stringify(app.drawn);
     app.docs = docs;
     if (drawing) {
-      if (drawing.errors?.length && !app.drawingErrors.length && app.drawn) toast("docs/plan/blueprint.json has a mistake in it now, so the build stays as it was. The panel (Tab) says what's wrong.", "warn");
+      if (drawing.errors?.length && !app.drawingErrors.length && app.drawn) toast("docs/plan/blueprint.json has a mistake in it now, so the build stays as it was. The menu (Tab) says what's wrong.", "warn");
       app.drawingErrors = drawing.errors ?? [];
     }
     if (redrawn) app.drawn = drawing.blueprint ?? null;
@@ -514,6 +544,15 @@ for (const button of document.querySelectorAll("[data-view]")) button.addEventLi
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", andPlay(toggleSound));
+el.full.addEventListener("click", andPlay(toggleFull));
+for (const input of el.levels) {
+  input.addEventListener("input", () => {
+    sound.setLevel(input.dataset.level, Number(input.value) / 100);
+    writeLocal(LEVELS_KEY, JSON.stringify(sound.levels()));
+  });
+  input.addEventListener("change", andPlay(() => ({ effects: () => sound.play("place"), voices: () => sound.talk("mira", "This is how loud I am.") })[input.dataset.level]?.()));
+}
+canvas.addEventListener("click", begin);
 
 function toggleSound() {
   sound.set(!sound.isOn());
@@ -540,6 +579,13 @@ function say(actorId, text) {
   const name = actor?.name ?? CREW[actor?.robot]?.name ?? "";
   el.live.textContent = `${name ? `${name}: ` : ""}${text}`;
   if (actor && actor.robot !== "mira") app.followAt = actorId;
+  if (actor) sound.talk(actor.robot, text, { at: actor });
+}
+
+// Something happened at a task's workshop: heard from there.
+function soundAt(taskId, name) {
+  const at = app.world && findLot(app.world, taskId);
+  if (at) sound.play(name, { at: { x: at.lot.x + 32, y: at.lot.y + 40 } });
 }
 
 function cast() {
@@ -567,12 +613,14 @@ function handleSimEvents(events) {
         break;
       case "verdict-fail":
         app.crossAt.set(task, app.t);
+        soundAt(task, "finding");
         say(`task:${task}:toma`, line("toma", "verdict-fail", { task, demo: true, k: e.k }));
         break;
       case "rework-done":
         say(`task:${task}:mendel`, line("mendel", "mended", { task }));
         break;
       case "landed":
+        soundAt(task, "landed");
         if (!e.committed) say("mira", line("mira", "landed", { task }));
         break;
       case "check-start":
@@ -594,6 +642,7 @@ function handleSimEvents(events) {
         break;
       case "qa-find":
         app.crossAt.set(task, app.t);
+        soundAt(task, "finding");
         say(`qa:${m}`, line("nixie", "found", { task, demo: true, title: shortTitle(task) }));
         break;
       case "qa-done":
@@ -619,7 +668,10 @@ function diffLive(previous, next) {
       cast();
       const robot = ROBOT_BY_ROLE[role];
       say("mira", summonLine(robot, { name: names.get(taskId) ?? CREW[robot].name, task: taskId }));
-    } else if (role === "landing") say("mira", line("mira", "landed", { task: taskId }));
+    } else if (role === "landing") {
+      soundAt(taskId, "landed");
+      say("mira", line("mira", "landed", { task: taskId }));
+    }
   }
   for (const [taskId, role] of before) {
     if (after.get(taskId) === role) continue;
@@ -632,6 +684,7 @@ function diffLive(previous, next) {
     } else if (role === "verifier") {
       if (status === "REWORK") {
         app.crossAt.set(taskId, app.t);
+        soundAt(taskId, "finding");
         say(id, line("toma", "verdict-fail", { task: taskId }));
       } else if (status === "QA" || status === "DONE") say(id, line("toma", "verdict-pass", { task: taskId }));
     } else if (role === "reworker") say(id, line("mendel", "mended", { task: taskId }));
@@ -716,6 +769,7 @@ function syncActors(dt) {
         a.alpha = 0;
       }
       app.actors.set(d.id, a);
+      if (beams) sound.play("beam", { at: a });
       continue;
     }
     Object.assign(a, { name: d.name, runsOn: d.runsOn ?? null, taskId: d.taskId, mode: d.mode, alert: d.alert, arrived: d.arrived, flipX: a.state === "walk" ? a.flipX : d.flipX });
@@ -903,10 +957,14 @@ function movePlayer(dt, { dx, dy, boost }) {
   if (!blocked(nx, p.y)) p.x = nx;
   if (!blocked(p.x, ny)) p.y = ny;
   p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : dy > 0 ? "down" : p.dir;
+  const strides = Math.floor((p.walked ?? 0) / STRIDE);
   p.walked = (p.walked ?? 0) + Math.hypot(p.x - before.x, p.y - before.y);
+  if (Math.floor(p.walked / STRIDE) !== strides) sound.step(footing(app.world.biome, surfaceAt(p), { climbing: play.climbing(p) }), { running: boost, carrying: Boolean(play.save.hand) });
   p.step = walkStep(p.walked);
   p.stuck = p.x === before.x && p.y === before.y;
 }
+
+const surfaceAt = ({ x, y }) => app.world.surface?.[Math.floor((y - 1) / TILE) * app.world.tilesW + Math.floor(x / TILE)];
 
 function pose() {
   const p = app.player;
@@ -992,6 +1050,8 @@ function openTalk(target) {
   }
   if (target.id === "site") extra = { build: buildFacts() };
   const conv = conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.name }, { realState: app.real, demo: app.mode === "demo" });
+  sound.play("open");
+  if (target.type === "robot") sound.talk(target.robot, conv.lines[0] ?? "", { box: true });
   app.dialogue = { ...conv, target, page: 0, typed: app.reduced ? Infinity : 0, choice: 0, ask: null, runsOn: target.type === "robot" ? modelFor(target) : null };
   el.live.textContent = `${conv.speaker}: ${conv.lines.join(" ")}`;
   el.askBar.hidden = true;
@@ -1007,6 +1067,7 @@ function closeTalk(sayBye = false) {
   const d = app.dialogue;
   app.dialogue = null;
   el.askBar.hidden = true;
+  sound.hush();
   canvas.focus();
   if (sayBye && d?.target?.type === "robot") {
     const actor = d.target.actorId ?? (d.target.robot === "mira" ? "mira" : null);
@@ -1035,14 +1096,22 @@ function dialogueKey(code) {
   const page = d.lines[d.page] ?? "";
   const typedAll = d.typed >= page.length;
   const last = d.page >= d.lines.length - 1;
-  if (code === "ArrowUp" || code === "KeyW") d.choice = (d.choice + d.options.length - 1) % d.options.length;
-  else if (code === "ArrowDown" || code === "KeyS") d.choice = (d.choice + 1) % d.options.length;
-  else if (["Space", "Enter", "KeyE"].includes(code)) {
-    if (!typedAll) d.typed = Infinity;
-    else if (!last) {
+  const up = code === "ArrowUp" || code === "KeyW";
+  if (up || code === "ArrowDown" || code === "KeyS") {
+    d.choice = (d.choice + (up ? d.options.length - 1 : 1)) % d.options.length;
+    if (typedAll && last && d.options.length > 1) sound.play("tick");
+  } else if (["Space", "Enter", "KeyE"].includes(code)) {
+    if (!typedAll) {
+      d.typed = Infinity;
+      sound.hush();
+    } else if (!last) {
       d.page += 1;
       d.typed = app.reduced ? Infinity : 0;
-    } else choose(d.options[d.choice]);
+      if (d.target.type === "robot") sound.talk(d.target.robot, d.lines[d.page] ?? "", { box: true });
+    } else {
+      sound.play("choose");
+      choose(d.options[d.choice]);
+    }
   }
 }
 
@@ -1100,6 +1169,7 @@ function modelFor(actor) {
 // ---------------------------------------------------------------- views and keys
 
 function setView(view) {
+  if (view !== app.view) sound.play(view === 4 ? "paper" : view === 3 ? "back" : "map");
   app.view = view;
   if (view === 2) {
     const index = yardIndexAt(app.player);
@@ -1173,15 +1243,21 @@ window.addEventListener("keydown", (event) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(code)) event.preventDefault();
   heldInGame.add(code);
   if (event.repeat && !code.startsWith("Arrow")) return;
+  if (code === "KeyF" && !app.dialogue) return toggleFull();
+  if (code === "KeyN" && !app.dialogue) return toggleSound();
+  if (app.title) {
+    if (code === "Space" || code === "Enter") begin();
+    return;
+  }
   if (code === "Tab") {
     el.panel.hidden = !el.panel.hidden;
+    sound.play(el.panel.hidden ? "back" : "open");
     renderPanel(true);
     return;
   }
   if (app.dialogue) return dialogueKey(code);
   if (code === "Escape") {
-    if (!el.panel.hidden) el.panel.hidden = true;
-    else if (app.view !== 3) setView(3);
+    if (!closeTop() && !app.follow && fullScreen.isOn()) void fullScreen.leave();
     app.follow = false;
     return;
   }
@@ -1189,12 +1265,12 @@ window.addEventListener("keydown", (event) => {
   if (code === "Digit2") return setView(2);
   if (code === "Digit3") return setView(3);
   if (code === "KeyB") return setView(app.view === 4 ? 3 : 4);
-  if (code === "KeyN") return toggleSound();
   if (code === "KeyM") return setView(app.view === 1 ? 3 : 1);
-  if (code === "KeyF") {
+  if (code === "KeyG") {
     app.follow = !app.follow;
     return;
   }
+  if (app.view !== 3 && code.startsWith("Arrow")) sound.play("tick");
   if (app.view === 4) {
     const n = play.cut?.zones.length ?? 0;
     if (n && ["ArrowRight", "ArrowDown"].includes(code)) app.sheetCursor = (app.sheetCursor + 1) % n;
@@ -1249,6 +1325,49 @@ window.addEventListener("blur", () => (app.keys.clear(), heldInGame.clear()));
 reducedQuery.addEventListener?.("change", () => {
   app.reduced = reducedQuery.matches;
 });
+
+// ---------------------------------------------------------------- the title, and full screen
+
+const fullScreen = createFullScreen({ closeTop, onChange: () => showFull() });
+const wantsFull = () => fullScreen.possible && readLocal(FULL_KEY) !== "off";
+
+// Closes what's on top, one thing at a time. False when there was nothing but the world.
+function closeTop() {
+  if (chat.isOpen()) chat.close();
+  else if (card.isOpen()) card.close();
+  else if (app.dialogue) closeTalk();
+  else if (!el.panel.hidden) el.panel.hidden = true;
+  else if (app.view !== 3) setView(3);
+  else return false;
+  return true;
+}
+
+function showFull() {
+  el.full.textContent = fullScreen.isOn() ? "Leave full screen" : "Full screen";
+}
+
+// On the title F only says how the game will open; after that it goes in and out.
+async function toggleFull() {
+  if (app.title) return writeLocal(FULL_KEY, wantsFull() ? "off" : "on");
+  const on = !fullScreen.isOn();
+  writeLocal(FULL_KEY, on ? "on" : "off");
+  if (!on) return fullScreen.leave();
+  if (!(await fullScreen.enter())) toast("This window can't go full screen. Open the address in your browser.", "warn");
+  return null;
+}
+
+// The first key press: the only moment a browser lets a page go full screen and make a sound.
+function begin() {
+  if (!app.title) return;
+  app.title = false;
+  sound.allow();
+  sound.play("begin");
+  if (wantsFull()) void fullScreen.enter();
+  app.frame = undefined;
+  if (app.askCard) card.open(null);
+  else arrive();
+  canvas.focus();
+}
 
 // ---------------------------------------------------------------- the scene for this frame
 
@@ -1382,6 +1501,8 @@ function updateCamera(dt) {
     if (a) target = a;
   }
   if (!target) return;
+  // behind the title the view drifts round the city's heart
+  if (app.title && !app.reduced) target = { x: target.x + Math.sin(app.t * 0.07) * 150, y: target.y + Math.sin(app.t * 0.05 + 1) * 70 };
   // on a vehicle the view runs a little ahead
   const v = play.riding ? play.vehicles?.[play.riding] : null;
   const lead = v && !app.reduced ? { x: (v.vx ?? 0) * 0.28, y: (v.vy ?? 0) * 0.2 } : { x: 0, y: 0 };
@@ -1510,11 +1631,15 @@ function render(target) {
       }
       ctx.globalAlpha = 1;
     }
+    if (app.title) {
+      paintTitle(ui, { title: hudTitle(), build: app.blueprint ? `Building ${app.blueprint.name}` : "", full: wantsFull(), sound: sound.isOn() }, app.t, app.reduced);
+      return show();
+    }
     paintOverlays(scene, cx, cy);
     const guide = app.dialogue || windowOpen() ? null : play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
-    paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
-    if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })));
+    const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
+    if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under);
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
   } else if (app.view === 1) {
     const dots = [...app.actors.values()].filter((a) => a.alpha > 0).map((a) => ({ x: a.x, y: a.y - 8, color: art.ROBOT_COLOR[a.robot] }));
@@ -1522,11 +1647,16 @@ function render(target) {
     paintCityMap(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, pings, player: app.player, cursor: app.mapCursor, title: hudTitle(), build, t: app.t });
   } else if (app.view === 4) {
     if (play.cut) {
-      paintBlueprintSheet(ui, app.blueprint, play.cut, { x: 0, y: 0, w: VIEW.w, h: VIEW.h, status: play.status(), cursor: app.sheetCursor, t: app.t });
+      const w = Math.min(VIEW.w, SHEET.w);
+      const h = Math.min(VIEW.h, SHEET.h);
+      const x = Math.floor((VIEW.w - w) / 2);
+      const y = Math.floor((VIEW.h - h) / 2);
+      if (w < VIEW.w || h < VIEW.h) paintBlueprintTable(ui, { x, y, w, h });
+      paintBlueprintSheet(ui, app.blueprint, play.cut, { x, y, w, h, status: play.status(), cursor: app.sheetCursor, t: app.t });
       const help = "← → PART · B BACK";
       const wide = art.textWidth(help, "3x5");
-      ui.rect(VIEW.w - wide - 12, VIEW.h - 11, wide + 8, 9, "#0c0f1e");
-      art.text(ui, help, VIEW.w - wide - 8, VIEW.h - 9, "#fff6dc", { font: "3x5" });
+      ui.rect(x + w - wide - 12, y + h - 11, wide + 8, 9, "#0c0f1e");
+      art.text(ui, help, x + w - wide - 8, y + h - 9, "#fff6dc", { font: "3x5" });
     } else art.text(ui, "Nothing to build yet: the blueprint comes with the plan.", 20, 40, art.INK);
   } else {
     const robots = [...app.actors.values()].filter((a) => a.taskId && a.alpha > 0).map((a) => ({ taskId: a.taskId, robot: a.robot, name: a.name }));
@@ -1536,6 +1666,15 @@ function render(target) {
   if (app.dialogue) {
     app.portrait ??= portraitPicture();
     art.paintDialogue(ui, { ...app.dialogue, you: app.portrait }, app.t, dialogueIcon());
+  }
+  show();
+}
+
+// The bars and windows go over the picture; the Demo keeps its gold edge, so nobody takes it for the real thing.
+function show() {
+  if (app.mode === "demo" && !app.title) {
+    for (const y of [0, VIEW.h - 1]) ui.rect(0, y, VIEW.w, 1, "#d9a13a");
+    for (const x of [0, VIEW.w - 1]) ui.rect(x, 0, 1, VIEW.h, "#d9a13a");
   }
   uiCtx.putImageData(uiImage, 0, 0);
   ctx.drawImage(uiCanvas, 0, 0);
@@ -1724,14 +1863,53 @@ function checkCalls() {
     app.called.add(key);
     if (a.robot === "mira") for (const w of waiting) app.called.add(`mira:${w.id}`);
     const text = a.robot === "mira" ? line("mira", "call", { owner, count: `${waiting.length} thing${waiting.length === 1 ? "" : "s"}`, first: "" }) : callLine(a.robot, entry, owner);
+    sound.play("call", { at: a });
     say(a.id, text);
   }
+}
+
+// What the city sounds like this moment: the engine, the robots' tools, the air, the song.
+function listen(dt) {
+  const { biome } = app.world;
+  const state = shown();
+  const busy = (state?.inFlight ?? []).length > 0 || (state?.milestones ?? []).some((m) => m.qa?.state === "working");
+  sound.update(dt, { listener: app.player, biome, moment: app.title ? "title" : `${biome}-${busy ? "work" : "calm"}`, quiet: Boolean(app.dialogue) || windowOpen() });
+  const kind = play.riding;
+  const v = kind ? play.vehicles?.[kind] : null;
+  sound.drive(v ? { kind, engine: engineOf(biome), speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / TOP_SPEED[kind], load: play.save.trailer.length / 8 } : null, dt);
+  if (app.reduced || app.view !== 3 || app.title) return;
+  for (const a of app.actors.values()) {
+    if (a.mode !== "work" || a.state !== "here" || a.alert) continue;
+    const [name, rate, every] = WORK_SOUND[a.robot] ?? [];
+    const beat = Math.floor(((app.t + a.phase) * rate) / every);
+    if (name && a.beat !== undefined && beat !== a.beat) sound.play(name, { at: a, loud: 0.4 });
+    a.beat = beat;
+  }
+}
+
+async function loadSongs() {
+  try {
+    const { songs, folder } = await fetchJson("/music.json");
+    app.musicFolder = folder;
+    sound.music.use(songs);
+  } catch {
+    // an older server, or none: the city sounds without songs
+  }
+}
+
+function showSongs() {
+  const n = sound.music.state().files.length;
+  el.songs.textContent = n ? `${n} song${n === 1 ? "" : "s"} in ${app.musicFolder}.` : `No songs yet. The game plays what's in ${app.musicFolder ?? "~/.loxper/music"}.`;
+}
+
+function showLevels() {
+  for (const input of el.levels) input.value = String(Math.round(sound.levels()[input.dataset.level] * 100));
 }
 
 // For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
 // ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay), ?placed= puts that
 // many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view=, ?ff= seconds
-// of the Demo ahead, ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?nosound.
+// of the Demo ahead, ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
 function placeAt(ref) {
   const world = app.world;
   if (!ref || !world) return;
@@ -1797,30 +1975,41 @@ function afterFirstLoad() {
   else if (stored) useCharacter(stored.name, stored.character);
   else {
     useCharacter("friend", randomCharacter(7));
-    if (!readLocal(NO_CARD_KEY) && !params.has("nocard") && !params.has("talk") && !params.has("chat")) card.open(null);
+    app.askCard = !readLocal(NO_CARD_KEY) && !params.has("nocard") && !params.has("talk") && !params.has("chat");
   }
+  // The title, unless the address asks for something in the game.
+  app.title = params.has("title") || !["talk", "chat", "at", "view", "panel", "player", "nocard", "ride", "hold", "placed", "load", "notitle"].some((name) => params.has(name));
+  if (app.askCard && !app.title) card.open(null);
   if (params.get("view")) setView(Number(params.get("view")) || 3);
   if (params.get("panel")) el.panel.hidden = false;
-  if (!card.isOpen()) arrive();
+  if (!card.isOpen() && !app.title) arrive();
   tryOut();
   const saving = app.session?.saving;
   if (app.mode === "live" && saving && !saving.kept && saving.note) app.notes.push({ text: saving.note, tone: "warn", born: app.t, life: 10 });
   if (app.locked) app.notes.push({ text: "Not saved, and the crew can't be written to: open the world with the address in your terminal, the one that ends in #k=…", tone: "warn", born: app.t, life: 14 });
   if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
   if (params.get("chat")) setTimeout(() => openChat(params.get("chat")), 300);
+  showFull();
+  showLevels();
+  showSongs();
   renderPanel(true);
 }
 
 // ---------------------------------------------------------------- the loop
 
 function fit() {
-  // Whole screen pixels for every pixel of the game, as long as that fills most of the window; otherwise the whole window.
-  const room = Math.min(window.innerWidth / VIEW.w, window.innerHeight / VIEW.h);
-  const step = 1 / (window.devicePixelRatio || 1);
-  const even = Math.floor(room / step + 1e-6) * step;
-  const scale = Math.max(0.5, even >= room * 0.8 ? even : room);
-  canvas.style.width = `${VIEW.w * scale}px`;
-  canvas.style.height = `${VIEW.h * scale}px`;
+  // The whole window, whatever its shape: a wider one shows more of the city (world-screen.js).
+  const ratio = window.devicePixelRatio || 1;
+  const view = fitView(window.innerWidth * ratio, window.innerHeight * ratio);
+  canvas.style.width = `${(view.w * view.scale) / ratio}px`;
+  canvas.style.height = `${(view.h * view.scale) / ratio}px`;
+  if (ui && VIEW.w === view.w && VIEW.h === view.h) return;
+  Object.assign(VIEW, { w: view.w, h: view.h });
+  for (const c of [canvas, uiCanvas]) Object.assign(c, { width: view.w, height: view.h });
+  ctx.imageSmoothingEnabled = false; // a canvas forgets it with its size
+  ui = art.gridSurface(view.w, view.h);
+  uiImage = new ImageData(new Uint8ClampedArray(ui.data.buffer), view.w, view.h);
+  app.frame = undefined; // the camera takes its new place at once
 }
 window.addEventListener("resize", fit);
 fit();
@@ -1843,7 +2032,7 @@ function frame(now) {
     say("mira", line("mira", "clean", {}));
     app.mirAt = null;
   }
-  const still = app.dialogue || windowOpen() || app.view !== 3;
+  const still = app.title || app.dialogue || windowOpen() || app.view !== 3;
   const input = still ? { dx: 0, dy: 0, boost: false } : readInput();
   const riding = play.step(dt, input);
   if (riding) app.follow = app.follow && !(input.dx || input.dy);
@@ -1856,8 +2045,9 @@ function frame(now) {
   app.notes = app.notes.filter((n) => app.t - n.born < n.life);
   if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
   if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
-  checkCalls();
+  if (!app.title) checkCalls();
   updateCamera(dt);
+  listen(dt);
   render(app.view === 3 && !app.dialogue ? nearestTarget() : app.dialogue?.target ?? null);
   if (now - app.lastPanel > 500) {
     app.lastPanel = now;
@@ -1870,6 +2060,9 @@ window.loxperWorld = {
   play,
   chat,
   card,
+  begin,
+  fullScreen,
+  sound,
   setView,
   setMode,
   talkTo,
@@ -1886,5 +2079,6 @@ await pollDocs();
 await pollState();
 setInterval(pollState, POLL_STATE_MS);
 setInterval(pollDocs, POLL_DOCS_MS);
+void loadSongs();
 window.addEventListener("pagehide", () => saveNow({ leaving: true }));
 requestAnimationFrame(frame);

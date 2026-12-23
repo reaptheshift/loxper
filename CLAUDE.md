@@ -30,8 +30,9 @@ packs/
                             docs/ (constitution templates, guide)
     files/.claude/tooling/plan-view/  the local server and its pages: the 3D task graph, the Plan overview, and the world
                             (`/world`), which is a game (`world*.js`, `game-*`, `city-*`, `build-*`, `player-art.js`,
-                            `vehicles.js`). No packages, no build step. The game can write: its save, the blueprint,
-                            and files when the owner sends a robot a message as Work. Contracts: notes/game.md
+                            `vehicles.js`, `sound-recipes.js`). No packages, no build step, no sound files. The game can write: its save, the blueprint,
+                            and files when the owner sends a robot a message as Work. Contracts: notes/game.md; the
+                            songs, which aren't in the repo: notes/music.md
   web-app/                  the Next.js + Supabase template, with a starter app
     pack.json               label, stacks, pinned versions, vendor skills (pinned to commits),
                             VS Code extensions, projectOwned files

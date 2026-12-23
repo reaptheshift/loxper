@@ -37,7 +37,7 @@ Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-
 | R | ride / get off · V | call your bike |
 | X | put the piece down |
 | B | the blueprint · M or 1 map · 2 yard · 3 walk |
-| F follow the work · Tab panel · Esc close |
+| F | full screen · N sound · G follow the work · Tab the menu · Esc closes what's open, then leaves full screen |
 
 ## Files and who owns them
 
@@ -57,11 +57,15 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `vehicles.js` | pure: vehicles, their look per environment, their movement |
 | `game-state.js` | pure: the rules (who holds what, what fits where, what's saved) |
 | `model-badges.js` | which model an agent runs on: name, colour, mark (pixels and SVG) |
+| `world-screen.js` | pure: `fitView` (a window → the view, whole pixels), `paintTitle`; browser: `createFullScreen` |
+| `sound-recipes.js` | pure: every sound as data, the robots' voices, each environment's air, which song comes next |
+| `world-sound.js` | the browser's audio: plays the recipes, the engines, the air and the songs through four volumes |
+| `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
 | `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
 | `game-server.mjs`, `game-agents.mjs` | the server's writing side: session, save, uploads, chat, character, blueprint |
 | `world.js`, `world.html`, `world.css`, `world-art.js`, `server.mjs` | the page: loop, input, camera, HUD, dialogue; existing server |
 
-Drawing: every painter draws on a Surface (`{ w, h, px(x,y,color), rect(x,y,w,h,color) }`, `gridSurface(w,h)` in memory, `canvasSurface(ctx)` in the browser; colours `#rrggbb` or `#rrggbbaa`). Helpers in `world-art.js`: `box hline vline dither mask sprite text textWidth outlinedText mix shade withAlpha noise hashString createRandom offsetSurface`, `OUTLINE` (`#16121f`, the one outline colour). Pixels are 1:1; the page scales 480×270 up by a whole number. The look to match: the crew's sprites in `world-sprites.js` (dark one-pixel outline, 3-tone shading, light from the top left).
+Drawing: every painter draws on a Surface (`{ w, h, px(x,y,color), rect(x,y,w,h,color) }`, `gridSurface(w,h)` in memory, `canvasSurface(ctx)` in the browser; colours `#rrggbb` or `#rrggbbaa`). Helpers in `world-art.js`: `box hline vline dither mask sprite text textWidth outlinedText mix shade withAlpha noise hashString createRandom offsetSurface`, `OUTLINE` (`#16121f`, the one outline colour). Pixels are 1:1; the page scales them up by a whole number. `VIEW` (`world-art.js`) is the size of the view now, about 480×270 of the game's pixels in the window's own shape: read it every time, never keep it. The look to match: the crew's sprites in `world-sprites.js` (dark one-pixel outline, 3-tone shading, light from the top left).
 
 A **drawable** is `{ key, x, y, w, h, sortY, layer, paint(s) }`: `paint` draws at (0,0) of a w×h picture, `key` names the picture so the page keeps it as an image (same key, same picture, always; put everything the picture depends on into it), `key: null` means "paint straight onto the frame at world coordinates". `sortY` is where its feet stand. Layers: 0 flat on the ground · 0.5 the build · 0.55 the scaffold and ground lines · 0.6 workshops' benches · 1 everything that stands (sorted by feet) · 2 above everything.
 
@@ -112,7 +116,7 @@ things: `{ id, kind, x, y, w, h, state, title, ref, extra, solids }`. Everything
 
 ### city-ground.js
 
-`paintCityChunk(s, world, cx, cy)` (paints chunk (cx,cy), CHUNK px square, at 0,0: ground, roads, sidewalks, water, plazas, yard floors, street markings, flat decoration) · `propDrawable(prop, world, t)`, `buildingDrawable(building, world, t, { faded })` → drawable · `paintCityMap(s, world, info)` (view 1, 480×270).
+`paintCityChunk(s, world, cx, cy)` (paints chunk (cx,cy), CHUNK px square, at 0,0: ground, roads, sidewalks, water, plazas, yard floors, street markings, flat decoration) · `propDrawable(prop, world, t)`, `buildingDrawable(building, world, t, { faded })` → drawable · `paintCityMap(s, world, info)` (view 1, the whole `VIEW`).
 
 ### city-things.js
 
@@ -181,6 +185,15 @@ Built, reviewed twice (a security review of the server, a bug hunt in the page; 
 - A server killed with `kill -9` leaves a robot at work until it finishes.
 - Work can run next to an `/autopilot` run and touch the same files: nothing stops the owner.
 - The plan page and the overview still load three.js, marked, DOMPurify and mermaid from jsDelivr; they can't reach `/api/*`.
+
+## Screen and sound (2026-12-23)
+
+Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`.
+
+- **Measured, not heard:** every sound was rendered and checked for loudness, clipping and clean starts and ends; the live mix too. A song mastered at -14 dB plays around -28 dB, engines about the same, the air 10 to 14 dB under them. How it sounds is for the owner's ears.
+- **Loudness lives in two places:** `g` in a recipe (one sound against another) and `BUS` in `world-sound.js` (effects, voices, air and music against each other).
+- **Full screen** was tested in Chromium's headless shell, also the case where the browser takes Esc for itself. Not tried in Safari, Firefox or on Windows.
+- Chrome's new headless mode refuses full screen ("not granted"); the older headless shell allows it.
 
 ## Joining `main`
 

@@ -6,7 +6,7 @@
 //   paintCityRect(s, world, x, y, w, h)                  any piece of it (what paintCityChunk uses)
 //   buildingDrawable(building, world, t, { faded })      a house, shop, tower or hall
 //   propDrawable(prop, world, t)                         a piece of street furniture
-//   paintCityMap(s, world, info)                         view 1, 480×270
+//   paintCityMap(s, world, info)                         view 1, as big as VIEW
 
 import { BIOMES, CHUNK, PROPS, SITE, SURFACE, TILE } from "./city-kit.js";
 import { INK, OUTLINE, STATUS_COLOR, STATUS_LABEL, VIEW, box, createRandom, gridSurface, hashString, mix, outlinedText, paintFx, parseColor, shade, text, textWidth, withAlpha } from "./world-art.js";
@@ -5636,14 +5636,14 @@ const maps = new WeakMap();
 // The world's place on the screen, and everything about it that never moves.
 function stillMap(world) {
   let known = maps.get(world);
-  if (known) return known;
+  if (known?.w === VIEW.w && known.h === VIEW.h) return known;
   const facts = factsOf(world);
   const [ww, wh] = [facts.w * TILE, facts.h * TILE];
   // a small world stays small: the wild around it fills the screen
   const k = Math.min(0.3, (VIEW.w - 12) / ww, (VIEW.h - MAP_TOP - MAP_FOOT - 4) / wh);
   const ox = Math.round((VIEW.w - ww * k) / 2);
   const oy = MAP_TOP + 2 + Math.round((VIEW.h - MAP_TOP - MAP_FOOT - 4 - wh * k) / 2);
-  known = { k, X: (x) => Math.round(ox + (Number(x) || 0) * k), Y: (y) => Math.round(oy + (Number(y) || 0) * k) };
+  known = { w: VIEW.w, h: VIEW.h, k, X: (x) => Math.round(ox + (Number(x) || 0) * k), Y: (y) => Math.round(oy + (Number(y) || 0) * k) };
   known.picture = paintStillMap(world, facts, known, ox, oy);
   maps.set(world, known);
   return known;

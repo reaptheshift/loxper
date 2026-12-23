@@ -1,5 +1,5 @@
 // Loxper world: what lies over the picture: the bars, the prompt with the keys, the arrow to the next place, notes and
-// banners. Pure painting on the 480×270 surface.
+// banners. Pure painting, as wide and high as the view is.
 
 import { VIEW } from "./world-art.js";
 import { OUTLINE, INK, box, hline, vline, text, textWidth, outlinedText, shade, withAlpha, wrapText } from "./world-art.js";
@@ -8,56 +8,85 @@ const DIM = "#93a1b2";
 const GLASS = "#16121fdd";
 const TONES = { good: "#4ADE80", warn: "#ffb54d", tip: "#6ff0dc" };
 
-function chip(s, x, label, { fill = GLASS, ink = INK, dot = null, border = null } = {}) {
-  const w = textWidth(label, "3x5") + (dot ? 14 : 8);
-  box(s, x, 4, w, 13, fill, border);
-  if (dot) s.rect(x + 4, 8, 4, 5, dot);
-  text(s, label, x + (dot ? 10 : 4), 8, ink, { font: "3x5" });
-  return x + w + 3;
+// A name cut to at most `most` letters, after a whole word when there is one.
+export function shortName(name, most) {
+  if (name.length <= most) return name;
+  const cut = name.slice(0, most + 1);
+  const space = cut.lastIndexOf(" ");
+  return (space > most / 3 ? cut.slice(0, space) : name.slice(0, most)).replace(/[\s,;:&-]+$/, "");
+}
+
+const chipWidth = (label, dot) => textWidth(label, "3x5") + (dot ? 14 : 8);
+function chip(s, x, y, label, { fill = GLASS, ink = INK, dot = null, border = null } = {}) {
+  box(s, x, y, chipWidth(label, dot), 13, fill, border);
+  if (dot) s.rect(x + 4, y + 4, 4, 5, dot);
+  text(s, label, x + (dot ? 10 : 4), y + 4, ink, { font: "3x5" });
 }
 
 // hud: { title, demo, connection, waiting, ready (pieces to fetch), build: { name, placed, total }, load: { n, max } | null,
 //        view, near (label), keys: [[key, label]…], t }
+// Answers where the notes can begin: chips that don't fit beside the views go to the next line.
 export function paintHud(s, hud) {
   const t = hud.t ?? 0;
   const title = hud.title ?? "";
-  const tw = Math.min(170, textWidth(title));
+  const views = [["1 MAP", 1], ["2 YARD", 2], ["3 WALK", 3], ["B BLUEPRINT", 4]].map(([label, view]) => [VIEW.w < 400 ? label.slice(0, 1) : label, view]);
+  const viewsWidth = views.reduce((sum, [label]) => sum + textWidth(label, "3x5") + 8, 4);
+  const buildLabel = hud.build?.total ? `${shortName(hud.build.name, VIEW.w < 400 ? 18 : 34).toUpperCase()} ${hud.build.placed}/${hud.build.total}` : "";
+  const buildWidth = buildLabel ? Math.max(70, textWidth(buildLabel, "3x5") + 8) : 0;
+  const tw = Math.min(170, VIEW.w - viewsWidth - 24, textWidth(title));
   box(s, 4, 4, tw + 10, 13, GLASS, null);
-  text(s, title, 9, 7, INK, { maxWidth: 172, maxLines: 1 });
+  text(s, title, 9, 7, INK, { maxWidth: tw + 2, maxLines: 1 });
   let x = tw + 17;
+  let row = 0;
+  const room = [VIEW.w - viewsWidth - 4, VIEW.w - buildWidth - 12];
+  const put = (label, look = {}) => {
+    const w = chipWidth(label, look.dot);
+    if (x + w > (room[row] ?? VIEW.w - 4)) {
+      row += 1;
+      x = 4;
+    }
+    chip(s, x, 4 + row * 15, label, look);
+    x += w + 3;
+  };
   const down = hud.connection === "error";
-  if (hud.demo) x = chip(s, x, "DEMO", { fill: "#d9a13a", ink: OUTLINE, border: OUTLINE });
-  else x = chip(s, x, down ? "SERVER NOT REACHABLE" : "LIVE", { ink: down ? "#EF4444" : "#4ADE80", dot: down ? "#EF4444" : Math.floor(t * 2) % 2 ? "#4ADE80" : "#2c9a56" });
-  if (hud.waiting) x = chip(s, x, `${hud.waiting} FOR YOU`, { fill: "#ffcf4d", ink: OUTLINE, border: OUTLINE });
-  if (hud.ready) x = chip(s, x, `${hud.ready} PIECE${hud.ready === 1 ? "" : "S"} READY`, { ink: "#c9b8ff", dot: "#A78BFA" });
-  if (hud.load) x = chip(s, x, `TRAILER ${hud.load.n}/${hud.load.max}`, { ink: "#ffcf4d" });
+  if (hud.demo) put("DEMO", { fill: "#d9a13a", ink: OUTLINE, border: OUTLINE });
+  else put(down ? "SERVER NOT REACHABLE" : "LIVE", { ink: down ? "#EF4444" : "#4ADE80", dot: down ? "#EF4444" : Math.floor(t * 2) % 2 ? "#4ADE80" : "#2c9a56" });
+  if (hud.waiting) put(`${hud.waiting} FOR YOU`, { fill: "#ffcf4d", ink: OUTLINE, border: OUTLINE });
+  if (hud.ready) put(`${hud.ready} PIECE${hud.ready === 1 ? "" : "S"} READY`, { ink: "#c9b8ff", dot: "#A78BFA" });
+  if (hud.load) put(`TRAILER ${hud.load.n}/${hud.load.max}`, { ink: "#ffcf4d" });
 
   // top right: the build and the views
   let kx = VIEW.w - 4;
-  const keys = [["1 MAP", 1], ["2 YARD", 2], ["3 WALK", 3], ["B BLUEPRINT", 4]];
-  for (const [label, view] of keys.reverse()) {
+  for (const [label, view] of views.reverse()) {
     const w = textWidth(label, "3x5") + 6;
     kx -= w + 2;
     const active = hud.view === view;
     box(s, kx, 4, w, 11, active ? "#fff1a8" : GLASS, active ? OUTLINE : null);
     text(s, label, kx + 3, 7, active ? OUTLINE : DIM, { font: "3x5" });
   }
-  if (hud.build?.total) {
-    const label = `${hud.build.name.toUpperCase().slice(0, 34)} ${hud.build.placed}/${hud.build.total}`;
-    const w = Math.max(70, textWidth(label, "3x5") + 8);
+  if (buildLabel) {
+    const label = buildLabel;
+    const w = buildWidth;
     box(s, VIEW.w - 6 - w, 18, w, 13, GLASS, null);
     text(s, label, VIEW.w - 2 - w, 20, "#6ff0dc", { font: "3x5" });
     s.rect(VIEW.w - 2 - w, 27, w - 8, 2, "#24406e");
     s.rect(VIEW.w - 2 - w, 27, Math.round(((w - 8) * hud.build.placed) / hud.build.total), 2, "#6ff0dc");
   }
   paintPrompt(s, hud.near, hud.keys ?? []);
+  return 21 + row * 15;
 }
 
 // The line at the bottom: where the owner is and what the keys do there.
 export function paintPrompt(s, near, keys) {
   if (!near && !keys.length) return;
-  const name = near ? (textWidth(near) > 200 ? `${near.slice(0, 36).trimEnd()}…` : near) : "";
   const keyWidth = ([key, label]) => textWidth(key, "3x5") + 6 + 4 + textWidth(label) + 10;
+  // the keys always fit; the name gets what they leave
+  const most = Math.min(210, VIEW.w - 24 - keys.reduce((sum, k) => sum + keyWidth(k), 0));
+  let name = most > 30 ? near ?? "" : "";
+  if (textWidth(name) > most) {
+    while (name && textWidth(`${name}…`) > most) name = name.slice(0, -1);
+    name = `${name.trimEnd()}…`;
+  }
   const w = (name ? textWidth(name) + 12 : 4) + keys.reduce((sum, k) => sum + keyWidth(k), 0);
   let x = Math.max(4, Math.round((VIEW.w - w) / 2));
   const y = VIEW.h - 21;
@@ -116,9 +145,9 @@ function pointer(s, x, y, angle, color) {
 
 // Short notes, under the title: there they never cover the owner, the road ahead or the build.
 // notes: [{ text, tone, age, life }], the newest at the top
-export function paintNotes(s, notes) {
+export function paintNotes(s, notes, top = 21) {
   const max = 176;
-  let y = 21;
+  let y = top;
   for (const note of [...notes].reverse()) {
     const fade = Math.min(1, note.age * 8, (note.life - note.age) * 3);
     if (fade <= 0) continue;

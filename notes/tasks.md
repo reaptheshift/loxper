@@ -59,10 +59,10 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** you should be inside the world, not looking at a picture of it on a web page. Today it's always 16:9: other window shapes get empty bars, and up to a fifth of the window can stay empty.
 
-- [ ] The world fills the whole window at any size and shape: a wider window shows more city, not bars.
-- [ ] **Walk in** goes to the browser's full screen; a key and a button switch it on and off. Mind that Esc always leaves full screen, and today it also closes windows.
-- [ ] The chat, the character card, the panel and the blueprint look like parts of the game, not of a web page.
-- [ ] The game is the first thing the server opens; the 3D graph and the Plan overview are reached from it.
+- [x] The world fills the whole window at any size and shape: a wider window shows more city, not bars.
+- [x] **Walk in** goes to the browser's full screen; a key and a button switch it on and off. Mind that Esc always leaves full screen, and today it also closes windows.
+- [x] The chat, the character card, the panel and the blueprint look like parts of the game, not of a web page.
+- [x] The game is the first thing the server opens; the 3D graph and the Plan overview are reached from it (each in its own tab: they're web pages, so full screen ends there and the game waits).
 
 **Done when** there are no empty bars and all text is sharp at 1280×720, 1440×900, 1920×1080, 3440×1440 and in a tall, narrow window, and everything can be reached without leaving full screen.
 
@@ -70,15 +70,20 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** today there are nine short beeps (pick up, place, crane…). Walking, driving, voices and the environments are silent.
 
-**Decide first:** sounds made in code, as now (★ no files, no licenses, small package), or recorded ones.
+**Decided (2026-12-23):** effects, voices and the air of each environment are made in code; the songs come from Suno. The owner makes them with the prompts in `notes/music.md`.
 
-- [ ] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
-- [ ] **Walking:** steps by surface (grass, sand, snow, metal, wood), faster when running.
-- [ ] **Driving:** the motorbike and the tractor each have an engine that follows the speed, with start and stop; the trailer rattles, more when it's loaded.
-- [ ] **Pieces:** pick up, put down, load, unload, crane, set in place; a bigger one for a finished part, a finished milestone and the whole build.
-- [ ] **Robots talking:** each of the five has its own voice, in time with the text.
-- [ ] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
-- [ ] **The rest:** opening the blueprint and the map, a task that landed, a finding, a robot calling you.
+- [x] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
+- [x] **Walking:** steps by surface (grass, sand, snow, metal, wood), faster when running.
+- [x] **Driving:** the motorbike and the tractor each have an engine that follows the speed, with start and stop; the trailer rattles, more when it's loaded.
+- [x] **Pieces:** pick up, put down, load, unload, crane, set in place; a bigger one for a finished part, a finished milestone and the whole build.
+- [x] **Robots talking:** each of the five has its own voice, in time with the text.
+- [x] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
+- [x] **The rest:** opening the blueprint and the map, a task that landed, a finding, a robot calling you.
+- [x] **Songs, the player:** plays what's in `~/.loxper/music/` by place and by whether the crew works, with a finale.
+- [ ] **Songs, the first 16:** title, finale and two calm ones for each environment (the owner, in Suno).
+- [ ] **Songs, the seven for work** (the owner, in Suno).
+- [ ] **The owner listens** to all seven environments; what's too loud, too quiet or annoying is changed.
+- [ ] **A music pack** other people can get: attached to a GitHub release, downloaded once per computer after a yes. First ask Suno whether that's allowed.
 
 **Done when**
 - Every action above is heard, and the settings are remembered.
@@ -211,7 +216,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
 | 13 | One setting on GitHub |
-| 4 | Sounds made in code, or recorded |
+| 4 | The songs from Suno (`notes/music.md`), and your ears on the seven environments |
 | 9 | The design principles, web apps first |
 | 11 | Which tools 1.0.0 must support |
 | 12 | The domain, and what's public |

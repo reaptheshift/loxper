@@ -248,7 +248,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | `/verify-milestone M01` · `/qa M01` | The milestone checked as a whole, then manual QA in one sitting |
 | `/plan-status` | Where the plan stands and the next command |
 
-To see the plan and watch the crew build: `node .claude/tooling/plan-view/server.mjs`. Its **Plan overview** page draws your plan from the docs; the 3D view shows the build order and the crew at work; **the world** lets you walk through it.
+To see the plan and watch the crew build: `node .claude/tooling/plan-view/server.mjs`. It prints three addresses: **the world**, a game you play in; the **Plan overview**, your plan drawn from the docs; and the 3D view, with the build order and the crew at work.
 
 Each project also includes the full guide in `docs/agents/loxper/README.md`.
 
@@ -263,7 +263,8 @@ The same server prints an address that ends in `/world#k=…` (the last part is 
 - **The crew at work.** While a run is live, Rade stands at the lots being built, Toma at the ones being checked, Spasa at the ones being mended, and Vida walks a finished yard trying to break it, numbered when several work at once.
 - **They call you.** Anything that waits for you (a plan to approve, a missing key, a blocked task, your tour) puts a "!" over the robot or the building, and the robot calls you by name when you come near.
 - **Three views:** `1` milestones (the whole map), `2` objectives (one yard), `3` tasks (walking height).
-- **Each project looks different:** a meadow, a desert, snow, a neon city, a rust yard, a harbor or a station in orbit.
+- **Each project looks and sounds different:** a meadow, a desert, snow, a neon city, a rust yard, a harbor or a station in orbit.
+- **Full screen, with sound.** Press Space on the title and you're in. `F` switches full screen, `N` the sound, and the menu (`Tab`) has a volume for everything. Music is up to you: put songs in `~/.loxper/music/`, and the game picks them by place and by whether the crew is working.
 
 Playing never changes your project; only a message you send as **Work** can. The game is saved in `.loxper/world/`, which git ignores.
 

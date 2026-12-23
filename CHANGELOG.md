@@ -35,6 +35,8 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
   - **Write to the crew** with `T`, with pictures and documents. **Talk** only reads; **Work** may change files. Each robot shows its model, and you can choose Claude Code, Codex or Cursor (not tested yet) for the conversation.
   - **A character from your photo,** drawn by one of your tools.
   - **Cities** instead of a symmetrical map, in seven environments.
+  - **Full screen:** the city fills a window of any shape, `F` switches full screen, and the game opens with its own title. Following the work is `G` now. The game's address is the first one the server prints.
+  - **Sound:** steps, engines, pieces, a voice for each robot and the air of each environment, with their own volumes in the menu. `N` turns it all off. Songs you put in `~/.loxper/music/` play by place, calm or busy like the crew.
   - **Open the address the server prints, with its `#k=…` part.** Without the key the game doesn't open.
 - **Reports can say a check didn't run:** the implementer's and reworker's `checks:` line takes `not run` (for example when a missing key stopped the task before any code).
 - **The CLI intro:** the LOXPER title, and the crew with Sveta in the middle, each robot with its name and job under it.

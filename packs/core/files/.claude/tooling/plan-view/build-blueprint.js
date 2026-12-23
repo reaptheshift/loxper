@@ -2111,10 +2111,11 @@ const tintOf = (index) => ZONE_TINTS[index % ZONE_TINTS.length];
 
 // The whole plan on blue paper: lines where something is missing, colour where it's placed, a callout per milestone and
 // the one under the cursor in detail. The still part is kept, so calling this every frame is cheap on a gridSurface.
+export const SHEET = { w: 600, h: 270 }; // the biggest one; a bigger view shows the table round it
 export function paintBlueprintSheet(s, blueprint, cut, { x = 0, y = 0, w = 480, h = 270, status, cursor = 0, t = 0 } = {}) {
   const clean = ready(blueprint);
-  w = Math.max(120, Math.min(480, Math.floor(w)));
-  h = Math.max(90, Math.min(270, Math.floor(h)));
+  w = Math.max(120, Math.min(SHEET.w, Math.floor(w)));
+  h = Math.max(90, Math.min(SHEET.h, Math.floor(h)));
   if (!clean || !cut) return;
   const letters = statusLetters(cut, { status });
   const chosen = cut.zones.length ? (((Math.floor(cursor) || 0) % cut.zones.length) + cut.zones.length) % cut.zones.length : -1;
@@ -2135,6 +2136,16 @@ export function paintBlueprintSheet(s, blueprint, cut, { x = 0, y = 0, w = 480, 
     const r = 3 + Math.round(beat * 2);
     for (const [ax, ay] of [[-r, 0], [r, 0], [0, -r], [0, r]]) s.px(x + dx + ax, y + dy + ay, bright);
   }
+}
+
+// The drawing table round a sheet that doesn't fill the view: dark boards, and the sheet's shadow on them.
+export function paintBlueprintTable(s, { x, y, w, h }) {
+  for (let row = 0; row * 18 < s.h; row += 1) {
+    s.rect(0, row * 18, s.w, 18, row % 2 ? "#2a1d1a" : "#2e201c");
+    s.rect(0, row * 18, s.w, 1, "#1c1311");
+    for (let k = 0; k < 9; k += 1) s.rect(Math.floor(noise(row, k, 3) * s.w), row * 18 + 4 + Math.floor(noise(row, k, 8) * 11), 14 + Math.floor(noise(row, k, 5) * 40), 1, "#251916");
+  }
+  s.rect(x + 3, y + 4, w, h, "#0000007a");
 }
 
 const progressOf = (cut, letters, ids) => {

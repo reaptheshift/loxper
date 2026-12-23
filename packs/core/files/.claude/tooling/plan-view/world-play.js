@@ -11,7 +11,7 @@ const FLIGHT = { pick: 0.22, load: 0.5, crane: 1.15 };
 const CALL_AGAIN = 1.6; // s: a second whistle this soon calls the hauler instead
 
 // hooks: world() state() player() character() time() reduced() blocked(x, y) toast(text, tone) banner(title, sub)
-//        fx({ kind, x, y, color, life }) sound(name) changed() talkable() (is there someone to talk to here?)
+//        fx({ kind, x, y, color, life }) sound(name) (sound-recipes.js; "start" and "stop" are the engine's) changed() talkable() (is there someone to talk to here?)
 export function createPlay(hooks) {
   const play = { save: game.newSave(), blueprint: null, cut: null, vehicles: null, riding: null, flights: [], crane: null, cheerUntil: 0, lastWhistle: -Infinity, puffs: 0 };
   const tasks = new Map();
@@ -66,6 +66,7 @@ export function createPlay(hooks) {
     if (gone.length) hooks.toast(`${gone.join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in the plan any more, so ${gone.length === 1 ? "its piece is" : "their pieces are"} gone too.`, "warn");
     const back = events.filter((e) => e.type === "returned").map((e) => e.taskId);
     if (back.length) hooks.toast(back.length === 1 ? `${back[0]} went back to work: its piece is at the workshop again.` : `${back.join(", ")} went back to work: their pieces are at the workshops again.`, "warn");
+    if (back.length) hooks.sound("returned");
     hooks.changed();
   }
 
@@ -199,7 +200,7 @@ export function createPlay(hooks) {
     const from = { ...trailerCentre(play.vehicles.hauler) };
     if (!game.unload(play.save).ok) return hooks.sound("no");
     fly(play.save.hand, from, overHead, FLIGHT.pick);
-    hooks.sound("pick");
+    hooks.sound("unload");
     hooks.changed();
   }
 
@@ -222,23 +223,23 @@ export function createPlay(hooks) {
   function announce(events, taskId) {
     const slot = game.slotOf(hooks.world().site, play.cut, taskId);
     const primer = isPrimer(taskId);
+    // the biggest thing that happened is the one that's heard
+    const heard = ["build-complete", "assembly-complete", "part-complete", "placed"].find((type) => events.some((e) => e.type === type && (type !== "part-complete" || e.title)));
+    if (heard) hooks.sound({ "build-complete": "complete", "assembly-complete": "assembly", "part-complete": "part", placed: "place" }[heard]);
+    if (heard && heard !== "placed") hooks.sound("place");
     for (const e of events) {
       if (e.type === "placed") {
         for (const [dx, dy] of [[0, 0], [-slot.w / 3, slot.h / 4], [slot.w / 3, -slot.h / 4]]) hooks.fx({ kind: "spark", x: Math.round(slot.x + dx), y: Math.round(slot.y + dy), color: "#ffcf4d", life: 0.7 });
-        hooks.sound("place");
         if (primer && !play.save.seen.primer) {
           play.save.seen.primer = true;
           hooks.toast("It's in, in primer. Its full paint comes after your tour (/qa).", "tip");
         } else hooks.toast(`${taskId} is in: ${piece(taskId)?.part ?? "its place"}.`, "good");
       } else if (e.type === "part-complete" && e.title) {
         hooks.banner(e.title, "part complete");
-        hooks.sound("part");
       } else if (e.type === "assembly-complete") {
         hooks.banner(e.title, `${e.milestoneId} is assembled`);
-        hooks.sound("part");
       } else if (e.type === "build-complete") {
         hooks.banner(play.blueprint?.name ?? "The build", "every piece is in place");
-        hooks.sound("complete");
         play.cheerUntil = hooks.time() + 6;
       }
     }
@@ -298,7 +299,7 @@ export function createPlay(hooks) {
       loadFrom(play.save.hand);
     }
     play.riding = kind;
-    hooks.sound("ride");
+    hooks.sound("start");
     if (!play.save.seen[kind]) {
       play.save.seen[kind] = true;
       hooks.toast(kind === "hauler" ? `Drive past finished workshops and press Space to load. The trailer takes ${TRAILER_CAPACITY}.` : "R gets you off. V calls it to you from anywhere.", "tip");
@@ -312,6 +313,7 @@ export function createPlay(hooks) {
     if (!v || !p) return false;
     Object.assign(p, getOffSpot(v, hooks.blocked));
     play.riding = null;
+    hooks.sound("stop");
     remember();
     hooks.changed();
     return true;
@@ -343,7 +345,7 @@ export function createPlay(hooks) {
       if (others.some((at) => away(at, { x, y }) < 46)) continue; // side by side, never on top of each other
       play.vehicles[kind] = createVehicle(kind, { x, y, dir: x < p.x ? 0 : 4 });
       hooks.fx({ kind: "smoke", x: Math.round(x), y: Math.round(y), life: 0.8 });
-      hooks.sound("ride");
+      hooks.sound("whistle");
       if (kind === "bike") hooks.toast(`V again calls the ${skin("hauler")}.`, "tip");
       remember();
       hooks.changed();

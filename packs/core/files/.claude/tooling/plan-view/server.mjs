@@ -9,11 +9,13 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { cleanModel, cleanProvider, crewModels, readAgentModels } from "./game-agents.mjs";
 import { createGame } from "./game-server.mjs";
+import { listSongs, musicFolder, sendSong } from "./game-music.mjs";
 
 const execFileAsync = promisify(execFile);
 const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -758,7 +760,7 @@ function pageHeaders(fileName, body, port) {
   if (!fileName.endsWith(".html")) return {};
   if (fileName === "world.html") {
     return {
-      "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; ${FRAMES}`,
+      "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; ${FRAMES}`,
       "cross-origin-opener-policy": "noopener-allow-popups",
       "referrer-policy": "no-referrer",
     };
@@ -795,6 +797,12 @@ function createRequestHandler(root, example, game) {
         sendJson(response, 200, await readOverviewDocs(root));
         return;
       }
+      if (pathname === "/music.json") {
+        sendJson(response, 200, { songs: await listSongs(), folder: musicFolder().replace(os.homedir(), "~") });
+        return;
+      }
+      const songMatch = pathname.match(/^\/music\/([a-z0-9.-]+)$/);
+      if (songMatch && game.isOurHost(request) && game.isOwnPage(request) && (await sendSong(request, response, songMatch[1]))) return;
       const moduleMatch = pathname.match(MODULE_PATTERN);
       const [fileName, contentType] = STATIC_FILES[pathname] ?? (moduleMatch ? [moduleMatch[1], MODULE_TYPES[moduleMatch[2]]] : []);
       if (fileName && (await pathExists(path.join(TOOL_DIR, fileName)))) {
@@ -868,9 +876,9 @@ async function main() {
   const port = await listenOnFreePort(server, options.port);
   // The key lets this computer's owner, and nobody else on it, save the game and write to the agents. The page keeps it.
   const key = await game.key();
-  console.log(`plan-view: http://127.0.0.1:${port}/#k=${key}  (root: ${root}, pid ${process.pid})`);
-  console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview#k=${key}`);
-  console.log(`plan-view: the world at http://127.0.0.1:${port}/world#k=${key}`);
+  console.log(`plan-view: your world: http://127.0.0.1:${port}/world#k=${key}  (root: ${root}, pid ${process.pid})`);
+  console.log(`plan-view: the plan overview: http://127.0.0.1:${port}/overview#k=${key}`);
+  console.log(`plan-view: the task graph in 3D: http://127.0.0.1:${port}/#k=${key}`);
   console.log("plan-view: the part after # is your key: your browser remembers it, so later the address without it will do. Don't share it.");
 
   // The agents go with the server, however it ends.

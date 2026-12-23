@@ -1,8 +1,10 @@
 # plan-view
 
-A local, read-only 3D view of a milestone's task graph, drawn the way `/autopilot` builds it: which tasks can run together (waves), what waits for what, and which agent is working on which task right now. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Loxper pack.
+A local server with three pages about your plan. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Loxper pack.
 
-The same server also serves the **plan overview** at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below), and **the world** at `/world`: the plan as a pixel city you play in, with the crew at work and one big thing you build piece by piece (see **World** below).
+- **The world**, at `/world`: the plan as a pixel city you play in, with the crew at work and one big thing you build piece by piece (see **World** below). It's the first address the server prints, and its menu leads to the other two.
+- **The plan overview**, at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below).
+- **The task graph in 3D**, at `/`: a milestone's tasks, drawn the way `/autopilot` builds them: which can run together (waves), what waits for what, and which agent is working on which task right now.
 
 ## Start
 
@@ -59,7 +61,9 @@ Every project builds **one big thing** on the pedestal in the middle of its city
 
 **The city** is laid out from the plan and different for every project, in one of seven environments (meadow, desert town, winter village, neon city, rust works, harbor, moon base), each with its own houses, workshops, street furniture and vehicles. One district per milestone, one workshop per task. The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) is staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait are all there to walk up to. Without `docs/plan/PLAN.md` it's a clearing with the Gate and Sveta, who names `/plan-project`.
 
-### Keys
+### Screen, keys and sound
+
+The game opens with its title. **Space** starts it, in full screen and with sound (browsers allow both only after a key press); **F** and **N** on the title turn them off, and the game remembers it. The world fills a window of any shape: a wider one shows more city.
 
 | Key | Does |
 | --- | --- |
@@ -70,7 +74,15 @@ Every project builds **one big thing** on the pedestal in the middle of its city
 | R · V | get on or off · call your motorbike (twice: the tractor) |
 | X | put the piece down |
 | B · M or 1 · 2 · 3 | the blueprint · the map · one district's tasks · back to walking |
-| F · Tab · Esc | follow the work · the panel · close |
+| F · N | full screen · sound |
+| G | follow the work |
+| Tab · Esc | the menu · close what's open, then leave full screen |
+
+The browser owns Esc: Chrome and Edge let the game use it, others leave full screen at once. Then the window you had open is closed, and the next key goes back in.
+
+**Sounds** are made in code: steps by surface, engines that follow the speed, pieces, a voice for each robot, and the air of each environment. The menu has a volume for each of effects, robots, city and music.
+
+**Songs** aren't included. Put your own in `~/.loxper/music/`, once for all projects, named for when they play: `title-1.mp3`, `finale-1.mp3`, `<environment>-calm-1.mp3` and `<environment>-work-1.mp3` (more with `-2`, `-3`; also `.m4a`, `.ogg`, `.opus`). Calm plays while nobody works, work while the crew builds, the finale once when the whole build is in place. Another folder: `LOXPER_MUSIC=<folder>`. Songs with other names are left alone.
 
 ### Talking to the crew
 
@@ -81,7 +93,7 @@ The crew are the five robots of the README picture: Sveta (orchestrator), Rade (
 - **Talk**, the default: the robot reads the project and answers. It can't change anything.
 - **Work**: the robot may edit the project, under the rules of your own tool. Nothing is committed for you.
 
-The answers come from the coding tools on this computer, signed in as you: Claude Code, Codex, Cursor's agent (untested so far). Each robot can run on a different one: pick the tool and the model in the window or in the panel under **Who runs on what**. A small mark and the model's name show next to every robot. Without a tool, the window hands you the prompt to paste instead. This choice is for the conversations; `/autopilot` keeps running its builds the way it always did, and the view shows other models at work when `.evidence/agents.json` names them.
+The answers come from the coding tools on this computer, signed in as you: Claude Code, Codex, Cursor's agent (untested so far). Each robot can run on a different one: pick the tool and the model in the window or in the menu under **Who runs on what**. A small mark and the model's name show next to every robot. Without a tool, the window hands you the prompt to paste instead. This choice is for the conversations; `/autopilot` keeps running its builds the way it always did, and the view shows other models at work when `.evidence/agents.json` names them.
 
 ### You
 
@@ -102,9 +114,9 @@ Live polls every 3 seconds, and your game is saved. Demo plays the simulated run
 
 The rest of the writing side is just as closed: other websites can't read or send anything, uploads are never served as pages, a robot in **Talk** can only read (no hooks, no outside servers, not your `.env` files when it runs on Claude Code), and your words reach the tools as input, never as part of a command.
 
-**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, panel), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `world-sound.js`. Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`. Everything but the page's own files runs in Node.
+**Files.** Page: `world.html`, `world.css`, `world-ui.css`, `world.js` (loop, input, camera, menu), `world-screen.js` (how much a window shows, full screen, the title), `world-hud.js`, `world-yard.js`, `world-chat.js`, `world-card.js`, `sound-recipes.js` (every sound as data, which song when) and `world-sound.js` (plays them). Rules: `key.js`, `game-state.js` (what fits where, the save), `world-play.js` (your moves), `world-model.js` and `city-plan.js` (the plan → the city), `world-sim.js` (the Demo), `world-voice.js` (every line the robots say). Art: `city-kit.js` (sizes and colours), `city-ground.js`, `city-things.js`, `player-art.js`, `vehicles.js`, `world-art.js`, `world-sprites.js`, `model-badges.js`. The build: `build-blueprint.js`, `build-library.js`, `blueprint.mjs`. Server: `game-server.mjs`, `game-agents.mjs`, `game-music.mjs`. Everything but the page's own files runs in Node.
 
-**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4`, `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
+**For screenshots:** `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?at=<robot, building, site or task ID>`, `?talk=<…>`, `?chat=<robot>`, `?view=1|2|3|4`, `?biome=meadow|sand|snow|neon|rust|harbor|orbit`, `?build=<kind>`, `?placed=<n>|all`, `?hold=1`, `?load=<n>`, `?ride=bike|hauler`, `?title` (with any of these the title is skipped, unless you ask for it), `?notitle`, `?nocard=1`, `?nosound=1`. Those that move pieces or vehicles work in the Demo only.
 
 ## What it reads
 
