@@ -781,7 +781,10 @@ function stepsFromSite(board) {
 export function planCity(plan) {
   // It fits the first time but for rare cases: then on a bigger board, and after that with other luck.
   let city = null;
-  for (let k = 0; k < 7 && !city?.whole; k += 1) city = growCity({ ...plan, seed: k < 2 ? plan.seed : `${plan.seed}+${k}` }, 1 + Math.min(k, 3) * 0.18) ?? city;
+  for (let k = 0; k < 7 && !city?.whole; k += 1) {
+    city = growCity({ ...plan, seed: k < 2 ? plan.seed : `${plan.seed}+${k}` }, 1 + Math.min(k, 3) * 0.18) ?? city;
+    if (globalThis.TRIES) globalThis.TRIES.push([k, city?.whole]);
+  }
   return city;
 }
 

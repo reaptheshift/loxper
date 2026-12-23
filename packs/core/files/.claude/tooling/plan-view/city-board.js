@@ -219,8 +219,10 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
   board.cost ??= new Int32Array(size).fill(FAR);
   board.from ??= new Int32Array(size);
   board.stray ??= new Uint8Array(W * H);
-  const { cost, from, stray } = board;
+  board.look ??= new Uint8Array(W * H);
+  const { cost, from, stray, look } = board;
   const touched = [];
+  const looked = [];
   const buckets = [];
   let waiting = 0;
   const push = (state, value, parent) => {
@@ -235,18 +237,26 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
   const top = within ? Math.max(1, within.y - board.y0) : 1;
   const right = (within ? Math.min(W - 1, within.x + within.w - board.x0) : W - 1) - width;
   const bottom = (within ? Math.min(H - 1, within.y + within.h - board.y0) : H - 1) - width;
-  const open = (x, y) => {
-    if (x < left || y < top || x > right || y > bottom) return false;
-    for (let yy = y; yy < y + width; yy += 1) for (let i = yy * W + x; i < yy * W + x + width; i += 1) if (occ[i] === BUILT || occ[i] === DRESS || occ[i] === YARD) return false;
-    return true;
-  };
-  // 0: dry · 1: over water, up or down only · 2: across only · 3: not here · 4: either way
-  const wet = (x, y) => {
+  // What a street finds on this spot, looked up once: 0 dry · 1 water it crosses up or down only · 2 across only · 3 water
+  // it can't cross · 4 either way · 5 something stands there. (Kept as one more, 0 is: not looked yet.)
+  const ground = (x, y) => {
+    if (x < left || y < top || x > right || y > bottom) return 5;
+    const at = y * W + x;
+    if (look[at]) return look[at] - 1;
     let way = 0;
-    for (let yy = y; yy < y + width; yy += 1) for (let i = yy * W + x; i < yy * W + x + width; i += 1) if (occ[i] === WET || occ[i] === LINE) {
+    for (let yy = 0; yy < width && way < 5; yy += 1) for (let i = at + yy * W; i < at + yy * W + width; i += 1) {
+      const o = occ[i];
+      if (o === FREE || o === WAY) continue;
+      if (o === BUILT || o === DRESS || o === YARD) {
+        way = 5;
+        break;
+      }
+      if (o !== WET && o !== LINE) continue;
       if (ford[i]) way = way === 0 || way === 4 || way === ford[i] ? ford[i] : 3;
       else way ||= 4;
     }
+    look[at] = way + 1;
+    looked.push(at);
     return way;
   };
   // joined when a whole 2 × 2 patch of the network lies under it, so a tractor gets through
@@ -270,7 +280,7 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
   for (const start of starts) {
     const x = start.x - board.x0;
     const y = start.y - board.y0;
-    if (!open(x, y) || (guide && guide[y * W + x] === 255)) continue;
+    if (ground(x, y) === 5 || (guide && guide[y * W + x] === 255)) continue;
     for (const dir of start.dir === undefined ? [0, 1, 2, 3] : [start.dir]) push((y * W + x) * 4 + dir, start.cost ?? 0, -1);
   }
   let found = -1;
@@ -289,18 +299,17 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
         found = state;
         break;
       }
-      const onWater = wet(x, y);
+      const onWater = ground(x, y);
       for (let turn = 0; turn < 4; turn += 1) {
         if (turn === 2) continue;
         if (turn && onWater) continue;
         const nd = (dir + turn) % 4;
         const nx = x + DIRS[nd][0];
         const ny = y + DIRS[nd][1];
-        if (!open(nx, ny)) continue;
         const at = ny * W + nx;
         if (guide && guide[at] === 255) continue;
-        const water = wet(nx, ny);
-        if (water === 3 || water === (nd % 2 ? 2 : 1)) continue;
+        const water = ground(nx, ny);
+        if (water === 5 || water === 3 || water === (nd % 2 ? 2 : 1)) continue;
         if (!stray[at]) stray[at] = 1 + Math.floor(smooth(nx + board.x0, ny + board.y0, 5, seed) * 200);
         let step = 10 + Math.floor((stray[at] * style.wander) / 200);
         if (occ[at] === WAY) step = 6;
@@ -320,6 +329,7 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
     way.push([x + board.x0, (cell - x) / W + board.y0]);
   }
   for (const state of touched) cost[state] = FAR;
+  for (const at of looked) look[at] = 0;
   return found < 0 ? null : way.reverse();
 }
 

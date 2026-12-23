@@ -4,6 +4,7 @@
 
 import { BIOMES, PROPS, SURFACE, TILE } from "./city-kit.js";
 import { box, gridSurface, mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
+import { BEYOND } from "./beyond-art.js";
 import { SIGHT_ART } from "./sight-art.js";
 import { WOOD_ART } from "./tree-art.js";
 import { YARD_ART, joinsOf, shapeOf } from "./yard-art.js";
@@ -1423,15 +1424,14 @@ const ART = {
   boat: { looks: 3, frames: { snow: 1 }, moving: 2, slow: 2, flips: 1, layer: 0.5 },
   parked: { looks: 3, flips: 1 },
 };
-const STAND_IN = { cave: "rust", rift: "orbit" };
 const per = (value, biome, other, look) => (typeof value === "number" ? value : typeof value === "function" ? value(biome, look) : value?.[biome] ?? other);
 export const FRAME_RATE = 4;
 const frameAt = (t, frames, slow = 1) => (frames > 1 && Number.isFinite(t) ? Math.floor((Math.max(0, t) * FRAME_RATE) / slow) % frames : 0);
 
-const artOf = (kind) => ART[kind] ?? WOOD_ART[kind] ?? YARD_ART[kind] ?? SIGHT_ART[kind];
+const artOf = (kind, biome) => BEYOND[biome]?.[kind] ?? ART[kind] ?? WOOD_ART[kind] ?? YARD_ART[kind] ?? SIGHT_ART[kind];
 
 function propLook(kind, biome, prop) {
-  const art = artOf(kind);
+  const art = artOf(kind, biome);
   const looks = per(art.looks, biome, art.or ?? 1);
   // the pieces of one border look alike: only `variant` chooses there
   const pick = Math.abs(Math.trunc(Number(prop.variant) || 0)) + (art.joins ? 0 : Math.abs(Math.trunc(Number(prop.seed) || 0)) >>> 3);
@@ -1450,12 +1450,11 @@ export function kept(key, paint) {
   return g;
 }
 /** shape: how a piece of hedge or fence meets its neighbours (yard-art.js); nothing: a length of it on its own. */
-export function propPicture(kind, biome, look, frame, shape = artOf(kind).joins ? shapeOf(kind) : "") {
+export function propPicture(kind, biome, look, frame, shape = artOf(kind, biome.name).joins ? shapeOf(kind) : "") {
   return kept(`${kind}:${biome.name}:${look}:${frame}:${shape}`, () => {
     const { w, h } = PROPS[kind];
     const g = picture(w, h);
-    const b = STAND_IN[biome.name] && ART[kind] ? { ...biome, name: STAND_IN[biome.name] } : biome;
-    (artOf(kind).draw ?? SMALL[kind] ?? BIG[kind])(g, b, look, frame, shape);
+    (artOf(kind, biome.name).draw ?? SMALL[kind] ?? BIG[kind])(g, biome, look, frame, shape);
     return g;
   });
 }
@@ -1466,7 +1465,7 @@ export function propDrawable(prop, world, t = 0) {
   const { x = 0, y = 0 } = prop ?? {};
   const base = { x, y, w: size.w, h: size.h, sortY: y + (size.solid ? size.solid.y + size.solid.h : size.h - 2), layer: 1 };
   const { kind } = prop ?? {};
-  const art = PROPS[kind] && artOf(kind);
+  const art = PROPS[kind] && artOf(kind, biome.name);
   if (!art) return { ...base, key: `prop:none:${size.w}x${size.h}`, paint: (s) => box(s, 0, 0, size.w, size.h, "#6b7079") };
   const { look, flip } = propLook(kind, biome.name, prop);
   const shape = art.joins ? shapeOf(kind, joinsOf(prop, world)) : "";

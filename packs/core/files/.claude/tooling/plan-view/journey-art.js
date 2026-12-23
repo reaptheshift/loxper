@@ -292,7 +292,7 @@ SCENERY.highway = ({ w, gy, rt, h, u }) => {
   const under = fade([0, "#d3e9f2"], [0.3, "#efc9a0"], [0.48, "#a4648c"], [0.66, "#371f58"], [1, "#201240"]);
   const heavens = { 0: ["#6db7e6", "#97d2f1", "#c9ebf4", "#eef7e6"], 0.28: ["#5f9fd0", "#a8c4d8", "#f4d7a0", "#fbe9b8"], 0.46: ["#3a3a78", "#7d4f8f", "#dc7a86", "#f9bd7c"], 0.66: ["#0b0920", "#1b1140", "#3a1c5e", "#7a2f7c"], 0.86: ["#0b0920", "#1b1140", "#3a1c5e", "#7a2f7c"] };
   return {
-    moods: [0, 0.28, 0.46, 0.66, 0.86],
+    moods: [0, 0.28, 0.46, 0.66, 0.86], pose: 0.32,
     skyDepth: 0.06, skyHigh: gy + 8,
     sky(b, m) {
       bands(b.grid, heavens[m]);
@@ -419,7 +419,7 @@ SCENERY["desert-road"] = ({ w, h, gy, rt, u }) => {
   const smoke = (k) => ({ color: "#5e2c14", amount: 0.34 * (1 - between(k, 0.1, 0.55)) });
   const heavens = { 0: ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], 0.3: ["#7a3f22", "#c0682e", "#e89a4c", "#f7c97e"], 0.54: ["#d9763c", "#eda052", "#f8c878", "#fde3aa"], 0.78: ["#e98a4e", "#f3ad62", "#f9d08a", "#fdecc0"] };
   return {
-    moods: [0, 0.3, 0.54, 0.78],
+    moods: [0, 0.3, 0.54, 0.78], pose: 0.34,
     skyDepth: 0.06, skyHigh: gy + 8,
     sky(b, m) {
           const k = () => m;
@@ -2108,7 +2108,10 @@ SCENERY["old-mine"] = (env) => {
           const [mid, top, low] = [Math.round(w / 2), Math.round(h * 0.74), b.span + floor - hall - 4];
           const earth = [["#6b4022", "#5f381d", "#784a29"], ["#4e3b2c", "#443326", "#594534"], ["#453940", "#3b3037", "#50434a"], ["#574538", "#4c3c31", "#635043"]].map((list) => list.map((color) => fade(color, color)));
           for (let y = Math.max(b.y0, top); y < Math.min(b.y1, low); y += 1) {
-            for (let x = 0; x < w; x += 1) {
+            // it comes in from the right, beside the roof of the gallery: a torn edge, no straight one
+            const edge = Math.round(7 * Math.sin(y / 23) + 4 * Math.sin(y / 7)) + 12 + Math.floor(noise(3, y >> 2, 37) * 5);
+            b.rect(edge - 2, y, 2, 1, "#2a1c18");
+            for (let x = edge; x < w; x += 1) {
               const layer = Math.floor((y - top + 9 * Math.sin(x / 47) + 5 * Math.sin(x / 19)) / 64);
               const tones = earth[Math.min(3, Math.max(0, layer <= 0 ? 0 : 1 + ((layer - 1) % 3)))];
               const cell = noise((x + (y >> 1)) >> 3, y >> 3, 31);

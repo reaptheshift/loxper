@@ -272,7 +272,7 @@ function onTheRoad(it) {
     const v = Object.assign(trafficVehicle(biome, kind, `${world.seed}:${it.made}`), {
       id: it.made, layer: "road", path: lane, s, next: -1, past: [], front: shape.long / 2, back: shape.long / 2 + shape.back, axle: shape.long * 0.3,
       top: drive.top * (0.88 + random() * 0.24), aside: 0, swing: 0, slide: 0, goal: -1, trips: 5 + Math.floor(random() * 14), odo: 0, granted: false, asked: false, hindered: 0,
-      waited: 0, idle: 0, honked: -99, stop: -1, pause: 0, age: 0, spin: null, until: 0,
+      waited: 0, retry: 2, idle: 0, honked: -99, stop: -1, pause: 0, age: 0, spin: null, until: 0,
     });
     v.wheel = random() * 40;
     v.speed = still ? 0 : v.top * 0.7;
@@ -395,8 +395,13 @@ function onTheRoad(it) {
   function gapAhead(v) {
     const list = on[v.path];
     const nose = v.s + v.front;
-    for (let k = list.indexOf(v) - 1; k >= 0; k -= 1) if (Math.abs(list[k].aside - v.aside) < 17) return list[k].s - list[k].back - nose - GAP;
     const p = paths[v.path];
+    let room = Infinity;
+    for (let k = list.indexOf(v) - 1; k >= 0; k -= 1) if (Math.abs(list[k].aside - v.aside) < 17) {
+      room = list[k].s - list[k].back - nose - GAP;
+      if (p.at === undefined) return room;
+      break;
+    }
     let rest = p.length - nose;
     let way = p;
     let at;
@@ -411,13 +416,12 @@ function onTheRoad(it) {
       way = paths[v.next];
       at = way.at;
       const list2 = on[v.next];
-      if (list2.length) return rest + list2.at(-1).s - list2.at(-1).back - GAP;
+      if (list2.length) room = rest + list2.at(-1).s - list2.at(-1).back - GAP;
     } else {
       at = p.at;
       rest = -nose;
     }
     // somebody from the same lane who turns off another way, as long as the two ways are one
-    let room = Infinity;
     const crossing = net.crossings[at];
     const n = crossing.ways.length;
     for (const e of inside[at]) {
@@ -558,7 +562,7 @@ function onTheRoad(it) {
     let at = list.length;
     while (at > 0 && list[at - 1].s < s) at -= 1;
     list.splice(at, 0, v);
-    Object.assign(v, { path: twin.id, s, past: [], spin: { x: v.x, y: v.y, angle: v.angle, at: 0 }, speed: 0, idle: 0, waited: 0, asked: false, goal: -1, trips: 4, held: 0 });
+    Object.assign(v, { path: twin.id, s, past: [], spin: { x: v.x, y: v.y, angle: v.angle, at: 0 }, speed: 0, idle: 0, waited: 0, retry: 2, asked: false, goal: -1, trips: 4, held: 0 });
     entered(v);
     return true;
   }
@@ -755,7 +759,7 @@ function netFor(net, kind) {
   const bend = long + back > 90 ? 29 : 24;
   const ok = new Uint8Array(net.paths.length);
   for (const lane of net.lanes) ok[lane.id] = lane.length >= room ? 1 : 0;
-  for (const p of net.paths) if (p.at !== undefined) ok[p.id] = big && p.tight < bend ? 0 : 1;
+  for (const p of net.paths) if (p.at !== undefined) ok[p.id] = (big && p.tight < bend) || net.paths[p.to].length < room + p.mouth + 1 ? 0 : 1;
   for (let again = true; again; ) {
     again = false;
     for (const p of net.paths) {

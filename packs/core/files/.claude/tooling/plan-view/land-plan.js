@@ -1395,6 +1395,31 @@ function animalsHomes(land) {
   }
 }
 
+// A home keeps what its name promises: a shore reaches into the sea, and what lives by water has some.
+function trueHomes(land) {
+  const { board, water, world: { x: X, y: Y, w, h } } = land;
+  const share = (b, test) => {
+    let n = 0;
+    board.each(b.x, b.y, b.w, b.h, (i) => { if (test(i)) n += 1; });
+    return n / (b.w * b.h);
+  };
+  const REACH = 10;
+  land.habitats = land.habitats.map((home) => {
+    if (home.kind === "shore" && share(home, (i) => water[i]) < 0.12) {
+      // the side with the most sea beside it
+      const [b] = [
+        { ...home, w: home.w + REACH }, { ...home, h: home.h + REACH }, { ...home, x: home.x - REACH, w: home.w + REACH }, { ...home, y: home.y - REACH, h: home.h + REACH },
+      ].map((box) => {
+        const x = Math.max(X, box.x);
+        const y = Math.max(Y, box.y);
+        return { ...box, x, y, w: Math.min(X + w, box.x + box.w) - x, h: Math.min(Y + h, box.y + box.h) - y };
+      }).map((box) => [box, share(box, (i) => water[i])]).sort((p, q) => q[1] - p[1])[0];
+      return share(b, (i) => water[i]) >= 0.05 ? b : { ...home, kind: "rocks" };
+    }
+    return home;
+  }).filter((home) => !["pond", "river", "oasis", "cavelake"].includes(home.kind) || share(home, (i) => board.surf[i] === WATER) >= 0.03);
+}
+
 // ---------------------------------------------------------------- each place's own land
 
 const oval = (x, y, o, power = 2) => Math.abs((x - o.x) / o.rx) ** power + Math.abs((y - o.y) / o.ry) ** power;
@@ -1696,6 +1721,7 @@ export function layLand(town, options) {
   grow(land);
   if (land.gone.size) land.board.props = land.board.props.filter((p) => !land.gone.has(p));
   animalsHomes(land);
+  trueHomes(land);
   const box = (b) => ({ ...b, x: b.x * TILE, y: b.y * TILE, w: b.w * TILE, h: b.h * TILE });
   const used = new Map();
   const rides = land.rides.map((ride) => {

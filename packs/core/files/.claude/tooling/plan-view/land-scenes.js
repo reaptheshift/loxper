@@ -996,7 +996,7 @@ export const SCENES = {
       k.way([[16.5, 20], [16.5, 17]], 2);
       k.gate(16.5, 20, 1);
       k.home("field", 1, 11, 13, 7);
-      k.home("oasis", 18, 2, 13, 7);
+      k.home("oasis", 14, 2, 17, 7);
     },
   },
 

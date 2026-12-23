@@ -12,7 +12,7 @@
 import { CHUNK, SURFACE, TILE } from "./city-kit.js";
 import { mix } from "./world-art.js";
 import { BAYER, BLACK, P, blend, blit, hash8, smoothField, tones } from "./pixel-kit.js";
-import { classAt, classField, factsOf } from "./ground-facts.js";
+import { between, classAt, classField, factsOf } from "./ground-facts.js";
 import { BRIDGE_LOOK, KERB, SITE_FLOOR, landOf, surfacesOf, tone } from "./ground-looks.js";
 import { TYRE, waterOf, WHITE } from "./ground-water.js";
 import { DRIVEN, paintGroundDetails, paintPlots, paintRails, paintStreetMarks, RAISED, SOFT } from "./ground-details.js";
@@ -274,7 +274,13 @@ function natureOf(facts, look, country, c, x, y, v, n, r, q, e, b, p, s) {
     case HIGH: return lean(look.land.high(x, y, v, n, r, q, e), country, b, p, v, q, 0.6);
     case SNOWCAP: return look.land.cap(x, y, v, n, r, q, e);
     case PARK: return look.park(x, y, v, n, r, q, e);
-    default: return lean(look.ground(x, y, v, n, r, q, e), country, b, p, v, q);
+    default: {
+      if (c === GROUND && facts.paved) {
+        const far = between(facts, facts.paved, x, y) + (v - 0.5) * 3.4 + (n - 0.5) * 1.6;
+        if (far > 3.6) return far < 3.8 ? look.grassEdge : lean(look.land.salt(x, y, v, n, r, q), country, b, p, v, q, 0.7);
+      }
+      return lean(look.ground(x, y, v, n, r, q, e), country, b, p, v, q);
+    }
   }
 }
 

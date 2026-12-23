@@ -129,7 +129,7 @@ function roundFoot(cx, base, rx, ry) {
   const out = [];
   for (let k = 0; k <= ry; k += 2) {
     const half = rx * Math.sqrt(Math.max(0, 1 - (Math.max(0, ry - k - 1) / Math.max(1, ry)) ** 2));
-    if (half >= 2) out.push(wallFoot(Math.round(cx - half) + 1, Math.round(half * 2) - 2, base + ry - k));
+    if (half >= 2) out.push(wallFoot(Math.round(cx - half) + 1, Math.round(half * 2) - 2, base + ry - k + (k ? 1 : 0)));
   }
   return out;
 }
@@ -448,7 +448,7 @@ function gablePlan(d, b) {
   const foot = [wallFoot(main.x + 3, main.w - 6, ground)];
   const back = d.int(2, 5);
   const annex = annexW && { x: left ? 2 : main.x + main.w - 4, w: annexW, left, back, tall: d.int(25, Math.min(34, h - 20)), kind: d.pick(snowy ? ["lean", "lean", "wood", "wood", "store"] : ["lean", "lean", "wood", "store", "glass"]) };
-  if (annex) foot.push(wallFoot(left ? 3 : main.x + main.w - 3, annexW - 4, ground - back, h - annex.tall + 8));
+  if (annex) foot.push(wallFoot(left ? 3 : main.x + main.w - 3, annexW - (left ? 4 : 3), ground - back, h - annex.tall + 8));
   return { look: front ? "front" : "side", main, annex, deck, door: { ...door, step: deck ? ground : null }, foot };
 }
 
@@ -1156,7 +1156,7 @@ function gableFarm(g, b, spec, st) {
     if (spec.chance(0.4)) { // open: hay, a fork
       g.rect(dx - 1, top - 1, dw + 2, dh + 1, wood[0]);
       g.rect(dx, top, dw, dh, "#241812");
-      g.part((l) => { ball(l, cx + 1, bottom - 4, dw * 0.38, 5.5, ["#a8803a", "#d9b04f", "#f0d27a"], 0.6, spec.salt); });
+      g.part((l) => { ball(l, cx + 1, bottom - 6, dw * 0.38, 5.5, ["#a8803a", "#d9b04f", "#f0d27a"], 0.6, spec.salt); });
       g.rect(dx, bottom - 1, dw, 1, "#d9b04f");
       stroke(g, dx + 2, bottom - 3, dx + 5, top + 3, "#8f6540");
     } else {
@@ -1853,21 +1853,37 @@ function mudHut(g, b, spec, st) {
         }
       }
     });
-    for (const [u, v] of [[-0.5, 0.36], [0, 0.26], [0.5, 0.36], [-0.72, 0.62], [0.72, 0.62], [-0.28, 0.5], [0.28, 0.5]]) g.rect(Math.round(cx + u * (cx - 6) * (0.4 + v)), Math.round(4 + v * (base - 4)), 3, 1, wood);
-    if (spec.chance(0.5)) for (let i = -9; i < 9; i += 1) g.px(Math.round(cx + i), Math.round(h * 0.52) + ((i & 3) === 0 ? 1 : (i & 3) === 2 ? -1 : 0), st.accent[0]);
+    const across = (y) => (cx - 2) * Math.min(1, 0.14 + 0.86 * Math.min(1, (y - 4) / (base - 4)) ** 0.62); // half its width there
+    const tip = spec.int(0, 3);
+    if (tip === 1) { const c = st.accent[1]; for (let y = 5; y < 5 + h * 0.16; y += 1) { const half = across(y) - 1; g.rect(Math.round(cx - half), y, Math.round(half * 2), 1, (y & 3) === 3 ? st.accent[0] : c); } } // a painted tip
+    else if (tip === 2) g.part((l) => { l.rect(Math.round(cx) - 2, 2, 5, 3, wall[0]); l.rect(Math.round(cx) - 3, 1, 7, 2, st.accent[1]); }); // a lid against the rain
+    if (st.wash) for (let y = base - 7; y < base + 2; y += 1) { const half = across(y) - 1.4; g.rect(Math.round(cx - half), y, Math.round(half * 2), 1, y === base - 7 ? mix(st.wash, "#1c1236", 0.18) : st.wash); g.rect(Math.round(cx + half) - 3, y, 3, 1, mix(st.wash, "#1c1236", 0.22)); }
+    const pegs = spec.pick([[[-0.5, 0.36], [0, 0.26], [0.5, 0.36], [-0.72, 0.62], [0.72, 0.62], [-0.28, 0.5], [0.28, 0.5]], [[-0.4, 0.3], [0.4, 0.3], [-0.6, 0.45], [0.05, 0.45], [0.66, 0.45], [-0.75, 0.62], [0.78, 0.62]], [[0, 0.24], [-0.5, 0.42], [0.55, 0.42], [-0.76, 0.66], [0.78, 0.66]]]);
+    for (const [u, v] of pegs) g.rect(Math.round(cx + u * (cx - 6) * (0.4 + v)), Math.round(4 + v * (base - 4)), 3, 1, wood);
+    const band = spec.int(0, 4);
+    const by = Math.round(h * 0.5);
+    const reach = Math.round(across(by)) - 3;
+    if (band === 1) for (let i = -reach; i < reach; i += 1) g.px(Math.round(cx + i), by + ((i & 3) === 0 ? 1 : (i & 3) === 2 ? -1 : 0), st.accent[0]);
+    else if (band === 2) for (let i = -reach + 1; i < reach - 2; i += 5) { g.rect(Math.round(cx + i), by, 3, 1, st.accent[1]); g.px(Math.round(cx + i) + 1, by - 1, st.accent[1]); g.px(Math.round(cx + i) + 1, by + 1, st.accent[0]); }
+    else if (band === 3) for (const j of [-1, 2]) g.rect(Math.round(cx) - reach + (j < 0 ? 1 : 0), by + j, reach * 2 - (j < 0 ? 2 : 0), 1, j < 0 ? st.accent[1] : st.accent[0]);
+    const eye = spec.int(0, 3); // a little window high up, or a pair of them
+    if (eye) for (const s of eye === 1 ? [0] : [-1, 1]) light(g, spec, 0.55, [Math.round(cx + s * 5) - 2, Math.round(h * 0.36), 4, 6], (lit) => archWindow(g, Math.round(cx + s * 5) - 1, Math.round(h * 0.36) + 1, 3, 4, { frame: wall[0], lit, glass: b.glass, dark: "#4a3a3a" }));
     doorway(g, { ...door, y: h - 2 - 12, h: 12 }, st.door, { arch: true, frame: wall[0], step: "#c9a672" });
     if (spec.chance(0.4)) g.part((l) => { for (let i = 0; i < door.w + 6; i += 1) l.rect(door.x - 3 + i, h - 19, 1, 4, (i >> 1) & 1 ? cloth[0] : cloth[1]); });
     return;
   }
   if (look === "reed") {
     // bundles of reed bent into arches, mats between them
-    const reed = ["#8a6a34", "#bd9850", "#dfc07a"];
+    const reed = spec.pick([["#8a6a34", "#bd9850", "#dfc07a"], ["#6e6434", "#a09a54", "#c8c484"], ["#7a4f2c", "#ab7a48", "#d0a26c"]]);
     const top = 6;
+    const weave = spec.int(0, 3); // how its mats are woven
+    const thread = mix(reed[1], cloth[0], 0.6);
+    const row = spec.int(0, 6);
     g.part((l) => {
       for (let i = 2; i < w - 2; i += 1) {
         const u = (i + 0.5 - cx) / (cx - 2);
         const y = Math.round(top + (h * 0.44) * (1 - Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6))));
-        for (let j = y; j < h - 1; j += 1) l.px(i, j, (j - y) < 2 ? reed[2] : (i + (j >> 2)) % 3 === 0 ? reed[0] : (j % 7) < 1 ? mix(reed[1], reed[0], 0.6) : reed[1]);
+        for (let j = y; j < h - 1; j += 1) l.px(i, j, (j - y) < 2 ? reed[2] : (weave === 1 ? (i + j) % 5 === 0 || (i - j + 99) % 5 === 0 : weave === 2 ? (((i >> 2) + (j >> 1)) & 1) && i % 4 < 3 : (i + (j >> 2)) % 3 === 0) ? reed[0] : (j + row) % 14 < 2 && weave !== 1 ? thread : (j % 7) < 1 ? mix(reed[1], reed[0], 0.6) : reed[1]);
       }
     });
     for (const [k, r] of [[0, cx - 3], [1, cx - 7]]) ring(g, cx, h * 0.5, r, h * 0.5 - top - 1 - k * 4, k ? reed[0] : reed[2], 1.6);
@@ -1877,6 +1893,11 @@ function mudHut(g, b, spec, st) {
     g.rect(door.x, door.y, door.w, 6, cloth[0]);
     for (let i = 0; i < door.w; i += 2) g.px(door.x + i, door.y + 6, cloth[1]);
     g.rect(door.x + 2, door.y + 8, door.w - 4, 5, "#ffb54d");
+    const hung = spec.int(0, 3);
+    const hy = Math.round(h * 0.4);
+    if (hung === 0) for (const s of [-1, 1]) { g.rect(Math.round(cx + s * 7) - 1, hy, 3, 4, "#ffcf6a"); g.px(Math.round(cx + s * 7), hy - 1, "#4a2f1c"); halo(g, cx + s * 7 + 0.5, hy + 2, 5, "#ffb04a", 0.25); } // two lamps
+    else if (hung === 1) { for (let j = 0; j < 7; j += 1) { const half = 3 - Math.abs(j - 3); g.rect(Math.round(cx) - half, hy - 4 + j, half * 2 + 1, 1, j & 1 ? cloth[1] : cloth[0]); } } // a woven sign
+    else if (hung === 2) for (let j = 0; j < 9; j += 3) g.rect(Math.round(cx) - 8, hy - 4 + j, 17, 1, j === 3 ? cloth[1] : cloth[0]); // coloured cords
     return;
   }
   const top = Math.round(h * 0.3);
@@ -2176,7 +2197,9 @@ function neonStyle(g, b, spec) {
   };
   st.halo = (cx, cy, r, color, amount = 0.1) => halo(g, cx, cy, r, color, amount);
   // an upright sign
-  st.upright = (x, y, hh, color, { size = 5, script = st.script } = {}) => {
+  st.upright = (x, y, tall, color, { size = 5, script = st.script } = {}) => {
+    const hh = Math.min(tall, ground - 15 - y); // people walk under it
+    if (hh < size + 4) return;
     const w = size + 4;
     const off = tired();
     st.halo(x + w / 2, y + hh / 2, hh * 0.55, color, 0.09);
@@ -4215,16 +4238,35 @@ function portHut(g, b, spec, st) {
     return;
   }
   // a beach hut in stripes, a porch of two steps
-  const [a, c] = spec.pick([["#e2604d", white], ["#2f8fc0", white], ["#ffcf4d", white], ["#4fae8a", white], ["#e08fb4", white], ["#2f5fb3", "#ffcf4d"]]);
+  const paints = ["#e2604d", "#2f8fc0", "#ffcf4d", "#4fae8a", "#e08fb4", "#2f5fb3", "#f0925a", "#8a7ac8"];
+  const a = spec.pick(paints);
+  const c = spec.chance(0.8) ? white : spec.pick(["#ffe9a8", "#cfeaf2", "#f7d3c8"]);
+  const lid = spec.chance(0.5) ? a : spec.pick([...paints, "#4a5560"]);
+  const flag = spec.pick(paints);
+  const lying = spec.chance(0.3); // boards that lie instead of stand
   const rise = Math.round(w * 0.3);
   const top = 13;
-  const stripe = 4;
-  g.part((l) => gableWall(l, cx, top, w / 2 - 4, rise, ground - 2, (s, x, y, ww, hh) => { for (let i = 0; i < ww; i += 1) { const t = ((i / stripe) | 0) & 1 ? a : c; s.rect(x + i, y, 1, hh, i > ww - 3 ? mix(t, "#2b3a5a", 0.35) : t); } }));
+  const stripe = spec.pick([3, 4, 4, 5]);
+  g.part((l) => gableWall(l, cx, top, w / 2 - 4, rise, ground - 2, (s, x, y, ww, hh) => {
+    if (lying) for (let j = 0; j < hh; j += 1) { const t = (((y + j) / stripe) | 0) & 1 ? a : c; s.rect(x, y + j, ww, 1, t); s.rect(x + ww - 2, y + j, 2, 1, mix(t, "#2b3a5a", 0.35)); }
+    else for (let i = 0; i < ww; i += 1) { const t = ((i / stripe) | 0) & 1 ? a : c; s.rect(x + i, y, 1, hh, i > ww - 3 ? mix(t, "#2b3a5a", 0.35) : t); }
+  }));
   g.part((l) => { l.rect(3, ground - 2, w - 6, 2, DECK[1]); l.rect(3, ground - 2, w - 6, 1, DECK[2]); });
-  doorway(g, door, mix(a, "#ffffff", 0.12), { frame: white, glass: "#bfe6f5", step: null });
-  g.part((l) => gableRoof(l, cx, top, w / 2 - 1.5, rise + 1, 8, [mix(a, "#2b1a30", 0.35), a, mix(a, "#ffffff", 0.35)], { kind: "smooth", barge: ["#b4c0c5", white, "#ffffff"], thick: 2 }));
-  g.part((l) => ball(l, cx, top + rise * 0.72, 2.6, 2.6, ["#3f6f8a", "#58b0c8", "#dff2fa"]), { outline: white });
-  g.flip(Math.round(cx), 2, 9, 7, 4, (k) => { g.rect(Math.round(cx), 2, 1, 6, "#4a5560"); for (let i = 0; i < 6; i += 1) g.rect(Math.round(cx) + 1 + i, 2 + Math.round(Math.sin((i + k * 1.6) * 1.1) * 0.6 + 0.4), 1, 3 - (i >> 2), a); });
+  doorway(g, door, spec.pick([mix(a, "#ffffff", 0.12), lid, white, "#2b5a8a"]), { frame: white, glass: spec.chance(0.7) ? "#bfe6f5" : undefined, step: null });
+  // what waits beside the door for a warm day
+  const beside = spec.int(0, 5);
+  const side = spec.chance(0.5) ? 5 : w - 10;
+  if (beside === 0) g.part((l) => { l.rect(side + 1, ground - 20, 3, 18, flag); l.rect(side, ground - 17, 5, 12, flag); l.rect(side + 2, ground - 20, 1, 18, white); }); // a board for the waves
+  else if (beside === 1) { g.rect(side - 1, ground - 16, 7, 1, "#6e4a2c"); g.rect(side, ground - 15, 5, 9, flag); for (let j = 1; j < 9; j += 3) g.rect(side, ground - 15 + j, 5, 1, white); } // a towel
+  else if (beside === 2) for (const k of [0, 3]) { g.rect(side + k, ground - 19, 1, 17, "#8a5f36"); g.rect(side + k - 1, ground - 20, 3, 5, flag); } // oars
+  else if (beside === 3) g.part((l) => { l.rect(side, ground - 7, 5, 4, "#c8a46a"); l.rect(side, ground - 7, 5, 1, "#8a5f36"); ball(l, side + 2.5, ground - 8, 2, 1.6, ramp(flag)); }); // a bucket
+  g.part((l) => gableRoof(l, cx, top, w / 2 - 1.5, rise + 1, 8, [mix(lid, "#2b1a30", 0.35), lid, mix(lid, "#ffffff", 0.35)], { kind: "smooth", barge: ["#b4c0c5", white, "#ffffff"], thick: 2 }));
+  const mark = spec.int(0, 3);
+  const my = Math.round(top + rise * 0.72);
+  if (mark < 2) g.part((l) => ball(l, cx, my, 2.6, 2.6, ["#3f6f8a", "#58b0c8", "#dff2fa"]), { outline: white });
+  else if (mark === 2) { const n = String(1 + (salt % 29)); g.rect(Math.round(cx - textWidth(n) / 2) - 1, my - 2, textWidth(n) + 2, 7, white); text(g, Math.round(cx - textWidth(n) / 2), my - 1, n, "#2b3a5a"); }
+  else { for (const [dx, dy] of [[0, -3], [0, -2], [-3, -1], [-2, -1], [2, -1], [3, -1], [-1, 1], [-2, 2], [1, 1], [2, 2]]) g.px(Math.round(cx) + dx, my + dy, "#ff9a5a"); g.rect(Math.round(cx) - 1, my - 1, 3, 2, "#ffb870"); } // a star of the sea
+  g.flip(Math.round(cx), 2, 9, 7, 4, (k) => { g.rect(Math.round(cx), 2, 1, 6, "#4a5560"); for (let i = 0; i < 6; i += 1) g.rect(Math.round(cx) + 1 + i, 2 + Math.round(Math.sin((i + k * 1.6) * 1.1) * 0.6 + 0.4), 1, 3 - (i >> 2), flag); });
 }
 
 // ---------------------------------------------------------------- the moon base: white shells, portholes, airlocks
@@ -5018,8 +5060,8 @@ function caveHouse(g, b, spec, st) {
     st.hole(cx - half * 0.6, door.y - 1, 1.9); st.hole(cx + half * 0.6, door.y - 1, 1.9);
     if (h > 58) { g.part((l) => { ball(l, cx - w * 0.16, rim - h * 0.15, 5.4, 5.4, tone); }); st.hole(cx - w * 0.16, rim - h * 0.14, 2.8); }
     st.roundDoor({ ...door, x: Math.round(cx - 5), w: 10, y: ground - 12, h: 12 });
-    st.lamp(Math.round(cx - half) - 4, rim + 7);
-    if (spec.chance(0.6)) st.caps(Math.round(cx + half) - 3, ground, 2, tone[2]);
+    st.lamp(Math.round(cx - half) - 4, rim + 5);
+    if (spec.chance(0.6)) st.caps(Math.round(cx + half) - 5, ground, 1, tone[2]);
     return;
   }
   if (look === "stone") {
@@ -5091,12 +5133,15 @@ function caveHut(g, b, spec, st) {
     st.mushroom(cx, rim, w / 2 - 1, Math.min(rim - 5, Math.round(h * spec.pick([0.34, 0.42, 0.5]))), half, ground, tone);
     st.roundDoor({ ...door, x: Math.round(cx - 4), w: 8, y: ground - 11, h: 11 });
     if (h > 40) { st.hole(cx - w * 0.17, rim - h * 0.14, 2.3); }
-    if (spec.chance(0.7)) st.lamp(Math.round(cx + half) + 1, rim + 6); else st.caps(Math.round(cx + half) - 2, ground, 2, tone[2]);
+    if (spec.chance(0.7)) st.lamp(Math.round(cx + half) + 1, rim + (w < 32 ? 0 : 2)); else st.caps(Math.round(cx + half) - 4, ground, 1, tone[2]);
     return;
   }
   if (look === "tent") {
     // hides over a ring of poles, a fire inside
-    const top = 10;
+    const top = spec.int(9, 13);
+    const [red, pale] = spec.pick([["#b0482e", "#e8d2a8"], ["#2f8a8a", "#dfe8d0"], ["#c88a2e", "#4a2f2a"], ["#7a4a9a", "#e8c8e0"], ["#4f7a3a", "#e8d2a8"]]);
+    const [every, from] = spec.pick([[13, 10], [9, 7], [18, 13], [40, 36]]);
+    const drawn = spec.int(0, 4);
     for (const dx of [-3, 0, 3]) stroke(g, cx + dx * 0.3, top + 3, cx + dx * 1.7, 2, st.wood[2], 1.2);
     if (spec.smokes) smoke(g, cx, top - 3, DARK_SMOKE, 0.8);
     g.part((l) => {
@@ -5106,11 +5151,16 @@ function caveHut(g, b, spec, st) {
           const u = (x + 0.5 - cx) / hw;
           if (y > ground - 4 + 3 * Math.sqrt(Math.max(0, 1 - u * u))) continue;
           const seam = Math.abs(((u * 2.6 + 8) % 1) - 0.5) < 0.07;
-          const band = (y - top) % 13 > 10;
-          l.px(x, y, seam ? st.hide[0] : band ? (((x + y) >> 1) & 1 ? "#e8d2a8" : "#b0482e") : u < -0.5 ? st.hide[2] : u > 0.45 ? st.hide[0] : st.hide[1]);
+          const band = (y - top) % every > from;
+          l.px(x, y, seam ? st.hide[0] : band ? (((x + y) >> 1) & 1 ? pale : red) : u < -0.5 ? st.hide[2] : u > 0.45 ? st.hide[0] : st.hide[1]);
         }
       }
     });
+    // what its people painted on it
+    const my = Math.round(top + (ground - top) * 0.46);
+    if (drawn === 1) { ring(g, cx, my, 3, 3, red, 1.2); g.rect(Math.round(cx) - 1, my - 1, 2, 2, pale); }
+    else if (drawn === 2) for (const s of [-1, 1]) { g.rect(Math.round(cx + s * 4) - 1, my, 3, 3, red); for (const k of [-1, 0, 1]) g.px(Math.round(cx + s * 4) + k, my - 2, red); } // two hands
+    else if (drawn === 3) { g.rect(Math.round(cx) - 3, my, 6, 2, red); for (const k of [-3, -1, 1, 2]) g.px(Math.round(cx) + k, my + 2, red); g.rect(Math.round(cx) + 3, my - 1, 2, 2, red); g.px(Math.round(cx) + 4, my - 2, red); } // an animal
     halo(g, cx, ground - 6, 11, "#ffb04a", 0.2);
     for (let y = 0; y < 13; y += 1) { const hw = 0.8 + y * 0.32; g.rect(Math.round(cx - hw), ground - 13 + y, Math.max(1, Math.round(hw * 2)), 1, y > 7 ? "#ffcf6a" : "#e08a3a"); }
     stroke(g, cx, ground - 14, cx - 5.4, ground - 1, st.hide[2], 1.4); stroke(g, cx, ground - 14, cx + 5.4, ground - 1, st.hide[0], 1.4);
@@ -5573,7 +5623,7 @@ function riftHouse(g, b, spec, st) {
     st.crystal([[cx - w * 0.42, foot], [cx - w * 0.46, h * 0.52], [cx - w * 0.32, h * 0.38], [cx - w * 0.14, h * 0.5], [cx - w * 0.1, foot]], other);
     st.crystal([[cx + w * 0.12, foot], [cx + w * 0.16, h * 0.44], [cx + w * 0.33, h * 0.3], [cx + w * 0.45, h * 0.46], [cx + w * 0.42, foot]], third);
     st.crystal([[cx - half, foot + 1], [cx - half - 2, h * 0.36], [cx - half * 0.2, 9], [cx + half + 1, h * 0.32], [cx + half, foot + 1]], main);
-    st.eye(cx - 1, h * 0.36, 3, 0); st.eye(cx - w * 0.31, h * 0.62, 2.2, 1); st.eye(cx + w * 0.33, h * 0.52, 2.4, 2);
+    st.eye(cx - 1, h * 0.36, 3, 0); st.eye(cx - w * 0.26, h * 0.62, 2.2, 1); st.eye(cx + w * 0.33, h * 0.52, 2.4, 2);
     st.way();
     return;
   }
@@ -5636,8 +5686,8 @@ function riftHut(g, b, spec, st) {
     // it may walk on one day
     const dir = salt & 1 ? 1 : -1;
     const r = Math.min(w * 0.38, (h - 14) / 2);
-    g.part((l) => { ball(l, cx + dir * w * 0.12, ground - 6, w * 0.34, 6, PEARL); ball(l, cx + dir * w * 0.36, ground - 12, 4, 6, PEARL); });
-    for (const dx of [-2, 2]) { const x = Math.round(cx + dir * w * 0.36) + dx; g.rect(x, ground - 23, 1, 6, PEARL[1]); g.rect(x - 1, ground - 25, 3, 3, OUTLINE); g.rect(x, ground - 24, 1, 1, "#ffffff"); }
+    g.part((l) => { ball(l, cx + dir * w * 0.06, ground - 6, w * 0.34, 6, PEARL); ball(l, cx + dir * w * 0.22, ground - 12, 4, 6, PEARL); });
+    for (const dx of [-2, 2]) { const x = Math.round(cx + dir * w * 0.22) + dx; g.rect(x, ground - 23, 1, 6, PEARL[1]); g.rect(x - 1, ground - 25, 3, 3, OUTLINE); g.rect(x, ground - 24, 1, 1, "#ffffff"); }
     st.spiral(cx - dir * 2, ground - 4 - r, r, main, { dir, low: ground - 4 });
     st.eye(cx - dir * 2 - r * 0.45, ground - 4 - r * 1.45, 2, 0);
     st.way();
@@ -5647,7 +5697,9 @@ function riftHut(g, b, spec, st) {
     // a bell of a flower, upside down
     const top = 11;
     st.shine(cx, h * 0.5, w * 0.5, 0.16);
-    stroke(g, cx, top + 2, cx + 3, 4, "#1f8a94", 2); g.part((l) => ball(l, cx + 4, 4, 3, 2.4, ODD.mint));
+    const lean = spec.pick([-4, -2, 3, 4]);
+    stroke(g, cx, top + 2, cx + lean * 0.8, 4, "#1f8a94", 2); g.part((l) => ball(l, cx + lean, 4, 3, 2.4, spec.pick([ODD.mint, ODD.gold, third])));
+    const spots = spec.int(0, 2);
     g.part((l) => {
       for (let y = top; y < ground - 4; y += 1) {
         const v = (y - top) / (ground - 4 - top);
@@ -5655,7 +5707,10 @@ function riftHut(g, b, spec, st) {
         for (let x = Math.round(cx - hw); x < cx + hw; x += 1) { const u = (x + 0.5 - cx) / hw; const rib = Math.abs(((u * 2.5 + 8) % 1) - 0.5) < 0.08; l.px(x, y, v > 0.92 ? main[2] : rib ? main[0] : u < -0.45 ? main[2] : u > 0.5 ? main[0] : v > 0.55 ? mix(main[1], INSIDE, (v - 0.55) * 0.6) : main[1]); }
       }
     });
-    st.eye(cx - 7, h * 0.45, 2, 1); st.eye(cx + 7, h * 0.45, 2, 2);
+    if (spots) for (let i = 0; i < 9; i += 1) { const v = 0.12 + hash8(i, salt, 51) / 420; const x = Math.round(cx + (hash8(i, salt, 52) / 128 - 1) * (w / 2 - 7) * (0.3 + v * 0.6)); const y = Math.round(top + (ground - 4 - top) * v); g.rect(x, y, spots, spots, other[2]); }
+    const high = h * spec.pick([0.4, 0.45, 0.5]);
+    if (spec.chance(0.7)) st.eye(cx - 7, high, 2, 1);
+    st.eye(cx + spec.pick([0, 6, 7]), high - spec.int(0, 4), 2, 2);
     st.way();
     return;
   }
@@ -5950,7 +6005,12 @@ function specOf(building, biome) {
   const id = hashString(`${biome.name}:${kind}:${Math.trunc(Number(building?.variant) || 0)}:${Math.trunc(Number(building?.seed) || 0)}`);
   return { kind, w, h, floors, id, salt: id & 0xffff };
 }
-const planOf = (spec, biome) => BUILDERS[biome.roofs].plan({ ...spec, ...dice(spec.id ^ 0x5bd1e995) }, biome);
+function planOf(spec, biome) {
+  const plan = BUILDERS[biome.roofs].plan({ ...spec, ...dice(spec.id ^ 0x5bd1e995) }, biome);
+  // a round house has a flat step at its door
+  if (plan.foot.length > 2) plan.foot.push(wallFoot(plan.door.x - 1, plan.door.w + 2, Math.max(...plan.foot.map((f) => f.y + f.h))));
+  return plan;
+}
 
 function paintedBuilding(biome, base) {
   const { smokes } = BUILDERS[biome.roofs];
@@ -6038,8 +6098,9 @@ export function houseFoot(building, biome) {
 // Where the way to its door ends: px within the house's box, at the foot of its step.
 export function doorOf(building, biome) {
   const place = placeOf(biome);
-  const { door } = planOf(specOf(building, place), place);
-  return { x: Math.round(door.x + door.w / 2), y: door.y + door.h };
+  const { door, foot } = planOf(specOf(building, place), place);
+  const x = Math.round(door.x + door.w / 2);
+  return { x, y: Math.max(door.y + door.h, ...foot.filter((f) => x >= f.x && x < f.x + f.w).map((f) => f.y + f.h)) };
 }
 // The light a night building throws on the street in front of it: the colour of its first sign.
 export function signColor(building, biome) {

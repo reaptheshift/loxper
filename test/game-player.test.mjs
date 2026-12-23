@@ -10,7 +10,7 @@ const player = await import(join(PV, "player-art.js"));
 const vehicles = await import(join(PV, "vehicles.js"));
 
 const DIRS = ["down", "up", "left", "right"];
-const POSES = ["stand", "walk", "carry", "carrywalk", "climb", "ride", "cheer"];
+const POSES = ["stand", "walk", "carry", "carrywalk", "climb", "ride", "cheer", "sit", "warm", "bow", "work", "sweep", "wave", "hang", "dance"];
 const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
 
 // Paints on a surface that refuses anything outside w×h, and returns the picture as text.
@@ -101,6 +101,38 @@ test("the poses do what they say", () => {
   const [left, right] = ["left", "right"].map((dir) => person(character, { pose: "walk", dir, step: 1 }));
   for (let y = 0; y < PERSON.h; y += 1) for (let x = 0; x < PERSON.w; x += 1) assert.equal(left.get(x, y), right.get(PERSON.w - 1 - x, y));
   assert.equal(player.carryPoint(100, 200).y, 200 - PERSON.h + 1);
+});
+
+test("what the townspeople do can be told apart, and moves", () => {
+  const character = player.normalizeCharacter({ hair: { style: "short" }, top: { style: "shirt", color: "#b5482a" } });
+  for (const dir of ["down", "right"]) {
+    const seen = new Map();
+    for (const pose of POSES) {
+      const steps = [0, 1, 2, 3].map((step) => pixels(person(character, { dir, pose, step })));
+      assert.ok(new Set(steps).size > 1, `${pose}, ${dir}: nothing moves`);
+      const all = steps.join();
+      assert.ok(!seen.has(all), `${pose} looks like ${seen.get(all)}, ${dir}`);
+      seen.set(all, pose);
+    }
+  }
+});
+
+test("a child is shorter and an old one isn't a child; whatever they wear, they stay in their box", () => {
+  const top = (s) => {
+    for (let y = 0; y < s.h; y += 1) for (let x = 0; x < s.w; x += 1) if (s.get(x, y)) return y;
+    return s.h;
+  };
+  for (const [name, character] of everyOption()) {
+    const [grown, child, old] = [undefined, "child", "old"].map((age) => player.normalizeCharacter({ ...character, age }));
+    assert.deepEqual([grown.age, child.age, old.age], [undefined, "child", "old"], name);
+    for (const dir of DIRS) {
+      const [big, small, bent] = [grown, child, old].map((c) => person(c, { dir }, `${name}, ${c.age}`));
+      assert.ok(top(small) - top(big) === player.CHILD.rows.length, `${name}, ${dir}: ${top(small) - top(big)} px shorter`);
+      assert.ok(top(bent) - top(big) <= 1, name);
+    }
+    for (const pose of POSES) for (const step of [0, 2]) person(child, { pose, step }, `${name}, child, ${pose}`);
+  }
+  assert.equal(player.normalizeCharacter({ age: "ancient" }).age, undefined);
 });
 
 test("normalizeCharacter makes a person of anything", () => {

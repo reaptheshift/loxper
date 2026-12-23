@@ -12,7 +12,7 @@ import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js
 import { paintCityChunk } from "./city-ground.js";
 import { propDrawable } from "./city-props.js";
 import { buildingDrawable } from "./city-houses.js";
-import { paintCityMap, mapSpot } from "./city-map.js";
+import { mapNext, mapSpot, mapStops, paintCityMap } from "./city-map.js";
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
 import { kindFor, randomBlueprint } from "./build-library.js";
 import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlueprintTable, SHEET } from "./build-blueprint.js";
@@ -152,7 +152,8 @@ const app = {
   speed: 1,
   agents: 10,
   view: 3,
-  mapCursor: 0,
+  mapCursor: 0, // what's chosen on the map (among mapStops)
+  mapZoom: 1,
   yardCursor: 0,
   laneCursor: 0,
   sheetCursor: 0,
@@ -912,7 +913,7 @@ function refreshWorld({ moved = false } = {}) {
   if (seated && Math.hypot(seated.x - app.player.x, seated.y - app.player.y) < 60) play.riding = riding;
   const last = Math.max(0, next.yards.length - 1);
   app.yardCursor = Math.min(app.yardCursor, last);
-  app.mapCursor = Math.min(app.mapCursor, last);
+  app.mapCursor = Math.max(0, Math.min(app.mapCursor, mapStops(next, mapInfo()).length - 1));
   app.laneCursor = 0;
   app.sheetCursor = Math.min(app.sheetCursor, Math.max(0, (play.cut?.zones.length ?? 1) - 1));
   if (app.mode === "demo" && !app.sim) startSim();
@@ -1080,7 +1081,7 @@ function clickable(event) {
     const on = { x: at.x + app.cam.x, y: at.y + app.cam.y };
     return sign && on.x > sign.x && on.x < sign.x + sign.w && on.y > sign.y && on.y < sign.y + sign.h ? () => openPlaces() : null;
   }
-  const spot = app.view === 1 ? mapSpot(app.world, at.x, at.y, app.player) : null;
+  const spot = app.view === 1 ? mapSpot(app.world, at.x, at.y, app.player, mapInfo()) : null;
   return spot === null ? null : () => chooseOnMap(spot);
 }
 
@@ -1758,7 +1759,7 @@ function setView(view) {
   }
   if (view === 1) {
     const index = yardIndexAt(app.player);
-    if (index >= 0) app.mapCursor = index;
+    app.mapCursor = index >= 0 ? index : nearestStop();
   }
 }
 
@@ -1780,11 +1781,20 @@ function yardIndexAt(point) {
 }
 
 // The map's places: the districts, and after them the signpost.
-const mapStops = () => (app.world ? app.world.yards.length + (app.world.wayout ? 1 : 0) : 0);
+function nearestStop() {
+  const far = ({ x, y }) => Math.hypot(x - (app.player?.x ?? 0), y - (app.player?.y ?? 0));
+  const stops = app.world ? mapStops(app.world, mapInfo()) : [];
+  return stops.reduce((best, stop, i) => (far(stop) < far(stops[best]) ? i : best), 0);
+}
+const mapInfo = () => ({ cursor: app.mapCursor, zoom: app.mapZoom, found: app.found, player: app.player });
 function chooseOnMap(index) {
+  const stop = mapStops(app.world, mapInfo())[index];
+  if (!stop) return;
   app.mapCursor = index;
-  if (index < app.world.yards.length) goToYard(index);
-  else openPlaces();
+  if (stop.kind === "yard") return goToYard(stop.yard);
+  if (stop.kind === "signpost") return openPlaces();
+  teleport(...freeSpot(stop.x, stop.y));
+  setView(3);
 }
 
 function goToYard(index, laneIndex = null) {
@@ -1875,10 +1885,9 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (app.view === 1) {
-    const n = mapStops();
-    if (!n) return;
-    if (code === "ArrowLeft" || code === "ArrowUp") app.mapCursor = (app.mapCursor + n - 1) % n;
-    if (code === "ArrowRight" || code === "ArrowDown") app.mapCursor = (app.mapCursor + 1) % n;
+    const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];
+    if (to) app.mapCursor = mapNext(app.world, mapInfo(), ...to);
+    if (code === "KeyZ") app.mapZoom = app.mapZoom === 2 ? 1 : 2;
     if (code === "Enter" || code === "Space") chooseOnMap(app.mapCursor);
     return;
   }
@@ -2304,8 +2313,10 @@ function render(target) {
   } else if (app.view === 1) {
     const dots = [...app.actors.values()].filter((a) => a.alpha > 0).map((a) => ({ x: a.x, y: a.y - 8, color: art.ROBOT_COLOR[a.robot] }));
     const pings = scene.alerts.map((a) => ({ x: a.x, y: a.y + 14 }));
-    const cars = (app.traffic?.all ?? []).map((v) => ({ x: v.x, y: v.y, long: v.kind === "bus" }));
-    paintCityMap(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, cars, pings, player: app.player, cursor: app.mapCursor, title: hudTitle(), build, visiting: app.visit ? { here: placeTitle(app.visit.place), home: inPlace(homePlace()) } : null, t: app.t });
+    const cars = (app.traffic?.all ?? []).filter((v) => v.layer !== "sea").map((v) => ({ x: v.x, y: v.y, long: v.kind === "bus" }));
+    const boats = (app.traffic?.all ?? []).filter((v) => v.layer === "sea");
+    const rides = Object.values(play.vehicles ?? {});
+    paintCityMap(ui, world, { demo: app.mode === "demo", statuses, progress: progressByMilestone, dots, cars, boats, rides, pings, ...mapInfo(), title: hudTitle(), build, visiting: app.visit ? { here: placeTitle(app.visit.place), home: inPlace(homePlace()) } : null, t: app.t });
   } else if (app.view === 4) {
     if (play.cut) {
       const w = Math.min(VIEW.w, SHEET.w);

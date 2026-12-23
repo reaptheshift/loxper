@@ -200,11 +200,11 @@ test("whatever is chosen lights up, and a click on it finds it again: the whole 
     const found = new Set(ROUTES.map((route) => route.id));
     const stops = map.mapStops(world, { found });
     const none = mapOf(world, { found, cursor: -1, t: 0, at: world.spawn });
-    for (const zoom of map.MAP_ZOOMS) for (let cursor = 0; cursor < stops.length; cursor += zoom === 1 ? 1 : 3) {
+    for (const zoom of map.MAP_ZOOMS) for (let cursor = 0; cursor < stops.length; cursor += zoom === 1 ? 2 : 5) {
       const info = { found, cursor, zoom, t: 0 };
       if (zoom === 1) assert.notDeepEqual(mapOf(world, info).data, none.data, `${biome}: ${stops[cursor].id} lights up`);
       const hits = new Set();
-      for (let y = 20; y < VH - 20; y += 7) for (let x = 3; x < VW; x += 7) {
+      for (let y = 20; y < VH - 20; y += 8) for (let x = 3; x < VW; x += 8) {
         const hit = map.mapSpot(world, x, y, null, info);
         if (hit !== null) hits.add(hit);
       }

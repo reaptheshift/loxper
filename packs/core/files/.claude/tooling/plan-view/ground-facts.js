@@ -42,6 +42,8 @@ export function factsOf(world) {
   const has = new Uint8Array(CODES);
   for (let i = 0; i < code.length; i += 1) has[code[i]] = 1;
   facts.has = has;
+  // the port's quays are concrete, but only as far as the town goes: how far away the nearest pavement is
+  facts.paved = biome.name === "harbor" ? reachOf(w, h, (i) => code[i] === WALK || code[i] === PLAZA || code[i] === CROSSING || code[i] === SLAB || code[i] === LOT || code[i] === ALLEY, 9) : null;
   facts.sandy = has[BEACH] ? reachOf(w, h, (i) => code[i] === BEACH, 4) : null;
   facts.rocky = has[CLIFF] ? reachOf(w, h, (i) => code[i] === CLIFF, 4) : null;
   facts.terrace = world.high?.length === w * h ? world.high : null;

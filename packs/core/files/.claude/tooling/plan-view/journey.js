@@ -9,15 +9,16 @@
 // happens in the first half second. At the end of the last leg the picture opens like blinds: opening() and slats().
 
 import { routeOf } from "./world-map.js";
-import { OUTLINE, createRandom, gridSurface, hashString, mix, noise, offsetSurface, outlinedText, textWidth, withAlpha } from "./world-art.js";
+import { OUTLINE, box, createRandom, gridSurface, hashString, mix, noise, offsetSurface, outlinedText, text, textWidth, withAlpha } from "./world-art.js";
 import { ball, blit, halo, hexOf } from "./pixel-kit.js";
 import { rocket } from "./passage-art.js";
 import {
   ROOF, SCENERY, boatOf, burst, cageBars, carriage, clamp, dolphin, ease, floating, flyingFish, glideOf, globe, gull, inTheWay, looseCube, looseDoor, lowBeam, mineCart, mineOf, otherRocket, padOf, piecesOf, pitCage, railOf, saucer, signalBridge, spaceStation, spark, splash, stamp,
   trackOf, viewOf, wipeOf,
 } from "./journey-art.js";
+import { travelsOn } from "./world-ways.js";
 import { DRIVE, createVehicle, stepVehicle, turnTo, vehicleDrawables } from "./vehicles.js";
-import { LENGTH, TRAFFIC_KINDS, trafficDrawables } from "./traffic-art.js";
+import { LENGTH, SHAPE, TRAFFIC_KINDS, trafficDrawables } from "./traffic-art.js";
 import { trafficVehicle } from "./traffic.js";
 import { idleStep, paintCharacter } from "./player-art.js";
 import { dress } from "./folk-wear.js";
@@ -27,6 +28,7 @@ import { animalPicture } from "./animal-art.js";
 const FULL = { road: 16, climb: 18, sea: 18, rail: 15, rocket: 20, cave: 16, mine: 17, portal: 14 };
 const SHORT = 2.4;
 const STILL = 1.1;
+const ABOARD = 13; // on the ferry there's nothing to steer
 const OPENS = 0.35; // s: at the end of the last leg
 const CURTAIN = 0.2; // s: from one leg to the next
 const SLAT = 16; // px
@@ -69,7 +71,7 @@ function trail(leg, list, where = (one) => ({ x: one.X - leg.cam(), y: one.y }))
         const { x, y } = where(one);
         if (Math.abs(x - box.x) > box.rx + one.rx || Math.abs(y - box.y) > box.ry + one.ry) continue;
         one.met = leg.age();
-        if (one.spark) trip.found += 1;
+        if (one.spark) (trip.found += 1), (trip.last = trip.total);
         else leg.bump();
         events.push({ type: one.spark ? "collect" : "bump", x: Math.round(x), y: Math.round(y), ...(one.spark ? { found: trip.found } : {}) });
       }
@@ -142,14 +144,15 @@ function sway(leg, reach, speed = 110) {
 
 // ================================================================ by road
 
-const roadKinds = (place) => (Array.isArray(TRAFFIC_KINDS) ? TRAFFIC_KINDS : TRAFFIC_KINDS[place]).filter((kind) => LENGTH[kind]);
+const OFF_ROAD = new Set(["fishing", "sailing", "ferry", "flyer", "tram"]);
+const roadKinds = (place) => TRAFFIC_KINDS[place].filter((kind) => !OFF_ROAD.has(kind));
 
 const RIDE = {
   road(leg) {
     const { trip, dir, env, D, anchor, places } = leg;
     const { w, h, seed, still } = trip;
     const { rt } = env;
-    const kind = trip.vehicle ?? "bike";
+    const kind = trip.vehicle;
     // everybody keeps to the right
     const lanes = dir > 0 ? { band: [35, 60], own: 58, along: [43, 58], towards: [25, 10] } : { band: [6, 29], own: 26, along: [10, 26], towards: [43, 58] };
     const own = driven(leg, kind, { y: rt + lanes.own, band: lanes.band.map((y) => rt + y) });
@@ -159,25 +162,30 @@ const RIDE = {
     const others = [];
     const bag = { [places[0]]: [], [places[1]]: [] };
     const nextKind = (place) => {
-      if (!bag[place].length) bag[place] = [...roadKinds(place), "car", "bike"].filter((one) => LENGTH[one]).sort(() => random() - 0.5);
+      if (!bag[place].length) bag[place] = [...roadKinds(place), "car", "bike"].map((one) => [random(), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
       return bag[place].pop();
     };
     const queue = (lane, y, way, first, gap) => {
+      const ahead = way < 1; // they go the same way, so what they pull is met first
       for (let at = first; at < D + w; ) {
         const place = places[(dir > 0 ? at : D - at) < D / 2 ? 0 : 1];
         const one = nextKind(place);
-        const v = trafficVehicle(place, one, `${seed}:${lane}:${others.length}`, { x: 0, y: rt + y, angle: (way > 1) === (dir > 0) ? Math.PI : 0 });
-        others.push({ v: { ...v, speed: still ? 0 : 90 }, place, y: rt + y, at, way, half: LENGTH[one] / 2, lane });
-        at += (LENGTH[one] + gap * (0.6 + random() * 0.9)) / way;
+        const { long, back } = SHAPE[one];
+        const looks = { y: rt + y, ...((way > 1) === (dir > 0) ? { angle: Math.PI, heading: 4, view: 8 } : { angle: 0, heading: 0, view: 0 }) };
+        const v = { ...trafficVehicle(place, one, `${seed}:${lane}:${others.length}`), ...looks, speed: still ? 0 : 90 };
+        v.tail = v.tail?.map((car) => ({ ...car, ...looks }));
+        if (ahead) at += back / way;
+        others.push({ v, place, y: rt + y, at, way, half: long / 2, back });
+        at += (long + (ahead ? 0 : back) + gap * (0.6 + random() * 0.9)) / way;
       }
     };
-    queue("along", lanes.along[0], 0.45, w * 0.18, w > 420 ? 96 : 120);
-    if (trip.full) queue("own", lanes.along[1], 0.5, D * 0.14, 330);
-    queue("towards", lanes.towards[0], 1.55, w * 0.1, 170);
-    queue("across", lanes.towards[1], 1.45, w * 0.34, 260);
+    queue("along", lanes.along[0], 0.45, w * 0.18, trip.full ? 190 : w > 420 ? 96 : 120);
+    if (trip.full) queue("own", lanes.along[1], 0.5, D * 0.14, 420);
+    queue("towards", lanes.towards[0], 1.55, w * 0.1, 190);
+    queue("across", lanes.towards[1], 1.45, w * 0.34, 340);
     const things = trail(leg, trip.full ? rows(leg, random, { every: 260, band: [rt + lanes.band[0] + 3, rt + lanes.band[1] - 1], rx: 12, ry: 8, bend: 0.5 }) : []);
     const screenX = (one) => anchor + dir * (one.at - leg.gone()) * one.way;
-    let dodge = 0;
+    let hit = null;
     let there = leg.c() < 0.5 ? 0 : 1;
     const wipe = wipeOf(leg.route.id, h);
     const wipeX = () => anchor + (D / 2 - leg.cam()) * 1.3;
@@ -187,18 +195,22 @@ const RIDE = {
       speed: () => own.speed(),
       step(dt, input, events) {
         const enter = ease(clamp(leg.age() / 0.7));
-        dodge = Math.abs(dodge) < 0.05 ? 0 : dodge * Math.exp(-dt * 2.4);
-        own.step(dt, input, input.dy * 0.4 + dodge);
+        // whoever drove into somebody is let past: they pull over to the other lane by themselves
+        if (hit && (leg.age() - hit.met > 1.3 || Math.abs(hit.y - own.at.y) > 11)) hit = null;
+        own.step(dt, input, hit ? (hit.y > rt + (lanes.band[0] + lanes.band[1]) / 2 ? -0.9 : 0.9) : input.dy * 0.4);
         own.at.x = (still ? 1 : enter) * (anchor + reach.step(dt, input.dx)) + (still ? 0 : 1 - enter) * (dir > 0 ? -50 : w + 50);
         if ((wipeX() - own.at.x) * dir < 0) there = dir > 0 ? 1 : 0;
         if (!trip.full) return;
         const half = (LENGTH[kind] ?? 30) / 2;
         for (const one of others) {
-          if (one.way > 1 || Math.abs(one.y - own.at.y) > 8 || Math.abs(screenX(one) - own.at.x) > one.half + half - 5) continue;
+          if (one.way > 1 || leg.age() - (one.met ?? -9) < 2.5 || Math.abs(one.y - own.at.y) > 8) continue;
+          const off = (screenX(one) - own.at.x) * dir; // how far its middle is ahead
+          if (off > one.back + one.half + half - 5 || off < 5 - one.half - half) continue;
           if (leg.slowed()) break;
           leg.bump();
           reach.knock(-dir * 90);
-          dodge = own.at.y - rt - (lanes.band[0] + lanes.band[1]) / 2 > 0 ? -0.9 : 0.9;
+          one.met = leg.age();
+          hit = one;
           events.push({ type: "bump", x: Math.round(own.at.x + dir * half), y: Math.round(own.at.y) }, { type: "horn", x: Math.round(screenX(one)), y: one.y });
         }
         things.meet({ x: own.at.x, y: own.at.y - 4, rx: half, ry: 5 }, events);
@@ -207,9 +219,10 @@ const RIDE = {
         const out = things.drawables(t);
         for (const one of others) {
           const x = screenX(one);
-          if (x < -60 || x > w + 60) continue;
+          if (x < -60 - one.back || x > w + 60 + one.back) continue;
           one.v.wheel = leg.gone() * Math.abs(one.way - 1) * 1.1;
           one.v.x = x;
+          for (const car of one.v.tail ?? []) (car.x = x - Math.cos(one.v.angle) * car.at), (car.wheel = one.v.wheel);
           out.push(...trafficDrawables(one.v, { biome: one.place, t, still }));
         }
         out.push(...own.drawables(t, places[there]));
@@ -335,6 +348,19 @@ RIDE.sea = (leg) => {
         const people = [[154, "you"], [134, "a"], [170, "b"]].map(([at, who]) => ({ at: who === "you" ? deck.x : at, who }));
         for (const { at, who } of people) out.push(person(who === "you" ? trip.rider(leg.c() < 0.5 ? places[0] : places[1]) : trip.others(places[who === "a" ? 0 : 1], who === "a" ? "photographer" : "pensioner"), who === "you" && deck.moving ? { dir: deck.dir, pose: "walk", step: Math.floor(deck.walk) & 3 } : { dir: who === "a" ? "down" : dir > 0 ? "right" : "left", pose: "stand" }, side(at), y - 24 + bob, y - 1));
         out.push(drawn(p, "boat:ferry:0", x, y - p.h + bob, y, { flip: dir < 0 }));
+        // foam at the bow, and the water it leaves behind
+        out.push({ key: null, x: 0, y: 0, w, h, sortY: y + 1, layer: 1, paint(s) {
+          const [bow, stern] = dir > 0 ? [x + p.w - 6, x + 4] : [x + 6, x + p.w - 4];
+          const beat = still ? 0 : t;
+          for (let i = 0; i < 46; i += 1) {
+            const life = (beat * 0.8 + noise(i, 1, 1)) % 1;
+            s.rect(Math.round(bow - dir * life * 58 + dir * 5 * (1 - life)), Math.round(y - 3 - Math.sin(life * 3) * 3 * noise(i, 2, 2) + life * 5), life < 0.5 ? 3 : 2, 1, withAlpha("#ffffff", 0.95 * (1 - life)));
+          }
+          for (let i = 0; i < 60; i += 1) {
+            const life = (beat * 0.45 + noise(i, 3, 3)) % 1;
+            s.rect(Math.round(stern - dir * life * 120), Math.round(y - 4 + (noise(i, 4, 4) - 0.4) * (6 + life * 16)), 2 + Math.round(noise(i, 5, 5) * 4), 1, withAlpha(i % 3 ? "#ffffff" : "#cfe9f2", 0.8 * (1 - life)));
+          }
+        } });
       }
       out.push(...gulls(leg, flock, t));
       return out;
@@ -957,15 +983,69 @@ RIDE.portal = (leg) => {
   };
 };
 
+// ================================================================ what is written over a whole crossing
+
+const ARROWS = { across: "\u2190 \u2192", lanes: "\u2191 \u2193", all: "ARROWS" };
+const KEYS = {
+  road: () => [[ARROWS.all, "steer"]],
+  sea: (trip) => (trip.vehicle ? [[ARROWS.all, "steer"]] : [[ARROWS.across, "walk on deck"]]),
+  rail: () => [["UP", "jump"], ["DOWN", "duck"], [ARROWS.across, "run"]],
+  climb: () => [["UP", "jump, or the upper path"]],
+  cave: () => [["UP", "jump, or the upper path"]],
+  mine: () => [["UP", "jump"], ["DOWN", "duck"]],
+  rocket: () => [[ARROWS.all, "steer"]],
+  portal: () => [[ARROWS.all, "float"]],
+};
+const SMALL = "3x5";
+// Keys with what they do, in one line over the picture's lower edge → a drawable.
+function keysOf(name, keys, w, y, alpha) {
+  const parts = keys.map(([key, label]) => ({ key, label: label.toUpperCase(), cap: textWidth(key, SMALL) + 6, wide: textWidth(key, SMALL) + 10 + textWidth(label.toUpperCase(), SMALL) }));
+  const wide = parts.reduce((sum, one) => sum + one.wide + 9, 3);
+  return { key: `trip:keys:${name}`, x: Math.round((w - wide) / 2), y, w: wide, h: 13, sortY: 0, layer: 8, alpha, paint(s) {
+    s.rect(1, 0, wide - 2, 13, withAlpha(OUTLINE, 0.62));
+    s.rect(0, 1, wide, 11, withAlpha(OUTLINE, 0.62));
+    let x = 6;
+    for (const one of parts) {
+      box(s, x, 2, one.cap, 9, "#fff1a8", OUTLINE);
+      text(s, one.key, x + 3, 4, OUTLINE, { font: SMALL });
+      text(s, one.label, x + one.cap + 4, 4, "#fff6d8", { font: SMALL });
+      x += one.wide + 9;
+    }
+  } };
+}
+// First how one steers, then only how one gets on faster; and in the corner what they have collected.
+function written(leg) {
+  const { trip, kind } = leg;
+  const { w, h, found, total } = trip;
+  const out = [];
+  const [begins, ends] = [kind === "rocket" && leg.dir > 0 ? 2.9 : 1, 6];
+  const age = leg.age();
+  if (leg.index === 0 || leg.kind !== trip.before) {
+    const seen = clamp(Math.min((age - begins) * 3, (begins + ends - age) * 2));
+    if (seen > 0) out.push(keysOf(`${kind}:${trip.vehicle}`, KEYS[kind](trip), w, h - 31, seen));
+  }
+  const rest = clamp(Math.min((total - 1) * 3, (leg.lasts - age - 0.5) * 3));
+  if (rest > 0) out.push(keysOf("on", [["SHIFT", "faster"], ["SPACE", "skip"]], w, h - 16, rest * (age < begins + ends ? 1 : 0.6)));
+  if (found) {
+    const label = String(found);
+    const pop = total - trip.last < 0.16 ? -2 : 0;
+    const wide = textWidth(label) + 2;
+    out.push(drawn(spark(kind, 0), `spark:${kind}:0`, w - 22 - wide, 7 + pop, 0, { layer: 8 }));
+    out.push({ key: `trip:found:${label}`, x: w - 6 - wide, y: 10 + pop, w: wide, h: 9, sortY: 1, layer: 8, alpha: 1, paint: (s) => outlinedText(s, label, 1, 1, "#fff1a8") });
+  }
+  return out;
+}
+
 // ================================================================ the trip
 
 /**
  * legs: [{ route (or its ID), from, to }] · w, h: the view · rider: a character, or place → the character as dressed there ·
- * vehicle: the kind they are on, or null (on foot; at sea: on the ferry) · load: the pieces on the trailer · seed: who else is
+ * vehicle: the kind they are on when they leave, or null; each leg takes what goes there (world-ways.js) · load: the pieces on the trailer · seed: who else is
  * on the way · full: they went there and got in, so they steer the whole crossing · still: nothing moves, one picture a leg.
  */
 export function createJourney({ legs, w, h, rider = null, vehicle = null, load = [], seed = 1, still = false, full = false }) {
-  const trip = { w, h, load, vehicle, seed, still, full: full && !still, found: 0, rider: typeof rider === "function" ? rider : () => rider, others };
+  // total: s since it began · last: when they last picked something up
+  const trip = { w, h, load, vehicle: null, seed, still, full: full && !still, found: 0, last: -1, total: 0, rider: typeof rider === "function" ? rider : () => rider, others };
   // whoever else is along: the same person for the whole trip
   const met = new Map();
   function others(place, job, who = 0) {
@@ -974,7 +1054,7 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
     return met.get(key);
   }
   const last = legs.length - 1;
-  let total = 0; // s since it began
+  let on = vehicle;
   let leg = null;
 
   function begin(index) {
@@ -983,8 +1063,9 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
     const { kind } = route;
     const places = Object.keys(route.ends);
     const dir = from === places[0] ? 1 : -1;
-    const lasts = still ? STILL : trip.full ? FULL[kind] : SHORT;
-    const D = (!vehicle && WALKED[kind] ? WALKED : FAR)[kind][trip.full ? 0 : 1];
+    trip.vehicle = on = travelsOn(kind, on);
+    const lasts = still ? STILL : !trip.full ? SHORT : kind === "sea" && !on ? ABOARD : FULL[kind];
+    const D = (!on && WALKED[kind] ? WALKED : FAR)[kind][trip.full ? 0 : 1];
     const env = { ...viewOf(kind, w, h), D };
     const scene = SCENERY[route.id](env);
     let age = 0;
@@ -1016,7 +1097,7 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
   begin(0);
 
   const left = () => leg.lasts - leg.age();
-  const pictures = () => piecesOf(leg.scene, leg.env, leg.route.id, leg.c(), still ? 0 : total);
+  const pictures = () => piecesOf(leg.scene, leg.env, leg.route.id, leg.c(), still ? 0 : trip.total);
   return {
     get leg() {
       return leg.index;
@@ -1036,8 +1117,8 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
     over: () => leg.index === last && left() <= 0,
     // to the end: only the blinds are left. Not in the first second of a whole crossing: the key that got them in may still be down.
     skip() {
-      if (trip.full && total < 1) return false;
-      if (leg.index < last) begin(last);
+      if (trip.full && trip.total < 1) return false;
+      for (let i = leg.index; i < last; i += 1) begin(i + 1);
       leg.jump(leg.lasts - (still ? 0 : OPENS));
       return true;
     },
@@ -1052,10 +1133,11 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
       const events = [];
       const time = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
       const keys = trip.full ? { dx: Math.sign(input.dx ?? 0), dy: Math.sign(input.dy ?? 0), boost: Boolean(input.boost) } : { dx: 0, dy: 0, boost: false };
-      total += time;
+      trip.total += time;
       leg.tick(time, keys.boost);
       if (!still) leg.ride.step(time, keys, events);
       if (left() <= 0 && leg.index < last) {
+        trip.before = leg.kind;
         begin(leg.index + 1);
         events.push({ type: "leg", kind: leg.kind, to: leg.to });
       }
@@ -1064,6 +1146,7 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
     layers: () => pictures().back,
     drawables(t) {
       const out = [...pictures().front.map((p) => ({ ...p, sortY: h, layer: 4 })), ...leg.ride.drawables(still ? 0 : t)];
+      if (trip.full) out.push(...written(leg));
       // between two legs: the blinds close and open again
       const shut = still ? 0 : Math.max(leg.index < last ? 1 - left() / CURTAIN : 0, leg.index > 0 ? 1 - leg.age() / CURTAIN : 0);
       if (shut > 0) out.push({ key: null, x: 0, y: 0, w, h, sortY: h, layer: 9, paint: (s) => { for (let x = 0; x < w; x += SLAT) s.rect(x, 0, Math.ceil(SLAT * Math.min(1, shut)), h, OUTLINE); } });

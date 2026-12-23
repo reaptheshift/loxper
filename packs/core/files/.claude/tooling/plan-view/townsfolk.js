@@ -734,6 +734,8 @@ function endChat(town, chat) {
 
 // ---------------------------------------------------------------- the owner
 
+const HOP = 27; // px, how far a jump goes
+const ASIDE = [[1, 0], [-1, 0], [0.8, 0.6], [-0.8, 0.6], [0.8, -0.6], [-0.8, -0.6], [0, 1], [0, -1]]; // [to the side, along]: the best first
 // Out of the way of something fast.
 function dodge(town, { x, y, vx, vy }, events) {
   const speed = Math.hypot(vx, vy);
@@ -749,8 +751,15 @@ function dodge(town, { x, y, vx, vy }, events) {
     if (p.chat) endChat(town, p.chat);
     const side = beside === 0 ? 1 : Math.sign(beside);
     const slow = town.manners.float ? 2.4 : 1; // just as far, but it takes longer to come down
-    const go = [[side, 0], [-side, 0], [side * 0.7, 0.7]].map(([s, on]) => ({ x: ((-uy * s + ux * on) * 120) / slow, y: ((ux * s + uy * on) * 120) / slow }));
-    const hop = go.find((g) => town.router.free(p.x + g.x * 0.18 * slow, p.y + g.y * 0.18 * slow - 1)) ?? { x: 0, y: 0 };
+    // to the side if they can, else wherever they get furthest: there may be a bench or a wall in the way
+    let [hop, most] = [{ x: 0, y: 0 }, 0];
+    for (const [s, on] of ASIDE) {
+      const [gx, gy] = [-uy * s * side + ux * on, ux * s * side + uy * on];
+      let far = 0;
+      while (far < HOP && town.router.free(p.x + gx * (far + 1), p.y + gy * (far + 1) - 1)) far += 1;
+      if (far > most) [hop, most] = [{ x: (gx * 120) / slow, y: (gy * 120) / slow }, far];
+      if (most >= HOP) break;
+    }
     Object.assign(p, { fall: liftOf(town, p), state: "hop", hop, until: town.t + 0.24 * slow, since: town.t, path: null, act: null, seat: null, held: false, dir: dirTo(-dx, -dy) });
     events.push({ type: "jump", person: p });
   }

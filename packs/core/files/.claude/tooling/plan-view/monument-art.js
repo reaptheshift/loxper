@@ -92,11 +92,12 @@ class Plan {
   constructor() {
     this.parts = [];
     this.lights = [];
+    this.seam = OUTLINE; // the line round a part: softer where many panels make one skin
   }
 
   add(kind, z, paint, lights = []) {
     for (const [x, y, w, h, color, glow = 0] of lights) this.lights.push({ x, y, w, h, color, glow, part: this.parts.length });
-    this.parts.push({ kind, z, paint });
+    this.parts.push({ kind, z, paint, seam: this.seam });
     return this;
   }
 }
@@ -265,7 +266,7 @@ function gate() {
   }, (() => {
     const [a, spots] = [(k + 0.5) * 0.21, []];
     const r = 71 * Math.exp(-a * 1.12) * 0.83;
-    spots.push([cx + Math.cos(a * 6.283 + 0.4) * r - 1, cy + Math.sin(a * 6.283 + 0.4) * r - 1, 3, 3, "#ffffff", 26 - k * 2]);
+    spots.push([cx + Math.cos(a * 6.283 + 0.4) * r - 1, cy + Math.sin(a * 6.283 + 0.4) * r - 1, 3, 3, mix(color, "#ffffff", 0.4), 26 - k * 2]);
     return spots;
   })()));
   plan.add("coil", 8, (l) => orb(l, cx, cy, 10, 10, GOLD, { lift: 0.3 }), [[cx - 5, cy - 5, 10, 10, "#fff2c4", 50]]);
@@ -360,9 +361,9 @@ function dragon() {
   });
   // up behind the last roof, and round to look at who comes
   plan.add("scales", 17, (l) => {
-    const neck = [[52, 146], [36, 126], [36, 104], [50, 88]];
+    const neck = [[64, 129], [44, 131], [33, 112], [46, 90]];
     neck.slice(1).forEach((q, i) => limb(l, ...neck[i], ...q, 12, 12, scale, { mark: (along, side) => (side > 0.42 ? belly : null) }));
-    for (const [x, y] of [[62, 138], [50, 124], [49, 110], [60, 98]]) limb(l, x - 2, y, x + 8, y - 5, 4, 1, RUST);
+    for (const [x, y] of [[46, 118], [48, 106], [58, 97]]) limb(l, x - 2, y, x + 8, y - 5, 4, 1, RUST);
   });
   plan.add("face", 19, (l) => {
     limb(l, 44, 92, 24, 97, 6, 4, scale); // the jaw
@@ -421,7 +422,7 @@ function tree() {
     for (const [dx, dy, part] of [[-0.55, 0.2, 0.52], [0.55, 0.22, 0.5], [0.05, 0.42, 0.5], [-0.3, -0.32, 0.56], [0.34, -0.28, 0.54], [0, 0, 0.62]]) orb(l, x + dx * r, y + dy * r * 0.85, part * r, part * r * 0.88, tones, { lift: 0.12 - dy * 0.35, rough: 0.7 });
   }, Array.from({ length: 6 }, (_, i) => {
     const [a, d] = [i * 2.4 + k, r * (0.2 + 0.11 * i)];
-    return [Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.8), 2, 2, i % 2 ? "#fff0f6" : "#ffe2a0", i ? 0 : r * 1.5];
+    return [Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.8), 2, 2, i % 2 ? "#ffb0d4" : "#ffe2a0", i === 1 ? r * 1.5 : 0];
   })));
   for (const [x, y, long] of [[166, 206, 22], [48, 202, 26], [128, 158, 20]]) plan.add("lamps", 8, (l) => {
     stroke(l, x, y - 8, x, y + long, hex(BARK[1]));
@@ -449,6 +450,7 @@ function moon() {
   const rows = [[238, 206], [206, 172], [172, 138], [138, 104], [104, 64]];
   const seams = [[-R, -20, 24, R], [-R, -40, 4, 46, R], [-R, -24, 28, R], [-R, -42, 2, 48, R], [-R, 0, R]];
   const crater = [[62, 196, 9], [156, 178, 11], [150, 112, 8], [70, 98, 7], [128, 222, 8]];
+  plan.seam = "#5d4d4a";
   rows.forEach(([low, top], row) => seams[row].slice(1).forEach((to, i) => plan.add("panel", 4 + row * 0.1 + i * 0.01, (l) => {
     for (let y = top; y < low; y += 1) for (let x = cx + seams[row][i]; x < cx + to; x += 1) {
       const [u, v] = [(x + 0.5 - cx) / R, (y + 0.5 - cy) / R];
@@ -461,6 +463,7 @@ function moon() {
       ink(l, x, y, lum, MOON);
     }
   })));
+  plan.seam = OUTLINE;
   // a face, asleep
   for (const m of [false, true]) plan.add("beam", 7, (l) => {
     const x = m ? 136 : 80;
@@ -520,7 +523,6 @@ function hands() {
   const [cx, cy, R] = [108, 158, 56];
   const sea = five("#3a78c8");
   const land = five("#4fae7c");
-  const seams = [[R, 24, -8, R], [24, -12, -2, R], [-12, -R, 0, R]];
   const bit = (x0, x1, y0, y1) => (l) => {
     for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
       const [u, v] = [(x + 0.5 - cx) / R, (y + 0.5 - cy) / R];
@@ -536,7 +538,6 @@ function hands() {
   plan.add("panel", 8, bit(cx - 14, cx + 20, cy - 16, cy + 18), night([[104, 164], [112, 158], [120, 170], [98, 150]]));
   plan.add("panel", 8, bit(cx + 20, cx + R + 1, cy - 16, cy + 18), night([[140, 162], [150, 154], [144, 172]]));
   plan.add("panel", 8, bit(cx - R, cx + R + 1, cy - R, cy - 16), night([[86, 126], [100, 118], [124, 128], [134, 134]]));
-  void seams;
   // the fingers close round it, from the little one to the first, and the thumb in front
   for (const [k, [ax, ay, bx, by, tx, ty]] of [[36, 214, 24, 184, 38, 160], [38, 204, 22, 164, 40, 136], [44, 200, 28, 148, 50, 118], [54, 202, 42, 142, 64, 110]].entries()) both("beam", 9 + k * 0.1, (l, at) => {
     limb(l, at(ax), ay, at(bx), by, 8, 7, SILVER);
@@ -563,10 +564,69 @@ function hands() {
   return { id: "hands", name: "The Open Hands", sub: "Nobody knows whose they are. They haven't dropped anything yet.", accent: VIOLET, plan };
 }
 
+// What goes on around a finished one: painted on the frame, x and y the corner of its sheet. A handful of pixels each.
+const dot = (s, x, y, size, color) => s.rect(Math.round(x), Math.round(y), size, size, color);
+const LIVE = {
+  // moths round the lantern
+  keeper(s, x, y, t) {
+    for (let i = 0; i < 4; i += 1) {
+      const a = t * (1.1 + i * 0.23) + i * 1.7;
+      dot(s, x + 33 + Math.sin(a) * (20 + i * 3), y + 126 + Math.sin(a * 1.7 + i) * (15 + i * 2), Math.sin(t * 14 + i) > 0 ? 2 : 1, i % 2 ? "#fff6d8" : AMBER);
+    }
+  },
+  // its breath, and sparks about the pearl
+  dragon(s, x, y, t) {
+    const k = t % 9;
+    if (k < 3) for (let i = 0; i < 9; i += 1) {
+      const age = k - i * 0.13;
+      if (age > 0 && age < 1.8) dot(s, x + 12 - age * 26, y + 79 - age * age * 7 + Math.sin(i * 2.1 + age * 4) * 4, age < 1 ? 3 : 2, withAlpha(i % 2 ? "#dff8f2" : "#9fe8d8", 0.75 - age * 0.38));
+    }
+    for (let i = 0; i < 5; i += 1) dot(s, x + 16 + Math.cos(t * 1.3 + i * 1.257) * 17, y + 114 + Math.sin(t * 1.3 + i * 1.257) * 8, i ? 1 : 2, "#ffd9ea");
+  },
+  // petals, all year round
+  tree(s, x, y, t) {
+    for (let i = 0; i < 16; i += 1) {
+      const long = 9 + (i % 5);
+      const k = ((t + i * 3.7) % long) / long;
+      dot(s, x + 24 + ((i * 53) % 170) + Math.sin(t * 1.4 + i) * 7 + k * 12, y + 110 + ((i * 37) % 70) + k * (236 - ((i * 37) % 70)), i % 3 ? 2 : 1, withAlpha(["#ffb0d4", "#ff8fbc", "#e2b0ff"][i % 3], k > 0.9 ? 0.4 : 0.95));
+    }
+  },
+  // light that winds itself up and is gone
+  gate(s, x, y, t) {
+    for (let i = 0; i < 26; i += 1) {
+      const k = (t * 0.11 + i / 26) % 1;
+      const turn = k * 11 + i * 2.4;
+      const r = 70 * (1 - k) ** 0.8;
+      dot(s, x + 108 + Math.cos(turn) * r, y + 156 + Math.sin(turn) * r, k > 0.75 || i % 3 ? 1 : 2, [CYAN, "#a9b6ff", "#ffb0d4"][i % 3]);
+    }
+  },
+  // it's asleep
+  moon(s, x, y, t) {
+    for (let i = 0; i < 3; i += 1) {
+      const k = (t * 0.16 + i / 3) % 1;
+      const [zx, zy, size] = [Math.round(x + 126 + k * 40 + Math.sin(k * 9) * 4), Math.round(y + 184 - k * 62), 3 + Math.round(k * 4)];
+      const c = withAlpha("#ffffff", k > 0.75 ? (1 - k) * 3 : 0.75);
+      s.rect(zx, zy, size, 1, c);
+      s.rect(zx, zy + size - 1, size, 1, c);
+      for (let j = 1; j < size - 1; j += 1) s.rect(zx + size - 1 - j, zy + j, 1, 1, c);
+    }
+  },
+  // somebody flies round the little world, in front and behind
+  hands(s, x, y, t) {
+    for (let i = 0; i < 3; i += 1) {
+      const a = t * 0.8 + i * 2.094;
+      if (Math.sin(a) > -0.25) dot(s, x + 107 + Math.cos(a) * 84, y + 149 + Math.sin(a) * 24 - Math.cos(a) * 14, 3, "#fff6d8");
+    }
+    for (let i = 0; i < 5; i += 1) if (Math.sin(t * 2 + i * 2.3) > 0.5) dot(s, x + 60 + i * 24, y + 20 + ((i * 41) % 70), 1, "#ffffff");
+  },
+};
+
 export const DESIGNS = [keeper, dragon, tree, gate, moon, hands].map((make) => {
   const { plan, ...design } = make();
-  return { ...design, parts: plan.parts, lights: plan.lights };
+  return { places: ["neon"], ...design, parts: plan.parts, lights: plan.lights, live: LIVE[design.id] };
 });
+// The designs of a place, in the order they're built. Another place that gets worksites brings its own.
+export const designsOf = (place) => DESIGNS.filter((d) => d.places.includes(place));
 
 // ---------------------------------------------------------------- the pictures
 
@@ -581,7 +641,7 @@ export function partPicture(design, index, lit = false) {
 export const partReady = (design, index) => cut.has(`${design.id}:${index}`);
 function cutPart(design, index) {
   const g = picture(SHEET.w, SHEET.h);
-  g.part(design.parts[index].paint);
+  g.part(design.parts[index].paint, { outline: design.parts[index].seam });
   let [x0, y0, x1, y1] = [SHEET.w, SHEET.h, 0, 0];
   for (let y = 0; y < g.h; y += 1) for (let x = 0; x < g.w; x += 1) if (g.data[y * g.w + x]) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
   const [w, h] = [x1 - x0, y1 - y0];
@@ -607,3 +667,186 @@ export function paintMonument(s, design, placed, lit = SHEET.h) {
     if (dark < p.h) blit(s, partPicture(design, i, true).data.subarray(dark * p.w), p.w, p.h - dark, p.x, p.y + dark);
   }
 }
+
+// The highest line of what stands so far, on the sheet.
+const heights = new Map();
+export function topOf(design, placed) {
+  const key = `${design.id}:${placed}`;
+  if (!heights.has(key)) heights.set(key, placed ? Math.min(topOf(design, placed - 1), partPicture(design, placed - 1).y) : SHEET.ground - 8);
+  return heights.get(key);
+}
+// The lamps that glow and can be seen: nothing that's in front of them covers them.
+const shining = new Map();
+export function glowsOf(design) {
+  if (!shining.has(design.id)) shining.set(design.id, design.lights.filter((light) => light.glow && !design.parts.some(({ z }, i) => {
+    const own = design.parts[light.part].z;
+    if (z < own || (z === own && i <= light.part)) return false;
+    const p = partPicture(design, i);
+    const [x, y] = [Math.round(light.x + light.w / 2) - p.x, Math.round(light.y + light.h / 2) - p.y];
+    return x >= 0 && y >= 0 && x < p.w && y < p.h && p.data[y * p.w + x] !== 0;
+  })));
+  return shining.get(design.id);
+}
+// A soft round light, brightest in the middle, in steps of dots.
+export function paintGlow(s, radius, color) {
+  for (let y = 0; y < radius * 2; y += 1) for (let x = 0; x < radius * 2; x += 1) {
+    const d = Math.hypot(x + 0.5 - radius, y + 0.5 - radius) / radius;
+    if (d >= 1) continue;
+    const step = Math.floor((1 - d) * 6 + BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.3);
+    if (step > 0) s.rect(x, y, 1, 1, withAlpha(color, step * 0.085));
+  }
+}
+
+// ---------------------------------------------------------------- what is carried there
+
+const small = (paint) => (s) => {
+  const g = picture(24, 18);
+  g.part(paint);
+  blit(s, g.data, 24, 18, 0, 0);
+};
+// By kind: what it's called, and its picture (24 × 18, as big as somebody can hold over their head).
+export const LOADS = {
+  block: { label: "a stone block", paint: small((l) => block(l, 3, 3, 18, 13, 5, PALE)) },
+  beam: { label: "a steel beam", paint: small((l) => {
+    slab(l, 1, 7, 22, 3, SILVER, { lift: 0.5 });
+    slab(l, 1, 10, 22, 3, SILVER, { lift: -0.4 });
+    slab(l, 1, 13, 22, 2, SILVER, { lift: 0.2 });
+    for (const x of [4, 11, 18]) l.rect(x, 11, 1, 1, hex(SILVER[0]));
+  }) },
+  panel: { label: "a glass panel", paint: small((l) => {
+    mass(l, [[3, 3], [21, 3], [21, 16], [3, 16]], five("#4fb8d8"), { lean: 0.6, lift: 0.2 });
+    for (const x of [6, 12]) stroke(l, x + 5, 4, x, 15, "#dffaff");
+  }) },
+  coil: { label: "a copper coil", paint: small((l) => {
+    for (let x = 4; x <= 19; x += 3) orb(l, x + 0.5, 10, 2.5, 6, x % 2 ? GOLD : BRONZE, { lift: 0.15 });
+  }) },
+  face: { label: "a carved face", paint: small((l) => {
+    mass(l, [[6, 3], [18, 3], [20, 10], [15, 17], [9, 17], [4, 10]], PALE, { lean: 0.5, lift: 0.2 });
+    for (const x of [8, 14]) l.rect(x, 8, 3, 1, hex(NIGHT[0]));
+    l.rect(10, 13, 4, 1, hex(NIGHT[0]));
+  }) },
+  lamps: { label: "a bundle of lamps", paint: small((l) => {
+    for (const [x, y, c] of [[6, 11, "#ff9cc0"], [12, 7, "#ffd27a"], [18, 11, "#c478e8"], [12, 13, "#ff86a0"]]) orb(l, x, y, 4.6, 4.6, five(c), { lift: 0.3 });
+  }) },
+  scales: { label: "a stack of dragon scales", paint: small((l) => {
+    for (const y of [12, 9, 6]) orb(l, 12, y, 10, 4, y === 9 ? five("#2f8a78") : JADE, { lift: 0.15 });
+  }) },
+};
+
+// ---------------------------------------------------------------- what helps to build it
+
+// The scaffolding: how many floors, 40 px each. Its two towers stand left and right of the monument, planks go behind it.
+export const FLOOR = 40;
+const YELLOW = ramp("#d9a531");
+export function paintPlanks(s, floors) {
+  for (let k = 1; k <= floors; k += 1) {
+    const y = 4 + (floors - k) * FLOOR;
+    s.rect(14, y, 200, 3, "#5a4636");
+    s.rect(14, y, 200, 1, "#7d6248");
+    s.rect(14, y + 3, 200, 1, OUTLINE);
+  }
+}
+export function paintTower(s, floors, right) {
+  const h = floors * FLOOR + 4;
+  const g = picture(28, h + 14);
+  g.part((l) => {
+    for (const x of [3, 23]) l.rect(x, 2, 2, h + 8, YELLOW[1]);
+    for (const x of [3, 23]) l.rect(x, 2, 1, h + 8, YELLOW[2]);
+  });
+  for (let k = 0; k < floors; k += 1) {
+    const y = h + 8 - k * FLOOR;
+    g.part((l) => stroke(l, k % 2 ? 23 : 4, y - 4, k % 2 ? 4 : 23, y - FLOOR + 8, YELLOW[0]));
+    g.part((l) => {
+      l.rect(1, y - FLOOR, 26, 3, "#8a6a4a");
+      l.rect(1, y - FLOOR, 26, 1, "#b08c62");
+    });
+    g.part((l) => l.rect(right ? 23 : 1, y - FLOOR + 5, 4, 4, k % 2 ? "#ffd27a" : "#ff8a5a"));
+  }
+  blit(s, g.data, g.w, g.h, 0, 0);
+}
+
+// The crane: a mast of `high` px, and an arm that reaches over the pad to the left (the picture is flipped for the right).
+export const CRANE = { arm: 206, back: 46, tall: 34 };
+export function paintMast(s, high) {
+  const g = picture(18, high);
+  g.part((l) => {
+    for (const x of [2, 14]) l.rect(x, 0, 2, high, YELLOW[1]);
+    l.rect(2, 0, 1, high, YELLOW[2]);
+    for (let y = 0; y < high; y += 12) {
+      l.rect(2, y, 14, 1, YELLOW[1]);
+      stroke(l, y % 24 ? 14 : 3, y, y % 24 ? 3 : 14, y + 11, YELLOW[0]);
+    }
+  });
+  blit(s, g.data, g.w, g.h, 0, 0);
+}
+export function paintArm(s) {
+  const { arm, back, tall } = CRANE;
+  const g = picture(arm + back, tall);
+  g.part((l) => {
+    const y = 20;
+    l.rect(2, y, arm + back - 4, 2, YELLOW[1]);
+    l.rect(2, y, arm + back - 4, 1, YELLOW[2]);
+    l.rect(12, y - 6, arm - 12, 1, YELLOW[1]);
+    for (let x = 12; x < arm - 8; x += 12) {
+      stroke(l, x, y - 1, x + 6, y - 6, YELLOW[0]);
+      stroke(l, x + 6, y - 6, x + 12, y - 1, YELLOW[0]);
+    }
+    stroke(l, arm, 3, 60, y - 6, YELLOW[0]);
+    stroke(l, arm, 3, arm + back - 6, y, YELLOW[0]);
+    l.rect(arm - 2, 2, 4, 20, YELLOW[1]);
+  });
+  g.part((l) => block(l, arm + back - 16, 20, 13, 12, 3, DEEP)); // the counterweight
+  g.part((l) => {
+    slab(l, arm - 10, 20, 12, 11, five("#d8604a"), { lean: 0.4 }); // the driver's cab
+    l.rect(arm - 9, 22, 6, 5, "#ffe9b0");
+  });
+  blit(s, g.data, g.w, g.h, 0, 0);
+}
+export function paintHook(s) {
+  s.rect(2, 0, 5, 4, OUTLINE);
+  s.rect(3, 0, 3, 3, YELLOW[1]);
+  s.rect(4, 4, 1, 2, OUTLINE);
+  s.rect(3, 6, 1, 1, OUTLINE);
+  s.rect(5, 6, 1, 1, OUTLINE);
+  s.rect(4, 7, 1, 1, OUTLINE);
+}
+
+// One of the crew, 16 × 20, feet at the bottom. pose: stand walk hammer weld carry wave cheer; frame 0-1.
+const JACKETS = ["#e8743a", "#3f9cc8", "#c85a9a"];
+export function paintBuilder(s, who, pose, frame, flip = false) {
+  const g = picture(18, 24);
+  const jacket = ramp(JACKETS[who % JACKETS.length]);
+  const lift = pose === "walk" || pose === "carry" ? frame : 0;
+  g.part((l) => { // legs
+    l.rect(6, 18, 2, 5 - lift, DEEPLEG);
+    l.rect(10, 18, 2, 4 + lift, DEEPLEG);
+  });
+  g.part((l) => { // body with a bright band
+    l.rect(4, 12, 10, 7, jacket[1]);
+    l.rect(4, 12, 2, 7, jacket[2]);
+    l.rect(12, 12, 2, 7, jacket[0]);
+    l.rect(4, 15, 10, 1, "#f4f0c0");
+  });
+  g.part((l) => { // head, visor, hard hat
+    l.rect(5, 6, 8, 6, "#c9cfdb");
+    l.rect(6, 8, 7, 2, pose === "weld" ? "#1c2436" : "#6ff4ea");
+    l.rect(4, 4, 11, 2, "#ffcf3f");
+    l.rect(6, 2, 7, 2, "#ffe07a");
+  });
+  g.part((l) => { // arms
+    const c = jacket[0];
+    if (pose === "carry" || (pose === "cheer" && frame)) for (const x of [2, 14]) l.rect(x, 6, 2, 7, c);
+    else if (pose === "wave") {
+      l.rect(2, 13, 2, 5, c);
+      stroke(l, 14, 13, frame ? 16 : 13, 6, c, 2);
+    } else if (pose === "hammer") {
+      l.rect(13, frame ? 8 : 13, 3, 2, c);
+      l.rect(15, frame ? 4 : 13, 2, 5, "#9aa1ad");
+    } else if (pose === "weld") {
+      l.rect(12, 14, 4, 2, c);
+      l.rect(16, 14, 2, 1, "#9aa1ad");
+    } else for (const x of [2, 14]) l.rect(x, 13, 2, 5, c);
+  });
+  blit(s, g.data, g.w, g.h, 0, 0, { flip });
+}
+const DEEPLEG = "#3b4260";

@@ -499,16 +499,17 @@ export function paintGroundDetails(pen) {
   const sets = Object.fromEntries(["ground", "park", "lot", "beach", "high"].map((where) => [where, decalsOf(facts.biome, where)]));
   const night = name === "neon";
   const built = night || name === "harbor" || name === "rust";
+  const wild = (x, y) => facts.paved && pen.at(x, y) === GROUND && between(facts, facts.paved, x, y) > 2.4;
   // puddles and patches first: things lie on them
   if (built || name === "cave") cells(pen, night ? 58 : 72, 26, 201, (x, y, a, b) => {
     const c = pen.at(x, y);
     const wet = night ? 120 : name === "cave" ? 96 : 76;
-    if (a < wet && (c === ROAD || c === ALLEY || c === GROUND) && sameAround(pen, x, y, 7, c)) paintPuddle(pen, x, y, (night ? 9 : 7) + (b & 7), (night ? 4 : 3) + (b >> 6), c, b);
+    if (a < wet && !(b & 1 && wild(x, y)) && (c === ROAD || c === ALLEY || c === GROUND) && sameAround(pen, x, y, 7, c)) paintPuddle(pen, x, y, (night ? 9 : 7) + (b & 7), (night ? 4 : 3) + (b >> 6), c, b);
     if (built && a > 200 && c === ROAD) paintPatch(pen, x, y, 8 + (b & 7), 5 + (b >> 6), c);
   });
   if (built || name === "orbit") cells(pen, 84, 20, 231, (x, y, a, b) => {
     const c = pen.at(x, y);
-    if (a < 110 && (c === ROAD || c === GROUND || c === SLAB)) paintCrack(pen, x, y, c, b);
+    if (a < 110 && !wild(x, y) && (c === ROAD || c === GROUND || c === SLAB)) paintCrack(pen, x, y, c, b);
   });
   // tufts, stones, flowers, bolts: a few, never on a border. Out in the country the same few keep together, so one
   // meadow is full of poppies and the next of daisies.
@@ -516,6 +517,7 @@ export function paintGroundDetails(pen) {
     const c = pen.at(x, y);
     if (c === GROUND) {
       if (a >= DECAL_CHANCE[name] || !sameAround(pen, x, y, 6, GROUND)) return;
+      if (facts.paved && between(facts, facts.paved, x, y) > 4.4) return void stamp(pen, sets.high[b % sets.high.length], x, y);
       const part = Math.floor(smooth(x, y, 210, seed + 47) * 7);
       stamp(pen, sets.ground[(b < 150 ? part + (b % 3) : b) % sets.ground.length], x, y);
     } else if (c === PARK && a < 128 && sameAround(pen, x, y, 5, PARK)) stamp(pen, sets.park[b % sets.park.length], x, y);
@@ -534,7 +536,7 @@ export function paintGroundDetails(pen) {
   if (name === "meadow" || name === "harbor") cells(pen, 9, 3, 291, (x, y, a) => {
     if (a > 130) return;
     const c = pen.at(x, y);
-    if ((c !== GROUND && c !== PARK && c !== HIGH) || (name === "harbor" && c === GROUND)) return;
+    if ((c !== GROUND && c !== PARK && c !== HIGH) || (name === "harbor" && c === GROUND && between(facts, facts.paved, x, y) < 5)) return;
     const tint = a & 1 ? look.parkLip : look.grassEdge;
     pen.wash(x, y, tint, 0.55);
     pen.wash(x, y + 1, tint, 0.35);
@@ -608,6 +610,7 @@ function paintGrates(pen) {
     if (a > (night ? 150 : 70)) return;
     const c = pen.at(x, y);
     if ((c !== ROAD && c !== WALK && c !== GROUND) || !sameAround(pen, x, y, 9, c)) return;
+    if (facts.paved && c === GROUND && between(facts, facts.paved, x, y) > 1.6) return;
     for (let dy = -3; dy <= 3; dy += 1) for (let dx = -8; dx <= 8; dx += 1) pen.px(x + dx, y + dy, Math.abs(dy) === 3 || Math.abs(dx) === 8 ? (dy === -3 || dx === -8 ? iron[2] : iron[1]) : (dx + 20) % 3 === 0 ? iron[1] : iron[0]);
     if (b > (night ? 170 : 90)) return;
     // steam: thin at the foot, wide and torn at the top

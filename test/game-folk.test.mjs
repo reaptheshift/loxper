@@ -84,6 +84,21 @@ test("they jump out of the way of the bike, and only of a moving one", () => {
   assert.ok(town.router.free(person.x, person.y - 1));
 });
 
+test("whoever stands by a wall, a bench or a grave gets out of the way too, wherever the bike comes from", () => {
+  for (const [biome, world] of Object.entries(cities)) {
+    const town = createTown(world);
+    for (let i = 0; i < town.people.length; i += 5) for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const p = town.people[i];
+      if (p.state === "hop") continue; // jumped with a neighbour
+      const [x, y] = [p.x, p.y];
+      stepTown(town, 1 / 60, { vehicle: { x: x - ux * 20, y: y - uy * 20, vx: ux * 200, vy: uy * 200 } });
+      assert.equal(p.state, "hop", `${biome}: ${p.name}`);
+      for (let k = 0; k < 16 * (town.manners.float ? 2.4 : 1); k += 1) stepTown(town, 1 / 60, {});
+      assert.ok(Math.hypot(p.x - x, p.y - y) > 8 && town.router.free(p.x, p.y - 1), `${biome}: ${p.name} jumped ${Math.hypot(p.x - x, p.y - y).toFixed(1)} px`);
+    }
+  }
+});
+
 test("someone spoken to stays until it's over; whoever sees a piece go in cheers", () => {
   const town = createTown(cities.neon, { voice: talk });
   const { id } = town.people[3];

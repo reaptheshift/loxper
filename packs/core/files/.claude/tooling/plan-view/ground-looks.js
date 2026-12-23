@@ -975,6 +975,20 @@ const facing = (name, seed) => {
   return { face: front, back };
 };
 
+// Short grass by the sea, bleached in patches, bent by the wind from the west.
+function saltGrass(seed) {
+  const turf = tones("#64896c", "#719877", "#7fa680", "#8fb389");
+  const [straw, blade, root] = tones("#bcc48e", "#a4c698", "#557a62");
+  return (x, y, v, n, r, q) => {
+    const row = Math.floor(y / 4);
+    const cell = Math.floor((x + hash8(row, 3, seed + 95)) / 9);
+    const h = hash8(cell, row, seed + 96);
+    const at = x + hash8(row, 3, seed + 95) - cell * 9;
+    if (h < 70 && y - row * 4 === (h & 1) + 1 && at > (h >> 4) && at < (h >> 4) + 4) return v > 0.56 ? straw : blade;
+    return r < 5 ? root : tone(turf, v * 0.7 + n * 0.36 - 0.04, q);
+  };
+}
+
 // Everything the land is made of, per place. The painters' inputs are those of surfacesOf(), and e: how the ground rises
 // here towards the light · s: how much water is around · a field or a yard.
 export function landOf(facts) {
@@ -990,6 +1004,7 @@ export function landOf(facts) {
     beach: shoreOf(SHORES[name]),
     high: hillsOf(HILLS[name].high),
     cap: hillsOf(HILLS[name].cap),
+    salt: saltGrass(seed),
     capEdge: P(mix(HILLS[name].cap.list[0], "#3a4a7a", 0.3)),
     crops: cropsOf(name, seed),
     furrowEnd: P(mix((CROPS[name].soil ?? CROPS[name].tray)[0], "#000000", 0.2)),

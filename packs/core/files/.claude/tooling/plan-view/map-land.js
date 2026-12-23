@@ -120,6 +120,7 @@ export function mapLand(world, facts, view) {
   const water = tones(...look.water);
   const fields = facts.fields.length ? facts.fields.map((field) => P(cropTint(name, field.id))) : tones(look.garden);
   const furrow = fields.map((color) => blend(color, DARK, 0.2));
+  const salt = tones("#8fb58b", "#9bc094", "#abcb9f");
   const line = P(look.line);
   const [road, paved] = tones(look.road, look.paved);
   const flat = { [ROAD]: road, [CROSSING]: near ? blend(road, WHITE, 0.3) : road, [WALK]: paved, [PLAZA]: blend(paved, WHITE, 0.25), [PARK]: P(look.park), [LOT]: P(look.lot), [ALLEY]: P(mix(look.lot, look.ground[0], 0.4)), [SLAB]: P(look.site), [BEACH]: P(look.beach), [GARDEN]: P(look.garden), [PATH]: P(look.path), [BRIDGE]: P({ rift: "#c9b4ff", neon: "#7f86d0", orbit: "#c8ccd8" }[name] ?? mix(look.road, "#7a4a26", 0.5)) };
@@ -191,6 +192,7 @@ export function mapLand(world, facts, view) {
         if (up !== FIELD || left !== FIELD) color = blend(color, WHITE, 0.2);
       } else if (c === GROUND) {
         color = v > 0.66 ? gLight : v > 0.45 ? ga : gb;
+        if (facts.paved && facts.paved[Math.max(0, Math.min(h - 1, Math.round(t))) * w + Math.max(0, Math.min(w - 1, Math.round(u)))] + v * 2 > 4.5) color = v > 0.6 ? salt[2] : v > 0.42 ? salt[1] : salt[0];
         if (!rift && hash8(x, y, seed + 55) < 9) color = blend(color, line, 0.22);
       } else if (c === EDGE) color = v > 0.5 ? wild[0] : wild[1];
       else color = flat[c] ?? ga;
