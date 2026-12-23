@@ -189,25 +189,27 @@ test("no made-up letter is a hooked cross", () => {
 
 // Lattices, mats, tiles and rugs come from dice too: four arms of one colour, bent the same way round, with nothing
 // between them, straight or turned by 45 degrees. One hook missing counts.
-test("no pattern on a house makes one either", () => {
-  const hooked = (data, w, h) => {
-    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : data[y * w + x]);
-    for (const [ux, uy, vx, vy] of [[1, 0, 0, 1], [1, 1, -1, 1]]) for (let y = 3; y < h - 3; y += 1) for (let x = 3; x < w - 3; x += 1) {
-      const c = at(x, y);
-      const on = (a, b) => at(x + ux * a + vx * b, y + uy * a + vy * b) === c;
-      if (c >>> 24 < 128) continue;
-      for (let r = 1; r < 15 && on(r, 0) && on(-r, 0) && on(0, r) && on(0, -r); r += 1) {
-        if (r < 3) continue;
-        const share = (a, b, da, db) => { let k = 0; for (let i = 1; i <= r; i += 1) if (on(a + da * i, b + db * i)) k += 1; return k / r; };
-        let between = 0;
-        for (let j = 1; j < r; j += 1) for (let i = 1; i < r; i += 1) for (const [a, b] of [[i, j], [i, -j], [-i, j], [-i, -j]]) if (on(a, b)) between += 1;
-        if (between > (r - 1) ** 2 * 4 * 0.3) continue;
-        const bent = (s) => [share(0, -r, s, 0), share(r, 0, 0, s), share(0, r, -s, 0), share(-r, 0, 0, -s)];
-        for (const s of [1, -1]) if (bent(s).filter((v) => v > 0.7).length >= 3 && bent(-s).filter((v) => v <= 0.5).length >= 3) return `${x}, ${y}`;
-      }
+// Somewhere in a picture, a cross whose four ends all turn the same way, straight or on its corner → where, or null.
+const hooked = (data, w, h) => {
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : data[y * w + x]);
+  for (const [ux, uy, vx, vy] of [[1, 0, 0, 1], [1, 1, -1, 1]]) for (let y = 3; y < h - 3; y += 1) for (let x = 3; x < w - 3; x += 1) {
+    const c = at(x, y);
+    const on = (a, b) => at(x + ux * a + vx * b, y + uy * a + vy * b) === c;
+    if (c >>> 24 < 128) continue;
+    for (let r = 1; r < 15 && on(r, 0) && on(-r, 0) && on(0, r) && on(0, -r); r += 1) {
+      if (r < 3) continue;
+      const share = (a, b, da, db) => { let k = 0; for (let i = 1; i <= r; i += 1) if (on(a + da * i, b + db * i)) k += 1; return k / r; };
+      let between = 0;
+      for (let j = 1; j < r; j += 1) for (let i = 1; i < r; i += 1) for (const [a, b] of [[i, j], [i, -j], [-i, j], [-i, -j]]) if (on(a, b)) between += 1;
+      if (between > (r - 1) ** 2 * 4 * 0.3) continue;
+      const bent = (s) => [share(0, -r, s, 0), share(r, 0, 0, s), share(0, r, -s, 0), share(-r, 0, 0, -s)];
+      for (const s of [1, -1]) if (bent(s).filter((v) => v > 0.7).length >= 3 && bent(-s).filter((v) => v <= 0.5).length >= 3) return `${x}, ${y}`;
     }
-    return null;
-  };
+  }
+  return null;
+};
+
+test("no pattern on a house makes one either", () => {
   for (const turned of [false, true]) {
     const s = art.gridSurface(24, 24);
     const dot = (a, b) => s.rect(12 + (turned ? a - b : a), 12 + (turned ? a + b : b), 1, 1, "#ffffff");
@@ -252,9 +254,135 @@ test("a new house is drawn within a frame, and asking where it stands costs next
   assert.ok(ask < 0.4, `${ask.toFixed(3)} ms a question`);
 });
 
+// ---- the hours (world.time)
+
+const { darkAt } = await load("world-day.js");
+const at = (biome, hour, more = {}) => ({ biome, ...more, time: { hour, dark: darkAt(biome, hour) } });
+const ofGlow = (b, world, t = 0) => { const d = buildingDrawable(b, world, t); const s = art.gridSurface(d.w, d.h); d.glow?.paint(s); return s.data; };
+const bright = (b, world) => ofGlow(b, world).reduce((n, v) => n + (v >>> 24 > 200), 0);
+const brightness = (kind, biome, hour, many = 24) => { let sum = 0; for (let n = 0; n < many; n += 1) sum += bright(middle(kind, n), at(biome, hour)); return sum / many; };
+
+test("without a clock it's an ordinary day: nothing shines, and the picture is the one it always was", () => {
+  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) {
+    const b = middle(kind, 11);
+    const d = buildingDrawable(b, { biome }, 2);
+    assert.equal(d.glow ?? d.light, undefined, `${biome} ${kind}`);
+    const print = painted(d).print;
+    buildingDrawable(b, at(biome, 22), 2).paint(art.gridSurface(b.w, b.h)); // a night in between changes nothing
+    const again = buildingDrawable(b, { biome, time: undefined }, 2);
+    assert.deepEqual([again.key, painted(again).print], [d.key, print], `${biome} ${kind}`);
+  }
+});
+
+test("at every hour a key means one picture, and so does the key of what shines", () => {
+  for (const biome of BIOME_NAMES) for (const kind of ["house", "shop", "hall", biome === "neon" ? "mega" : "block"]) {
+    const b = middle(kind, 21);
+    const seen = [new Map(), new Map()];
+    for (const hour of [1.5, 5.2, 12, 18.4, 20.3, 23]) for (const t of [0, 0.6]) {
+      const d = buildingDrawable(b, at(biome, hour), t);
+      assert.equal(Boolean(d.glow || d.light) && darkAt(biome, hour) === 0, false, `${biome} ${kind} shines at ${hour}, in daylight`);
+      for (const [i, one] of [d, d.glow && { ...d, ...d.glow }].entries()) {
+        if (!one) continue;
+        const p = painted(one);
+        assert.equal(p.outside, 0, `${biome} ${kind} at ${hour} paints beside its box`);
+        assert.equal(seen[i].get(one.key) ?? p.print, p.print, `${biome} ${kind} at ${hour}: ${one.key}`);
+        seen[i].set(one.key, p.print);
+      }
+    }
+    for (const known of seen) assert.equal(new Set(known.values()).size, known.size, `${biome} ${kind}: two keys for one picture`);
+  }
+});
+
+test("a house has a handful of pictures in a day, and the same hour always gives the same one", () => {
+  for (const biome of BIOME_NAMES) {
+    let sum = 0;
+    for (const kind of ["house", "shop", "block"]) for (let n = 0; n < 4; n += 1) {
+      const b = middle(kind, 40 + n);
+      const keys = Array.from({ length: 96 }, (_, i) => buildingDrawable(b, at(biome, i / 4), 0).key);
+      sum += new Set(keys).size;
+      assert.ok(new Set(keys).size <= 20, `${biome} ${kind}: ${new Set(keys).size}`);
+      assert.equal(buildingDrawable(b, at(biome, 20.25), 0).key, keys[81]);
+    }
+    assert.ok(sum / 12 < 11, `${biome}: ${(sum / 12).toFixed(1)} pictures a house and day`);
+  }
+});
+
+test("windows light up one by one at dusk, most are dark by one, and a few people are up before the sun", () => {
+  for (const [biome, ...hours] of [["meadow", 19.5, 21.3, 2.5], ["harbor", 19.5, 21.3, 2.5], ["snow", 16.2, 19, 2.5]]) {
+    const [dusk, evening, night] = hours.map((hour) => brightness("house", biome, hour));
+    assert.ok(dusk < evening && night < evening * 0.6, `${biome}: ${[dusk, evening, night].map(Math.round)}`);
+  }
+  let early = 0;
+  for (let n = 0; n < 120; n += 1) early += bright(middle("house", n), at("meadow", 5.3)) > bright(middle("house", n), at("meadow", 3.5));
+  assert.ok(early >= 8 && early <= 40, `${early} of 120 up at five`);
+});
+
+test("shops shut in the evening; the pub stays open, the baker is up at four, the bazaar goes on until eleven", () => {
+  assert.ok(brightness("shop", "snow", 17) > brightness("shop", "snow", 19.5) * 1.3);
+  assert.ok(brightness("shop", "sand", 21.5) > brightness("shop", "sand", 24 - 0.1) * 1.3);
+  const street = Array.from({ length: 12 }, (_, n) => ({ ...middle("shop", 60 + n), x: n * 90, y: 100 }));
+  const world = { buildings: street, spots: [{ kind: "market", x: 200, y: 120, w: 60, h: 60 }] };
+  const lit = (hour) => { const moment = { ...world, ...at("meadow", hour) }; return street.map((b) => bright(b, moment)); };
+  const [evening, four] = [lit(23.8), lit(4.3)];
+  assert.ok(evening.indexOf(Math.max(...evening)) >= 0 && evening.filter((n) => n > Math.max(...evening) * 0.6).length <= 5, `open at midnight: ${evening}`);
+  assert.ok(Math.max(...four) > 60 && four.filter((n) => n > Math.max(...four) * 0.6).length <= 4, `open at four: ${four}`);
+});
+
+test("the night city is brightest at night, and by day its signs are off", () => {
+  const colourful = (hour) => { let sum = 0; for (let n = 0; n < 10; n += 1) for (const kind of ["tower", "block", "mega"]) { const b = middle(kind, n); const s = art.gridSurface(b.w, b.h); buildingDrawable(b, at("neon", hour), 0).paint(s); for (const v of s.data) { const c = [v & 255, (v >>> 8) & 255, (v >>> 16) & 255]; sum += v >>> 24 === 255 && Math.max(...c) > 200 && Math.max(...c) - Math.min(...c) > 70; } } return sum; };
+  const [noon, night, five] = [13, 23, 5].map(colourful);
+  assert.ok(night > noon * 1.6 && night > five * 1.15 && five > noon * 0.9, `${[noon, night, five]}`);
+});
+
+test("chimneys smoke in the morning and the evening, and all night in the snow", () => {
+  const smoking = (biome, hour) => { let many = 0; for (let n = 0; n < 40; n += 1) { const b = middle("house", n); many += new Set([0, 0.25, 0.5, 0.75].map((t) => buildingDrawable(b, at(biome, hour), t).key)).size > 1; } return many; };
+  const [morning, noon, evening, night] = [7, 13, 19, 2].map((hour) => smoking("meadow", hour));
+  assert.ok(morning > noon * 1.5 && evening > noon * 1.5 && night <= 4, `the river town: ${[morning, noon, evening, night]}`);
+  assert.ok(smoking("snow", 2) >= 24, `the snow at night: ${smoking("snow", 2)}`);
+});
+
+test("smoke rises above a house, and the house stays where it stands", () => {
+  let risen = 0;
+  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) for (const hour of [7, 19, 23]) {
+    const b = { ...middle(kind, 31), x: 60, y: 90 };
+    const d = buildingDrawable(b, at(biome, hour), 0);
+    assert.deepEqual([d.x, d.w, d.y + d.h, d.sortY], [b.x, b.w, b.y + b.h, buildingDrawable(b, { biome }, 0).sortY], `${biome} ${kind} at ${hour}`);
+    assert.ok(d.y <= b.y && d.y >= b.y - 48, `${biome} ${kind}: ${b.y - d.y} px of sky, the page looks 48 px down for a house`);
+    risen += d.y < b.y;
+  }
+  assert.ok(risen > 20, `${risen} with smoke above them`);
+});
+
+test("light falls in front of a house: few pools, near it, as the page wants them", () => {
+  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) for (let n = 0; n < 5; n += 1) {
+    const b = { ...middle(kind, n), x: 300, y: 200 };
+    const list = buildingDrawable(b, at(biome, 21.5), 0).light ?? [];
+    assert.ok(list.length <= 2, `${biome} ${kind}: ${list.length}`);
+    for (const { x, y, r, color, power } of list) {
+      assert.ok(r >= 12 && r <= 110 && power > 0 && power <= 1 && /^#[0-9a-f]{6}$/.test(color), JSON.stringify({ r, power, color }));
+      assert.ok(x >= b.x && x <= b.x + b.w && y > b.y + b.h - 14 && y < b.y + b.h + 14, `${biome} ${kind} #${n}: ${x},${y}`);
+    }
+  }
+});
+
+test("no light makes a hooked cross either, and an hour costs next to nothing", () => {
+  for (const biome of ["neon", "rift", "sand"]) for (const kind of BUILDING_KINDS) for (const hour of [13, 23]) {
+    const b = middle(kind, 7);
+    const s = art.gridSurface(b.w, b.h);
+    buildingDrawable(b, at(biome, hour), 0).paint(s);
+    assert.equal(hooked(s.data, b.w, b.h), null, `${biome} ${kind} at ${hour}`);
+  }
+  const street = Array.from({ length: 40 }, (_, n) => middle("house", n));
+  for (const b of street) buildingDrawable(b, at("meadow", 21), 0);
+  const from = performance.now();
+  for (let i = 0; i < 100; i += 1) for (const b of street) buildingDrawable(b, at("meadow", 21), i / 60);
+  const each = (performance.now() - from) / 100;
+  assert.ok(each < 6, `${each.toFixed(2)} ms for a street of forty`); // about 0.1 on a laptop
+});
+
 test("the houses use only their neighbours and nothing of the browser", () => {
   const source = readFileSync(join(PV, "city-houses.js"), "utf8");
   const from = [...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
-  assert.ok(from.length > 0 && from.every((f) => ["./world-art.js", "./city-kit.js", "./pixel-kit.js", "./city-props.js"].includes(f)), from.join());
+  assert.ok(from.length > 0 && from.every((f) => ["./world-art.js", "./city-kit.js", "./pixel-kit.js", "./city-props.js", "./world-day.js", "./folk-day.js"].includes(f)), from.join());
   assert.doesNotMatch(source, /\b(document\.|window\.|localStorage|Math\.random|Date\.now|fetch\()/);
 });

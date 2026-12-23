@@ -18,7 +18,7 @@ function along(points, u, i = 1) {
 
 // One cry. d: seconds; hz: [[when, Hz]…]; mouth: [[when, f1, f2, f3?]…]; loud: [[when, 0–1]…]; shiver: [times a second, how much
 // the pitch, how much the loudness]; air: breath in it. The rest is the throat's body.
-function cry(out, r, { at = 0, d, hz, mouth, loud = [[0, 0], [0.08, 1], [0.7, 0.85], [1, 0]], shiver = [6, 0, 0], air = 0, hiss = 0, hissHz = 4000, nose = 0, g = 1, ...body }) {
+export function cry(out, r, { at = 0, d, hz, mouth, loud = [[0, 0], [0.08, 1], [0.7, 0.85], [1, 0]], shiver = [6, 0, 0], air = 0, hiss = 0, hissHz = 4000, nose = 0, g = 1, ...body }) {
   const from = Math.floor(at * RATE);
   const n = Math.min(out.length - from, Math.ceil((d + 0.03) * RATE));
   if (n <= 0) return;
@@ -47,7 +47,7 @@ function cry(out, r, { at = 0, d, hz, mouth, loud = [[0, 0], [0.08, 1], [0.7, 0.
 const again = (out, r, times, make) => {
   for (let i = 0; i < times; i += 1) cry(out, r, make(i));
 };
-const some = (r, low, high) => Math.floor(between(r, low, high + 0.999));
+export const some = (r, low, high) => Math.floor(between(r, low, high + 0.999));
 
 // Wings: each beat is a soft push of air.
 function wings(out, r, { at = 0, d, rate, g = 1, low = 260, high = 1500, slower = 0.75 }) {
@@ -68,16 +68,16 @@ function splash(out, r, { at = 0, big = 1, g = 1 }) {
   ring(out, { at, f: 170, to: 80, d: 0.09 + 0.08 * big, g: 0.5 * g * big, a: 0.004 });
   for (let i = 0; i < 5 + 9 * big; i += 1) bubble(out, r, at + 0.06 + r() ** 1.5 * (0.25 + 0.4 * big), between(r, 380, 1500), g * 0.16 * r());
 }
-const thud = (out, r, at, g, f = 95) => {
+export const thud = (out, r, at, g, f = 95) => {
   ring(out, { at, f, to: f * 0.6, d: 0.07, g: 0.6 * g, a: 0.003 });
   rub(out, r, { at, d: 0.06, a: 0.004, g: 0.7 * g, low: 250, high: 1300 });
 };
 // Glass, crystal, ice: a few notes that don't quite belong together.
-const glass = (out, at, f, d, g, a = 0.004) => {
+export const glass = (out, at, f, d, g, a = 0.004) => {
   for (const [ratio, loud, long] of [[1, 1, 1], [2.76, 0.34, 0.6], [5.4, 0.13, 0.3]]) ring(out, { at, f: f * ratio, d: d * long, g: g * loud, a });
 };
 // A long, pure note that swells and goes.
-function swell(out, { at = 0, d, hz, g, shiver = [5, 0] }) {
+export function swell(out, { at = 0, d, hz, g, shiver = [5, 0] }) {
   const from = Math.floor(at * RATE);
   const n = Math.min(out.length - from, Math.floor(d * RATE));
   let phase = 0;
@@ -85,6 +85,17 @@ function swell(out, { at = 0, d, hz, g, shiver = [5, 0] }) {
     const u = i / n;
     phase += (TAU * along(hz, u) * (1 + shiver[1] * Math.sin((TAU * shiver[0] * i) / RATE))) / RATE;
     out[from + i] += Math.sin(phase) * g * Math.sin(Math.PI * u) ** 1.5;
+  }
+}
+
+// Heard from far away, or through a wall: the high part is gone.
+export function dull(out, hz) {
+  const k = 1 - Math.exp((-TAU * hz) / RATE);
+  let [one, two] = [0, 0];
+  for (let i = 0; i < out.length; i += 1) {
+    one += k * (out[i] - one);
+    two += k * (one - two);
+    out[i] = two;
   }
 }
 
@@ -219,6 +230,85 @@ export const CALLS = {
     hoot(out, r, 0.78, 0.12, f * 0.98, 0.8);
     hoot(out, r, 0.98, between(r, 0.5, 0.68), f);
   } },
+
+  // out at night
+  hedgehog: { d: 1.2, loud: 0.03, make(out, r, happy) { // it snuffles along
+    again(out, r, happy ? 2 : some(r, 4, 6), (i) => ({ at: i * 0.17, d: 0.09, hz: [[0, 90], [1, 80]], mouth: [[0, 520, 1700], [0.5, between(r, 700, 820), 2100], [1, 520, 1600]], silent: true, air: 1, g: i % 2 ? 0.55 : 1 }));
+  } },
+  badger: { d: 1, loud: 0.034, make(out, r, happy) {
+    const f = between(r, 92, 120);
+    again(out, r, happy ? 2 : 3, (i) => ({ at: i * 0.23, d: between(r, 0.13, 0.18), hz: [[0, f * 0.85], [0.4, f * 1.15], [1, f * 0.8]], mouth: [[0, 380, 950], [0.5, 560, 1200], [1, 380, 900]], rasp: 0.7, breath: 0.4, tilt: 1800, nose: 0.4, g: 1 - i * 0.2 }));
+  } },
+  toad: { d: 0.6, loud: 0.034, make(out, r) { // one soft "urk", slower and deeper than a frog's
+    const f = between(r, 44, 56);
+    cry(out, r, { d: between(r, 0.3, 0.42), hz: [[0, f * 0.8], [0.6, f * 1.1], [1, f * 0.9]], mouth: [[0, 380, 900], [0.5, 560, 1150], [1, 420, 950]], loud: [[0, 0], [0.4, 1], [0.8, 0.7], [1, 0]], open: 0.5, tilt: 1700, breath: 0.1 });
+  } },
+  whitestag: { d: 2.6, loud: 0.034, make(out, r, happy) { // one low bell from far off
+    const f = between(r, 128, 156);
+    cry(out, r, { d: happy ? 0.7 : between(r, 1.7, 2.2), hz: [[0, f * 0.75], [0.25, f * 1.06], [0.7, f], [1, f * 0.7]], mouth: [[0, 300, 700], [0.3, 480, 880], [1, 330, 720]], loud: [[0, 0], [0.25, 0.9], [0.65, 1], [1, 0]], shiver: [4.5, 0.01, 0.08], open: 0.65, tilt: 1300, wide: 1.1 });
+    if (!happy) glass(out, 0.5, 784, 2, 0.05, 0.2); // it isn't quite of this world
+  } },
+  nightjar: { d: 2.6, loud: 0.026, make(out, r, happy) { // a small motor in the grass that changes gear once
+    const f = between(r, 1550, 1850);
+    const d = happy ? 0.6 : between(r, 1.8, 2.4);
+    for (let t = 0; t < d; ) {
+      const low = t > d * 0.62;
+      ring(out, { at: t, f: low ? f * 0.86 : f, d: 0.024, g: 0.3 * Math.min(1, t * 4, (d - t) * 5), a: 0.003 });
+      t += low ? 0.034 : 0.027;
+    }
+  } },
+  jerboa: { d: 0.6, loud: 0.026, make(out, r, happy) {
+    for (let i = 0; i < (happy ? 4 : 2); i += 1) swell(out, { at: i * 0.09, d: 0.06, hz: [[0, 2300], [0.4, between(r, 3000, 3600)], [1, 2700]], g: 0.3 });
+    if (!happy) for (const at of [0.26, 0.4]) thud(out, r, at, 0.35, 150);
+  } },
+  sandcat: { d: 0.7, loud: 0.038, make(out, r, happy) {
+    if (happy) return purr(out, r, 0.6);
+    const f = between(r, 380, 470);
+    cry(out, r, { d: between(r, 0.24, 0.34), hz: [[0, f * 0.85], [0.3, f * 1.05], [1, f * 0.7]], mouth: [[0, 520, 2200], [0.35, 900, 1700], [1, 560, 1150]], rasp: 0.85, breath: 0.45, open: 0.45, tilt: 3600, nose: 0.2 });
+  } },
+  arcticfox: { d: 0.9, loud: 0.036, make(out, r, happy) {
+    const f = between(r, 860, 1050);
+    again(out, r, happy ? 2 : some(r, 4, 5), (i) => ({ at: i * 0.13, ...yapOf(f * (i % 2 ? 1.12 : 1), 0.55), rasp: 0.35, g: 1 - i * 0.1 }));
+  } },
+  lynx: { d: 1.9, loud: 0.036, make(out, r, happy) {
+    if (happy) return purr(out, r, 1);
+    const f = between(r, 290, 360);
+    cry(out, r, { d: between(r, 1.2, 1.6), hz: [[0, f * 0.7], [0.3, f * 1.05], [0.6, f * 1.12], [1, f * 0.62]], mouth: [[0, 420, 1900], [0.35, 860, 1600], [0.75, 760, 1350], [1, 420, 1000]], loud: [[0, 0], [0.25, 0.8], [0.6, 1], [1, 0]], shiver: [7, 0.02, 0.2], rasp: 0.8, breath: 0.3, open: 0.5, tilt: 2900 });
+  } },
+  stoat: { d: 0.9, loud: 0.023, make(out, r, happy) { // a trill, faster than one can count
+    const f = between(r, 1750, 2150);
+    const n = happy ? 5 : some(r, 9, 13);
+    again(out, r, n, (i) => ({ at: i * 0.052, d: 0.036, hz: [[0, f * (1.28 - (0.3 * i) / n)], [1, f * (0.98 - (0.2 * i) / n)]], mouth: [[0, 2100, 3600], [1, 1800, 3200]], rasp: 0.25, breath: 0.15, tilt: 5200, g: 1 - (0.5 * i) / n }));
+  } },
+  raccoon: { d: 1, loud: 0.032, make(out, r, happy) { // it chitters
+    const f = between(r, 640, 780);
+    again(out, r, happy ? 4 : some(r, 6, 9), (i) => ({ at: i * between(r, 0.062, 0.072), d: 0.05, hz: [[0, f * 1.1], [1, f * 0.8]], mouth: [[0, 760, 2000], [1, 620, 1700]], rasp: 0.5, breath: 0.2, tilt: 3800, g: 0.7 + 0.3 * r() }));
+  } },
+  fixbot: { d: 1, loud: 0.028, make(out, r, happy) { // a servo looks for its angle
+    const f = between(r, 270, 330);
+    for (const k of [1, 2.01, 3.02]) swell(out, { d: 0.75, hz: [[0, f * k], [0.4, f * k * 1.32], [0.7, f * k * 1.18], [1, f * k * 1.24]], g: 0.24 / k, shiver: [31, 0.008] });
+    if (happy) for (let i = 0; i < 3; i += 1) swell(out, { at: 0.2 + i * 0.1, d: 0.09, hz: [[0, 1100 + i * 260], [1, 1200 + i * 260]], g: 0.16 });
+  } },
+  foundrybat: { d: 0.5, loud: 0.022, make(out, r) { // like the bat, a little lower and drier
+    for (let i = 0, n = some(r, 3, 6); i < n; i += 1) ring(out, { at: i * between(r, 0.055, 0.07), f: between(r, 5600, 6600), to: 3600, d: 0.03, g: 0.3, a: 0.002 });
+  } },
+  barnowl: { d: 1.7, loud: 0.032, make(out, r, happy) { // no hoot: a long, hoarse breath
+    const d = happy ? 0.4 : between(r, 1, 1.4);
+    cry(out, r, { d, hz: [[0, 520], [0.5, 640], [1, 480]], mouth: [[0, 1500, 2700], [0.5, 1900, 3200], [1, 1400, 2500]], rasp: 1, breath: 0.9, air: 0.9, tilt: 4200, shiver: [27, 0.02, 0.35], loud: [[0, 0], [0.3, 0.7], [0.8, 1], [1, 0]] });
+  } },
+  dustbunny: { d: 0.6, loud: 0.028, make(out, r, happy) {
+    if (happy) return void [0, 0.13].forEach((at) => swell(out, { at, d: 0.1, hz: [[0, 1500], [0.5, between(r, 2100, 2500)], [1, 1900]], g: 0.3 }));
+    rub(out, r, { d: 0.32, a: 0.03, g: 1, low: 300, high: between(r, 1300, 1900) }); // "pff"
+  } },
+  wisp: { d: 1.4, loud: 0.026, make(out, r) {
+    glass(out, 0, between(r, 1250, 1650), 1.2, 0.3, 0.003);
+  } },
+  dreamwhale: { d: 6.5, loud: 0.034, n: 3, make(out, r, happy) { // very long, low, gliding
+    const f = between(r, 88, 112);
+    const d = happy ? 2 : between(r, 5, 6);
+    for (const [k, g] of [[1, 0.3], [2, 0.2], [3.01, 0.08], [4.02, 0.04]]) swell(out, { d, hz: [[0, f * k], [0.22, f * k * 1.5], [0.45, f * k * 1.33], [0.7, f * k * 1.78], [1, f * k * 0.9]], g, shiver: [3.4, 0.006] });
+  } },
+  puff: { d: 0.4, loud: 0.03, make: (out, r) => (rub(out, r, { d: 0.18, a: 0.008, g: 1, low: 500, high: 2600 }), grains(out, r, { at: 0.02, d: 0.1, n: 14, low: 2200, high: 5600, g: 0.2 })) },
 
   // the port
   gull: { d: 1.3, loud: 0.044, make(out, r, happy) {
@@ -400,19 +490,36 @@ function snort(out, r, at) {
   cry(out, r, { at, d: between(r, 0.38, 0.52), hz: [[0, 60], [1, 50]], mouth: [[0, 420, 1300], [0.3, 620, 1700], [1, 380, 1100]], silent: true, air: 1, shiver: [between(r, 19, 25), 0, 0.85], loud: [[0, 0], [0.1, 1], [0.6, 0.7], [1, 0]] });
 }
 
-const NAMES = Object.keys(CALLS);
+// A voice keeps its seed whatever else is added before it.
+const SEEDS = Object.fromEntries(Object.keys(CALLS).map((name) => [name, [...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 99991, 7)]));
 export const callVariants = (name) => CALLS[name]?.n ?? 4;
 
-/** Sound number `variant` of a call, as samples; happy: somebody is petting it. */
-export function makeCall(name, variant = 0, { happy = false } = {}) {
-  const call = CALLS[name] ?? CALLS.hum;
-  const r = dice(NAMES.indexOf(name) * 977 + variant * 31 + (happy ? 7 : 0));
-  const out = new Float32Array(Math.floor(call.d * RATE));
-  call.make(out, r, happy);
-  // no longer than it's heard
+/** One of CALLS (or of HOURLY in sound-hours.js), computed: call.d seconds at most, no longer than it's heard. */
+export function render(call, seed, { happy = false, cross = false } = {}) {
+  let out = new Float32Array(Math.floor(call.d * RATE));
+  call.make(out, dice(seed), happy);
+  if (cross) out = grumble(out);
   let last = out.length - 1;
   while (last > RATE * 0.05 && Math.abs(out[last]) < 1e-4) last -= 1;
-  return asLoudAs(fadeEnds(out.slice(0, Math.min(out.length, last + Math.floor(0.035 * RATE)))), call.loud * (happy ? 0.75 : 1));
+  return asLoudAs(fadeEnds(out.slice(0, Math.min(out.length, last + Math.floor(0.035 * RATE)))), call.loud * (happy || cross ? 0.75 : 1));
+}
+
+// The same voice, woken up: lower, sinking, and it soon has said enough.
+function grumble(voice) {
+  const out = new Float32Array(Math.floor(0.55 * RATE));
+  let at = 0;
+  for (let i = 0; i < out.length && at < voice.length - 1; i += 1) {
+    const u = i / out.length;
+    const k = at | 0;
+    out[i] = (voice[k] + (voice[k + 1] - voice[k]) * (at - k)) * Math.min(1, (1 - u) * 3);
+    at += 0.8 - 0.25 * u;
+  }
+  return out;
+}
+
+/** Sound number `variant` of a call, as samples; happy: somebody is petting it; cross: it was asleep. */
+export function makeCall(name, variant = 0, { happy = false, cross = false } = {}) {
+  return render(CALLS[name] ?? CALLS.hum, SEEDS[name] + variant * 31 + (happy ? 7 : 0), { happy, cross });
 }
 
 // ---------------------------------------------------------------- somebody goes by

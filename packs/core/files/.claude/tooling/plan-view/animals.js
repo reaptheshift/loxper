@@ -1,15 +1,18 @@
 // Loxper world: the animals. Each species lives where it would really live (world.habitats, checked against what the ground
 // is), in the group it would live in, and mostly does very little: grazes, sleeps, sits on a wall. Something moves when
 // there's a reason: the flock goes on to better grass, somebody runs at the pigeons, a dog knows you. They never stand
-// in anybody's way. What they look like and how each one is: animal-art.js. Pure: no DOM; the same seed gives the same
-// animals.
+// in anybody's way. What they look like and how each one is: animal-art.js. With a clock (world.time) they have a day: they
+// go to bed one after another, each kind in its own place, and others come out who are only there at night (animal-night.js).
+// Pure: no DOM; the same seed gives the same animals.
 
 import { SURFACE, TILE } from "./city-kit.js";
 import { createRandom, gridSurface, hashString, OUTLINE, withAlpha } from "./world-art.js";
 import { propDrawable } from "./city-props.js";
 import { buildingDrawable } from "./city-houses.js";
 import { blit } from "./pixel-kit.js";
-import { animalPicture, EEL, homesOf, looksOf, paintEel, speciesIn, SPECIES } from "./animal-art.js";
+import { animalGlow, animalPicture, EEL, homesOf, looksOf, paintEel, speciesIn, SPECIES } from "./animal-art.js";
+import { DAYS, GLOWS, VISITS, wakes, WATCHERS } from "./animal-night.js";
+import { SUNS } from "./world-day.js";
 
 export { SPECIES };
 
@@ -45,9 +48,10 @@ export function createGround({ tilesW: W, tilesH: H, surface, solid, mask, sea }
     return true;
   }
   const trodden = (x, y) => surface[at(x, y - 1)] === S.PATH;
+  const driven = (x, y) => [S.ROAD, S.CROSSING].includes(surface[at(x, y - 1)]);
   // Is there anything down there that a shadow can fall on? Not on water, not on nothing at all.
   const shadeAt = (x, y) => at(x, y) >= 0 && ![S.WATER, S.CLIFF].includes(surface[at(x, y)]);
-  return { stands, clear, wetAt, shadeAt, trodden, inside: (x, y) => at(x, y) >= 0 };
+  return { stands, clear, wetAt, shadeAt, trodden, driven, inside: (x, y) => at(x, y) >= 0 };
 }
 
 // ---------------------------------------------------------------- where they live
@@ -129,7 +133,9 @@ function perchOn(world, o, building, random, sink) {
 
 // ---------------------------------------------------------------- everybody
 
-export const ANIMALS = { least: 60, most: 140 };
+export const ANIMALS = { least: 60, most: 140, night: 120 }; // night: how many more may come when it's dark
+const SHINES = { glows: 44, pools: 20 }; // at most so many in one picture
+const JUMP = 0.5; // hours: when the clock jumps further than this, everybody is at once where that hour has them
 const APART = 230; // px between the home of one that hunts and one that's hunted
 const FAR = 470; // px from the owner: from here on life goes on in big steps
 const NAMES = {
@@ -156,14 +162,14 @@ const inBox = (box, x, y, edge = 0) => x >= box.x + edge && x <= box.x + box.w -
  * An event: { type: "call" | "flee" | "splash" | "steal", species, x, y }. count: how many at most; still: nobody moves.
  */
 export function createAnimals(world, { count = null, still = false } = {}) {
-  const random = createRandom(hashString(`${world.seed}|${world.biome}|animals`));
+  let random = createRandom(hashString(`${world.seed}|${world.biome}|animals`));
   const ground = createGround(world);
   const habitats = habitatsOf(world);
   const place = world.biome;
   const all = [];
   const groups = [];
   const time = { t: 0, tick: 0, nextCall: 4 + random() * 8 };
-  const most = count ?? ANIMALS.most;
+  let most = count ?? ANIMALS.most;
   const spawn = world.spawn ?? { x: -999, y: -999 };
 
   // ---------------------------------------------------------------- settling in
@@ -198,21 +204,21 @@ export function createAnimals(world, { count = null, still = false } = {}) {
   // Does somebody stand there already, or is on the way there? Nobody lies down on somebody else.
   const taken = (kind, x, y, self) => all.some((o) => {
     if (o === self || o.up || o.hidden || airborne(o.group.kind)) return false;
-    const at = o.to ?? o;
+    const at = o.bed ?? o.to ?? o;
     const room = (kind.size + o.group.kind.size) * 0.8;
     return Math.abs(at.x - x) < room && Math.abs(at.y - y) < room * 0.6;
   });
   // The nearest good spot to a wish, inside the group's home; null when there's none.
-  function nearestFit(g, x, y, self = null) {
-    for (let k = 0; k < 14; k += 1) {
+  function nearestFit(g, x, y, self = null, { tries = 14, bed = false } = {}) {
+    for (let k = 0; k < tries; k += 1) {
       const [px, py] = [x + Math.cos(k * GOLDEN) * k * 4, y + Math.sin(k * GOLDEN) * k * 3];
-      if (fits(g, px, py) && !taken(g.kind, px, py, self)) return { x: px, y: py };
+      if (fits(g, px, py) && !taken(g.kind, px, py, self) && !(bed && ground.driven(px, py))) return { x: px, y: py };
     }
     return null;
   }
 
-  function settle(kind, box, at) {
-    const g = { id: groups.length, kind, box, at: { x: at.x, y: at.y }, home: { x: at.x, y: at.y }, members: [], trust: 0, wait: 6 + random() * 40, owed: 0, alarm: -99, spots: null, wheels: null, passing: [], boat: null };
+  function settle(kind, box, at, nightly = false) {
+    const g = { id: groups.length, kind, nightly, box, at: { x: at.x, y: at.y }, home: { x: at.x, y: at.y }, members: [], trust: 0, wait: 6 + random() * 40, owed: 0, alarm: -99, spots: null, wheels: null, passing: [], boat: null };
     groups.push(g);
     const looks = Array.isArray(kind.looks) ? kind.looks : kind.looks?.[place] ?? kind.looks?.any;
     const first = Math.floor(random() * 97);
@@ -226,7 +232,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       const a = {
         id: `animal:${g.id}:${i}`, species: kind.id, name: names ? `${names[(first + i * 5 + g.id) % names.length]} the ${kind.name.toLowerCase()}` : kind.name,
         x: spot.x, y: spot.y, z: 0, up: false, flip: random() < 0.5, view: "side", pose: "stand", state: "stay", until: random() * 9, since: 0, to: null, flight: null,
-        look: looks ? looks[i % looks.length] : (first + i) % looksOf(kind.id), phase: random() * 10, gone: 0, slot, i, group: g, hidden: false, alpha: 1, held: 0, hop: -9, helmet: kind.id === "cat" && place === "orbit",
+        look: looks ? looks[i % looks.length] : (first + i) % looksOf(kind.id), phase: random() * 10, gone: 0, slot, i, group: g, hidden: false, alpha: 1, held: 0, hop: -9, helmet: kind.id === "cat" && place === "orbit", bed: null, fresh: 0,
       };
       if (kind.mind === "frog" || kind.mind === "bask") a.bank = edgeSpot(g);
       if (kind.mind === "frog" && !a.bank) continue;
@@ -265,6 +271,41 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       if (home) settle(kind, home.box, home.at);
     }
     for (const g of groups) MINDS[g.kind.mind].settled?.(g);
+  }
+
+  // Those of the night have their places from the start, but nobody sees them before it gets dark. Drawn from a number of
+  // their own, so the animals of the day stay where they are.
+  function populateNight() {
+    const [own, was] = [random, most];
+    const first = groups.length;
+    random = createRandom(hashString(`${world.seed}|${place}|night`));
+    most = all.length + (count ?? ANIMALS.night);
+    const wishes = [...speciesIn(place, true), ...VISITS.filter((v) => v.place === place).map(({ id, homes, ...more }) => ({ ...SPECIES[id], ...more, habitats: homes }))].map((kind) => ({
+      kind, boxes: homesOf(kind, place).flatMap((name, rank) => (habitats.get(name) ?? []).map((box) => ({ box, order: rank * 10 + random() }))).sort((a, b) => a.order - b.order).map(({ box }) => box),
+    })).sort((a, b) => a.kind.hunts.length - b.kind.hunts.length);
+    const away = ["shed", "hole", "crack", "roof", "tree", "leaf"]; // whoever sleeps there is safe
+    const enemies = (a, b) => (a.hunts.includes(b.id) || b.hunts.includes(a.id)) && !away.includes(DAYS[b.id]?.bed);
+    const find = (kind, boxes, crowded) => {
+      for (const box of boxes) {
+        const mid = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+        const others = groups.filter((g) => g.nightly && g.kind.id === kind.id);
+        if (others.some((g) => (g.box === box && !crowded) || Math.hypot(g.at.x - mid.x, g.at.y - mid.y) < (crowded ? 90 : 240))) continue;
+        const at = roomFor(kind, box);
+        if (at && !groups.some((g) => enemies(kind, g.kind) && Math.hypot(g.at.x - at.x, g.at.y - at.y) < APART)) return { box, at };
+      }
+      return null;
+    };
+    for (let round = 0; round < 7; round += 1) for (const { kind, boxes } of wishes) {
+      if (round >= kind.groups || all.length + kind.group[0] > most) continue;
+      const home = find(kind, boxes, false) ?? find(kind, boxes, true);
+      if (home) settle(kind, home.box, home.at, true);
+    }
+    for (const g of groups.slice(first)) {
+      MINDS[g.kind.mind].settled?.(g);
+      for (const a of g.members) Object.assign(a, { away: true, hidden: true, held: Infinity, alpha: 0, comes: 0.3 + random() * 0.35 });
+    }
+    watchers.push(...watchersOf());
+    [random, most] = [own, was];
   }
 
   // Where birds of this place can sit: roofs, fences, lamps, signs; an owl in the trees.
@@ -313,6 +354,8 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     Object.assign(a, { state: "stay", pose, until: time.t + seconds, to: null, since: time.t });
     if (pose !== "stand" && a.view === "back") a.view = "side";
   }
+  // A nap between two things; whoever is up while it's dark is up for a reason.
+  const napping = (instead) => ((world.time?.dark ?? 0) > 0.5 ? instead : "sleep");
   function send(a, to, state = "go") {
     Object.assign(a, { state, to: { x: to.x, y: to.y }, since: time.t });
     face(a, to.x - a.x, to.y - a.y);
@@ -542,7 +585,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
           if (far > 5) face(a, at.x - a.x, 0);
           go(a, dt, Math.min(kind.run * 1.3, kind.pace + far * 1.1));
         });
-        for (const a of g.members) a.pose = "swim";
+        for (const a of g.members) if (!a.bed) a.pose = "swim";
       },
     },
 
@@ -619,7 +662,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
           } else if (time.t > a.until) {
             const next = random() < 0.4 ? roam(a, 14, 60) : null;
             if (next) send(a, next);
-            else stay(a, random() < (kind.naps ?? 0) ? "sleep" : "stand", 4 + random() * 14);
+            else stay(a, random() < (kind.naps ?? 0) ? napping("alert") : "stand", 4 + random() * 14);
           }
         }
       },
@@ -656,6 +699,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
           return null;
         };
         for (const a of g.members) {
+          if (a.held) continue;
           const from = a.state !== "run" && threat(a);
           const to = from && side(a, 66, Math.sign(a.x - from.x) || 1);
           if (to) {
@@ -717,6 +761,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       begin: (g, a) => Object.assign(a, { pose: "swim", until: random() * 6 }),
       step(g, dt) {
         for (const a of g.members) {
+          if (a.held) continue;
           if (a.to) {
             if (go(a, dt, g.kind.pace)) Object.assign(a, { to: null, until: time.t + 2 + random() * 8 });
           } else if (time.t > a.until) {
@@ -741,8 +786,8 @@ export function createAnimals(world, { count = null, still = false } = {}) {
         a.middle = { ...a.center };
         float(a);
       },
-      step(g, dt) {
-        for (const a of g.members) if (!a.held) flutter(g, a, dt);
+      step(g, dt, events) {
+        for (const a of g.members) if (!a.held) flutter(g, a, dt, events);
       },
     },
 
@@ -794,17 +839,25 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       step(g, dt, events) {
         for (const a of g.members) {
           if (a.held) continue;
+          const spots = perches(g).filter((s) => Math.hypot(s.x - a.x, s.y - a.y) > 30);
+          const hunts = (world.time?.dark ?? 0) > 0.5;
           if (a.state === "fly") {
-            if (fly(a)) stay(a, "stand", 20 + random() * 50);
+            if (!fly(a)) continue;
+            // low over the ground it was only passing: up again, with or without a mouse
+            if (a.stoops && spots.length) take(a, spots[Math.floor(random() * spots.length)], { height: 8, speed: g.kind.pace });
+            else stay(a, "stand", hunts ? 7 + random() * 14 : 20 + random() * 50);
+            a.stoops = false;
             continue;
           }
           const scared = threat(a);
           if (!scared && time.t < a.until) continue;
-          const spots = perches(g).filter((s) => Math.hypot(s.x - a.x, s.y - a.y) > 30);
           a.until = time.t + 20;
           if (!spots.length) continue;
           if (scared) alarm(g, events, a);
-          take(a, spots[Math.floor(random() * spots.length)], { height: 16, speed: g.kind.pace });
+          const mouse = hunts && !scared && random() < 0.7 ? nearGround(g, 150) : null;
+          if (mouse) take(a, { ...mouse, z: 7 }, { height: 0, speed: g.kind.pace * 0.8 });
+          else take(a, spots[Math.floor(random() * spots.length)], { height: 16, speed: g.kind.pace });
+          a.stoops = Boolean(mouse);
         }
       },
     },
@@ -814,6 +867,50 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       begin: (g, a) => Object.assign(a, { pose: "swim", leapAt: 2 + a.i * 0.7 + random() * 5, leap: null }),
       step(g, dt, events) {
         for (const a of g.members) dolphin(g, a, dt, events);
+      },
+    },
+
+    // A repair drone: from lamp to lamp, a while at each, with sparks.
+    mend: {
+      begin(g, a) {
+        const { kind, home } = g;
+        const near = (world.props ?? []).filter((p) => ["lamp", "billboard", "holo", "vending", "tramstop"].includes(p.kind) && Math.hypot(p.x - home.x, p.y - home.y) < kind.reach);
+        g.jobs = near.map((p, i) => ({ x: p.x + p.w / 2 + (i % 2 ? 13 : -13), y: p.y + p.h + 1, z: Math.max(14, Math.min(p.h - 4, 46)), left: Boolean(i % 2) }));
+        if (g.jobs.length) mend(a, g.jobs[Math.floor(random() * g.jobs.length)]);
+        else Object.assign(a, { z: between(random, kind.height), up: true, pose: "fly", state: "stay", until: 8 });
+      },
+      step(g, dt, events) {
+        for (const a of g.members) {
+          if (a.held) continue;
+          if (a.state === "fly") {
+            if (fly(a)) mend(a, a.job);
+          } else if (time.t > a.until && g.jobs.length > 1) {
+            a.job = g.jobs[Math.floor(random() * g.jobs.length)];
+            take(a, a.job, { height: 12, speed: g.kind.pace });
+          } else if (sparks(a, time.t) && time.t > (g.heard ?? 0) && seen(a, 150)) {
+            say(events, "spark", a);
+            g.heard = time.t + 6 + random() * 8;
+          }
+        }
+      },
+    },
+
+    // The whale of the other side goes its way, high up, from one end of the night to the other; then for a while there's none.
+    whale: {
+      begin(g, a) {
+        const { kind, home } = g;
+        const flip = random() < 0.5;
+        Object.assign(a, { pose: "fly", up: true, flip, z: kind.height[0], base: kind.height[0], x: home.x + (flip ? 1 : -1) * kind.reach * (0.1 + random() * 0.4), row: home.y });
+      },
+      step(g, dt) {
+        const { kind, home } = g;
+        for (const a of g.members) {
+          if (a.held) continue;
+          a.x += (a.flip ? -1 : 1) * kind.pace * dt;
+          Object.assign(a, { y: a.row + Math.sin(time.t * 0.07 + a.phase) * 34, z: a.base + Math.sin(time.t * 0.21 + a.phase) * 6 });
+          if (Math.abs(a.x - home.x) > kind.reach + 160) Object.assign(a, { flip: !a.flip, row: home.y + (random() - 0.5) * 260 });
+          a.edge = quarter((kind.reach - Math.abs(a.x - home.x)) / 160); // comes out of the haze and goes into it
+        }
       },
     },
 
@@ -861,7 +958,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     if (kind.mind === "herd" && kind.pecks) return goes(0.24, 5, 24, at) || stay(a, roll < 0.72 ? "eat" : roll < 0.94 ? "stand" : "rest", seconds ?? 2 + random() * 6);
     if (kind.mind === "herd") {
       const rests = kind.rests ?? 0.3;
-      if (roll < rests) return stay(a, random() < 0.3 ? "sleep" : "rest", seconds ?? 18 + random() * 40);
+      if (roll < rests) return stay(a, random() < 0.3 ? napping("rest") : "rest", seconds ?? 18 + random() * 40);
       return goes(rests + 0.16, 6, 20) || stay(a, roll < 0.88 ? "eat" : "stand", seconds ?? 7 + random() * 16);
     }
     if (kind.mind === "flock") {
@@ -874,15 +971,33 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       return stay(a, roll < 0.6 ? "stand" : roll < 0.8 ? "eat" : "rest", seconds ?? 6 + random() * 14);
     }
     const naps = kind.naps ?? 0;
-    if (roll < naps) return stay(a, random() < 0.6 ? "sleep" : "sit", seconds ?? 14 + random() * 36);
+    if (roll < naps) return stay(a, random() < 0.6 ? napping("sit") : "sit", seconds ?? 14 + random() * 36);
     if (roll < naps + 0.34) return stay(a, kind.eats || random() < 0.2 ? "eat" : "sit", seconds ?? 5 + random() * 12);
     const lives = kind.mind === "friend" ? a.home : home;
     return goes(1, 18, kind.mind === "friend" ? 54 : 96, random() < 0.6 ? a : lives) || stay(a, "stand", seconds ?? 2 + random() * 6);
   }
 
+  const quarter = (k) => Math.ceil(Math.max(0, Math.min(1, k)) * 4) / 4;
+  function mend(a, job) {
+    Object.assign(a, { ...job, x: job.x, y: job.y, z: job.z, up: true, flip: job.left, job, pose: "fly", state: "stay", until: time.t + 9 + random() * 14 });
+  }
+  // Is it welding just now? In bursts, with a look at the work between.
+  const sparks = (a, t) => a.species === "fixbot" && a.state === "stay" && !a.held && (t + a.phase * 3) % 3.4 < 1.3;
+
   function prowl(a, dt, events, from) {
     if (a.held) return;
     const { kind } = a.group;
+    if (a.flight) {
+      // head first into the snow, where it heard something
+      if (fly(a)) stay(a, "eat", 2.5 + random() * 3);
+      else a.pose = "run";
+      return;
+    }
+    if (kind.pounces && !from && a.state === "stay" && a.pose === "eat" && time.t > a.until - 1.5 && !a.leapt) {
+      const to = { x: a.x + (a.flip ? -22 : 22), y: a.y };
+      a.leapt = true;
+      if (fits(a.group, to.x, to.y) && straight(a, to)) return take(a, to, { height: 15, speed: 34, then: "pounce" });
+    } else if (a.to) a.leapt = false;
     const to = from && a.state !== "run" ? awayFrom(a, from, kind.wary ? 150 : 100) : null;
     if (to) {
       alarm(a.group, events, a);
@@ -994,8 +1109,20 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     } else if (a.state === "wet" && out && time.t > a.until && !threat({ ...a, x: out.x, y: out.y })) take(a, { x: out.x, y: out.y }, { height, speed });
   }
 
-  function flutter(g, a, dt) {
+  function flutter(g, a, dt, events) {
     const { kind, box } = g;
+    if (a.out) {
+      // a wisp that somebody nearly had: gone, and a little further on there's a light
+      if (time.t < a.out) return;
+      a.out = 0;
+      const to = know.player ? Math.atan2(a.y - know.player.y, a.x - know.player.x) + (random() - 0.5) : random() * 6.28;
+      const next = { x: a.center.x + Math.cos(to) * 74, y: a.center.y + Math.sin(to) * 56 };
+      if (inBox(box, next.x, next.y)) a.center = next;
+    } else if (kind.leads && seen(a, 26)) {
+      a.out = time.t + 1.6;
+      say(events, "flee", a);
+      return;
+    }
     if (a.state === "sits") {
       if (time.t < a.until && !threat(a, 26)) return;
       Object.assign(a, { state: "air", rise: 0 });
@@ -1005,7 +1132,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     // a drifter gives way, a little; a gazer comes nearer while you hold still
     const player = seen(a, 170);
     const d = player ? Math.max(1, Math.hypot(player.x - a.x, player.y - a.y)) : 999;
-    const push = !player || !kind.friendly ? 0 : d < 40 && know.speed > 20 ? -1 : kind.stares && know.speed < 6 && d > 34 ? 1 : 0;
+    const push = player && kind.leads ? (d < 92 ? -1 : 0) : !player || !kind.friendly ? 0 : d < 40 && know.speed > 20 ? -1 : kind.stares && know.speed < 6 && d > 34 ? 1 : 0;
     a.lean += (push - a.lean) * Math.min(1, dt * 1.6);
     const pull = player ? { x: ((player.x - a.x) / d) * a.lean * 26, y: ((player.y - a.y) / d) * a.lean * 26 } : { x: 0, y: 0 };
     const to = { x: a.center.x + (pull.x + (a.middle.x - a.center.x) * 0.12) * dt, y: a.center.y + (pull.y + (a.middle.y - a.center.y) * 0.12) * dt };
@@ -1212,6 +1339,274 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     a.lunch = who;
   }
 
+  // ---------------------------------------------------------------- the day and the night
+
+  const quietly = new Set(["run", "home", "wet", "gone", "come", "fly"]); // not a moment to think of bed
+  const watchers = []; // eyes at the edge of the wood
+  // The clock as it is now, or null: then it's an ordinary day, and nobody ever goes to bed.
+  const clockNow = () => (Number.isFinite(world.time?.hour) ? world.time : null);
+  // Each has a few minutes of its own, always the same ones; a line of ducks keeps together.
+  const ownTime = (a) => (hashString(a.group.kind.mind === "paddle" ? `${a.group.id}` : a.id) % 1000) / 1000 - 0.5 + (a.group.kind.mind === "paddle" ? a.i * 0.02 : 0);
+  function isUp(a, now) {
+    const { awake } = DAYS[a.species];
+    if (awake === "always" && !DAYS[a.species].rest) return true;
+    a.own ??= ownTime(a);
+    const lot = awake === "nap" ? (hashString(`${a.id}|${Math.floor(((now.day ?? 1) * 24 + now.hour + a.own) / 2.5)}`) % 100) / 100 : 0;
+    return wakes(a.species, place, now.hour, time.sun, a.own, a.i, lot);
+  }
+
+  function byTheClock(events) {
+    const now = clockNow();
+    if (!now) return;
+    const jumped = time.hour === undefined || Math.min(Math.abs(now.hour - time.hour), 24 - Math.abs(now.hour - time.hour)) > JUMP || (now.day ?? 1) !== (time.day ?? now.day ?? 1) + (now.hour < time.hour ? 1 : 0);
+    if (time.hour === undefined) {
+      const { light, dark } = SUNS[place] ?? SUNS.meadow;
+      time.sun = { up: (light[0] + light[1]) / 2, down: (dark[0] + dark[1]) / 2 };
+      populateNight();
+    }
+    Object.assign(time, { hour: now.hour, day: now.day ?? 1 });
+    for (const g of groups) if (g.nightly) haunt(g, now, jumped);
+    if (jumped || still) for (const g of groups) if (!g.nightly) for (const a of g.members) atOnce(a, now, jumped);
+  }
+
+  // Whoever is taken away in the middle of a flight is set down where it was going; an owl low over the ground, on the branch it left.
+  function setDown(a) {
+    if (!a.flight) return;
+    const spot = a.stoops ? a.flight.from : a.flight.to;
+    Object.assign(a, { x: spot.x, y: spot.y, z: spot.z, up: spot.z > 0, flight: null, stoops: false, state: "stay", pose: a.group.kind.mind === "mend" ? "fly" : "stand" });
+  }
+
+  // Those of the night: there while it's dark enough for them, some of them not every night.
+  function haunt(g, now, jumped) {
+    const { some, id } = g.kind;
+    const night = (now.day ?? 1) - (now.hour < 12 ? 1 : 0);
+    const tonight = !some || (hashString(`${world.seed}|${id}`) + night) % some === 0;
+    g.out = false;
+    if (!tonight && !(jumped || g.members.some((a) => !a.away))) return;
+    for (const a of g.members) {
+      const alpha = tonight ? quarter(((now.dark ?? 0) - a.comes) / 0.3) : 0;
+      if (alpha > 0 && a.away) {
+        Object.assign(a, { away: false, hidden: a.state === "down", held: 0 });
+        if (a.state === "down") a.until = time.t + random() * 9;
+        else if (["prowl", "herd", "crawl", "crab"].includes(g.kind.mind)) {
+          const spot = taken(g.kind, a.x, a.y, a) ? nearestFit(g, a.x, a.y, a) : null;
+          Object.assign(a, spot, { until: time.t + 1 + random() * 5 });
+        } else if (a.up && g.kind.mind === "perch") a.until = time.t + 4 + random() * 12;
+      } else if (!alpha && !a.away) {
+        setDown(a);
+        Object.assign(a, { away: true, hidden: true, held: Infinity, to: null, bed: null, ...(g.kind.hole !== undefined ? { state: "down", pose: "hidden", x: a.hole.x, y: a.hole.y } : a.state === "stay" || a.up ? {} : { state: "stay", pose: "stand" }) });
+      }
+      if (a.state !== "gone") a.alpha = a.out ? 0 : a.edge === undefined ? alpha : Math.min(alpha, a.edge);
+      if (alpha > 0) g.out = true;
+    }
+  }
+
+  // To bed, or up, in no time: after a trip, after loading, and when nothing may move.
+  function atOnce(a, now, jumped) {
+    const up = isUp(a, now);
+    if (up && !a.bed) return;
+    if (!up && a.bed?.now === "in" && !jumped) return;
+    setDown(a);
+    Object.assign(a, { to: null, next: null, held: 0, fresh: 0, alpha: 1 });
+    if (!up) {
+      a.bed = null;
+      return toBed(a, true);
+    }
+    const { mind } = a.group.kind;
+    getUp(a, null, true);
+    if (a.up && (mind === "flock" || a.bones)) {
+      Object.assign(a, a.bones ?? slotOf(a) ?? a.group.at, { z: 0, up: false, flight: null });
+      idle(a, random() * 6, "stand");
+    }
+  }
+
+  // Everybody of a group who goes to bed, is in it, or gets up.
+  function sleepers(g, dt, events) {
+    if (g.nightly) return;
+    const now = clockNow();
+    for (const a of g.members) {
+      if (a.bed) inBed(a, now, dt, events);
+      else {
+        if (a.alpha < 1 && a.rises) a.alpha = quarter((time.t - a.rises) / 0.9);
+        if (!a.held && !a.flight && time.t > a.fresh && time.t - g.alarm > 6 && (!quietly.has(a.state) || a.state === "home") && a.leap == null && !isUp(a, now)) toBed(a);
+      }
+    }
+  }
+
+  function toBed(a, atOnce = false) {
+    const spot = BEDS[DAYS[a.species].bed](a, atOnce) ?? BEDS.here(a);
+    Object.assign(a, { bed: { pose: DAYS[a.species].pose ?? "sleep", z: 0, ...spot, now: "way", tries: 0, petted: 0 }, held: Infinity, next: null, rises: 0 });
+    if (atOnce || a.state === "down" || Math.hypot(a.bed.x - a.x, a.bed.y - a.y) + Math.abs(a.bed.z - a.z) < 2) return lie(a, atOnce);
+    if (a.bed.flies || airborne(a.group.kind) || a.group.kind.mind === "flock" || a.up) take(a, a.bed, { height: a.bed.height ?? 22, speed: a.bed.speed ?? 78, delay: random() * 1.4, then: "bed" });
+    else headFor(a);
+    return undefined;
+  }
+  // The next bit of the way to bed; where there's no way on, it lies down where it is.
+  function headFor(a) {
+    const { bed } = a;
+    if (Math.hypot(bed.x - a.x, bed.y - a.y) < 2) return lie(a);
+    bed.tries += 1;
+    const to = straight(a, bed) ? bed : bed.tries < 8 ? towards(a, bed) : null;
+    if (to) return send(a, to, "bed");
+    Object.assign(bed, { x: a.x, y: a.y, z: 0, within: false, pose: a.group.kind.mind === "paddle" ? "doze" : "sleep" });
+    return lie(a);
+  }
+  function lie(a, atOnce = false) {
+    const { bed } = a;
+    Object.assign(bed, { now: "in", since: atOnce ? -99 : time.t });
+    Object.assign(a, { x: bed.x, y: bed.y, z: bed.z, up: bed.z > 0, to: null, flight: null, state: "abed", pose: bed.pose, view: "side", hidden: Boolean(bed.within && (atOnce || a.state === "down")) });
+    if (a.species === "gazer") a.gaze = 9;
+  }
+  function inBed(a, now, dt, events) {
+    const { bed, group: { kind, id } } = a;
+    if (bed.now === "way") {
+      if (a.flight) {
+        if (fly(a)) lie(a);
+        return;
+      }
+      if (isUp(a, now)) return getUp(a, events);
+      if (kind.shy && threat(a, kind.shy * 0.7)) return startle(a, events);
+      const there = go(a, dt, kind.pace * 1.1);
+      if (kind.mind === "paddle") a.pose = "swim";
+      if (there) headFor(a);
+      return;
+    }
+    if (bed.petted) {
+      if (time.t < bed.petted) return;
+      Object.assign(a, { pose: bed.pose, ...(a.species === "gazer" ? { gaze: 9 } : null) });
+      bed.petted = 0;
+    }
+    if (isUp(a, now)) return getUp(a, events);
+    if (bed.within) {
+      // in, or under a leaf: it isn't seen any more
+      if (a.hidden) {
+        if (bed.leaves && now.hour > time.sun.up && now.hour < time.sun.down) toBed(a); // the bats come home
+        return;
+      }
+      a.alpha = 1 - quarter((time.t - bed.since) / 0.8);
+      if (a.alpha <= 0) Object.assign(a, { hidden: true, alpha: 1 });
+      return;
+    }
+    if (bed.pose === "hang" && !(now.hour > time.sun.up - 0.4 && now.hour < time.sun.down + 0.5)) return toBed(a); // the evening bell: out, all of them
+    if (kind.mind === "friend") a.pose = seen(a, 40) ? "rest" : bed.pose; // one eye open
+    if ((time.tick + id) % 4 === 0 && kind.shy && a.z < 10 && threat(a, kind.shy * 0.4, false)) startle(a, events);
+  }
+  // Woken by somebody's feet: up, away, and it takes a while until it lies down again.
+  function startle(a, events) {
+    const { group } = a;
+    if (time.t - (group.woken ?? -99) > 3) say(events, "wake", a);
+    group.woken = time.t;
+    getUp(a, null);
+    Object.assign(a, { fresh: time.t + 14 + random() * 12, until: time.t });
+  }
+  function getUp(a, events, atOnce = false) {
+    const { mind } = a.group.kind;
+    const within = a.hidden;
+    Object.assign(a, { bed: null, held: 0, to: null, hidden: false, fresh: time.t + 5, rises: within && !atOnce ? time.t : 0, alpha: within && !atOnce ? 0.25 : 1 });
+    if (mind === "hole") Object.assign(a, { state: "down", hidden: true, pose: "hidden", alpha: 1, until: time.t + random() * 5 });
+    else if (mind === "paddle") Object.assign(a, { state: "follow", pose: "swim", until: time.t + 1 + random() * 4 });
+    else if (mind === "flutter") Object.assign(a, { state: "air", pose: "fly", up: true, rise: 0.2 });
+    else if (mind === "circle" && a.up) atOnce ? Object.assign(a, { state: "round" }) : take(a, { ...ringOf(a), z: a.base }, { speed: 84, height: 0, delay: random() * 2.4 });
+    else if (mind === "flock" && a.up && !atOnce) take(a, landing(a, a), { speed: 92, height: a.group.kind.height * 0.5, delay: random() * 3 });
+    else if (mind === "bask") stay(a, "rest", 3 + random() * 9);
+    else if (DAYS[a.species].crows && events && know.player && Math.hypot(know.player.x - a.x, know.player.y - a.y) < 420) {
+      stay(a, "call", 1.6);
+      say(events, "wake", a);
+    } else stay(a, "stand", 1 + random() * 3);
+  }
+
+  // Where each sleeps: { x, y, z, pose, flies, within (not seen any more) }, or null when there's no such place.
+  const nearest = (list, a, d) => list.filter((o) => Math.hypot(o.x + o.w / 2 - a.x, o.y + o.h - a.y) < d).sort((o, p) => Math.hypot(o.x + o.w / 2 - a.x, o.y + o.h - a.y) - Math.hypot(p.x + p.w / 2 - a.x, p.y + p.h - a.y));
+  const props = (...kinds) => (world.props ?? []).filter((p) => kinds.includes(p.kind));
+  // Up there, each with a place of its own; the pictures are looked at only once for a group.
+  function roost(a, list) {
+    const { group } = a;
+    group.roost ??= list();
+    const spot = group.roost.find((s) => !group.members.some((o) => o !== a && o.bed && o.bed.x === s.x && o.bed.y === s.y));
+    return spot ? { ...spot, flies: true } : null;
+  }
+  const SOFT = { tries: 34, bed: true }; // nobody sleeps on the road
+  const BEDS = {
+    here: (a) => ({ x: a.x, y: a.y, z: a.up ? a.z : 0, ...(a.up ? null : nearestFit(a.group, a.x, a.y, a, SOFT)) }),
+    huddle(a) {
+      const { at } = a.group;
+      if (airborne(a.group.kind)) return nearGround(a.group, 90);
+      return nearestFit(a.group, at.x + Math.cos(a.slot.a) * a.slot.d * 0.7, at.y + Math.sin(a.slot.a) * a.slot.d * 0.5, a, SOFT);
+    },
+    // The hens go in; without a shed they sit together where they are.
+    shed(a, atOnce) {
+      const { group } = a;
+      group.shed ??= nearest(props("shed"), group.at, 260).map((p) => nearestFit(group, p.x + p.w / 2, p.y + p.h + 3)).find((door) => door && (atOnce || ground.clear(group.kind.ground, group.at, door, 3))) ?? false;
+      return group.shed ? { ...group.shed, within: true, pose: "stand" } : BEDS.huddle(a);
+    },
+    kennel(a) {
+      const { group, home = a } = a;
+      group.kennels ??= nearest(props("kennel"), group.home, 300);
+      const kennel = group.kennels[a.i % Math.max(1, Math.min(2, group.kennels.length))];
+      const [x, y] = kennel ? [kennel.x + kennel.w / 2 + (a.i % 4 < 2 ? -1 : 1) * (kennel.w / 2 + 10), kennel.y + kennel.h + 3] : [home.x, home.y];
+      return nearestFit(group, x, y, a, SOFT) ?? nearestFit(group, home.x, home.y, a, SOFT);
+    },
+    hole: (a) => (a.hole ? { ...a.hole, within: true, pose: "hidden" } : null),
+    roof: (a) => roost(a, () => rowsFor(a.group)) ?? BEDS.huddle(a),
+    // Without enough trees some of them take a roof too.
+    tree: (a) => roost(a, () => rowsFor(a.group, nearest(props("tree", "bigtree", "columns", "gantry", "pylon"), a.group.home, 420).slice(0, 9).map((p) => perchOn(world, p, false, random, ["tree", "bigtree"].includes(p.kind) ? 8 : 0)).filter((s) => s && ground.inside(s.x, s.y - s.z)))) ?? BEDS.huddle(a),
+    water(a) {
+      const { home } = a.group;
+      const spot = nearestFit(a.group, home.x + Math.cos(a.slot.a) * a.i * 5, home.y + Math.sin(a.slot.a) * a.i * 4, a);
+      return { ...(spot ?? { x: a.x, y: a.y }), pose: "doze" };
+    },
+    crack: (a) => ({ x: a.x, y: a.y, within: true, pose: "stand" }),
+    leaf: (a) => ({ x: a.x, y: a.y, z: 3, within: true, pose: "stand", flies: true, height: 0, speed: 26 }),
+    air: (a) => ({ x: a.x, y: a.y, z: 8 + a.phase * 0.5, pose: "fly", flies: true, height: 0, speed: 20 }),
+    // Bats: by day head down on what stands about in the hall; at the evening bell out into the world, until the morning.
+    hang(a) {
+      const night = time.hour > time.sun.down - 0.2 || time.hour < time.sun.up - 0.4;
+      const way = (a.group.id * 2.1) % 6.28;
+      if (night) return { x: a.group.home.x + Math.cos(way) * 330, y: a.group.home.y - 150 - a.i * 6, z: 120, within: true, leaves: true, pose: "fly", flies: true, height: 0, speed: 110 };
+      return roost(a, () => nearest(props("giantshroom", "bigcrystal", "stalagmite", "bigtree"), a.group.home, 300).slice(0, 10).map((p) => perchOn(world, p, false, random, 13)).filter(Boolean).map((s) => ({ ...s, pose: "hang", height: 0 })))
+        ?? { x: a.x, y: a.y, z: a.z, within: true, pose: "fly", flies: true, height: 0 };
+    },
+  };
+  // In a row on the ridge, on as many roofs as it takes for all of them.
+  function rowsFor(group, spots = []) {
+    for (const b of nearest(world.buildings ?? [], group.home, 760).slice(0, 6)) if (spots.length < group.members.length) spots.push(...ridgeOf(b));
+    return spots;
+  }
+  // Places side by side along the top of a roof.
+  function ridgeOf(b) {
+    const d = buildingDrawable(b, world, 0);
+    const g = gridSurface(d.w, d.h);
+    d.paint(g);
+    const row = [];
+    const y = d.sortY + 1;
+    for (let x = Math.round(b.x + b.w * 0.16); x < b.x + b.w * 0.84; x += 11) {
+      const column = Math.round(x - d.x);
+      let top = 0;
+      while (top < g.h && !(g.data[top * g.w + column] >>> 24 > 200)) top += 1;
+      const z = Math.round(y - d.y - top);
+      if (top < g.h && z > 6 && ground.inside(x, y - z)) row.push({ x, y, z });
+    }
+    return row;
+  }
+
+  // Pairs of eyes beside the trees where the wood begins. Whoever they belong to is gone when you get there.
+  function watchersOf() {
+    const { beside, homes, colors } = WATCHERS[place] ?? {};
+    if (!beside) return [];
+    const boxes = homes.flatMap((name) => habitats.get(name) ?? []);
+    const found = [];
+    const list = props(...beside).filter((p) => boxes.some((box) => inBox(box, p.x + p.w / 2, p.y + p.h, -20)));
+    for (let k = 0; k < 160 && found.length < 26 && list.length; k += 1) {
+      const p = list[Math.floor(random() * list.length)];
+      const side = random() < 0.5 ? -1 : 1;
+      const [x, y] = [Math.round(p.x + p.w / 2 + side * (5 + random() * Math.min(9, p.w / 3))), Math.round(p.y + p.h)];
+      // at the edge: somebody could stand in front of it
+      if (!ground.inside(x, y) || !ground.stands("wild", x, y + 14, 3) || found.some((o) => Math.hypot(o.x - x, o.y - y) < 110)) continue;
+      found.push({ x, y, z: 5 + Math.floor(random() * 6), gap: 3 + Math.floor(random() * 2), phase: random() * 60, color: colors[Math.floor(random() * colors.length)], shut: 0 });
+    }
+    return found;
+  }
+
   // ---------------------------------------------------------------- a moment
 
   function step(dt, now = {}) {
@@ -1219,11 +1614,16 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     if (!(dt > 0)) return events;
     dt = Math.min(0.1, dt);
     notice(now, dt);
-    if (still) return events;
+    if (still) {
+      byTheClock(events);
+      return events;
+    }
     time.t += dt;
     time.tick += 1;
+    byTheClock(events);
     const { player } = know;
     for (const g of groups) {
+      if (g.nightly && !g.out) continue;
       const d = player ? Math.hypot(g.at.x - player.x, g.at.y - player.y) : 0;
       g.owed += dt;
       // far away: every tenth moment, in one go
@@ -1238,6 +1638,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
         a.held = 0;
         release(a);
       }
+      if (time.sun) sleepers(g, mine, events);
       MINDS[g.kind.mind].step(g, mine, events);
     }
     voice(events);
@@ -1257,7 +1658,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
   function voice(events) {
     if (time.t < time.nextCall || !know.player) return;
     time.nextCall = time.t + 8 + random() * 17;
-    const near = all.filter((a) => !a.group.kind.silent && !a.hidden && a.alpha === 1 && a.pose !== "sleep" && Math.hypot(a.x - know.player.x, a.y - know.player.y) < 280);
+    const near = all.filter((a) => !a.group.kind.silent && !a.hidden && !a.bed && a.alpha === 1 && a.pose !== "sleep" && Math.hypot(a.x - know.player.x, a.y - know.player.y) < 280);
     if (!near.length) return;
     const a = near[Math.floor(random() * near.length)];
     const { calls } = a.group.kind;
@@ -1283,6 +1684,14 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     const a = all.find((o) => o.id === id);
     if (!a || a.hidden || a.alpha < 1) return null;
     const { mind } = a.group.kind;
+    if (a.bed?.now === "in") {
+      // out of its sleep: a look, a grumble, and it turns over. Only a dog doesn't mind.
+      const cross = mind !== "friend";
+      Object.assign(a, { hop: time.t, pose: cross ? { paddle: "swim", flutter: "fly" }[mind] ?? "rest" : "wag", gaze: 0, ...(know.player ? { flip: know.player.x < a.x } : null) });
+      Object.assign(a.bed, { petted: time.t + 2.8 });
+      return { type: "pet", species: a.species, id, name: a.name, x: Math.round(a.x), y: Math.round(a.y - a.z), cross };
+    }
+    if (a.bed) Object.assign(a, { bed: null, fresh: time.t + 9 });
     const pose = { friend: "wag", cat: "sit", paddle: "swim", flutter: "fly" }[mind] ?? "stand";
     Object.assign(a, { held: time.t + (pose === "swim" || pose === "fly" ? 1.2 : 2.2), hop: time.t, pose, next: null, to: null });
     if (a.view === "back" || mind !== "herd") a.view = "side";
@@ -1300,12 +1709,14 @@ export function createAnimals(world, { count = null, still = false } = {}) {
 
   // ---------------------------------------------------------------- on the screen
 
-  const FLAPS = { drifter: 2.6, gazer: 2.6, paperbird: 6, drone: 14, butterfly: 11, moth: 11 };
+  const FLAPS = { drifter: 2.6, gazer: 2.6, paperbird: 6, drone: 14, butterfly: 11, moth: 11, lampmoth: 11, moonmoth: 6, fixbot: 16, firefly: 12, wisp: 5 };
   const OWL = [0, 0, 0, 1, 1, 0, 3, 2, 2, 0, 0, 3];
   function frameOf(a, t) {
     const { kind } = a.group;
     const own = t + a.phase;
     if (a.species === "clocksnail") return Math.floor(own * 0.7) % 12;
+    if (a.species === "dreamwhale") return Math.floor(own * 1.6) % 8;
+    if (a.species === "jellyfish") return Math.floor(own * 1.7) % 4;
     switch (a.pose) {
       case "walk": return Math.floor(a.gone / (kind.size > 8 ? 4.5 : kind.size > 4 ? 3.4 : 2.6)) % 4;
       case "run": return Math.floor(a.gone / (kind.size > 6 ? 8 : 6)) % 4;
@@ -1319,14 +1730,16 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       case "alert": case "call": return Math.floor(own * 4) % 2;
       case "sit": return Math.floor(own * 1.2) % 5 ? 0 : 1;
       case "peek": return Math.floor(own * 0.9) % 3 ? 0 : 1;
-      case "stand": return a.species === "owl" ? OWL[Math.floor(own * 0.9) % OWL.length] : ["frog", "glowworm", "peeper"].includes(a.species) && Math.floor(own * 2) % 6 === 0 ? 1 : 0;
+      case "stand": return a.species === "owl" ? OWL[Math.floor(own * 0.9) % OWL.length] : ["frog", "glowworm", "peeper", "toad", "dustbunny"].includes(a.species) && Math.floor(own * 2) % 6 === 0 ? 1 : 0;
       default: return 0;
     }
   }
 
+  const night = { dark: 0, glows: 0, pools: 0 }; // how dark it is, and how many already shine in this picture
   function drawables(inView = () => true, t = 0) {
     const out = [];
     const now = still ? 0 : t;
+    Object.assign(night, { dark: time.sun ? world.time?.dark ?? 0 : 0, glows: 0, pools: 0 });
     for (const a of all) {
       if (!inView({ x: a.x - 90, y: a.y - 150, w: 180, h: 190 })) continue;
       const { hole } = a.group.kind;
@@ -1335,7 +1748,43 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       if (a.species === "skyeel") drawEel(out, a, now);
       else drawOne(out, a, now);
     }
+    if (night.dark > 0.5) for (const eyes of watchers) if (inView({ x: eyes.x - 8, y: eyes.y - 20, w: 16, h: 20 })) drawWatcher(out, eyes, now);
     return out;
+  }
+
+  // Two eyes in the dark, for a while; they close when you come near.
+  function drawWatcher(out, o, t) {
+    if (seen(o, 66)) o.shut = time.t + 6;
+    const k = (t + o.phase) % 19;
+    if (time.t < o.shut || (!still && (k > 9 || (k % 3.7 < 0.14)))) return;
+    const id = `animal-eyes:${o.color}:${o.gap}`;
+    const paint = (s) => [0, o.gap].forEach((x) => s.rect(1 + x, 1, 1, 2, o.color));
+    out.push({ key: id, x: o.x - 3, y: o.y - o.z - 2, w: o.gap + 3, h: 4, sortY: o.y + 0.4, layer: 1, paint, glow: { key: id, paint } });
+  }
+
+  // How bright a firefly is: it comes on, stays a moment, and goes out.
+  function blink(a, t) {
+    if (still) return 2;
+    const k = (t + a.phase * 1.9) % (2.6 + a.phase * 0.16);
+    return k < 0.18 ? 1 : k < 0.95 ? 2 : k < 1.3 ? 1 : 0;
+  }
+  // Eyes shine when it looks your way and isn't too far off.
+  const looksAtYou = (a) => (know.player ? Math.hypot(know.player.x - a.x, know.player.y - a.y) < 210 && (a.view === "front" || know.player.x < a.x === a.flip || Math.abs(know.player.x - a.x) < 12) : a.i % 2 === 0);
+  // What shines of it, and the light it throws on the ground.
+  function shine(a, how, d, bright) {
+    const { light } = GLOWS[a.species] ?? {};
+    const asleep = a.bed?.now === "in" && !a.bed.petted;
+    if (night.glows < SHINES.glows) {
+      const g = glowKept(a.species, how, !asleep && how.view !== "back" && looksAtYou(a), bright);
+      if (g) {
+        night.glows += 1;
+        d.glow = { key: `animal:${g.id}:${a.flip ? 1 : 0}`, paint: (s) => blit(s, g.data, g.w, g.h, 0, 0, { flip: a.flip }) };
+      }
+    }
+    if (light && !asleep && !(light.only && a.i) && night.pools < SHINES.pools) {
+      night.pools += 1;
+      d.light = [{ x: Math.round(a.x), y: Math.round(a.y) - 2, r: light.r, color: light.color, power: light.power * (d.alpha ?? 1) }];
+    }
   }
 
   const shadow = (out, x, y, wide, high) => {
@@ -1348,6 +1797,8 @@ export function createAnimals(world, { count = null, still = false } = {}) {
 
   function drawOne(out, a, t) {
     const { kind } = a.group;
+    const bright = kind.blinks ? blink(a, t) : 2;
+    if (!bright && night.dark > 0) return;
     const air = a.pose === "fly" || a.pose === "glide" || a.pose === "leap";
     const view = (a.up && a.pose !== "glide") || (a.pose === "eat" && a.view === "back") ? "side" : a.view;
     const how = { look: a.look, pose: a.pose, frame: frameOf(a, t), view, gaze: a.gaze ?? 0, helmet: a.helmet };
@@ -1357,19 +1808,56 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     const light = kind.hops && (a.pose === "walk" || a.pose === "run") ? Math.abs(Math.sin(a.gone * 0.17)) * kind.hops : 0;
     const x = Math.round(a.x) - Math.floor(g.w / 2);
     const y = Math.round(a.y - a.z - hop - light) - (air ? Math.floor(g.h / 2) : g.h - 2);
-    const layer = a.flight || (air && a.z > 30) ? 2 : a.pose === "swim" ? 0.5 : 1;
-    if (a.alpha > 0) out.push({
+    const layer = a.flight || (air && a.z > 30) ? 2 : a.pose === "swim" || a.pose === "doze" ? 0.5 : 1;
+    const d = {
       key: `animal:${g.id}:${a.flip ? 1 : 0}`, x, y, w: g.w, h: g.h, sortY: a.y + (a.up && !air ? 0.5 : 0), layer,
       ...(a.alpha < 1 ? { alpha: a.alpha } : a.species === "olm" ? { alpha: 0.82 } : {}),
       paint: (s) => blit(s, g.data, g.w, g.h, 0, 0, { flip: a.flip }),
-    });
+    };
+    if (a.alpha > 0) {
+      out.push(d);
+      if (night.dark > 0) shine(a, how, d, bright);
+      if (sparks(a, t)) drawSparks(out, a, t);
+      if (a.bed) drawSleep(out, a, y, t);
+    }
     // what's in the air leaves its shadow on the ground, smaller the higher it is
-    if ((air || light || hop) && a.pose !== "leap" && ground.shadeAt(a.x, a.y)) shadow(out, a.x, a.y, Math.max(3, Math.round(Math.min(14, kind.size * 1.7) * (1 - Math.min(0.45, a.z / 200)))), a.z > 60);
+    if ((air || light || hop || a.flight?.then === "pounce") && a.pose !== "leap" && a.pose !== "hang" && !(kind.nightly && kind.size < 3) && ground.shadeAt(a.x, a.y)) shadow(out, a.x, a.y, Math.max(3, Math.round(Math.min(14, kind.size * 1.7) * (1 - Math.min(0.45, a.z / 200)))), a.z > 60);
     if (a.carries) out.push({ key: "animal-lunch", x: Math.round(a.x) + (a.flip ? -11 : 5), y: Math.round(a.y - a.z) + (a.flight ? 1 : -9), w: 7, h: 5, sortY: a.y + 0.6, layer, paint(s) {
       s.rect(0, 0, 7, 5, OUTLINE);
       ["#e8b86a", "#7fc25a", "#c9863f"].forEach((c, i) => s.rect(1, 1 + i, 5, 1, c));
     } });
     if (a.state === "gone") out.push({ key: null, x: x - 6, y: y - 10, w: g.w + 12, h: g.h + 14, sortY: a.y + 1, layer: 1, paint: (s) => sparkle(s, a) });
+  }
+  // The welding light of a repair drone: a white point, sparks that fall, and all of the wall behind it lit up.
+  function drawSparks(out, a, t) {
+    const f = Math.floor(t * 14 + a.phase * 5) % 6;
+    const [x, y] = [Math.round(a.x) + (a.flip ? -16 : 4), Math.round(a.y - a.z) - 3];
+    const paint = (s) => {
+      s.rect(5, 5, 2, 2, "#ffffff");
+      for (const [i, j] of [[4, 5], [7, 6], [5, 4], [6, 7]]) s.px(i, j, "#a8f0ff");
+      for (let k = 0; k < 6; k += 1) {
+        const fall = (f + k * 2) % 6;
+        s.px(6 + Math.round(((k % 3) - 1) * fall * 0.8), 6 + fall + (k >> 1), fall > 3 ? "#ff9a4a" : "#fff1a8");
+      }
+    };
+    const id = `animal-sparks:${f}`;
+    const lit = night.dark > 0 && night.pools < SHINES.pools;
+    if (lit) night.pools += 1;
+    out.push({ key: id, x, y, w: 13, h: 16, sortY: a.y + 0.6, layer: 2, paint, ...(night.dark > 0 ? { glow: { key: id, paint } } : null), ...(lit ? { light: [{ x: x + 6, y: Math.round(a.y) - 4, r: f % 2 ? 40 : 34, color: "#a8e8ff", power: 0.8 }] } : null) });
+  }
+  // Somebody asleep nearby breathes: a small z now and then. Woken by a hand: a scribble of bad temper.
+  function drawSleep(out, a, top, t) {
+    const { bed } = a;
+    if (bed.now !== "in" || bed.within) return;
+    if (bed.petted) {
+      if (a.group.kind.mind !== "friend") out.push({ key: "animal-cross", x: Math.round(a.x) + (a.flip ? -14 : 3), y: top - 5, w: 11, h: 8, sortY: a.y + 1, layer: 2, paint: paintCross, glow: { key: "animal-cross", paint: paintCross } });
+      return;
+    }
+    if (still || a.i % 3 || !seen(a, 120)) return;
+    const f = Math.floor((t + a.phase) * 1.6) % 7;
+    if (f > 3) return;
+    const paint = (s) => paintZ(s, f);
+    out.push({ key: `animal-z:${f}`, x: Math.round(a.x) + (a.flip ? -13 : 5), y: top - 6, w: 10, h: 12, sortY: a.y + 1, layer: 2, paint, glow: { key: `animal-z:${f}`, paint } });
   }
   function sparkle(s, a) {
     const k = Math.max(0, a.fade) % 1;
@@ -1394,11 +1882,42 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     const ys = joints.map(([, y, z]) => y - z);
     const [x, y] = [Math.floor(Math.min(...xs)) - 12, Math.floor(Math.min(...ys)) - 12];
     out.push({ key: null, x, y, w: Math.ceil(Math.max(...xs)) + 12 - x, h: Math.ceil(Math.max(...ys)) + 12 - y, sortY: a.y, layer: 2, paint: (s) => paintEel(s, joints, a.look, t) });
+    if (night.dark > 0) for (let i = 2; i < EEL.long; i += 4) {
+      // its bands shine; the ribbon itself is a new picture every moment, a band is always the same
+      const id = `animal-band:${a.look}:${i < 14 ? 1 : 0}`;
+      const paint = (s) => paintBand(s, a.look, i < 14 ? 2 : 1);
+      night.glows += 1;
+      const lit = i === 6 && night.pools < SHINES.pools;
+      if (lit) night.pools += 1;
+      out.push({ key: id, x: Math.round(joints[i][0]) - 4, y: Math.round(joints[i][1] - joints[i][2]) - 4, w: 9, h: 9, sortY: a.y + 0.1, layer: 2, paint, glow: { key: id, paint }, ...(lit ? { light: [{ x: Math.round(joints[i][0]), y: Math.round(joints[i][1]), r: 44, color: a.look ? "#ffb0e0" : "#6ff0dc", power: 0.45 }] } : null) });
+    }
     for (let i = 0; i < EEL.long; i += 3) if (ground.shadeAt(joints[i][0], joints[i][1])) shadow(out, joints[i][0], joints[i][1], 6, false);
   }
 
   populate();
+  byTheClock([]);
   return { all, groups, step, drawables, near, pet };
+}
+
+function paintBand(s, look, r) {
+  const [color, light] = look % 2 ? ["#ffcf4d", "#fff0fa"] : ["#ff7ac0", "#e6fffb"];
+  for (let j = -4; j <= 4; j += 1) for (let i = -4; i <= 4; i += 1) {
+    const d = Math.hypot(i, j);
+    if (d <= r + 0.4) s.px(4 + i, 4 + j, j < 0 ? light : color);
+    else if (d <= r + 2) s.px(4 + i, 4 + j, withAlpha(color, 0.3));
+  }
+}
+// A z that rises and gets smaller.
+function paintZ(s, f) {
+  const [x, y] = [[1, 7], [2, 5], [4, 3], [6, 1]][f];
+  const color = "#aebdec";
+  const wide = f < 2 ? 4 : 3;
+  s.rect(x, y, wide, 1, color);
+  for (let k = 1; k < wide - 1; k += 1) s.px(x + wide - 1 - k, y + k, color);
+  s.rect(x, y + wide - 1, wide, 1, color);
+}
+function paintCross(s) {
+  ["..ww...w...", ".w..ww.ww..", "w..w..w..w.", "w.w.ww.w.w.", ".w.w..w..w.", "..w.ww.ww.."].forEach((row, y) => [...row].forEach((c, x) => c === "w" && s.px(x, y + 1, y < 3 ? "#ffd0a0" : "#ff9a7a")));
 }
 
 // The way down to a marmot: a dark mouth under a heap of what it dug out.
@@ -1412,6 +1931,19 @@ function paintBurrow(s) {
   s.rect(7, 5, 4, 1, "#3a2a24");
 }
 
+// What shines of a picture, painted once and kept; null when nothing does.
+const glows = new Map();
+function glowKept(species, how, seen, bright) {
+  const id = `${species}:${how.look}:${how.pose}:${how.frame}:${how.view}:${how.gaze}:${how.helmet ? 1 : 0}:${seen ? 1 : 0}${bright}`;
+  let g = glows.get(id);
+  if (g === undefined) {
+    if (glows.size > 900) glows.clear();
+    g = animalGlow(species, how, { seen, bright });
+    if (g) g.id = id;
+    glows.set(id, g);
+  }
+  return g;
+}
 // Every picture is painted once and kept.
 const pictures = new Map();
 function kept(species, how) {

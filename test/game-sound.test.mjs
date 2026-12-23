@@ -15,6 +15,8 @@ const { shortName } = await import(join(PV, "world-hud.js"));
 const recipes = await import(join(PV, "sound-recipes.js"));
 const { AIR, EFFECTS, VOICES, engineOf, folkVoice, footing, nextSong, restBefore, songOf, voiceOf } = recipes;
 const synth = await import(join(PV, "sound-synth.js"));
+const { crowdAt, during, momentsBetween } = await import(join(PV, "sound-hours.js"));
+const { SUNS, momentOf } = await import(join(PV, "world-day.js"));
 const { speak } = await import(join(PV, "sound-voice.js"));
 const { ROUTE_KINDS } = await import(join(PV, "world-map.js"));
 const { newGait, standStill, walkOn } = await import(join(PV, "player-art.js"));
@@ -108,13 +110,15 @@ test("every sound can be played: known waves, frequencies people hear, never too
   }
 });
 
-test("the computed ones: animals, vehicles that pass, voices on the radio; no two variations alike", () => {
+// Bells ring out, a horn takes its time; the rest is as short as the day's sounds.
+const longestOf = (name) => (/^(bell|chapel|back-bell)/.test(name) ? 10 : /^(call-dreamwhale|eightbells|lamps-|farwolves)/.test(name) ? 5.8 : EFFECTS[name].hourly || EFFECTS[name].back ? 4 : 2.8);
+test("the computed ones: animals, vehicles that pass, voices on the radio, the hours; no two variations alike", () => {
   const computed = Object.entries(EFFECTS).filter(([, effect]) => !Array.isArray(effect));
   assert.ok(computed.length > 200);
   for (const [name, { n, pass }] of computed) {
     if (pass && !["car", "bus"].includes(pass[1]) && pass[0] !== "meadow") continue; // every kind once, every place twice: they take a while
     const some = Array.from({ length: Math.min(n, 2) }, (_, i) => recipes.computed(name, i));
-    for (const one of some) checkSamples(name, one, 2.8);
+    for (const one of some) checkSamples(name, one, longestOf(name));
     const [a, b] = some;
     assert.ok(a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 0.001), `${name}: the same twice`);
   }
@@ -183,11 +187,98 @@ test("horns, passing vehicles, animals, journeys and monuments all have a sound"
     for (const what of ["call", "flee", "splash", "pet"]) assert.ok(EFFECTS[recipes.animalSound(species, what)], `${species}: ${what}`);
   }
   assert.equal(recipes.animalSound("butterfly"), null, "a butterfly says nothing");
+  for (const species of ["hedgehog", "badger", "toad", "whitestag", "nightjar", "jerboa", "sandcat", "arcticfox", "stoat", "lynx", "raccoon", "fixbot", "foundrybat", "barnowl", "dustbunny", "wisp", "dreamwhale"]) assert.equal(recipes.animalSound(species), `call-${species}`, "a night animal has its own voice");
+  for (const species of ["firefly", "lampmoth", "ghostcrab", "jellyfish"]) assert.equal(recipes.animalSound(species), null, species);
+  // woken up: short and grumpy; the cock is the one who wakes the others
+  for (const [species, what, name] of [["cow", "pet", "cross-cow"], ["firefly", "pet", "cross-hum"], ["cow", "wake", "cross-cow"], ["rooster", "wake", "call-rooster"], ["fixbot", "spark", "weld"]]) {
+    assert.equal(recipes.animalSound(species, what, { type: what, species, cross: true }), name);
+    assert.ok(EFFECTS[name], name);
+  }
+  assert.equal(recipes.animalSound("firefly", "wake"), null);
+  assert.equal(recipes.animalSound("cow", "pet", { cross: undefined }), "pet-cow");
+  assert.ok(recipes.computed("cross-cow", 0).length < recipes.computed("call-cow", 0).length);
   assert.ok(EFFECTS[recipes.animalSound("butterfly", "pet")]);
   for (const what of ["flee", "splash", "steal"]) assert.ok(EFFECTS[`animal-${what}`]);
   for (const kind of ROUTE_KINDS) for (const type of ["bump", "collect", "whistle", "horn", "hatch", "splash", "wind", "count", "go", "ignition", "radio", "step", "door", "chime", "gull"]) assert.ok(EFFECTS[recipes.journeySound(kind, type)], `${kind}: ${type}`);
   assert.equal(recipes.journeySound("road", "leg"), null);
   for (const type of ["take", "load", "lift", "place", "build", "weld", "finished"]) assert.ok(EFFECTS[recipes.monumentSound(type)] && EFFECTS[`monument-${type}`], type);
+});
+
+const EVERYWHERE = Object.fromEntries(recipes.NEAR_KINDS.map((kind) => [kind, 1]));
+const at = (biome, hour, day = 1) => momentOf(((day - 1) * 24 + hour) * 60, biome);
+
+test("the air has its hours: the day's by day, the night's at night, and never a jump between two minutes", () => {
+  for (const biome of BIOMES) {
+    const { light, dark } = SUNS[biome];
+    for (const near of [{}, EVERYWHERE]) {
+      let before = null;
+      for (let minute = 0; minute <= 24 * 60; minute += 1) {
+        const layers = recipes.air(biome, near, null, at(biome, minute / 60));
+        const now = new Map(layers.map(({ key, g }) => [key, g]));
+        assert.equal(new Set(layers.map(({ key }) => key)).size, layers.length, `${biome}: a layer twice`);
+        for (const { key, recipe, g } of layers) {
+          assert.ok(g > 0 && g <= 1, `${key}: ${g}`);
+          for (const [what] of recipe.now ?? []) assert.ok(typeof what !== "string" || EFFECTS[what], `${key}: ${what}`);
+          for (const w of recipe.wind ?? []) assert.ok(w.g > 0 && w.g < 0.5 && w.f >= 20 && w.f <= 12000, `${key}: ${JSON.stringify(w)}`);
+        }
+        if (before) for (const key of new Set([...now.keys(), ...before.keys()])) assert.ok(Math.abs((now.get(key) ?? 0) - (before.get(key) ?? 0)) < 0.12, `${biome} at ${minute / 60}: ${key} jumps`);
+        before = now;
+      }
+    }
+    const names = (hour) => recipes.air(biome, {}, null, at(biome, hour)).filter(({ g }) => g > 0.9).map(({ key }) => key);
+    const [noon, midnight] = [names((light[1] + dark[0]) / 2), names(0)];
+    assert.ok(noon.length && midnight.length && !noon.some((key) => midnight.includes(key)), `${biome}: ${noon} and ${midnight}`);
+    // half dark, both are there, together as loud as one of them
+    const half = recipes.air(biome, {}, null, { hour: dark[0], dark: 0.5 }).filter(({ key }) => key.endsWith(biome) && !key.includes(":"));
+    assert.ok(half.length === 2 && Math.abs(Math.hypot(...half.map(({ g }) => g)) - Math.max(...recipes.air(biome).map(({ g }) => g))) < 0.02, biome);
+  }
+  // no clock: as it always was
+  for (const time of [null, undefined, {}, { hour: NaN, dark: 0 }]) assert.deepEqual(recipes.air("meadow", { sea: 1, city: 0.5 }, null, time), recipes.air("meadow", { sea: 1, city: 0.5 }));
+  assert.deepEqual(recipes.air("somewhere new", {}, null, { hour: 3, dark: 1 }), []);
+});
+
+test("a town is full and empty at its own hours", () => {
+  for (const biome of [...BIOMES, "somewhere new"]) for (let hour = 0; hour <= 24; hour += 0.25) {
+    const crowd = crowdAt(biome, hour);
+    assert.ok(crowd > 0 && crowd <= 1, `${biome} at ${hour}: ${crowd}`);
+    assert.ok(Math.abs(crowd - crowdAt(biome, hour + 0.02)) < 0.05, `${biome} at ${hour}: a jump`);
+  }
+  assert.ok(crowdAt("meadow", 12) > 0.9 && crowdAt("meadow", 3) < 0.1 && crowdAt("snow", 1) < 0.1);
+  assert.ok(crowdAt("neon", 23) > crowdAt("neon", 12), "the night city is busiest at night");
+  assert.ok(crowdAt("sand", 14) < 0.2 && crowdAt("sand", 21) > 0.9, "asleep in the heat, out in the evening");
+  assert.ok(crowdAt("harbor", 5.5) > crowdAt("harbor", 12), "the fish market is early");
+  // from the evening past midnight, as one stretch
+  const night = [22, 23, 28, 29];
+  assert.deepEqual([21, 23.5, 0, 3, 5.5].map((hour) => during(night, hour)), [0, 1, 1, 1, 0]);
+  assert.ok(during(night, 22.5) > 0 && during(night, 22.5) < 1 && during(night, 4.5) > 0 && during(night, 4.5) < 1);
+});
+
+test("bells, sirens and the cock: once each when the clock passes them, never when it stands or is moved", () => {
+  for (const biome of BIOMES) {
+    const struck = [];
+    let before = at(biome, 0, 1);
+    for (let clock = 1; clock < 2 * 24 * 60 + 0.5; clock += 1 / 60) { // two days, a frame at a time
+      const now = momentOf(clock, biome);
+      for (const { name, loud } of momentsBetween(biome, before, now)) {
+        struck.push(`${name}@${(Math.round(clock / 6) % 240) / 10}`);
+        assert.ok(EFFECTS[name] && loud > 0 && loud <= 1, name);
+      }
+      before = now;
+    }
+    assert.ok(struck.length % 2 === 0 && struck.length >= 4 && struck.length <= 14, `${biome}: ${struck}`);
+    assert.deepEqual(struck.slice(0, struck.length / 2), struck.slice(struck.length / 2), `${biome}: every day the same`);
+    assert.equal(struck.filter((one) => one.startsWith("newday")).length, 2, `${biome}: a new day`);
+  }
+  const names = (biome, from, to) => momentsBetween(biome, from, to).map(({ name }) => name);
+  assert.deepEqual(names("meadow", at("meadow", 6.99), at("meadow", 7.01)), ["bell-7"]);
+  assert.deepEqual(names("rust", at("rust", 13.99), at("rust", 14)), ["hooter"]);
+  assert.deepEqual(names("rust", at("rust", 14), at("rust", 14.01)), [], "it has been already");
+  assert.deepEqual(names("cave", at("cave", 23.99), at("cave", 0.01, 2)), ["newday"]);
+  assert.deepEqual(names("meadow", at("meadow", 6), at("meadow", 8)), [], "somebody moved the clock");
+  assert.deepEqual(names("meadow", at("meadow", 7.01), at("meadow", 6.99)), [], "back");
+  assert.deepEqual(names("meadow", at("meadow", 23), at("meadow", 7, 2)), [], "slept through it");
+  assert.deepEqual(names("meadow", at("meadow", 7), at("meadow", 7)), [], "it stands");
+  for (const [from, to] of [[null, at("meadow", 7)], [at("meadow", 6.99), null], [{}, {}]]) assert.deepEqual(names("meadow", from, to), []);
 });
 
 test("an echo for the caves and the other side, as strong for both ears, that dies away", () => {
@@ -507,6 +598,15 @@ test("a place without a song borrows one that feels like it; its own always come
   for (const near of [{}, { city: 0.1 }]) assert.equal(recipes.momentHere("neon-calm", near), "neon-calm");
   assert.equal(recipes.momentHere("neon-calm", { city: 1 }), "neon-city");
   assert.equal(recipes.momentHere("meadow-calm", { city: 1 }), "meadow-calm", "only the night city has one");
+});
+
+test("at night the calm songs, with longer pauses; the night city keeps working", () => {
+  const files = ["meadow-calm-1.mp3", "meadow-calm-2.mp3", "meadow-work-1.mp3"];
+  assert.equal(recipes.momentHere("meadow-work", {}, null, 1), "meadow-calm");
+  assert.equal(recipes.momentHere("meadow-work", {}, null, 0.2), "meadow-work");
+  assert.equal(recipes.momentHere("neon-work", {}, null, 1), "neon-work");
+  for (const same of ["title", "finale", "journey", "meadow-calm", null, undefined]) assert.equal(recipes.momentHere(same, {}, null, 1), same);
+  assert.deepEqual([0, 0.5, 1, undefined].map((dark) => restBefore(files, "meadow-calm", () => 0, dark)), [10, 15, 20, 10]);
 });
 
 test("a song that has no other to take turns with stays away longer", () => {

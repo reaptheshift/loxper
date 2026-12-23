@@ -65,6 +65,7 @@ const horseBob = (picture) => {
 const horse = {
   name: "Horse",
   lamp: false,
+  lantern: { x: 5, y: 5, z: 12 }, // somebody lights it at dusk
   puff: "turf",
   cycle: cycleOf("horse"),
   seat: { x: -1.4, z: 19.6 },
@@ -122,6 +123,7 @@ const camelBob = (picture) => (picture ? Math.sin(feetIn("camel", picture).at * 
 const camel = {
   name: "Camel",
   lamp: false,
+  lantern: { x: 5.4, y: 5.4, z: 16 },
   puff: "dust",
   cycle: cycleOf("camel"),
   seat: { x: -3.4, z: 26.4 },
@@ -182,20 +184,21 @@ function dog(x, y, picture, turn, coat, mask) {
   return [
     ...[[-3, -1.2], [3, -1.2], [-3, 1.2], [3, 1.2]].flatMap(([lx, ly], i) => {
       const f = shifted.feet[i];
-      return [beam([x + lx, y + ly, 4.8 + up], [x + lx + Math.max(-4, Math.min(4, f.x * 0.6)), y + ly, f.z * 0.9 + 0.4], 0.95, 0.7, flat(mask))];
+      return [beam([x + lx, y + ly, (lx < 0 ? 5.8 : 5) + up], [x + lx + Math.max(-4, Math.min(4, f.x * 0.6)), y + ly, f.z * 0.9 + 0.4], 0.95, 0.7, flat(mask))];
     }),
-    beam([x - 4, y, 5.8 + up], [x + 4, y, 6.2 + up], 1.9, 2.2, (tone, px, py, z) => ramp(z < 4.8 + up ? mask : coat)[tone]),
+    beam([x - 3.8, y, 6.7 + up], [x + 4, y, 6.3 + up], 1.9, 2.2, (tone, px, py, z) => ramp(z < 5.2 + up ? mask : coat)[tone]),
     ball(x + 5.8, y, 8.4 + up, 2.2, 1.9, 1.9, (tone, px, py, z) => ramp(px > x + 6.2 || z < 7.8 + up ? mask : coat)[tone]),
     beam([x + 6.8, y, 7.8 + up], [x + 9.2, y, 7.3 + up], 1, 0.7, (tone, px) => (px > x + 8.7 ? "#1c1820" : ramp(mask)[tone])),
     ...mirrored((s) => beam([x + 5, y + s * 1.2, 9.6 + up], [x + 4.8, y + s * 1.4, 11.8 + up], 0.75, 0.3, fur)),
-    beam([x - 4, y, 7 + up], [x - 6.4, y, 9.8 + up], 0.9, 0.9, fur),
-    beam([x - 6, y, 9.6 + up], [x - 4.6, y, 11.4 + up], 0.9, 0.6, flat(mask)),
+    beam([x - 4.4, y, 7.8 + up], [x - 6.6, y, 10.4 + up], 0.9, 0.9, fur),
+    beam([x - 6.2, y, 10.2 + up], [x - 4.8, y, 12 + up], 0.9, 0.6, flat(mask)),
     box(x + 1.6, x + 2.8, y - 2.3, y + 2.3, 4.6 + up, 8.4 + up, flat("#c4342e")),
   ];
 }
 const dogsled = {
   name: "Dog sled",
   lamp: false,
+  lantern: { x: 1, z: 7 },
   puff: "snow",
   cycle: cycleOf("dogsled"),
   pose: "stand",
@@ -231,6 +234,7 @@ const dogsled = {
 const beetle = {
   name: "Giant beetle",
   lamp: false,
+  lantern: { x: 6.4, y: 6.4, z: 15, hung: false },
   puff: null,
   cycle: cycleOf("beetle"),
   seat: { x: -2, z: 17.4 },
@@ -407,8 +411,8 @@ const buggy = {
       beam([4.4, 0, 10.6], [2.6, 0, 14.4], 0.6, 0.6, flat("#3a332e")),
       ball(2.2, 0, 14.6, 0.9, 2.6, 1.4, flat("#3a332e")),
       // a flag, so the others see it behind a dune
-      beam([-14, 5, 10], [-16, 5.4, 37], 0.35, 0.3, flat("#f2ead8")),
-      slab([[-16, 5.4, 37], [-15.7, 5.4, 32.6], [-22, 5.4, 34.6]], 0.8, glow("#e2443f")),
+      beam([-14, 5, 10], [-16, 5.4, 37], 0.6, 0.5, flat("#f2ead8")),
+      slab([[-16, 5.4, 37], [-15.7, 5.4, 32.6], [-22, 5.4, 34.6]], 0.8, flat("#e2443f")),
     ];
   },
 };
@@ -515,13 +519,14 @@ const trike = {
       box(-1.4, 0, -5.8, 5.8, 17, 18.2, (tone, x, y) => (Math.abs(y) > 3.6 ? DARK : ramp(CHROME)[tone])),
       drum(1, [-11, 0, 5.4], 6.6, -1.5, 1.5, flat(color), { cut: [plane(0.45, 0, -1, -13.6)] }),
       box(-17, -16, -1, 1, 7, 8.6, glow(TAIL)),
+      ...mirrored((s) => lamp(15.8, s * 5.4, 7.4, 1.4)),
     ];
   },
 };
 
 const rover = {
   name: "Moon buggy",
-  puff: "dust",
+  puff: "ash",
   bumps: 4,
   seat: { x: -1.4, z: 11.4 },
   exhaust: { x: -15, y: 0, z: 1.4 },
@@ -555,7 +560,7 @@ const rover = {
 
 const crawler = {
   name: "Mine crawler",
-  puff: "dust",
+  puff: "ash",
   seat: { x: -5, z: 11.4 },
   exhaust: { x: -14, y: 5, z: 15 },
   box: { w: 74, h: 76, ox: 36, oy: 52 },
@@ -591,6 +596,8 @@ const crawler = {
 const loop = {
   name: "Loop wheel",
   lamp: false,
+  halo: "#ffb8ea", // the light it throws under itself in the dark
+  shines: ["#ffcf4d", "#ff7ac0", "#8affea"],
   puff: "ion",
   seat: { x: -1, z: 8.4, bias: 3.4 },
   exhaust: { x: -6, y: 0, z: 1 },
@@ -677,6 +684,7 @@ const hoverboard = {
 // 0 stands · 1 crouches · 2 to 4 its flame · 5 comes down, legs out
 const hopper = {
   name: "Jet hopper",
+  halo: "#a8dcff",
   puff: "ion",
   stomp: true,
   lamp: false,
@@ -710,6 +718,7 @@ const hopper = {
       // tanks on both sides, a saddle on top, a round window in front
       ...mirrored((s) => drum(0, [0, s * 7.2, 11.4 + down], 2.4, -6.4, 3, (tone, x) => ramp(Math.abs(x + 1.6) < 1 ? "#e8ebf2" : color)[tone])),
       ...mirrored((s) => ball(3, s * 7.2, 11.4 + down, 2.2, 2.3, 2.3, flat("#e8ebf2"))),
+      ...mirrored((s) => lamp(5.2, s * 7, 11.6 + down, 1.7)),
       ball(6.6, 0, 11.6 + down, 2.4, 3.2, 2.6, (tone, x, y, z) => (Math.floor(y + z + 40) % 5 === 0 ? "#dff8ff" : "#4f9fd0")),
       ...seatOf(-1, 16.4 + down, "#3a4a6a", 2.8),
       beam([5, 0, 14 + down], [5.6, 0, 20 + down], 0.7, 0.6, flat("#aab0be")),
@@ -777,6 +786,7 @@ export function hull({ long = 18, nose = 21, wide = 7.4, high = 7.4, bottom, sid
 }
 const boat = {
   name: "Motorboat",
+  lantern: { x: 14, z: 10 },
   puff: "spray",
   floats: true,
   seat: { x: -5.4, z: 6.6 },
@@ -864,6 +874,7 @@ const boat = {
 const jetski = {
   name: "Water scooter",
   lamp: false,
+  lantern: { x: 11, z: 10 },
   floats: true,
   puff: "spray",
   seat: { x: -4, z: 8.8 },

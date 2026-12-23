@@ -13,20 +13,23 @@ import { OUTLINE, box, createRandom, gridSurface, hashString, mix, noise, offset
 import { ball, blit, halo, hexOf } from "./pixel-kit.js";
 import { rocket } from "./passage-art.js";
 import {
-  ROOF, SCENERY, boatOf, burst, cageBars, carriage, clamp, dolphin, ease, floating, flyingFish, glideOf, globe, gull, inTheWay, looseCube, looseDoor, lowBeam, mineCart, mineOf, otherRocket, padOf, piecesOf, pitCage, railOf, saucer, signalBridge, spaceStation, spark, splash, stamp,
-  trackOf, viewOf, wipeOf,
+  BOAT_LAMPS, ROOF, SCENERY, boatOf, burst, cageBars, carriage, clamp, comet, dolphin, ease, floating, flyingFish, glideOf, globe, gull, handLantern, inTheWay, jelly, looseCube, looseDoor, lowBeam, mineCart, mineOf, otherRocket, padOf, piecesOf, pitCage, railOf, saucer,
+  signalBridge, spaceStation, spark, splash, stamp, torchSkier, trackOf, viewOf, wipeOf,
 } from "./journey-art.js";
+import { beamPicture, darkOn, glitterPicture, gradeOn, lightOn, poolPicture, softer } from "./journey-light.js";
 import { travelsOn } from "./world-ways.js";
 import { DRIVE, createVehicle, stepVehicle, turnTo, vehicleDrawables } from "./vehicles.js";
 import { LENGTH, SHAPE, TRAFFIC_KINDS, trafficDrawables } from "./traffic-art.js";
 import { trafficVehicle } from "./traffic.js";
+import { RIDE_ART } from "./ride-art.js";
 import { idleStep, paintCharacter } from "./player-art.js";
 import { dress } from "./folk-wear.js";
-import { animalPicture } from "./animal-art.js";
+import { animalGlow, animalPicture } from "./animal-art.js";
 
 // How long a leg lasts (s): the whole crossing, steered, and the short one.
 const FULL = { road: 16, climb: 18, sea: 18, rail: 15, rocket: 20, cave: 16, mine: 17, portal: 14 };
 const SHORT = 2.4;
+const SOON = 0.7; // s: this far ahead the pictures are painted
 const STILL = 1.1;
 const ABOARD = 13; // on the ferry there's nothing to steer
 const OPENS = 0.35; // s: at the end of the last leg
@@ -40,7 +43,7 @@ const WALKED = { climb: [1560, 400], cave: [1560, 400] };
 // ================================================================ what every crossing has
 
 const drawn = (p, key, x, y, sortY, { layer = 1, flip = false, alpha = 1 } = {}) => ({
-  key: `trip:${key}${flip ? ":f" : ""}`, x: Math.round(x), y: Math.round(y), w: p.w, h: p.h, sortY, layer, alpha,
+  key: `trip:${key}${flip ? ":f" : ""}`, x: Math.round(x), y: Math.round(y), w: p.w, h: p.h, sortY, layer, alpha, flip,
   paint: (s) => blit(s, p.data, p.w, p.h, 0, 0, { flip }),
 });
 const moved = (list, dx, dy) => list.map((d) => ({
@@ -55,7 +58,47 @@ function beast(species, look, x, y, { layer = 1, flip = false, sortY = y } = {})
   const key = `${species}:${look.look ?? 0}:${look.pose ?? "stand"}:${look.frame ?? 0}`;
   if (!beasts.has(key)) beasts.set(key, animalPicture(species, look));
   const p = beasts.get(key);
-  return drawn(p, `beast:${key}`, x - p.w / 2, y - p.h + 2, sortY, { layer, flip });
+  return { ...drawn(p, `beast:${key}`, x - p.w / 2, y - p.h + 2, sortY, { layer, flip }), shines: () => {
+    if (!gleams.has(key)) gleams.set(key, animalGlow(species, look, { seen: true }));
+    return gleams.get(key);
+  } };
+}
+const gleams = new Map(); // what shines of them in the dark: a picture, or null
+
+// ---------------------------------------------------------------- lamps
+
+// Light itself: the hour doesn't fall on it.
+const shine = (p, x, y, sortY, { layer = 1, flip = false, alpha = 1 } = {}) => ({ ...drawn(p, p.name, x, y, sortY, { layer, flip, alpha }), raw: true });
+/** The light around a lamp at (x, y), as strong as it's dark there. */
+const pool = (leg, x, y, r, color, sortY, { layer = 1, flat = 1, power = 1 } = {}) => (leg.dark() * power > 0.04 ? [shine(poolPicture(r, color, flat), x - r, y - r * flat, sortY, { layer, alpha: leg.dark() * power })] : []);
+const [LAMP, WARM, STOP] = ["#fff1c0", "#ffc46b", "#ff5a4a"];
+// Vehicles have their lamps, windows and lanterns lit by themselves once they know the hour (`glow`). Only the light on the
+// road is ours: from the side it reaches further.
+const lampsBy = (leg) => (leg.hour() === null ? {} : { time: { hour: leg.hour(), dark: leg.dark() } });
+const withLamps = (leg, list) => (leg.hour() === null ? list : list.filter((d) => !(d.glow?.key ?? d.key)?.startsWith("vehicle-light")));
+/** The lamps of what drives there: x, y: where it stands on the road, half: half its length, back: what it pulls. lit: false: a lantern, and no beam. */
+function headlights(leg, { x, y, dir, half, back = 0, lit = true, long = 84, slope = 0 }) {
+  const dark = leg.dark();
+  if (dark < 0.05) return [];
+  if (!lit) return pool(leg, x + dir * half * 0.6, y - 12, 26, WARM, y + 1);
+  const nose = x + dir * (half - 3);
+  return [
+    shine(beamPicture(long, 34, LAMP, slope), dir > 0 ? nose : nose - long, y - 21 - Math.abs(slope) * long, 0, { layer: 0, flip: dir < 0, alpha: dark }),
+    ...pool(leg, nose, y - 7, 9, LAMP, y + 1),
+    ...pool(leg, x - dir * (half + back - 2), y - 8, 7, STOP, y + 1),
+  ];
+}
+// A star that falls: every few seconds one, high up, where there's a sky.
+const FALLS = 4.6;
+function fallingStar(leg, t, horizon) {
+  const n = Math.floor(t / FALLS);
+  const life = (t - n * FALLS) / 0.7;
+  if (life >= 1 || noise(n, leg.trip.seed, 90) < 0.3) return [];
+  const { w, h } = leg.trip;
+  const [x, y] = [w * (0.2 + noise(n, 1, 91) * 0.7) - life * 70, horizon * (0.04 + noise(n, 2, 91) * 0.24) + life * 26];
+  return [{ key: null, raw: true, x: 0, y: 0, w, h, sortY: 0, layer: 0, paint(s) {
+    for (let q = 0; q < 30 * Math.sin(life * Math.PI); q += 1) s.rect(Math.round(x + q), Math.round(y - q * 0.37), 1, 1, withAlpha(q < 3 ? "#ffffff" : "#bcd0ff", leg.dark() * (1 - q / 30)));
+  } }];
 }
 
 // Things that lie or float on the way, each of them met once. where(one): its px in the view; by default X is a px of the
@@ -85,10 +128,10 @@ function trail(leg, list, where = (one) => ({ x: one.X - leg.cam(), y: one.y }))
           if (one.met === undefined) {
             const beat = one.X ?? one.at ?? one.Y;
             const frame = trip.still ? 0 : Math.floor(t * 6 + beat) & 3;
-            out.push(drawn(spark(leg.kind, frame), `spark:${leg.kind}:${frame}`, x - 7, y - 7 + (trip.still ? 0 : Math.round(Math.sin(t * 3 + beat) * 1.4)), sortOf(one, y)));
+            out.push({ ...drawn(spark(leg.kind, frame), `spark:${leg.kind}:${frame}`, x - 7, y - 7 + (trip.still ? 0 : Math.round(Math.sin(t * 3 + beat) * 1.4)), sortOf(one, y)), raw: true });
           } else {
             const frame = Math.floor((leg.age() - one.met) * 12);
-            if (frame < 5) out.push(drawn(burst(leg.kind, frame), `burst:${leg.kind}:${frame}`, x - 14, y - 14, sortOf(one, y) + 30));
+            if (frame < 5) out.push({ ...drawn(burst(leg.kind, frame), `burst:${leg.kind}:${frame}`, x - 14, y - 14, sortOf(one, y) + 30), raw: true });
           }
         } else if (one.draw) out.push(...[one.draw(x, y, t, one)].flat());
       }
@@ -123,7 +166,9 @@ function driven(leg, kind, { y, band = null, lean = 0.4, slope = 0 }) {
       if (band) this.at.y = v.y;
     },
     drawables(t, place) {
-      return moved(vehicleDrawables(v, { biome: place, t, rider: trip.rider(place), load: trip.load, reducedMotion: trip.still }), Math.round(this.at.x - v.x), Math.round(this.at.y - v.y));
+      const own = moved(vehicleDrawables(v, { biome: place, t, rider: trip.rider(place), load: trip.load, reducedMotion: trip.still, ...lampsBy(leg) }), Math.round(this.at.x - v.x), Math.round(this.at.y - v.y));
+      if (leg.hour() === null) return own;
+      return [...withLamps(leg, own), ...headlights(leg, { ...this.at, dir, half: (LENGTH[kind] ?? 32) / 2, back: v.trailer ? 40 : 0, lit: RIDE_ART[kind]?.lamp !== false, slope })];
     },
   };
 }
@@ -145,6 +190,12 @@ function sway(leg, reach, speed = 110) {
 // ================================================================ by road
 
 const OFF_ROAD = new Set(["fishing", "sailing", "ferry", "flyer", "tram"]);
+// Who is still on the road when the others sleep, and how much more room there is between them.
+const LATE = Object.fromEntries(Object.entries({
+  meadow: ["nightbus", "truck", "car", "bike", "milk"], sand: ["truck", "lantern", "bike", "car", "camels", "bike"], rust: ["truck", "tanker", "sweeper", "bus"], neon: ["taxi", "nightbus", "car", "bike", "sweeper", "van", "taxi"],
+}).map(([place, kinds]) => [place, kinds.filter((kind) => SHAPE[kind])]));
+const ROOM = { neon: 1, rust: 1.5 };
+const LANTERNED = new Set(["cart", "sleigh", "camels", "beetle", "milk", "lantern"]);
 const roadKinds = (place) => TRAFFIC_KINDS[place].filter((kind) => !OFF_ROAD.has(kind));
 
 const RIDE = {
@@ -160,9 +211,10 @@ const RIDE = {
     const random = createRandom(hashString(`${leg.route.id}|${seed}|ride`));
     // Who else is on the road. at: how far one has come when they are met; way: how fast they pass (1: they stand).
     const others = [];
+    const late = (place) => leg.nightIn(place) > 0.6;
     const bag = { [places[0]]: [], [places[1]]: [] };
     const nextKind = (place) => {
-      if (!bag[place].length) bag[place] = [...roadKinds(place), "car", "bike"].map((one) => [random(), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
+      if (!bag[place].length) bag[place] = (late(place) && LATE[place] ? LATE[place] : [...roadKinds(place), "car", "bike"]).map((one) => [random(), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
       return bag[place].pop();
     };
     const queue = (lane, y, way, first, gap) => {
@@ -176,7 +228,7 @@ const RIDE = {
         v.tail = v.tail?.map((car) => ({ ...car, ...looks }));
         if (ahead) at += back / way;
         others.push({ v, place, y: rt + y, at, way, half: long / 2, back });
-        at += (long + (ahead ? 0 : back) + gap * (0.6 + random() * 0.9)) / way;
+        at += (long + (ahead ? 0 : back) + gap * (late(place) ? ROOM[place] ?? 2.6 : 1) * (0.6 + random() * 0.9)) / way;
       }
     };
     queue("along", lanes.along[0], 0.45, w * 0.18, trip.full ? 190 : w > 420 ? 96 : 120);
@@ -223,7 +275,8 @@ const RIDE = {
           one.v.wheel = leg.gone() * Math.abs(one.way - 1) * 1.1;
           one.v.x = x;
           for (const car of one.v.tail ?? []) (car.x = x - Math.cos(one.v.angle) * car.at), (car.wheel = one.v.wheel);
-          out.push(...trafficDrawables(one.v, { biome: one.place, t, still }));
+          out.push(...withLamps(leg, trafficDrawables(one.v, { biome: one.place, t, still, ...lampsBy(leg) })));
+          if (leg.hour() !== null) out.push(...headlights(leg, { x, y: one.y, dir: one.way < 1 ? dir : -dir, half: one.half, back: one.back, lit: !LANTERNED.has(one.v.kind) }));
         }
         out.push(...own.drawables(t, places[there]));
         if (wipe && Math.abs(wipeX() - w / 2) < w / 2 + 70) out.push(drawn(wipe, `wipe:${leg.route.id}:${h}`, wipeX() - 64, 0, h, { layer: 5 }));
@@ -268,6 +321,64 @@ const gulls = (leg, list, t) => list.flatMap((one, i) => {
   return drawn(gull(frame), `gull:${frame}`, x, one.y + (still ? 0 : Math.sin(t * 1.3 + i * 1.7) * 6), one.y, { layer: 3, flip: one.going < 0 });
 });
 
+// The lamps of a boat whose middle is at x, on the water at y, and what the water gives back of them.
+function boatLamps(leg, kind, x, y, bob, t, { flip, layer }) {
+  const dark = leg.dark();
+  if (dark < 0.05) return [];
+  const p = boatOf(kind);
+  const frame = leg.trip.still ? 0 : Math.floor(t * 5 + y) & 3;
+  return BOAT_LAMPS[kind].flatMap(([px, py, r, color]) => {
+    const at = x - p.w / 2 + (flip ? p.w - px : px);
+    return [
+      ...pool(leg, at, y - p.h + py + bob, r, color, y + 0.1, { layer }),
+      ...(r > 8 ? [shine(glitterPicture(r + 8, r * 2, color, frame), at - (r + 8) / 2, y - 1, y + 0.2, { layer, alpha: dark * 0.9 })] : []),
+    ];
+  });
+}
+// The road of light the sun and the moon lay on the sea, the lighthouses, what glows in the water, and the lamp of the own boat.
+function seaLights(leg, { gy, deep, t, wake, jellies }) {
+  const { trip } = leg;
+  const { w, h, still } = trip;
+  const out = [];
+  const beat = still ? 0 : Math.floor(t * 4) & 3;
+  for (const { lamp, x, low, up, amount } of leg.hung()) if (up && amount > 0.05) {
+    const [wide, long] = [Math.round(w * 0.2), Math.round(deep * (0.42 + 0.3 * low))];
+    out.push(shine(glitterPicture(wide, long, lamp === "sun" ? "#ffd9a0" : "#dce8ff", beat), x - wide / 2, gy + 1, 0, { layer: 0, alpha: Math.min(1, amount) }));
+  }
+  const dark = leg.dark();
+  if (dark < 0.05) return out;
+  for (const [n, { X, y, depth, r }] of (leg.scene.beacons ?? []).entries()) {
+    const x = X - leg.cam() * depth;
+    if (x < -160 || x > w + 160) continue;
+    // it turns: seen from the side the beam gets long, short, and long on the other side
+    const turn = Math.cos(still ? 0.4 : t * 0.9 + n * 2);
+    const long = Math.max(1, Math.round((Math.abs(turn) * r * 8) / 12)) * 12;
+    out.push(...pool(leg, x, y, r, "#fff1a8", 0.2, { layer: 0.4 }), shine(beamPicture(long, Math.round(r * 1.7), "#fff6d0"), turn > 0 ? x : x - long, y - Math.round(r * 0.85), 0.3, { layer: 0.4, flip: turn < 0, alpha: dark }));
+    if (Math.abs(turn) < 0.16) out.push(shine(poolPicture(r * 2, "#fffbe0", 1), x - r * 2, y - r * 2, 0.4, { layer: 0.4, alpha: dark * (1 - Math.abs(turn) / 0.16) }));
+  }
+  for (const one of jellies) {
+    const x = one.X - leg.cam();
+    if (x < -40 || x > w + 40) continue;
+    const y = one.y + (still ? 0 : Math.sin(t * 0.8 + one.i) * 3);
+    const frame = still ? 0 : Math.floor(t * 2.4 + one.i) & 3;
+    out.push(shine(jelly(one.i, frame), x - 7, y - 9, y, { layer: 0.3, alpha: dark * 0.7 }), ...pool(leg, x, y, 20, one.i % 2 ? "#ff9ae0" : "#7ad8ff", 0, { layer: 0.2, flat: 0.6, power: 0.7 }));
+  }
+  // plankton: whatever stirs the water lights it up
+  out.push({ key: null, raw: true, x: 0, y: 0, w, h, sortY: 1, layer: 0.4, paint(s) {
+    for (let i = 0; i < 90; i += 1) {
+      const depth = 0.4 + noise(i, 1, 92) * 0.6;
+      const x = (((noise(i, 2, 92) * w * 1.3 - leg.cam() * depth) % (w + 40)) + w + 40) % (w + 40) - 20;
+      const wink = still ? 0.5 : Math.sin(t * (0.8 + noise(i, 3, 92)) + i);
+      if (wink > 0) s.rect(Math.round(x), Math.round(gy + deep * (0.2 + depth * 0.78 * noise(i, 4, 92) + 0.1)), wink > 0.7 ? 3 : 2, 1, withAlpha("#5fe0d0", wink * dark * 0.6));
+    }
+    wake.forEach(([X, y], i) => {
+      const old = 1 - i / wake.length;
+      for (const side of [-1, 1]) if (noise(i, side, 93) > 0.3) s.rect(Math.round(X - leg.cam() - leg.dir * 10), Math.round(y - 2 + side * (3 + old * 9) + noise(i, 2, 93) * 3), old < 0.4 ? 3 : 2, 1, withAlpha(i % 3 ? "#5fe0d0" : "#c8fff4", (1 - old) * dark * 0.9));
+    });
+  } });
+  return out;
+}
+
 RIDE.sea = (leg) => {
   const { trip, dir, env, D, anchor, places } = leg;
   const { w, h, seed, still } = trip;
@@ -283,7 +394,9 @@ RIDE.sea = (leg) => {
   const span = (depth) => D * depth;
   // who else is out there: X in their own layer, spread over the whole crossing
   const boats = [];
-  const fleet = warm ? ["dhow", "sail", "dhow", "fisher", "dhow"] : ["sail", "fisher", "sail", "sail", "fisher"];
+  const late = leg.dark(0.5) > 0.6;
+  // by day they sail; at night the fishermen are out with their lamps
+  const fleet = late ? (warm ? ["fisher", "dhow", "fisher", "fisher", "dhow"] : ["fisher", "fisher", "sail", "fisher"]) : warm ? ["dhow", "sail", "dhow", "fisher", "dhow"] : ["sail", "fisher", "sail", "sail", "fisher"];
   for (let i = 0; i < (trip.full ? 7 : 4); i += 1) {
     const depth = [0.36, 0.62, 0.46][i % 3];
     const kind = fleet[i % fleet.length];
@@ -297,7 +410,7 @@ RIDE.sea = (leg) => {
     const at = { x: w * 0.6 + ((i + random() * 0.7) / (trip.full ? 8 : 3)) * span(depth), depth, y: Math.round(gy + deep * (0.44 + random() * 0.16)), every: 2.3 + random() };
     return leaper(leg, warm && i % 2 ? { ...at, long: 84, high: 17, picture: (step) => flyingFish(step & 1), pictures: 8, size: 20, name: "flyingfish" } : { ...at, long: 58, high: 30, picture: (step) => dolphin(step), pictures: 7, size: 44, name: "dolphin" });
   });
-  const flock = Array.from({ length: 5 }, (_, i) => ({ x: random() * w, y: Math.round(gy * (0.35 + random() * 0.7)), going: (i % 2 ? 1 : -1) * (16 + random() * 22) }));
+  const flock = Array.from({ length: late ? 0 : 5 }, (_, i) => ({ x: random() * w, y: Math.round(gy * (0.35 + random() * 0.7)), going: (i % 2 ? 1 : -1) * (16 + random() * 22) }));
   // buoys that mark the way in, wood and rocks in the way
   const things = trail(leg, steered && trip.full ? [
     ...rows(leg, random, { every: 330, band: [band[0] + 6, band[1] - 6], rx: 14, ry: 9, bend: 0.9, gap: 30 }),
@@ -306,6 +419,9 @@ RIDE.sea = (leg) => {
       return { X: anchor + D * (0.12 + (i / 11) * 0.76) + random() * 60, y: Math.round(band[0] + 8 + random() * (band[1] - band[0] - 16)), rx: 11, ry: 5, draw: (x, y, t) => drawn(floating(kind), `floating:${kind}`, x - 15, y - 21 + (still || kind === "rock" ? 0 : Math.round(Math.sin(t * 2 + i) * 1.5)), y) };
     }),
   ] : []);
+  // what shines in the water at night
+  const jellies = late ? Array.from({ length: trip.full ? 12 : 4 }, (_, i) => ({ X: w * 0.3 + ((i + random()) / (trip.full ? 12 : 4)) * D, y: Math.round(band[0] - 6 + random() * (band[1] - band[0])), i })) : [];
+  const wake = []; // where the boat has been
   let clock = 0;
   return {
     place: () => leg.to,
@@ -318,6 +434,8 @@ RIDE.sea = (leg) => {
         own.at.x = anchor + reach.step(dt, input.dx);
         things.meet({ x: own.at.x, y: own.at.y, rx: 14, ry: 6 }, events);
         if (events.some((e) => e.type === "bump")) reach.knock(-dir * 130);
+        wake.push([own.at.x + leg.cam(), own.at.y]);
+        if (wake.length > 90) wake.shift();
       }
       deck.moving = !own && Boolean(input.dx);
       if (deck.moving) {
@@ -335,8 +453,12 @@ RIDE.sea = (leg) => {
       for (const one of boats) {
         const p = boatOf(one.kind, one.look);
         const x = passer(leg, one);
-        if (x > -p.w && x < w + p.w) out.push(drawn(p, `boat:${one.kind}:${one.look}`, x - p.w / 2, one.y - p.h + swell(one.depth, one.y), one.y, { flip: one.going < 0, layer: one.depth < 0.5 ? 0.5 : 1 }));
+        if (x < -p.w || x > w + p.w) continue;
+        const [flip, layer] = [one.going < 0, one.depth < 0.5 ? 0.5 : 1];
+        out.push({ ...drawn(p, `boat:${one.kind}:${one.look}`, x - p.w / 2, one.y - p.h + swell(one.depth, one.y), one.y, { flip, layer }), cosy: true });
+        out.push(...boatLamps(leg, one.kind, x, one.y, swell(one.depth, one.y), t, { flip, layer }));
       }
+      out.push(...seaLights(leg, { gy, deep, t, wake, jellies }));
       for (const one of leapers) out.push(...one.drawables(still ? 0 : clock));
       if (own) out.push(...moved(own.drawables(t, leg.c() < 0.5 ? places[0] : places[1]), 0, swell(1, 0)));
       else {
@@ -347,7 +469,7 @@ RIDE.sea = (leg) => {
         const side = dir > 0 ? (at) => x + at : (at) => x + p.w - at;
         const people = [[154, "you"], [134, "a"], [170, "b"]].map(([at, who]) => ({ at: who === "you" ? deck.x : at, who }));
         for (const { at, who } of people) out.push(person(who === "you" ? trip.rider(leg.c() < 0.5 ? places[0] : places[1]) : trip.others(places[who === "a" ? 0 : 1], who === "a" ? "photographer" : "pensioner"), who === "you" && deck.moving ? { dir: deck.dir, pose: "walk", step: Math.floor(deck.walk) & 3 } : { dir: who === "a" ? "down" : dir > 0 ? "right" : "left", pose: "stand" }, side(at), y - 24 + bob, y - 1));
-        out.push(drawn(p, "boat:ferry:0", x, y - p.h + bob, y, { flip: dir < 0 }));
+        out.push({ ...drawn(p, "boat:ferry:0", x, y - p.h + bob, y, { flip: dir < 0 }), cosy: true }, ...boatLamps(leg, "ferry", x + p.w / 2, y, bob, t, { flip: dir < 0, layer: 1 }));
         // foam at the bow, and the water it leaves behind
         out.push({ key: null, x: 0, y: 0, w, h, sortY: y + 1, layer: 1, paint(s) {
           const [bow, stern] = dir > 0 ? [x + p.w - 6, x + 4] : [x + 6, x + p.w - 4];
@@ -427,6 +549,57 @@ const WILD = {
   "mountain-path": [["goat", 0.1, 0, "eat"], ["hare", 0.4, 2, "stand"], ["chamois", 0.47, 0, "stand"], ["ibex", 0.62, 1, "stand"], ["ibex", 0.65, 0, "eat"], ["marmot", 0.8, 0, "stand"], ["husky", 0.97, 0, "sit"]],
   "ice-cave": [["marmot", 0.04, 0, "stand"], ["glowworm", 0.52, 0, "stand"], ["mole", 0.6, 0, "stand"], ["beetle", 0.72, 0, "walk"], ["spider", 0.8, 0, "stand"], ["glowworm", 0.86, 1, "stand"]],
 };
+// Who is out there at night, and who sleeps.
+const WILD_LATE = {
+  "mountain-path": [["fox", 0.07, 0, "walk"], ["hedgehog", 0.19, 0, "walk"], ["deer", 0.38, 0, "eat"], ["deer", 0.41, 1, "stand"], ["arcticfox", 0.55, 0, "sit"], ["ibex", 0.62, 1, "sleep"], ["ibex", 0.65, 0, "sleep"], ["wolf", 0.76, 0, "stand"], ["wolf", 0.79, 1, "walk"], ["husky", 0.97, 0, "sleep"]],
+  "ice-cave": [["arcticfox", 0.04, 0, "walk"], ["glowworm", 0.44, 1, "stand"], ["glowworm", 0.52, 0, "stand"], ["newt", 0.58, 0, "walk"], ["mole", 0.63, 0, "stand"], ["beetle", 0.72, 0, "walk"], ["glowworm", 0.78, 0, "stand"], ["spider", 0.82, 0, "stand"], ["glowworm", 0.88, 1, "stand"]],
+};
+// Fireflies over the meadows below, and skiers with torches who come down the slope above.
+function mountainLights(leg, t, groundAt) {
+  const { trip, D } = leg;
+  const { w, h, still } = trip;
+  const dark = leg.dark();
+  const out = [];
+  const warm = clamp((0.5 - leg.c()) * 6);
+  if (warm > 0) out.push({ key: null, raw: true, x: 0, y: 0, w, h, sortY: h, layer: 1.5, paint(s) {
+    for (let i = 0; i < 64; i += 1) {
+      const depth = 0.7 + noise(i, 1, 95) * 0.5;
+      const x = (((noise(i, 2, 95) * w * 1.4 - leg.cam() * depth) % (w + 60)) + w + 60) % (w + 60) - 30 + (still ? 0 : Math.sin(t * 0.7 + i) * 9);
+      const y = groundAt(x + leg.cam(), 0) + 26 - noise(i, 3, 95) * 92 + (still ? 0 : Math.sin(t * 1.1 + i * 2) * 5);
+      const wink = (still ? 0.8 : clamp(Math.sin(t * (1 + noise(i, 4, 95)) + i * 1.7) * 1.6)) * dark * warm;
+      if (wink < 0.1) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) s.rect(Math.round(x) + dx, Math.round(y) + dy, 1, 1, withAlpha("#d8ff6a", wink * 0.4));
+      s.rect(Math.round(x), Math.round(y), 1, 1, withAlpha("#f8ffb0", wink));
+    }
+  } });
+  if (trip.full && leg.c() > 0.46) for (let i = 0; i < 7; i += 1) {
+    const X = w * 0.4 + D * (0.86 - i * 0.012) * 0.7 - i * 24 - (still ? 0 : leg.age() - leg.lasts / 2) * 30;
+    const x = X - leg.cam() * 0.7;
+    if (x < -30 || x > w + 30) continue;
+    const y = groundAt(x + leg.cam(), 0) - 46 + Math.sin(X / 24 + i * 0.4) * 6;
+    out.push({ ...drawn(torchSkier(i), `torchskier:${i % 3}`, x - 11, y - 20, y - 60, { layer: 0.6 }), near: true }, ...pool(leg, x - 7, y - 17, 17, "#ff9a3c", y - 59, { layer: 0.6, power: still ? 0.9 : 0.8 + 0.2 * Math.sin(t * 13 + i * 5) }));
+  }
+  return out;
+}
+// Under the ice they hang on threads by the hundred: a sky of their own.
+function wormSky(leg, t) {
+  const { trip, D } = leg;
+  const { w, h, still } = trip;
+  const [dark, c] = [leg.dark(), leg.c()];
+  const strong = dark * clamp((c - 0.12) * 8) * clamp((0.95 - c) * 12);
+  if (strong < 0.05) return [];
+  return [{ key: null, raw: true, x: 0, y: 0, w, h, sortY: 0, layer: 0.1, paint(s) {
+    for (let i = 0; i < 150; i += 1) {
+      const x = noise(i, 1, 96) * (D * 0.7 + w) - leg.cam() * 0.7;
+      if (x < 0 || x > w) continue;
+      const long = h * (0.03 + 0.34 * noise(i, 2, 96) ** 1.6);
+      const wink = strong * (0.55 + (still ? 0.2 : 0.45 * Math.sin(t * 0.9 + i)));
+      for (let y = 0; y < long; y += 2) s.rect(Math.round(x), y, 1, 1, withAlpha("#5fe0d0", wink * 0.16));
+      s.rect(Math.round(x), Math.round(long), 1, 2, withAlpha("#c8fff4", wink));
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 2]]) s.rect(Math.round(x) + dx, Math.round(long) + dy, 1, 1, withAlpha("#5fe0d0", wink * 0.45));
+    }
+  } }];
+}
 RIDE.climb = RIDE.cave = (leg) => {
   const { trip, dir, env, D, anchor, places, route } = leg;
   const { w, seed, still } = trip;
@@ -460,7 +633,8 @@ RIDE.climb = RIDE.cave = (leg) => {
   let feet = 0;
   let clock = 0;
   const doors = new Set();
-  const herd = WILD[route.id].map(([species, at, look, pose], i) => ({ species, X: w * 0.4 + at * D + 60, look, pose, i })).filter((_, i) => trip.full || i % 2 === 1);
+  const late = leg.dark(0.5) > 0.6;
+  const herd = (late ? WILD_LATE : WILD)[route.id].map(([species, at, look, pose], i) => ({ species, X: w * 0.4 + at * D + 60, look, pose, i })).filter((_, i) => trip.full || i % 2 === 1);
   const every = (dt, seconds) => Math.floor(clock / seconds) !== Math.floor((clock - dt) / seconds);
   return {
     place: () => leg.to,
@@ -501,12 +675,18 @@ RIDE.climb = RIDE.cave = (leg) => {
       const me = places[leg.c() < 0.5 ? 0 : 1];
       const facing = dir > 0 ? "right" : "left";
       if (own) out.push(...moved(own.drawables(t, me), 0, Math.round(y - 2 - jump.up)));
-      else out.push(person(trip.rider(me), { dir: facing, pose: "run", step: jump.up > 0 ? 1 : still ? 0 : ((Math.floor(feet) % 4) + 4) % 4 }, anchor, y, y, { lift: jump.up }));
+      else out.push({ ...person(trip.rider(me), { dir: facing, pose: "run", step: jump.up > 0 ? 1 : still ? 0 : ((Math.floor(feet) % 4) + 4) % 4 }, anchor, y, y, { lift: jump.up }), near: true });
+      if (!own && leg.dark() > 0.05) {
+        // on foot they carry a lantern
+        const [lx, ly] = [anchor + dir * 7, y - 9 - jump.up + (still ? 0 : Math.floor(feet) & 1)];
+        out.push(shine(handLantern(), lx - 3, ly - 2, y + 0.1, { alpha: Math.min(1, leg.dark() * 2) }), ...pool(leg, lx, ly + 2, 40, WARM, y + 0.2), ...pool(leg, lx, y + 1, 46, WARM, 0, { layer: 0.8, flat: 0.4, power: 0.8 }));
+      }
+      out.push(...(under ? wormSky(leg, t) : leg.dark() > 0.05 ? mountainLights(leg, t, groundAt) : []));
       for (const { species, X: at, look, pose, i } of herd) {
         const x = at - leg.cam();
         if (x < -40 || x > w + 40) continue;
         const near = Math.abs(x - anchor) < 54;
-        const frame = still ? 0 : Math.floor(t * (pose === "walk" ? 6 : 1.6) + i) & 3;
+        const frame = still || pose === "sleep" ? 0 : Math.floor(t * (pose === "walk" ? 6 : 1.6) + i) & 3;
         out.push(beast(species, { look, pose: near && pose === "eat" ? "stand" : pose, frame }, x, groundAt(at, 1) - (track.ledge(at) > 0 ? 2 : 9), { flip: x > anchor, sortY: y - 20 }));
       }
       if (!under) {
@@ -523,7 +703,8 @@ function bats(leg, t, y) {
   const { trip, dir, anchor, D } = leg;
   const out = [];
   const age = trip.still ? 1 : t;
-  for (let i = 0; i < (trip.full ? 16 : 7); i += 1) {
+  const home = leg.dark(0.5) > 0.6 ? 0.3 : 1; // at night most of them are out
+  for (let i = 0; i < (trip.full ? 16 : 7) * home; i += 1) {
     const X = trip.w * 0.4 + D * (0.3 + noise(i, 2, 2) * 0.4);
     const x = X - leg.cam() * 0.8 - D * 0.1;
     const away = Math.max(0, (anchor - x) * dir + 60);
@@ -600,6 +781,7 @@ RIDE.rocket = (leg) => {
   // the Earth and the Moon, in steps of size
   const step = full ? 0.87 : 0.68;
   const sized = (r) => step ** Math.round(Math.log(r) / Math.log(step));
+  const late = leg.dark(0) > 0.5; // whoever leaves at night sees the Earth from its dark side
   const ball2 = (kind, r, cx, top) => {
     const size = sized(r) * w;
     const p = globe(kind, size, w, h);
@@ -636,13 +818,18 @@ RIDE.rocket = (leg) => {
       if (e > 0) {
         const r = 1.7 * 0.066 ** e;
         const turn = ease(clamp((at - 0.82) / 0.14));
-        out.push(ball2("earth", r, w * (0.5 - 0.3 * ease(e)), h * (1.02 - 0.44 * ease(clamp(e * 1.5)) - 0.42 * turn)));
+        out.push(ball2(late ? "earth-night" : "earth", r, w * (0.5 - 0.3 * ease(e)), h * (1.02 - 0.44 * ease(clamp(e * 1.5)) - 0.42 * turn)));
       }
       if (at > 0.46) {
         const m = clamp((at - 0.46) / 0.4);
         const turn = ease(clamp((at - 0.8) / 0.16));
         const r = 0.036 * 12 ** (m + turn * 0.5);
         out.push(ball2("moon", r, w * (0.76 - 0.26 * turn), h * (0.1 + 0.06 * m + (0.62 + 0.3 * clamp((at - 0.9) / 0.1)) * turn)));
+      }
+      // a comet keeps them company for a while
+      if (late && at > 0.34 && at < 0.9) {
+        const k = (at - 0.34) / 0.56;
+        out.push(shine(comet(), w * (0.98 - 0.5 * k) - 75, h * (0.02 + 0.34 * k) - 20, 0.2, { layer: 0.2, alpha: clamp(Math.min(k, 1 - k) * 8) }));
       }
       // others
       if (at > 0.24 && at < 0.93) for (const [px, when, speed, look] of others) {
@@ -687,7 +874,8 @@ RIDE.rocket = (leg) => {
       const heat = glowing();
       if (heat > 0) out.push(...glowOf(leg, ax, ay, t, heat));
       const one = flying(flame);
-      out.push({ ...one, x: ax - 36 + shake, y: ay - 148, sortY: h + 1, layer: 2 });
+      out.push({ ...one, x: ax - 36 + shake, y: ay - 148, sortY: h + 1, layer: 2, near: true });
+      if (flame !== null) out.push(...pool(leg, ax, ay + 12, 44, "#ff9a4d", h + 2, { layer: 2, power: still ? 0.8 : 0.7 + 0.2 * Math.sin(t * 23) }));
       if (tilt && !still) out.push({ key: null, x: ax - 40, y: ay - 60, w: 80, h: 20, sortY: h + 2, layer: 2, paint: (s) => { for (let q = 0; q < 10; q += 1) s.rect(ax - tilt * (24 + q * 1.6), ay - 44 + Math.round((noise(q, Math.floor(t * 20), 3) - 0.5) * q * 0.8), 2, 1, q < 4 ? "#ffffff" : "#a7c8ff"); } });
       if (full && dir > 0 && leg.age() < 3.6) {
         const n = leg.age() < 0.45 ? null : leg.age() < 1.2 ? "3" : leg.age() < 1.95 ? "2" : leg.age() < 2.75 ? "1" : "GO";
@@ -789,8 +977,8 @@ RIDE.rail = (leg) => {
         if (x > w || x < -152) continue;
         out.push(drawn(p, p.name, x, rail - 51 + (i % 2 ? rock : 0), rail, { flip: dir < 0 }));
       }
-      // its light runs ahead
-      out.push({ key: `trip:beam${dir}`, x: Math.round(dir > 0 ? middle + 42 : middle - 162), y: rail - 34, w: 120, h: 46, sortY: rail + 1, layer: 1, paint: (s) => {
+      // its light runs ahead, once it's getting dark
+      out.push({ raw: true, alpha: leg.hour() === null ? 1 : leg.dark(), key: `trip:beam${dir}`, x: Math.round(dir > 0 ? middle + 42 : middle - 162), y: rail - 34, w: 120, h: 46, sortY: rail + 1, layer: 1, paint: (s) => {
         for (let q = 0; q < 120; q += 2) for (let y = 0; y < 46; y += 1) if (Math.abs(y - 15 - q * 0.1) < 3 + q * 0.17) s.rect(dir > 0 ? q : 118 - q, y, 2, 1, withAlpha("#fff6d0", 0.24 * (1 - q / 120)));
       } });
       const step = jump.up > 0 ? 1 : still ? 0 : Math.floor(feet) & 3;
@@ -868,7 +1056,7 @@ RIDE.mine = (leg) => {
         const x = X - cam();
         if (x < -30 || x > w + 30) continue;
         const near = Math.abs(x - cartX()) < 80;
-        out.push(person(who, near ? { dir: "down", pose: "wave", step: still ? 0 : Math.floor(t * 5) & 3 } : { dir: i % 2 ? "right" : "left", pose: "work", step: still ? 0 : Math.floor(t * 4 + i) & 3 }, x, railAt(x) - 2, railAt(x) - 6));
+        out.push(person(who, near ? { dir: "down", pose: "wave", step: still ? 0 : Math.floor(t * 5) & 3 } : { dir: i % 2 ? "right" : "left", pose: "work", step: still ? 0 : Math.floor(t * 4 + i) & 3 }, x, railAt(x) - 2, railAt(x) - 6), ...pool(leg, x + (near ? 0 : i % 2 ? 6 : -6), railAt(x) - 20, 22, LAMP, railAt(x) - 5));
       }
       const x = cartX();
       const y = railAt(x);
@@ -879,9 +1067,9 @@ RIDE.mine = (leg) => {
       const wheel = still ? 0 : Math.floor(cam() / 7) & 1;
       const me = trip.rider(leg.places[c() < 0.5 ? 0 : 1]);
       if (y < h + 60) {
-        if (inCart) out.push(person(me, duck ? { dir: facing, pose: "sit" } : { dir: facing, pose: jump.up > 0 ? "cheer" : "stand", step: 0 }, x, y - 12 + (duck ? 9 : 0), y, { lift: lift + jolt }));
+        if (inCart) out.push({ near: true, ...person(me, duck ? { dir: facing, pose: "sit" } : { dir: facing, pose: jump.up > 0 ? "cheer" : "stand", step: 0 }, x, y - 12 + (duck ? 9 : 0), y, { lift: lift + jolt }) });
         out.push(drawn(mineCart(tilt, wheel), `minecart:${tilt}:${wheel}`, x - 24, y - 37 - lift - jolt, y + 1));
-        if (inCart) out.push({ key: "trip:cartlight", x: Math.round(x - 60), y: Math.round(y - 74 - lift), w: 120, h: 100, sortY: y + 2, layer: 1.1, paint: (s) => halo(s, 60, 50, 46, "#ffcf6b", 0.2) });
+        if (inCart) out.push({ raw: true, key: "trip:cartlight", x: Math.round(x - 60), y: Math.round(y - 74 - lift), w: 120, h: 100, sortY: y + 2, layer: 1.1, paint: (s) => halo(s, 60, 50, 46, "#ffcf6b", 0.2) });
         if (!still && !lift && inCart && tilt) out.push({ key: null, x: 0, y: 0, w, h, sortY: y + 3, layer: 1, paint: (s) => { for (let i = 0; i < 7; i += 1) { const k = (t * 3 + i / 7) % 1; s.rect(Math.round(x - dir * (10 + k * 30)), Math.round(y - 1 - noise(i, Math.floor(t * 3 + i / 7), 3) * 13 * k + k * k * 8), 1, 1, k < 0.5 ? "#fff1a8" : "#ff8a3c"); } } });
       }
       // the cage waits at the bottom, and takes them up (or comes down with them)
@@ -891,7 +1079,7 @@ RIDE.mine = (leg) => {
         const sway2 = still || inCart ? 0 : Math.round(Math.sin(t * 3) * 0.7);
         out.push({ key: null, x: 0, y: 0, w, h, sortY: floor - 3, layer: 1, paint: (s) => s.rect(Math.round(gone) - 1 + sway2, 0, 2, floor - 80, "#5a5f6b") });
         out.push(drawn(pitCage(), "pitcage", gone - 28 + sway2, floor - 88, floor - 2));
-        if (!inCart) out.push(person(me, { dir: "down", pose: "stand", step: idleStep(still ? 0 : t) }, w / 2 + inside + sway2, floor - 6, floor - 1));
+        if (!inCart) out.push({ near: true, ...person(me, { dir: "down", pose: "stand", step: idleStep(still ? 0 : t) }, w / 2 + inside + sway2, floor - 6, floor - 1) });
         out.push(drawn(cageBars(), "cagebars", gone - 28 + sway2, floor - 88, floor));
       }
       return out;
@@ -927,6 +1115,7 @@ RIDE.portal = (leg) => {
     return drawn(looseCube(one.look, frame), `loosecube:${one.look % 3}:${frame}`, x - 13, y - 13, y);
   };
   const beings = [["gazer", 0.3, 0.24, "fly"], ["paperbird", 0.44, 0.34, "fly"], ["paperbird", 0.47, 0.28, "fly"], ["paperbird", 0.5, 0.36, "fly"], ["stardeer", 0.62, 0.7, "run"], ["gazer", 0.74, 0.66, "fly"], ["drifter", 0.2, 0.7, "fly"]].filter((_, i) => full || i % 2 === 0);
+  if (leg.dark(0.5) > 0.6) beings.push(...[["dreamwhale", 0.56, 0.3, "fly"], ["wisp", 0.36, 0.62, "fly"], ["wisp", 0.4, 0.55, "fly"], ["stardeer", 0.66, 0.74, "run"], ["stardeer", 0.7, 0.71, "run"], ["wisp", 0.8, 0.4, "fly"]].filter((_, i) => full || i < 2));
   const wake = [];
   return {
     place: () => leg.to,
@@ -953,6 +1142,18 @@ RIDE.portal = (leg) => {
     drawables(t) {
       const out = things.drawables(t);
       const up = afloat();
+      // at night the floor over there is full of stars, and they rise
+      const starry = leg.dark() * up;
+      if (starry > 0.05) out.push({ key: null, raw: true, x: 0, y: 0, w, h, sortY: 0, layer: 0, paint(s) {
+        for (let i = 0; i < 260; i += 1) {
+          const depth = 0.2 + noise(i, 1, 97) * 0.5;
+          const x = (((noise(i, 2, 97) * w - leg.cam() * depth) % w) + w) % w;
+          const high = ((noise(i, 3, 97) + (still ? 0 : t * 0.02 * depth)) % 1) ** 1.5;
+          const color = ["#ffffff", "#8affea", "#ff9ae0", "#c9b4ff"][i % 4];
+          const strong = starry * (1 - high) * (0.6 + (still ? 0.2 : 0.4 * Math.sin(t * 1.7 + i)));
+          s.rect(Math.round(x), Math.round(h * (1 - high * 0.5)), i % 7 ? 1 : 2, i % 7 ? 1 : 2, withAlpha(color, strong));
+        }
+      } });
       const x = anchor + (at.x - anchor) * up;
       const y = ground + (at.y + (still ? 0 : Math.sin(t * 1.4) * 4) - ground) * up;
       for (const [species, when, high, pose] of beings) {
@@ -976,8 +1177,8 @@ RIDE.portal = (leg) => {
       const tumble = still ? 0 : Math.floor(t * 1.3) & 3;
       const me = trip.rider(leg.places[leg.c() < 0.5 ? 0 : 1]);
       const pose = up > 0.5 ? (Math.abs(at.vx) + Math.abs(at.vy) > 26 ? { dir: at.vx < -8 ? "left" : at.vx > 8 ? "right" : "down", pose: "cheer", step: tumble } : { dir: "down", pose: "cheer", step: 2 + (tumble & 1) }) : { dir: dir > 0 ? "right" : "left", pose: "walk", step: still ? 0 : Math.floor(t * 7) & 3 };
-      if (up > 0.2) out.push({ key: "trip:aura", x: Math.round(x - 30), y: Math.round(y - 30), w: 60, h: 60, sortY: y, layer: 0.9, alpha: up, paint: (s) => halo(s, 30, 30, 28, "#ffd0ec", 0.3) });
-      out.push(person(me, pose, x, y + 12 * up, y + 12));
+      if (up > 0.2) out.push({ raw: true, key: "trip:aura", x: Math.round(x - 30), y: Math.round(y - 30), w: 60, h: 60, sortY: y, layer: 0.9, alpha: up, paint: (s) => halo(s, 30, 30, 28, "#ffd0ec", 0.3) });
+      out.push({ ...person(me, pose, x, y + 12 * up, y + 12), near: true });
       return out;
     },
   };
@@ -1041,9 +1242,11 @@ function written(leg) {
 /**
  * legs: [{ route (or its ID), from, to }] · w, h: the view · rider: a character, or place → the character as dressed there ·
  * vehicle: the kind they are on when they leave, or null; each leg takes what goes there (world-ways.js) · load: the pieces on the trailer · seed: who else is
- * on the way · full: they went there and got in, so they steer the whole crossing · still: nothing moves, one picture a leg.
+ * on the way · full: they went there and got in, so they steer the whole crossing · still: nothing moves, one picture a leg ·
+ * time: place → what world.time holds there now ({ hour, day }), asked again and again, because the clock runs on; without
+ * it every way has the hour it was painted at.
  */
-export function createJourney({ legs, w, h, rider = null, vehicle = null, load = [], seed = 1, still = false, full = false }) {
+export function createJourney({ legs, w, h, rider = null, vehicle = null, load = [], seed = 1, still = false, full = false, time = null }) {
   // total: s since it began · last: when they last picked something up
   const trip = { w, h, load, vehicle: null, seed, still, full: full && !still, found: 0, last: -1, total: 0, rider: typeof rider === "function" ? rider : () => rider, others };
   // whoever else is along: the same person for the whole trip
@@ -1057,8 +1260,15 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
   let on = vehicle;
   let leg = null;
 
+  let when = null; // { hour, day }
+  const look = (place) => {
+    const now = time?.(place);
+    if (Number.isFinite(now?.hour)) when = { hour: now.hour, day: now.day ?? 1 };
+  };
+
   function begin(index) {
     const { from, to } = legs[index];
+    look(to);
     const route = typeof legs[index].route === "string" ? routeOf(legs[index].route) : legs[index].route;
     const { kind } = route;
     const places = Object.keys(route.ends);
@@ -1089,7 +1299,14 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
         way = still ? (dir > 0 ? scene.pose ?? 0.5 : 1 - (scene.pose ?? 0.5)) : !trip.full ? age / lasts : scene.pace ? scene.pace(age / lasts, dir) : glideOf(age / lasts, ...(scene.glide ?? [0.02, 0.02]));
       },
       jump: (to) => (age = Math.max(age, to)),
+      hour: () => when?.hour ?? null,
+      // how dark it is, here or at k of the way, and in a place
+      dark: (k = leg.c()) => (when ? darkOn(suns, k, when.hour) : 0),
+      nightIn: (place) => (when ? darkOn([[0, place]], 0, when.hour) : 0),
+      hung: () => now().hung, // the sun and the moon
     };
+    const suns = scene.rides ?? scene.suns;
+    leg.suns = suns;
     leg.tick(0, false);
     leg.ride = RIDE[kind](leg);
     leg.ride.step(0, { dx: 0, dy: 0, boost: false }, []);
@@ -1097,7 +1314,52 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
   begin(0);
 
   const left = () => leg.lasts - leg.age();
-  const pictures = () => piecesOf(leg.scene, leg.env, leg.route.id, leg.c(), still ? 0 : trip.total);
+  const piecesAt = (c) => piecesOf(leg.scene, leg.env, leg.route.id, c, still ? 0 : trip.total, when);
+  // the same for everybody who asks between two steps
+  let shown = null;
+  const now = () => {
+    if (shown) return shown;
+    shown = piecesAt(leg.c());
+    if (!when) return shown;
+    const [grade, dark] = [gradeOn(leg.suns, leg.c(), when.hour), leg.dark()];
+    shown.light = lightOn(grade, dark);
+    shown.near = dark > 0 ? lightOn(softer(grade, dark * 0.45), dark) : shown.light;
+    return shown;
+  };
+  // What will be seen in a moment is painted already, one picture a step, so it never comes all at once.
+  const ready = new Map();
+  const given = new Set();
+  function prepare() {
+    if (!given.size) return; // nobody looks
+    const soon = piecesAt(clamp(leg.c() + (leg.dir * SOON) / leg.lasts));
+    const one = [...soon.back, ...soon.front].find(({ key }) => !given.has(key) && !ready.has(key));
+    if (!one) return;
+    const g = gridSurface(one.w, one.h);
+    one.paint(g);
+    if (ready.size > 40) ready.delete(ready.keys().next().value);
+    ready.set(one.key, g);
+  }
+  const painted = (piece) => ({ ...piece, paint(s) {
+    const g = ready.get(piece.key);
+    given.add(piece.key);
+    ready.delete(piece.key);
+    if (g && s.data?.length === g.data.length) s.data.set(g.data);
+    else piece.paint(s);
+  } });
+  // What moves, in the light of the hour. raw: it's light itself · near: a lamp is beside it · glow, shines(): what shines of it.
+  const lit = (list) => {
+    const { light, near } = now();
+    if (!light) return list;
+    return list.flatMap((d) => {
+      if (d.raw) return [d];
+      const seen = (d.near ? near : light).paint(d);
+      if (light.dark < 0.05) return [seen];
+      const gleam = d.shines?.();
+      const glow = d.glow ?? (gleam && { key: `${d.key}:gleam`, paint: (s) => blit(s, gleam.data, gleam.w, gleam.h, 0, 0, { flip: d.flip }) });
+      return glow ? [seen, { ...d, ...glow, sortY: d.sortY + 0.05, alpha: (d.alpha ?? 1) * light.dark }] : [seen];
+    });
+  };
+  const starry = () => !still && leg.dark() > 0.5 && !["cave", "mine", "portal"].includes(leg.kind);
   return {
     get leg() {
       return leg.index;
@@ -1120,6 +1382,7 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
       if (trip.full && trip.total < 1) return false;
       for (let i = leg.index; i < last; i += 1) begin(i + 1);
       leg.jump(leg.lasts - (still ? 0 : OPENS));
+      shown = null;
       return true;
     },
     steers: trip.full,
@@ -1131,21 +1394,24 @@ export function createJourney({ legs, w, h, rider = null, vehicle = null, load =
     },
     step(dt, input = {}) {
       const events = [];
-      const time = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
+      const seconds = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
       const keys = trip.full ? { dx: Math.sign(input.dx ?? 0), dy: Math.sign(input.dy ?? 0), boost: Boolean(input.boost) } : { dx: 0, dy: 0, boost: false };
-      trip.total += time;
-      leg.tick(time, keys.boost);
-      if (!still) leg.ride.step(time, keys, events);
+      trip.total += seconds;
+      shown = null;
+      if (!still) look(leg.to);
+      leg.tick(seconds, keys.boost);
+      if (!still) leg.ride.step(seconds, keys, events);
       if (left() <= 0 && leg.index < last) {
         trip.before = leg.kind;
         begin(leg.index + 1);
         events.push({ type: "leg", kind: leg.kind, to: leg.to });
       }
+      if (!still) prepare();
       return events;
     },
-    layers: () => pictures().back,
+    layers: () => now().back.map(painted),
     drawables(t) {
-      const out = [...pictures().front.map((p) => ({ ...p, sortY: h, layer: 4 })), ...leg.ride.drawables(still ? 0 : t)];
+      const out = [...now().front.map((p) => ({ ...painted(p), sortY: h, layer: 4 })), ...lit(leg.ride.drawables(still ? 0 : t)), ...(starry() ? fallingStar(leg, t, leg.scene.horizon ?? leg.env.gy) : [])];
       if (trip.full) out.push(...written(leg));
       // between two legs: the blinds close and open again
       const shut = still ? 0 : Math.max(leg.index < last ? 1 - left() / CURTAIN : 0, leg.index > 0 ? 1 - leg.age() / CURTAIN : 0);

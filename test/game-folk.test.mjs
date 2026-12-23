@@ -1,12 +1,17 @@
 // The townspeople: that a town lives (everyone walks, nobody through a wall or along the road, two who meet talk), that
-// they make room for the owner, that what they say is true, and that the small model is only ever one on this computer.
+// they make room for the owner, that what they say is true, that everybody has a home and a day, and that the small model
+// is only ever one on this computer.
 import assert from "node:assert/strict";
 import http from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { ACTS, CROWD, FOLK, MANNERS, cheer, createRouter, createTown, findPerson, hold, liftOf, lineSeconds, poseOf, release, stepTown } = await import(join(PV, "townsfolk.js"));
+const { ACTS, CROWD, FOLK, MANNERS, cheer, createRouter, createTown, doorNear, fadeOf, findPerson, hold, knock, liftOf, lineSeconds, poseOf, release, stepTown } = await import(join(PV, "townsfolk.js"));
+const { DAYS, INDOORS, NIGHT, NIGHT_JOBS, SHIFTS, behindDoor, landmarks, onShift, planAt, planOf } = await import(join(PV, "folk-day.js"));
+const { momentOf } = await import(join(PV, "world-day.js"));
+const { createFolk: createCrowd } = await import(join(PV, "world-folk.js"));
+const lines = await import(join(PV, "folk-lines.js"));
 const voice = await import(join(PV, "folk-voice.js"));
 const wear = await import(join(PV, "folk-wear.js"));
 const { MEN, SLAVIC, WOMEN, namesInTurn } = await import(join(PV, "folk-names.js"));
@@ -267,7 +272,7 @@ test("the owner dresses for the place too, and stays who they are", () => {
 
 test("the trade shows: every job has its clothes, and everything carried is drawn at the hand", () => {
   // the people of the towns themselves: some trades belong to a place in the land, and a few to the old and the children
-  const jobs = new Set(Object.values(cities).flatMap((world) => createTown(world).people.map((p) => p.job)));
+  const jobs = new Set([...Object.values(cities).flatMap((world) => createTown(world).people.map((p) => p.job)), ...NIGHT_JOBS]);
   for (const trade of wear.TRADES) assert.ok(jobs.has(trade), `nobody is a ${trade}`);
   for (const job of jobs) assert.ok(wear.TRADES.includes(job), `${job} has no clothes`);
   for (const p of Object.values(crowds).flat()) assert.ok(p.holds === null || wear.HELD[p.holds], `${p.job} holds ${p.holds}`);
@@ -571,6 +576,308 @@ test("three hundred and eighty people cost next to nothing", () => {
 });
 
 // ---------------------------------------------------------------- what they know about the world
+
+// ---------------------------------------------------------------- their day
+
+const HOUR = 60; // of the world's minutes: one a second
+const at = (biome, hour, day = 2) => momentOf(((day - 1) * 24 + hour) * HOUR, biome);
+// A town at this hour, and the clock running from there: run(minutes, each) in steps of a twentieth of a second.
+function townAt(biome, hour, { player = cities[biome].spawn, pace = 1, day = 2 } = {}) {
+  const town = createTown(cities[biome], { voice: talk });
+  let clock = ((day - 1) * 24 + hour) * HOUR;
+  const now = { player: { x: player.x, y: player.y } };
+  const step = () => stepTown(town, 0.05, { ...now, time: momentOf(clock, biome) });
+  step();
+  return { town, now, time: () => momentOf(clock, biome), run(minutes, each = () => {}) {
+    for (const end = clock + minutes; clock < end; each(town)) {
+      clock += 0.05 * pace;
+      step();
+    }
+  } };
+}
+const everybody = (town) => [...town.people, ...town.indoors];
+
+test("without a clock nobody has a home or a bedtime: the town is the one it was", () => {
+  const [a, b] = [createTown(cities.meadow), createTown(cities.meadow)];
+  for (let i = 0; i < 1200; i += 1) {
+    stepTown(a, 0.05, { player: cities.meadow.spawn });
+    stepTown(b, 0.05, { player: cities.meadow.spawn, time: undefined });
+  }
+  assert.deepEqual(a.people.map((p) => [p.id, p.x, p.y, p.act]), b.people.map((p) => [p.id, p.x, p.y, p.act]));
+  assert.deepEqual([a.day, a.doors, a.indoors.length, a.people.length], [null, undefined, 0, CROWD.meadow]);
+});
+
+test("each place has its own day: siesta, shifts, rush hours, boats at four, shadows, and few are out at night", () => {
+  const out = Object.fromEntries(BIOME_NAMES.map((biome) => {
+    const people = everybody(townAt(biome, 12).town);
+    const share = (hour, day = 2) => people.filter((p) => !INDOORS.has(planAt(planOf(p, biome, day), hour).what)).length / CROWD[biome];
+    for (const p of people) for (const day of [1, 2, 30]) {
+      const plan = planOf(p, biome, day);
+      assert.deepEqual(plan, planOf(p, biome, day));
+      assert.equal(plan[0][0], 0);
+      assert.ok(plan.every(([hour], i) => hour >= 0 && hour < 24 && (!i || hour > plan[i - 1][0])), `${biome} ${p.job}: ${JSON.stringify(plan)}`);
+      assert.ok(plan.some(([, what]) => what === "in"), `${p.job} never sleeps`);
+    }
+    return [biome, { share, people, doing: (hour, what) => people.filter((p) => what.includes(planAt(planOf(p, biome, 2), hour).what)).length }];
+  }));
+  for (const biome of BIOME_NAMES) if (biome !== "neon") assert.ok(out[biome].share(10) > 0.7 && out[biome].share(3) < 0.34 && out[biome].share(3) > 0.03, `${biome}: ${out[biome].share(10)} by day, ${out[biome].share(3)} at night`);
+  for (const biome of ["meadow", "sand", "snow", "harbor", "orbit", "cave"]) assert.ok(out[biome].share(2) < 0.17, `${biome}: about one in eight, not ${out[biome].share(2)}`);
+  assert.ok(out.sand.share(14.5) < 0.2 && out.sand.share(20.5) > 0.9 && out.sand.share(23.9) < 0.5, "siesta, then a full bazaar till eleven");
+  assert.ok(out.snow.share(18.5) < 0.5 && out.meadow.share(18.5) > 0.6, "short days in the snow");
+  assert.ok(Math.min(...[20.5, 22, 23.5].map((h) => out.neon.share(h))) > Math.max(...[4.5, 9.5, 11, 14].map((h) => out.neon.share(h))), "the night city is fullest at night");
+  assert.ok(out.neon.share(7.5) > 1.5 * out.neon.share(8.6) && out.neon.share(17.6) > 1.4 * out.neon.share(15), "and has its rush hours");
+  assert.ok(out.harbor.doing(4.6, ["boats"]) >= 5 && out.harbor.doing(3, ["boats"]) === 0, "fishers out at four");
+  assert.ok(out.rift.doing(22, ["shade"]) > 8 && out.rift.doing(12, ["shade"]) === 0, "the shadows come out");
+  const shift = out.rust.people.filter((p) => onShift(p, "rust"));
+  assert.ok(shift.length > 40);
+  for (const change of SHIFTS) assert.ok(shift.filter((p) => planOf(p, "rust", 2).some(([hour, what]) => what === "work" && Math.abs(hour - change) < 0.75)).length > 8, `nobody starts at ${change}`);
+  const [bell, loose] = ["cave", "meadow"].map((biome) => out[biome].people.filter((p) => p.age === "grown" && !p.night).map((p) => planOf(p, biome, 2).at(-1)[0]));
+  const spread = (hours) => { const mean = hours.reduce((sum, h) => sum + h / hours.length, 0); return Math.sqrt(hours.reduce((sum, h) => sum + (h - mean) ** 2 / hours.length, 0)); };
+  assert.ok(spread(bell) < 0.25 && spread(loose) > 2 * spread(bell), `in the caves everybody hears the same bell: ${spread(bell)}, ${spread(loose)}`);
+});
+
+test("a whole day in every place: everybody gets out and home again, nobody is stuck, no crowd at a door", () => {
+  for (const biome of BIOME_NAMES) {
+    const { town, run, time } = townAt(biome, 8, { pace: 4 }); // four times as fast as a real day
+    const all = everybody(town).length;
+    assert.ok(town.doors.length > cities[biome].buildings.length * 0.75, `${biome}: ${town.doors.length} doors can be reached`);
+    assert.equal(new Set(everybody(town).map((p) => p.name)).size, all, `${biome}: two of one name`);
+    assert.equal(all - CROWD[biome], everybody(town).filter((p) => p.night).length);
+    const [still, wentIn, cameOut] = [new Map(), new Set(), new Set()];
+    const [due, took] = [new Map(), []]; // since when they should be in; the seconds it took them
+    let frame = 0;
+    run(24 * HOUR, () => {
+      frame += 1;
+      if (frame % 10) return;
+      assert.equal(town.people.length + town.indoors.length, all);
+      const doors = new Map();
+      for (const p of town.people) {
+        assert.ok(p.state !== "in" && !p.inside);
+        if (["door", "into", "out"].includes(p.state)) doors.set(p.goal, (doors.get(p.goal) ?? 0) + 1);
+        if (p.state === "into") wentIn.add(p.id);
+        if (p.state === "out") cameOut.add(p.id);
+        if (p.state !== "walk" && !p.goal) continue;
+        const was = still.get(p.id);
+        if (was?.x === p.x && was?.y === p.y) was.times += 1;
+        else still.set(p.id, { x: p.x, y: p.y, times: 0 });
+        assert.ok(still.get(p.id).times < 30, `${biome}: ${p.name} is stuck at ${p.x}, ${p.y} (${p.state}, ${time().text})`);
+      }
+      assert.ok(Math.max(0, ...doors.values()) <= 4, `${biome}: a crowd at a door at ${time().text}`);
+      const inside = town.people.filter((p) => INDOORS.has(p.what)).map((p) => p.id);
+      for (const [id, since] of due) if (!inside.includes(id)) {
+        took.push((time().clock - since) / 4);
+        due.delete(id);
+      }
+      for (const id of inside) if (!due.has(id)) due.set(id, time().clock);
+    });
+    assert.ok(wentIn.size > all * 0.75 && cameOut.size > all * 0.6, `${biome}: ${wentIn.size} went in at a door and ${cameOut.size} came out, of ${all}`);
+    took.sort((a, b) => a - b);
+    const [half, most, last] = [0.5, 0.95, 1].map((k) => took[Math.ceil(took.length * k) - 1]);
+    assert.ok(took.length > all * 0.9 && half < 20 && most < 60 && last < 170, `${biome}: half were in after ${half.toFixed(0)} seconds, the last after ${last.toFixed(0)}`); // from the mountain it's a long way
+  }
+});
+
+test("somebody walks home, stands at the door, fades into it and is gone; in the morning they come out of it", () => {
+  const { town, run } = townAt("meadow", 18.5);
+  const states = new Map(town.people.map((p) => [p.id, []]));
+  const homes = new Map(everybody(town).map((p) => [p.id, p.lives]));
+  let steps = 0;
+  run(7 * HOUR, () => {
+    for (const p of town.people) {
+      const list = states.get(p.id) ?? states.set(p.id, []).get(p.id);
+      if (list.at(-1) !== p.state) list.push(p.state);
+      if (p.state === "into" && fadeOf(town, p) < 0.7) steps += 1;
+      if (p.state === "door") assert.ok(poseOf(town, p).dir === "up" && Math.hypot(p.x - p.goal.x, p.y - p.goal.y) < 9, "with their back to us, at the door");
+    }
+  });
+  const gone = town.indoors.filter((p) => states.has(p.id));
+  assert.ok(gone.length > 80 && steps > 100);
+  for (const p of gone.filter((q) => states.get(q.id).length)) assert.match(states.get(p.id).join(" "), /walk door into$/, p.name);
+  for (const p of gone.filter((q) => !q.night && q.what === "in")) assert.equal(p.inside, p.lives);
+  assert.ok(gone.filter((p) => p.lives === homes.get(p.id)).length > gone.length * 0.8, "it's the house they had before");
+  assert.equal(findPerson(town, gone[0].id), null, "nobody who's in is drawn, met or counted");
+  const out = new Map();
+  run(7 * HOUR, () => {
+    for (const p of town.people) if (p.state === "out" && !out.has(p.id)) out.set(p.id, Math.hypot(p.x - p.lives.x, p.y - p.lives.y));
+  });
+  assert.ok(out.size > 70 && [...out.values()].every((far) => far < 9), "out of their own door");
+});
+
+test("the hour jumps and everybody is where it has them: nobody walks, nobody shares a place", () => {
+  for (const biome of ["meadow", "sand", "neon", "rust", "rift"]) {
+    const player = cities[biome].spawn;
+    const town = createTown(cities[biome], { voice: talk });
+    for (const hour of [8, 14.5, 21, 3, 12.6, 23.7]) {
+      stepTown(town, 0.05, { player, time: at(biome, hour) });
+      assert.ok(town.people.every((p) => p.state === "stay" && !p.chat && p.place.taken === p.id), `${biome} at ${hour}`);
+      assert.equal(new Set(town.people.map((p) => p.place)).size, town.people.length);
+      assert.equal(town.places.filter((place) => place.taken).length, town.people.length, "a place is kept for somebody who isn't there");
+      for (const p of everybody(town)) assert.equal(Boolean(p.inside), INDOORS.has(p.what), `${biome} at ${hour}: ${p.job}, ${p.what}`);
+      assert.ok(town.people.every((p) => Math.hypot(p.x - player.x, p.y - player.y) > 20), "not on top of the owner");
+    }
+  }
+  // twenty minutes are no jump: they walk
+  const { town, run } = townAt("meadow", 17);
+  const before = town.people.length;
+  stepTown(town, 0.05, { player: cities.meadow.spawn, time: at("meadow", 17.33) });
+  assert.equal(town.people.length, before);
+  run(1);
+});
+
+test("whoever the owner talks to stays, however late it gets, and then goes home", () => {
+  const { town, run, now } = townAt("meadow", 19.4);
+  const p = town.people.find((q) => !q.night && planAt(planOf(q, "meadow", 2), 21.6).what === "in" && q.what !== "in");
+  hold(town, p.id, now.player);
+  const { x, y } = p;
+  run(3 * HOUR, () => assert.deepEqual([p.x, p.y, p.held, Boolean(findPerson(town, p.id))], [x, y, true, true]));
+  release(town, p.id);
+  run(90);
+  assert.equal(p.inside, p.lives);
+});
+
+test("somebody knocks at three in the morning, at siesta, in the middle of a shift", () => {
+  const { town, now, run } = townAt("meadow", 3);
+  const asleep = town.indoors.find((p) => p.age === "grown");
+  now.player = { x: asleep.inside.x, y: asleep.inside.y, dir: "up" };
+  const door = doorNear(town, now.player);
+  assert.equal(door, asleep.inside);
+  assert.equal(doorNear(town, { x: door.x + 40, y: door.y + 60 }), null);
+  const p = knock(town, door.id, now.player);
+  assert.ok(p.held && p.age !== "child" && p.woken === "night" && findPerson(town, p.id) === p && !town.indoors.includes(p));
+  assert.ok(Math.hypot(p.x - now.player.x, p.y - now.player.y) > 4 && town.router.free(p.x, p.y - 1));
+  const said = voice.answer(p, null, { ...FACTS, time: at("meadow", 3.2) }).lines[0];
+  assert.ok(lines.AT_THE_DOOR.night.hello.some((text) => text.slice(-12) === said.slice(-12)), said);
+  release(town, p.id);
+  run(20);
+  assert.ok(p.inside === door && !p.woken, "and back to bed");
+  assert.equal(knock(town, "nowhere", now.player), null);
+  const kinds = [["sand", 14, "siesta"], ["neon", 5, "night"], ["neon", 15, "home"], ["meadow", 12.5, "home"], ["snow", 20, "home"], ["snow", 22, "night"]];
+  for (const [biome, hour, kind] of kinds) assert.equal(behindDoor({ what: "in", plan: [] }, biome, hour), kind, `${biome} at ${hour}`);
+  assert.equal(behindDoor({ what: "office" }, "neon", 10), "office");
+  assert.equal(behindDoor({ what: "in", plan: [[0, "work"], [6, "in"], [21.6, "work"]] }, "rust", 9), "shift");
+});
+
+test("where nothing may move, they change places only behind the owner's back", () => {
+  const player = cities.meadow.spawn;
+  const town = createTown(cities.meadow, { voice: talk });
+  const near = (p) => Math.abs(p.x - player.x) < 268 && Math.abs(p.y - player.y) < 178;
+  let shown = null;
+  for (let clock = 16 * HOUR; clock < 23 * HOUR; clock += 5) {
+    stepTown(town, 0.05, { player, still: true, time: momentOf(clock, "meadow") });
+    const now = town.people.filter(near).map((p) => `${p.id} ${p.x} ${p.y}`).sort();
+    if (shown) assert.deepEqual(now, shown);
+    shown = now;
+    assert.ok(town.people.every((p) => p.state === "stay"));
+  }
+  assert.ok(town.indoors.length > 100, "the rest of the town has gone home");
+});
+
+test("what they say fits the hour, and nobody mentions one when there's no clock", () => {
+  const person = createTown(cities.meadow).people.find((p) => p.age === "grown");
+  for (const biome of BIOME_NAMES) {
+    const land = voice.landOf(cities[biome]);
+    const people = everybody(townAt(biome, 22).town);
+    const grown = people.filter((p) => p.age !== "child" && !p.night);
+    for (let hour = 0.5; hour < 24; hour += 1.5) {
+      const facts = { ...FACTS, biome, land, time: at(biome, hour, 9) };
+      const said = [];
+      for (let pick = 0; pick < 1; pick += 0.013) {
+        said.push(...voice.exchange(grown[0], grown[1], facts, pick).map((line) => line.text), voice.callOut("hello", facts, pick, grown[2]));
+      }
+      for (const p of people.filter((_, i) => i % 3 === 0)) for (const topic of [null, "job", "night"]) said.push(...voice.answer(p, topic, facts).lines, voice.farewell(p, facts));
+      for (const text of said) {
+        assert.ok(text.length <= 190 && !/[{}]|undefined|NaN/.test(text), `${biome} at ${hour}: ${text}`);
+        if (hour > 11 || hour < 5) assert.ok(!/^(Good m|M)orning[,!. ]/.test(text) || /For later|good morning, /.test(text), `${biome} at ${hour}: ${text}`);
+        if (hour > 5 && hour < 17) assert.ok(!/^(Good evening|Good night|Evening,)/.test(text) || biome === "neon", `${biome} at ${hour}: ${text}`);
+      }
+      const all = said.join(" ");
+      if (hour === 6.5) assert.match(all, /[Gg]ood morning/);
+      if (hour === 20) assert.match(all, /[Gg]ood evening/);
+      if (hour === 2) assert.ok(all.includes("2:00"), `${biome}: nobody knows what time it is`);
+      if (hour === 8) assert.match(all, /[Dd]ay 9/);
+    }
+  }
+  const always = Array.from({ length: 80 }, (_, i) => voice.exchange(person, person, FACTS, i / 80).map((line) => line.text)).flat();
+  assert.ok(!always.some((text) => /\{|Day \d|day \d/.test(text)));
+  assert.ok(!voice.answer(person, null, FACTS).topics.includes("night"));
+  assert.match(voice.answer(person, "night", { ...FACTS, time: at("meadow", 15) }).lines.join(" "), /It gets dark in about \d+ hours\./);
+  assert.ok(voice.factLines({ ...FACTS, time: at("meadow", 3, 12) }).some((line) => /3:00 on day 12, at night/.test(line)));
+  assert.ok(!voice.factLines(FACTS).some((line) => /on day/.test(line)));
+  for (const job of NIGHT_JOBS) assert.ok(lines.ROLES[job], `${job} has nothing to say`);
+  for (const [who, words] of [["asleep", lines.ASLEEP], ["shade", lines.SHADOWS.hello]]) {
+    const answer = voice.answer({ ...person, what: who }, null, { ...FACTS, time: at("rift", 23) }).lines[0];
+    assert.ok(words.some((text) => text.replaceAll("{me}", person.name) === answer), answer);
+  }
+});
+
+// The crowd as the page has it, with somebody standing in the middle of it.
+function crowdAt(biome, hour, player = cities[biome].spawn) {
+  const world = { ...cities[biome], time: at(biome, hour) };
+  const heard = [];
+  const folk = createCrowd({ player: () => player, moving: () => false, vehicle: () => null, facts: () => ({ ...FACTS, biome }), sound: { talk: (_, text) => heard.push(text) }, api: {}, toast() {}, reduced: () => false, still: () => false, demo: () => false });
+  folk.settle(world);
+  folk.step(0.05);
+  return { folk, world, heard };
+}
+
+test("in the dark lanterns and headlamps give light, only the nearest on the ground; by day nothing does", () => {
+  for (const [biome, hour] of [["meadow", 22], ["cave", 23], ["rust", 23], ["neon", 22], ["rift", 22], ["sand", 21]]) {
+    const { folk } = crowdAt(biome, hour);
+    const drawn = folk.drawables(() => true).filter((d) => d.key.startsWith("folk:"));
+    assert.equal(drawn.length, folk.town().people.length);
+    const [lit, pools] = [drawn.filter((d) => d.glow), drawn.filter((d) => d.light)];
+    assert.ok(lit.length > 1, `${biome}: nobody shines`);
+    assert.ok(pools.length <= 9 && (biome === "neon" || biome === "rift" || pools.length > 1), `${biome}: ${pools.length} pools`);
+    for (const { x, y, r, color, power } of pools.flatMap((d) => d.light)) assert.ok(Number.isInteger(x) && Number.isInteger(y) && r >= 12 && r <= 110 && power <= 1 && /^#[0-9a-f]{6}$/.test(color));
+    for (const d of lit.slice(0, 12)) {
+      const [whole, shine] = [gridSurface(d.w, d.h), gridSurface(d.w, d.h)];
+      d.paint(whole);
+      d.glow.paint(shine);
+      assert.ok(shine.data.every((v, i) => !v || whole.data[i]), `${d.key} shines beside itself`);
+    }
+    assert.ok(crowdAt(biome, 12).folk.drawables(() => true).every((d) => !d.glow && !d.light), `${biome}: light at noon`);
+  }
+});
+
+test("a door can be knocked at in the page: who comes out is in a nightcap, keeps talking, and is gone after the bye", () => {
+  const first = crowdAt("meadow", 3);
+  const { x, y } = first.folk.town().indoors.find((p) => p.age === "grown").inside;
+  const player = { x, y, dir: "up" };
+  const { folk, heard } = crowdAt("meadow", 3, player);
+  const offered = [];
+  folk.near(x, y - 14, (target) => offered.push(target));
+  const door = offered.find((target) => target.verb === "knock");
+  assert.match(door.label, /door/i);
+  const hello = folk.talk(door);
+  assert.ok(hello.lines[0].length && folk.person(door.id).character.hat.style === "nightcap");
+  const [who] = folk.town().people.filter((p) => p.held);
+  const again = folk.talk({ ...door, topic: hello.options[0].next });
+  assert.equal(again.speaker, hello.speaker, "it's still the same person");
+  assert.equal(folk.town().people.filter((p) => p.held).length, 1);
+  assert.ok(folk.drawables(() => true).some((d) => d.key.endsWith(":bed")));
+  folk.close(true);
+  assert.ok(heard.at(-1).length);
+  for (let i = 0; i < 400; i += 1) folk.step(0.05);
+  assert.ok(who.inside && !folk.town().people.includes(who));
+});
+
+test("the pubs and the bakery are shops of the town, and whoever sleeps costs nothing", () => {
+  for (const world of Object.values(cities)) {
+    const { pub, pubs, bakery } = landmarks(world);
+    for (const b of [...pubs, bakery].filter(Boolean)) assert.ok(b.kind === "shop" && world.buildings.includes(b));
+    assert.ok(pub === (pubs[0] ?? null) && !pubs.includes(bakery) && landmarks(world).pubs === pubs);
+  }
+  const cost = (hour) => {
+    const { town, run } = townAt("meadow", hour);
+    run(5);
+    const from = performance.now();
+    run(60);
+    return { ms: (performance.now() - from) / 1200, out: town.people.length };
+  };
+  const [day, night] = [cost(10), cost(3)];
+  assert.ok(night.out < day.out / 5 && night.ms < Math.max(0.05, day.ms) && day.ms < 0.6, `${day.ms.toFixed(3)} ms by day, ${night.ms.toFixed(3)} at night`);
+  assert.deepEqual(Object.keys(NIGHT).sort(), Object.keys(DAYS).sort());
+});
 
 test("they send people the right way, and a hidden one is only a rumour", () => {
   for (const [biome, world] of Object.entries(cities)) {

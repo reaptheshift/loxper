@@ -8,9 +8,10 @@ const { gridSurface, OUTLINE } = await import(join(PV, "world-art.js"));
 const { BIOME_NAMES, PERSON, RIDES, TRAILER_CAPACITY, VEHICLE_RADIUS, ridesOf } = await import(join(PV, "city-kit.js"));
 const player = await import(join(PV, "player-art.js"));
 const vehicles = await import(join(PV, "vehicles.js"));
+const { momentOf } = await import(join(PV, "world-day.js"));
 
 const DIRS = ["down", "up", "left", "right"];
-const POSES = ["stand", "walk", "carry", "carrywalk", "climb", "ride", "cheer", "sit", "warm", "bow", "work", "sweep", "wave", "hang", "dance"];
+const POSES = ["stand", "walk", "carry", "carrywalk", "climb", "ride", "cheer", "sit", "warm", "bow", "work", "sweep", "wave", "hang", "dance", "sleepwalk"];
 const COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
 
 // Paints on a surface that refuses anything outside w×h, and returns the picture as text.
@@ -101,6 +102,8 @@ test("the poses do what they say", () => {
   const [left, right] = ["left", "right"].map((dir) => person(character, { pose: "walk", dir, step: 1 }));
   for (let y = 0; y < PERSON.h; y += 1) for (let x = 0; x < PERSON.w; x += 1) assert.equal(left.get(x, y), right.get(PERSON.w - 1 - x, y));
   assert.equal(player.carryPoint(100, 200).y, 200 - PERSON.h + 1);
+  const eyesOpen = (pose) => new Set(["#0000ff", "#00a000"].map((eyes) => pixels(person(player.normalizeCharacter({ ...character, eyes }), { pose })))).size > 1;
+  assert.ok(eyesOpen("walk") && !eyesOpen("sleepwalk"), "whoever walks in their sleep has their eyes shut");
 });
 
 test("what the townspeople do can be told apart, and moves", () => {
@@ -271,6 +274,35 @@ test("every place has its own rides, each a thing you know at once, from every s
     assert.ok(shown > 16 * 50, `${kind} in ${biome}: the owner is seen on it, ${shown / 16} px`);
     const skin = vehicles.rideSkin(kind, biome);
     assert.ok(typeof skin.name === "string" && skin.name.length > 3, `${kind} in ${biome} has a name`);
+  }
+});
+
+test("after dark every ride has its lights on: two pools at most, one faint one where it's parked, none by day", () => {
+  const all = [...BIOME_NAMES.flatMap((biome) => [["bike", biome], ["hauler", biome]]), ...Object.entries(RIDES).flatMap(([kind, { places }]) => places.map((biome) => [kind, biome]))];
+  for (const [kind, biome] of all) {
+    const [noon, night] = [momentOf(12 * 60, biome), momentOf(23 * 60, biome)];
+    const byKey = new Map();
+    let shines = 0;
+    for (let view = 0; view < 16; view += 1) {
+      const vehicle = { ...vehicles.createVehicle(kind, { x: 200, y: 200, dir: view / 2 }), speed: 90, wheel: view * 5 };
+      const label = `${kind} in ${biome} from side ${view}`;
+      for (const time of [null, noon]) assert.ok(vehicles.vehicleDrawables(vehicle, { biome, rider, time }).every((d) => !d.glow && !d.light), `${label}: no lights by day`);
+      const lit = (options) => vehicles.vehicleDrawables(vehicle, { biome, time: night, ...options });
+      const driven = lit({ rider });
+      const pools = driven.flatMap((d) => d.light ?? []);
+      assert.ok(pools.length >= 1 && pools.length <= 2, `${label}: ${pools.length} pools`);
+      for (const p of pools) assert.ok(p.r >= 12 && p.r <= 110 && p.power > 0 && p.power <= 1 && /^#[0-9a-f]{6}$/.test(p.color) && Math.hypot(p.x - 200, p.y - 200) < 100, `${label}: ${JSON.stringify(p)}`);
+      const parked = lit({ rider: null }).flatMap((d) => d.light ?? []);
+      assert.ok(parked.length <= 1 && parked.every((p) => p.power < 0.5), `${label}: parked`);
+      for (const d of driven) if (d.glow) {
+        const s = picture(d.w, d.h, d.glow.paint, `glow ${d.glow.key}`);
+        const seen = pixels(s);
+        assert.equal(byKey.get(d.glow.key) ?? seen, seen, `${d.glow.key} is two pictures`);
+        byKey.set(d.glow.key, seen);
+        for (let y = 0; y < d.h; y += 1) for (let x = 0; x < d.w; x += 1) if (s.get(x, y)) shines += 1;
+      }
+    }
+    assert.ok(shines > 100, `${kind} in ${biome}: ${shines} px shine`);
   }
 });
 

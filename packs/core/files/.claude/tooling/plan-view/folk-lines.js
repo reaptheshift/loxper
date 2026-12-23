@@ -118,6 +118,24 @@ export const ROLES = {
   "monument builder": "I'm building the monument. Every piece you bring goes on the stack, and then it goes up. I never look down. That's the trick.",
 };
 
+// Who is out when the others sleep (NIGHT in folk-day.js).
+Object.assign(ROLES, {
+  "night watch": "I walk round till the morning. At three I call out that all's well. Nobody has ever answered.",
+  stargazer: "I look at the stars. It's very old light. I feel quite young out here.",
+  "frog counter": "I count the frogs. Forty-one so far. They all stop when I say a number out loud.",
+  "night owl": "I'm awake at night. I don't do anything with it. I just like having it to myself.",
+  "night baker": "I bake while you sleep. When you can smell it, it's four. Turn over, it isn't ready yet.",
+  sleepwalker: "Zzz… no, the blue one… put it on the boat… zzz.",
+  "fire keeper": "I keep the fire. You add wood, you say nothing, and sooner or later somebody tells you everything.",
+  "torch skier": "We ski down with torches when it gets dark. From the village it looks like a very slow star.",
+  "stove keeper": "I go round and put wood on the stoves. Everybody thinks theirs just burns well.",
+  "shore sailor": "I'm on land till the tide turns. So I'm telling my stories now, while nobody can swim away.",
+  "night angler": "The big ones bite at night. So do the gnats. I call it even.",
+  "night gardener": "I water the plants at night. Hold your breath and you can hear a leaf open.",
+  "night miner": "I dig at night. It's exactly as dark as by day, only the tea's better.",
+  "dream collector": "I collect what people dream and then forget. Yours was about a door. It's on the shelf.",
+});
+
 // Children have no trade, but ask them.
 export const CHILDREN = {
   any: [
@@ -446,7 +464,7 @@ export const LOCAL_CALLS = {
   meadow: { jump: ["Mind the flowers!", "My good shoes!", "You'll scare the bees!"], hello: ["Morning, {owner}! Lovely day.", "Take an apple, {owner}!", "Mind the puddle!"] },
   sand: { jump: ["My carpets!", "You've got sand in my tea!", "Not even the camels do that!"], hello: ["Peace and shade, {owner}!", "Drink something, {owner}!", "Come and sit in the shade!"] },
   snow: { jump: ["Careful, ice!", "Brrr-akes, {owner}!", "Snow in my collar!"], hello: ["Button up, {owner}!", "Cold enough for you?", "Mind the ice, {owner}!"] },
-  neon: { jump: ["Watch the paint!", "Red light, {owner}!", "Lag! Lag!"], hello: ["Evening, {owner}. It's always evening.", "Nice glow, {owner}!", "Yo, {owner}!"] },
+  neon: { jump: ["Watch the paint!", "Red light, {owner}!", "Lag! Lag!"], hello: ["Evening, {owner}. It's always evening somewhere.", "Nice glow, {owner}!", "Yo, {owner}!"] },
   rust: { jump: ["Steam and thunder!", "Mind the pipes!", "Brakes, {owner}, brakes!"], hello: ["Good steam, {owner}!", "Sounds like a healthy engine!", "Morning! Mind the sparks!"] },
   harbor: { jump: ["Man overboard!", "Starboard, {owner}!", "Mind the nets!"], hello: ["Ahoy, {owner}!", "Fair winds, {owner}!", "Fresh fish, {owner}!"] },
   orbit: { jump: ["Whooooa!", "I'll be down in a minute!", "My helmet!"], hello: ["Loud and clear, {owner}!", "Check your air, {owner}!", "Small step, {owner}!"] },
@@ -509,7 +527,7 @@ export const SPOT_SAY = {
     rift: "It's for names nobody has used yet. Mine was there before me. Good soil.",
   },
   market: { any: "Go early for the good things and late for the good prices.", rift: "You give something away and you're given something else. Don't put down anything you like." },
-  square: "Go in the evening. Well, it's always evening. Go now.",
+  square: "Go in the evening, when everybody does. Stand in the middle and you'll meet the whole town.",
   park: { any: "There's a bench with my name on it. I wrote it there myself.", rift: "Hold on to the grass if you feel light. Everyone does. It's considered polite." },
   chapel: "The bell's a minute late. We all are, so it works out.",
   shrine: "Leave a coin, or a thought. They take both.",
@@ -601,10 +619,138 @@ export const WHERE = {
   meadow: "The town lies among green meadows, with a mill, bees and orchards.",
   sand: "The town lies in a hot desert, among dunes. People wear long robes and look for shade.",
   snow: "The town lies in deep snow, and it's freezing. People wear thick coats, fur hats and mittens.",
-  neon: "It's a city of neon signs where it's always night. People wear jackets with strips of light.",
+  neon: "It's a city of neon signs, and it's busiest at night. People wear jackets with strips of light.",
   rust: "It's an old town of steam, pipes and rusty metal. People wear overalls, goggles and flat caps.",
   harbor: "The town is a harbour by the sea, with boats, gulls and a lighthouse. People wear oilskins and striped jerseys.",
   orbit: "The town is a base on the moon, and the Earth is in the sky. Outside everyone wears a spacesuit with a glass helmet.",
   cave: "The town lies in caves under the mountain, in the light of lamps, glowing mushrooms and crystals. Some people here have never seen the sky.",
   rift: "It's another dimension: pale paths over a void full of stars, and hardly any gravity. People float a little, and are friendly and very exact about nonsense.",
+};
+
+// ---------------------------------------------------------------- the hour
+
+// What doesn't fit at every hour, by a word in it: [what's in the line, from, to].
+export const ONLY_AT = [
+  [/^(Good m|M)orning[,!]/, 5, 11], [/^Good day|What a day|Lovely day|early to be lazy/, 6, 17], [/\bshade\b|^Warm today/, 7, 18.5], [/three in the morning/, 23, 5], [/coming tonight/, 8, 20], [/be at school/, 8, 14], [/this evening\./, 17, 24],
+];
+
+// Said between those hours only: [{ h: [from, to], day: from which day on }, line, answer, …]. {clock}: what time it is.
+export const TALK_BY_HOUR = [
+  [{ h: [5, 10] }, "Good morning, {b}.", "Is it?", "Give it ten minutes and a coffee."],
+  [{ h: [5, 9] }, "You're up early.", "I'm not up. I'm only standing."],
+  [{ h: [5, 10] }, "Did you sleep well?", "Like a stone. Cold, and in the wrong place."],
+  [{ h: [11.5, 14] }, "What's for lunch?", "What was for dinner, only colder."],
+  [{ h: [11.5, 13.5] }, "Are you going home to eat?", "I'm going home to sit. Eating comes with it."],
+  [{ h: [17, 21] }, "Is the day over already?", "It was here a minute ago."],
+  [{ h: [17, 21.5] }, "Going home?", "Yes. By way of everybody I know."],
+  [{ h: [17, 20.5] }, "The lamps are on.", "Then I'm late.", "The lamps are early. Tell them that at home."],
+  [{ h: [18, 22] }, "One more, and then I'm going home.", "One more what?", "I haven't decided."],
+  [{ h: [22, 4.5] }, "Can't you sleep?", "I could. I just don't want to miss anything."],
+  [{ h: [22, 4.5] }, "It's {clock}.", "Don't say it out loud, {a}. My legs can hear you."],
+  [{ h: [22, 4] }, "It's so quiet.", "It was, {a}."],
+  [{ h: [23, 4.5] }, "What are you doing out here at this hour?", "The same as you.", "Then one of us should be ashamed."],
+  [{ h: [22, 4.5] }, "I saw a light in your kitchen.", "That was me, looking for the cheese.", "At {clock}?", "That's when it's least careful."],
+  [{ h: [6, 22], day: 3 }, "What day is it?", "Day {day}.", "That's what I was afraid of."],
+  [{ h: [6, 22], day: 3 }, "Day {day} already?", "I know. I've only just got used to day 1."],
+  [{ h: [16, 23], day: 5 }, "Day {day}, and the roof still leaks.", "Which roof?", "Show me one that doesn't."],
+];
+export const LOCAL_BY_HOUR = {
+  meadow: [
+    [{ h: [21, 2.5] }, "There are fireflies over the meadow.", "How many?", "One. And then all the others."],
+    [{ h: [21, 5] }, "The owl's looking at me.", "It's looking at your hat, {a}. It has been for a week."],
+    [{ h: [18.5, 24] }, "The pub's open.", "It was open yesterday.", "And I'm so glad it's a habit."],
+    [{ h: [4, 7] }, "I can smell bread.", "That's four o'clock. It smells the same every day."],
+  ],
+  sand: [
+    [{ h: [12.5, 16] }, "Why are you out in this heat?", "I forgot my hat.", "And?", "And then I forgot why I'd come out."],
+    [{ h: [18, 22] }, "At last. Air.", "The bazaar's only waking up, {a}."],
+    [{ h: [18.5, 23] }, "Buy something before eleven.", "Why before eleven?", "Later I start giving things away. It's embarrassing."],
+    [{ h: [21, 5] }, "That's a lot of stars.", "The same as yesterday.", "Did you count them?", "Did you?"],
+  ],
+  snow: [
+    [{ h: [17, 5] }, "The sky's gone green again.", "It does that when nobody's looking.", "We're looking.", "Then it's showing off."],
+    [{ h: [16, 19] }, "Dark already?", "It's winter, {a}. This is practically midnight."],
+    [{ h: [17, 20] }, "Who's that on the slope with a torch?", "The ski teacher, looking for the last pupil."],
+    [{ h: [20, 6] }, "Did you hear that howling?", "Far away.", "Far away, it was my neighbour saying that."],
+  ],
+  neon: [
+    [{ h: [19, 4] }, "Where's everybody going?", "Out.", "And where's out?", "Follow the bass."],
+    [{ h: [3, 7] }, "Is it late or is it early?", "Yes."],
+    [{ h: [7, 9] }, "Why's everybody running?", "It's nearly eight.", "What happens at eight?", "Nobody knows. They've never been on time."],
+    [{ h: [9, 16] }, "It's so pale without the signs.", "Don't look, {a}. The city isn't dressed yet."],
+  ],
+  rust: [
+    [{ h: [5.3, 6.8] }, "That was the siren.", "On or off?", "I'm coming off.", "Then I'm going on. Leave the kettle warm."],
+    [{ h: [13.3, 14.8] }, "Two o'clock. Move over, day shift.", "Gladly, {a}. The furnace is in a mood."],
+    [{ h: [21.3, 22.8] }, "Going in now?", "Till six.", "Then good morning, {b}. For later."],
+    [{ h: [22, 5] }, "The night shift has the better furnace.", "It's the same furnace.", "At night it tries harder."],
+  ],
+  harbor: [
+    [{ h: [3.5, 6.5] }, "Out at four again?", "The fish don't own a clock.", "Then why four?", "I do."],
+    [{ h: [20.5, 4] }, "The water's glowing.", "It does that when you stir it.", "I only threw one stone."],
+    [{ h: [21, 5] }, "The light's turning slowly tonight.", "It's as fast as ever, {a}. You're just awake for once."],
+    [{ h: [19, 2] }, "And then the wave was as high as the church.", "Last week it was as high as the pub.", "It was a long week, {b}."],
+  ],
+  orbit: [
+    [{ h: [19.5, 5] }, "Where's the sun?", "Behind the Earth. It'll be back.", "Did it say when?"],
+    [{ h: [19.5, 5] }, "Switch your lamp off, {b}.", "Why?", "Now look up."],
+    [{ h: [5.5, 9] }, "There's the sun.", "Every morning you sound surprised, {a}.", "Every morning it's a long way off."],
+  ],
+  cave: [
+    [{ h: [20, 22] }, "That was the bell.", "Good. I was tired and I didn't know why."],
+    [{ h: [5.5, 8] }, "Two rings. It's morning.", "Who decided that?", "The one with the rope."],
+    [{ h: [20.5, 5.5] }, "The mushrooms are brighter tonight.", "They're the same, {a}. It's us who've gone dark."],
+  ],
+  rift: [
+    [{ h: [16, 19.5] }, "Is your shadow going out tonight?", "It asked so nicely."],
+    [{ h: [19, 5] }, "The floor's full of stars.", "Walk around them. They've only just been put down."],
+    [{ h: [5, 9] }, "My shadow came home at five.", "How do you know?", "It's still a bit out of breath."],
+  ],
+};
+
+// How they greet, by the part of the day; "day" has nothing of its own. In the street, and when the owner speaks to them.
+export const CALLS_BY_HOUR = {
+  morning: ["Good morning, {owner}!", "Morning, {owner}!", "Up already, {owner}?"],
+  evening: ["Good evening, {owner}!", "Evening, {owner}!", "Home soon, {owner}?"],
+  night: ["Still up, {owner}?", "Good night, {owner}!", "Mind your step, it's dark!", "At this hour, {owner}?"],
+  city: ["Good evening, {owner}!", "The night's young, {owner}!", "You're early, {owner}!"], // the night city, at night
+};
+export const HELLO_BY_HOUR = {
+  morning: ["Good morning, {owner}! Day {day}, and it's already going well.", "Morning, {owner}. The coffee and I are nearly ready.", "Good morning. Are you up early, or haven't you been to bed?", "Good morning, {owner}. Is it day {day} already?"],
+  evening: ["Good evening, {owner}. That was a day, wasn't it?", "Evening, {owner}. I'm nearly home. I've been nearly home for an hour.", "Good evening! That's day {day} done, then. Nearly."],
+  night: ["Good evening, {owner}. Or good morning. It's {clock}.", "You too, {owner}? At {clock}?", "Oh! You gave me a fright, {owner}. Nobody's out at {clock}.", "Can't you sleep either, {owner}?"],
+  city: ["It's {clock}, {owner}! It's only just getting started.", "Good evening, {owner}. Have you eaten? Nobody here eats before midnight.", "{owner}! Out so early? It's only {clock}."],
+  child: ["I'm allowed out till the lamps go on. They're on. Don't say anything."], // a child, in the evening
+};
+export const GOOD_NIGHT = ["Good night, {owner}.", "Good night. Mind the step in the dark.", "Sleep well, {owner}. One of us should."];
+
+// Somebody opens the door: asleep at night, at siesta or after the night shift, or just at home, or at work in there.
+export const AT_THE_DOOR = {
+  night: { hello: ["It's {clock}, {owner}. I was asleep. I hope something's on fire.", "Mm? {owner}? It's {clock}. Come in. No, don't. Come back tomorrow.", "Do you know what time it is, {owner}? {clock}. I looked, so you don't have to.", "I was dreaming about a door. And here I am, at a door."], bye: ["Good night, {owner}. Again.", "Good night. Next time, knock more quietly."] },
+  siesta: { hello: ["It's {clock}, {owner}. Nobody's awake at {clock}. Not even me, till just now.", "Shh. The whole street's asleep. Come back when the stones are cooler."], bye: ["Till four, then.", "Go and lie down, {owner}. Everyone does."] },
+  shift: { hello: ["I came off the night shift at six, {owner}. For me this is the middle of the night.", "Is it ten at night already? No? Then good night."], bye: ["Good night. Yes, I know what time it is.", "Tell the sun to keep it down."] },
+  home: { hello: ["{owner}! I was just putting the soup on.", "Yes? Oh, {owner}. Mind the shoes, everyone leaves them there.", "You've caught me with my feet up, {owner}."], bye: ["Come by again! I'm usually here.", "Mind the step on your way."] },
+  office: { hello: ["We're working in here, {owner}. Well, they are. I came to open the door.", "Have you got an appointment, {owner}? No? Good, neither have I."], bye: ["Back to it, then.", "Bye, {owner}. If anyone asks, I was very busy."] },
+  child: { hello: ["I'm not allowed to open the door. I've opened it. Who is it?"], bye: ["Bye! I never opened it."] },
+};
+// Somebody who walks in their sleep, whatever they are asked.
+export const ASLEEP = ["Zzz… two rolls, please… zzz.", "Mm… tell the cows… I'm coming…", "Zzz… no, you're asleep…", "…left at the big fish… and then up… zzz."];
+// The shadows that are out at night on the other side. {me}: whose they are.
+export const SHADOWS = {
+  hello: ["Shh. I'm {me}'s shadow. {me} is asleep and doesn't know.", "You're talking to me? By day you walk on me.", "I copy all day. At night I try something of my own."],
+  about: "By day I do what {me} does, only flatter. At night I'm learning to whistle.",
+  bye: ["Don't tell {me}.", "I have to be flat again by five."],
+  talk: [["Is yours asleep?", "Like a stone.", "Good. I'm borrowing the feet tonight."], ["It's nice to stand up straight.", "I was a wall all afternoon, {a}.", "I was stairs."], ["Whose are you?", "{b}'s. After seven, {b} is mine."], ["Did you wave this morning?", "I had to.", "It looked as if you meant it."]],
+};
+// What a night is like here, for whoever asks.
+export const NIGHT_HERE = {
+  meadow: "The pub stays open, and somebody goes round with a lantern. Go down to the water, the frogs are at their best.",
+  sand: "Nothing, till the sun's down. Then everything. The bazaar's open till eleven, and after that there are the fires out by the caravans.",
+  snow: "The sky goes green and everyone says it was better last year. And they ski down with torches.",
+  neon: "At night? That's when things happen at all. Come at ten, and leave when your feet give up.",
+  rust: "The same as by day, only you can see the sparks. The shifts change at six, at two and at ten. Don't stand in the gate then.",
+  harbor: "The lighthouse turns, the sailors tell stories, and at four the boats go out. Nobody gets a whole night here.",
+  orbit: "The sun goes behind the Earth and we turn the lamps down. Then you see how many stars there really are.",
+  cave: "They ring the bell and the lamps go down. It's night because we said so. Then the crystals come up.",
+  rift: "We go in and our shadows come out. It's only fair. Be polite to them, they've heard everything.",
 };

@@ -311,7 +311,7 @@ test("each place has its own kinds in several paints, seen from every side, insi
 });
 
 test("the files only know their neighbours: no DOM, no network, nothing from outside", () => {
-  for (const file of ["traffic.js", "traffic-net.js", "traffic-art.js", "traffic-models.js", "ride-art.js", "vehicles.js", "vehicle-solids.js"]) {
+  for (const file of ["traffic.js", "traffic-net.js", "traffic-day.js", "traffic-art.js", "traffic-models.js", "traffic-night.js", "ride-art.js", "vehicles.js", "vehicle-solids.js"]) {
     const code = readFileSync(join(PV, file), "utf8");
     for (const [, from] of code.matchAll(/^(?:import|export)[^;]*? from "([^"]+)"/gm)) assert.match(from, /^\.\/[a-z-]+\.js$/, `${file}: ${from}`);
     assert.doesNotMatch(code, /\b(document|window|fetch|localStorage|Math\.random|Date\.now)\b[.(]/, file);

@@ -12,9 +12,11 @@ const { BIOMES, BIOME_NAMES, gridSurface, textWidth, VIEW } = await import(join(
 const { BUILD_KINDS, kindFor, randomBlueprint } = await import(join(PV, "build-library.js"));
 const { bringBack, newSave, setAside } = await import(join(PV, "game-state.js"));
 const { buildWorld, ownPlace, seedOf } = await import(join(PV, "world-model.js"));
-const { anotherPlace, choicesFor, fitMap, inPlace, knownPlaces, mayBuild, placeName, placeTitle, placeWords, suggestPlace, takenWords, wayLabel, wayWords } = await import(join(PV, "world-places.js"));
-const { ICON, atlasBuild, atlasLand, atlasTown, atlasUnknown, boxOf, isWide, lineOf, nextPlace, paintAtlas, paintWay, spotOf, wayIcon } = await import(join(PV, "atlas-art.js"));
+const { anotherPlace, choicesFor, fitMap, inPlace, knownPlaces, mayBuild, nowWords, placeName, placeTitle, placeWords, suggestPlace, takenWords, wayLabel, wayWords } = await import(join(PV, "world-places.js"));
+const { ICON, atlasBuild, atlasLand, atlasTown, atlasUnknown, atlasWays, boxOf, isWide, lineOf, nextPlace, paintAtlas, paintWay, spotOf, wayIcon } = await import(join(PV, "atlas-art.js"));
 const { ROUTES, ROUTE_KINDS, pathBetween, routeOf, routesFrom } = await import(join(PV, "world-map.js"));
+const { paintSmall } = await import(join(PV, "world-collection.js"));
+const { SUNS } = await import(join(PV, "world-day.js"));
 const { finishedPicture } = await import(join(PV, "build-blueprint.js"));
 const { vehicleSkin } = await import(join(PV, "vehicles.js"));
 const { paintHud } = await import(join(PV, "world-hud.js"));
@@ -123,6 +125,27 @@ test("every place has its words", () => {
     assert.match(anotherPlace(place), /^another (?!the )[a-z]/);
   }
   assert.equal(abouts.size, BIOME_NAMES.length);
+});
+
+test("what goes on in a place, at every hour", () => {
+  assert.deepEqual(nowWords("sand", 21.8), { part: "Night.", words: "The bazaar is open until eleven.", next: "It gets light at 05:45." });
+  assert.equal(nowWords("sand", 14).words, "Too hot to work. Everyone rests until four.");
+  assert.match(nowWords("neon", 8).words, /^Rush hour/);
+  assert.equal(nowWords("cave", 12).next, "The lamps go down at 20:45.", "no sun down there");
+  assert.equal(nowWords("orbit", 23).next, "The sun comes back at 06:30.");
+  for (const place of BIOME_NAMES) {
+    const said = new Set();
+    for (let hour = 0; hour < 24; hour += 0.1) {
+      const { part, words, next } = nowWords(place, hour);
+      assert.match(part, /^(Night|Dawn|Morning|Noon|Afternoon|Dusk)\.$/);
+      assert.match(words, /^[A-Z].{8,62}\.$/, `${place} at ${hour.toFixed(1)}`);
+      assert.match(next, /^(It|The) .+ at [0-2]\d:(00|15|30|45)\.$/);
+      const { light, dark } = SUNS[place];
+      assert.equal(part === "Night.", hour < light[0] || hour >= dark[1], `${place} at ${hour.toFixed(1)}`);
+      said.add(words);
+    }
+    assert.ok(said.size >= 6, `${place}: a day has more to it`);
+  }
 });
 
 test("every way has its words, both ways round", () => {
@@ -251,6 +274,47 @@ test("the map: whole, the same every time, and it shows what's chosen, who's whe
   const icons = ROUTE_KINDS.map((kind) => wayIcon(kind));
   assert.ok(icons.every((icon) => icon.w === ICON.w && icon.h === ICON.h));
   assert.equal(new Set(icons.map((icon) => icon.data.join())).size, icons.length);
+});
+
+test("the map in the light of the hour: a dark night with lamps, a sun, a moon, and by the clock's hour alone", () => {
+  const [w, h] = SIZES[3];
+  const bare = atlasLand(w, h);
+  const land = atlasWays(bare, ROUTES);
+  const paint = (facts) => {
+    const g = gridSurface(w, h);
+    paintAtlas(g, { land, here: "meadow", ...facts });
+    assert.ok(g.data.every((color) => color >>> 24 === 255), "no holes");
+    return g.data;
+  };
+  const mean = (data) => data.reduce((sum, v) => sum + (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255), 0) / data.length / 3;
+  const lit = (data) => data.reduce((sum, v) => sum + ((v & 255) > 225 && ((v >>> 8) & 255) > 150 ? 1 : 0), 0);
+  // the ways painted straight on the land are the same map
+  const plain = paint({});
+  for (const { id } of ROUTES) paintWay(bare, id, w, h);
+  assert.deepEqual(paint({ land: bare }), plain);
+  assert.deepEqual(paint({ hour: null }), plain, "without an hour it's as it's painted");
+  const [noon, dusk, night] = [12, 19.6, 22].map((hour) => paint({ hour }));
+  assert.ok(mean(night) < mean(noon) * 0.55 && mean(night) > 25, `${mean(night).toFixed()} at night, ${mean(noon).toFixed()} at noon`);
+  assert.ok(mean(dusk) < mean(noon) && mean(dusk) > mean(night));
+  assert.ok(lit(night) > 150, "windows and lamps");
+  assert.deepEqual(paint({ hour: 12 }), noon, "the same after a night");
+  assert.deepEqual(paint({ hour: 22, t: 4, still: true }), paint({ hour: 22, t: 90, still: true }), "nothing twinkles for who wants it still");
+  assert.notDeepEqual(paint({ hour: 22, day: 1 }), paint({ hour: 22, day: 4 }), "another moon");
+  assert.notDeepEqual(paint({ hour: 23 }), paint({ hour: 2 }), "the lamps go out one after another");
+  const picture = atlasBuild(finishedPicture(randomBlueprint(5, { scene: "neon" })), w, h);
+  const before = picture.data.slice();
+  assert.notDeepEqual(paint({ hour: 22, builds: new Map([["meadow", { picture, own: true }]]), selected: "sand", known: new Set(knownPlaces()) }), night);
+  assert.deepEqual(picture.data, before, "a build keeps its own colours");
+});
+
+test("a place's small picture has its sky by the hour", () => {
+  for (const place of BIOME_NAMES) {
+    const paint = (hour) => paintSmall({ finished: true, place, picture: null }, 104, 62, 9, hour);
+    const [plain, noon, night] = [null, 13, 1].map(paint);
+    for (const g of [plain, noon, night]) assert.ok(g.data.every((color) => color >>> 24 === 255), place);
+    assert.notDeepEqual(night.data, noon.data, place);
+    if (["meadow", "sand", "snow", "harbor"].includes(place)) assert.ok((night.data[104 * 4 + 50] & 255) < 90 && (noon.data[104 * 4 + 50] & 255) > 90, `${place}: the sky`);
+  }
 });
 
 test("a visit is always seen, in windows of any width", () => {

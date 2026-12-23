@@ -87,6 +87,7 @@ export const CHARACTER_OPTIONS = {
     hood: "a deep hood",
     halo: "a ring of light around the head",
     antennae: "two feelers, a light at each end",
+    nightcap: "a long striped nightcap with a bobble",
   },
   top: {
     tee: "T-shirt",
@@ -164,7 +165,7 @@ const DEFAULTS = {
   build: "regular",
 };
 const COVERINGS = new Set(["headscarf", "turban"]); // worn for more than the weather: they come off for nothing
-const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de", kerchief: "#c8402e", wreath: "#4aa84e", headlamp: "#e8b04a", hood: "#4a3f5e", halo: "#fff1a8", antennae: "#8affea" };
+const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de", kerchief: "#c8402e", wreath: "#4aa84e", headlamp: "#e8b04a", hood: "#4a3f5e", halo: "#fff1a8", antennae: "#8affea", nightcap: "#6f86cf" };
 
 // What an agent may write instead of our words.
 const SAME = {
@@ -687,6 +688,12 @@ const HATS = {
     back: ["......4443......", ".....H4433H.....", "....H444333H....", "...H44433332H...", "...H43333332H...", "..444433333322.."],
     side: [".....4443.......", "....H4443HH.....", "...H4443333BB...", "...H4433333BAA..", "...H4333332BAA..", "..4444333333322."],
   },
+  nightcap: {
+    cut: 6,
+    front: [".......HHHH.....", ".....HH4553HH...", "....H443333343H.", "...H45555555H32H", "...H43333332HH2H", "...AAAAAAAAAA.H.", ".............AAA", ".............AAA"],
+    back: [".....HHHH.......", "...HH3554HH.....", ".H343333344H....", "H23H55555554H...", "H2HH23333334H...", ".H.AAAAAAAAAA...", "AAA.............", "AAA............."],
+    side: [".....HHHH.......", "...HH4553H......", ".H343333334H....", "H23H55555554H...", "H2HH43333332H...", ".H.AAAAAAAAAA...", "AAA.............", "AAA............."],
+  },
   hood: {
     cut: 5,
     front: [".......HH.......", ".....HH44HH.....", "....H444333H....", "...H44433333H...", "...H43222233H...", "..H44......32H..", "..H4........2H..", "..H4........2H..", "..H43......32H..", "..HH4......3HH..", "...HH4....3HH..."],
@@ -816,7 +823,7 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
   if (hair) lay(pic, hair, 0.5);
   if (view !== "back") paintGlasses(pic, look, side, dy);
   if (hatArt) {
-    const band = { helmet: "#9fd8ea", sunhat: "#c0392f", furhat: "#efe2cc", goggles: "#ffb03a", kerchief: "#fff0cf", wreath: "#f0647a", headlamp: "#fff6c8", antennae: "#fff6c8" }[c.hat.style] ?? mix(look.hat[1], OUTLINE, 0.35);
+    const band = { helmet: "#9fd8ea", sunhat: "#c0392f", furhat: "#efe2cc", goggles: "#ffb03a", kerchief: "#fff0cf", wreath: "#f0647a", headlamp: "#fff6c8", antennae: "#fff6c8", nightcap: "#fff6ea" }[c.hat.style] ?? mix(look.hat[1], OUTLINE, 0.35);
     lay(pic, drawing(hatArt[view], 0, 1 + dy, look.hat, { A: band, B: { goggles: "#ffe9b0", wreath: "#ffe07a", headlamp: "#4a4452", antennae: look.hat[4] }[c.hat.style] ?? mix(band, OUTLINE, 0.25), R: "#e2443f" }), { headscarf: 0.34, halo: 0.2, wreath: 0.45 }[c.hat.style] ?? 0.6);
   }
   if (look.helmet) paintGlass(pic, look, dy);
@@ -1332,7 +1339,7 @@ function sideTorsoCell(look, u, v, w) {
 function poseState(pose, step) {
   const s = ((Math.floor(step) % 4) + 4) % 4;
   const st = { step: s, bob: 0, lift: [0, 0], swing: [0, 0], arms: ["down", "down"], sideArms: ["rest", null], reach: [1, 1], sideLegs: "stand", blink: false, open: false, sit: false, bench: false, nod: 0, sided: false };
-  const walk = pose === "walk" || pose === "carrywalk";
+  const walk = pose === "walk" || pose === "carrywalk" || pose === "sleepwalk";
   if (walk) {
     st.bob = s % 2;
     st.lift = s === 1 ? [0, 2] : s === 3 ? [2, 0] : [0, 0];
@@ -1340,6 +1347,7 @@ function poseState(pose, step) {
     st.sideLegs = ["pass", "stride", "pass", "other"][s];
     st.sideArms = [["rest", null], ["back", "fwd"], ["rest", null], ["fwd", "back"]][s];
   }
+  if (pose === "sleepwalk") Object.assign(st, { arms: ["hold", "hold"], sideArms: ["hold", "hold"], blink: true });
   if (pose === "stand" || pose === "carry") {
     st.bob = s === 1 ? 1 : 0;
     st.blink = s === 3;
@@ -1566,6 +1574,7 @@ const PORTRAIT_HATS = {
   wreath: { cut: 0, shapes: ring(13, 16, 11, 9.4, 6.4, 2.2, 0.46, 1.04), over: [] },
   headlamp: { cut: 10, shapes: [["e", 16, 10, 9.6, 8.6], ["-p", 0, 10, 32, 10, 32, 32, 0, 32], ["p", 5.4, 9.2, 26.6, 9.2, 27.6, 12, 4.4, 12]], over: [["e", 16, 6.6, 3.8, 3.6]] },
   hood: { cut: 9, shapes: [["e", 16, 12.6, 11.4, 11.8], ["p", 16, -2, 20, 3, 12, 3], ["p", 4.8, 13, 27.2, 13, 27, 24, 23, 27.6, 9, 27.6, 5, 24], ["-e", 16, 16.6, 7.6, 8.4], ["-p", 11, 20, 21, 20, 20, 32, 12, 32]], over: [] },
+  nightcap: { cut: 11, shapes: [["p", 7, 10, 8.4, 4.4, 13, 0.4, 20, 0.6, 26, 4.4, 30, 12, 27.6, 14, 24.6, 9.4, 24.6, 10.4]], over: [["p", 6.6, 7.8, 25.4, 7.8, 25.8, 11.8, 6.2, 11.8], ["e", 28.6, 15.4, 2.7, 2.7]] },
   halo: { cut: 0, shapes: [["e", 16, 5, 13, 4], ["-e", 16, 5, 10.8, 2.4]], over: [] },
   antennae: { cut: 0, shapes: [...both(["p", 9.6, 6, 11.2, 5.4, 8, 1.6, 6.4, 2.6])], over: [...both(["e", 6, 2.4, 2.5, 2.4])] },
   goggles: { cut: 0, shapes: [["p", 7.2, 7.8, 24.8, 7.8, 25, 10.2, 7, 10.2]], over: [...both(["e", 11.7, 8.8, 4.2, 3.2])] },
@@ -1618,6 +1627,7 @@ function portraitHat(pic, look) {
       return tones[d < 1.16 ? 1 : d < 1.3 && x < 18 ? 4 : (x + y * 2) % 9 === 0 ? 2 : lit(x, y, edge)];
     },
     halo: (x, y, edge) => (edge.up ? "#ffffff" : tones[x > 22 ? 3 : 5]),
+    nightcap: (x, y, edge) => tones[(x + y) % 5 < 2 ? 5 : lit(x, y, edge)],
     antennae: (x, y, edge) => tones[edge.left ? 4 : 2],
     turban: (x, y, edge) => {
       const fold = (Math.floor(y - Math.abs(x - 15.5) * 0.45 + 40) % 4 + 4) % 4;
@@ -1644,6 +1654,7 @@ function portraitHat(pic, look) {
     flatcap: (x, y, edge) => tones[edge.up ? 4 : 1],
     bowler: (x, y, edge) => tones[edge.up ? 5 : edge.down || x > 22 ? 2 : 3],
     souwester: (x, y, edge) => tones[edge.up ? 1 : edge.down ? 2 : x < 10 ? 4 : x > 23 ? 2 : 3],
+    nightcap: (x, y, edge) => (edge.up ? "#ffffff" : edge.down || x > 29 ? "#d8c8b8" : "#fff6ea"),
     goggles: (x, y, edge) => (edge.up || edge.left ? tones[5] : edge.down || edge.right ? tones[1] : (x < 16 ? x - 10 : x - 18) + (y - 8) <= 0 ? "#fff0c0" : y > 9 ? "#d9761e" : "#ffb03a"),
     kerchief: (x, y, edge) => tones[edge.left || edge.up ? 4 : edge.right || edge.down ? 2 : 3],
     headlamp: (x, y) => {

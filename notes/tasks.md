@@ -192,6 +192,21 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Done when** the owner has travelled every way once and says it's one world.
 
+### 18. Day and night
+
+**Why:** "we need to inject more life and add day and night as well" (the owner, 2026-12-23): a clock that shows when it gets dark, daily schedules, only a few people at night, new creatures and things. Rules and contracts: `notes/day-and-night.md`.
+
+- [x] One clock, saved with the game: a day takes 24 minutes. Every place has its own sun.
+- [x] The dial: the day, the time, how long until dark or light.
+- [x] Lamps, windows and signs light up; each place has its own night.
+- [x] People sleep, work and walk home; traffic follows the hour.
+- [x] Animals and sights that only come at night (24 species), and the sounds of the night.
+- [ ] **The owner listens** to the bells, the sirens and the night air: nobody has heard them yet.
+- [ ] **The owner stays up one night** in a few places and says whether 24 minutes is the right length.
+- [ ] **Only an idea:** a bed to sleep in until morning (ask the owner first).
+
+**Done when** the owner has seen a whole day go by and nothing looks out of place.
+
 ### 8. Test everything, then join `main`
 
 - [ ] Play one real project from an empty field to the finished build, with a real `/plan-project` that draws the blueprint and a real `/autopilot`.

@@ -22,8 +22,9 @@ export const windowed = ({ sill, top, every = 7, wide = 5, from, to, half, glass
   }
   return body(tone, x, y, z, n, frame);
 };
-// Lights at both ends of a body.
-export const lit = (body, { low, high, half, wide = 2.6 }) => (tone, x, y, z, n, frame) => {
+// Lights at both ends of a body. ends: [its back, its front], when they reach round the corner and show from the side.
+export const lit = (body, { low, high, half, wide = 2.6, ends = null }) => (tone, x, y, z, n, frame) => {
+  if (ends && onSide(n) && z > low + 0.3 && z < high - 0.3 && (x > ends[1] - 1.7 || x < ends[0] + 1.3)) return x > 0 ? LAMP : TAIL;
   if (Math.abs(n[0]) > 0.6 && z > low && z < high && Math.abs(y) > half - wide) return n[0] > 0 ? LAMP : TAIL;
   return body(tone, x, y, z, n, frame);
 };
@@ -35,7 +36,7 @@ function cab({ x0, x1, half = 7.6, low = 4.6, top = 21, sill = 13, paint, glass 
   const nose = (tone, x, y, z, n) => (n[0] > 0.7 && grille && z > low + 2.4 && z < sill - 1.6 && Math.abs(y) < half - 3 ? (Math.floor(y + 20) % 2 ? DARK : grille) : paint(tone, x, y, z, n));
   return [
     side([[x0, low], [x1 - 0.6, low], [x1, low + 1.6], [x1, sill - 0.6], [x1 - slope, top - 1], [x1 - slope - 1.4, top], [x0, top]], -half, half, (tone, x, y, z, n) => {
-      if (n[0] > 0.7 && z > low + 1.6 && z < low + 4 && Math.abs(y) > half - 2.8) return LAMP;
+      if (z > low + 1.6 && z < low + 4 && (n[0] > 0.7 ? Math.abs(y) > half - 2.8 : onSide(n) && x > x1 - 1.8)) return LAMP;
       if (z > sill && z < top - 1.4) {
         if (onSide(n) && x > x0 + 2.4 && x < x1 - 1.6 - (z - sill) * 0.34) return pane(glass, x, z);
         if (n[0] > 0.3 && Math.abs(y) < half - 1.2) return pane(glass, y, z);
@@ -62,7 +63,7 @@ const van = {
         const body = arches(flat(color), [12.4, -12], 4.4);
         return [
           ...wheels([12.4, -12], 6.8, 4.4, 2.8, { spokes: 0, rim: "#f0e6d0" }),
-          side([[-20, 4], [19, 4], [20.4, 6], [20, 11], [15, 12.6], [-20, 12.6]], -7.4, 7.4, lit((tone, x, y, z, n) => (onSide(n) && z > 10.6 && z < 11.8 ? "#f6ecd0" : body(tone, x, y, z, n)), { low: 6.4, high: 9, half: 7.4 })),
+          side([[-20, 4], [19, 4], [20.4, 6], [20, 11], [15, 12.6], [-20, 12.6]], -7.4, 7.4, lit((tone, x, y, z, n) => (onSide(n) && z > 10.6 && z < 11.8 ? "#f6ecd0" : body(tone, x, y, z, n)), { low: 6.4, high: 9, half: 7.4, ends: [-20, 20] })),
           side([[-20, 12.6], [7, 12.6], [7, 23], [5.6, 24.4], [-18.8, 24.4], [-20, 23]], -7.4, 7.4, (tone, x, y, z, n) => {
             // a loaf on a white plate on each side
             const [bx, bz] = [x + 7, z - 18.2];
@@ -137,6 +138,7 @@ const taxi = {
 
 const truckBox = { w: 82, h: 82, ox: 41, oy: 55 };
 const truck = {
+  blinks: true,
   box: truckBox,
   foot: { x: 27, y: 8 },
   puff: "smoke",
@@ -180,6 +182,7 @@ const truck = {
           ...wheels([18.6, -11, -20], 6.8, 5, 3, { spokes: 0, rim: "#e6cd9a", tyre: "#3a332e", lugs: 7 }),
           box(-27, 26, -5, 5, 5.6, 8.6, flat("#5a4636")),
           box(-27, 9.6, -8.4, 8.4, 8.6, 23.6, panel),
+          ...mirrored((s) => box(-28, -26.8, s * 5.6 - 1.3, s * 5.6 + 1.3, 6, 8.4, glow(TAIL))),
           // sacks and pots over the rim
           ...[[-21, -3.4], [-21, 3.4], [-13.6, 0], [-6.4, -3.6], [-6.4, 3.4], [1.6, 0]].map(([x, y], i) => ball(x, y, 24, 4.4, 4, 3.6 + (i % 2), i % 3 === 1 ? striped("#b5432f", 0, 3, 1) : flat(["#d9b97e", "#c9a160"][i % 2]))),
           drum(2, [6, 3.6, 0], 2.4, 22, 28, flat("#a3502a")),
@@ -239,7 +242,7 @@ const truck = {
     },
     orbit: {
       name: "Cargo crawler",
-      puff: "dust",
+      puff: "ash",
       exhaust: { x: -26, y: 0, z: 2 },
       paints: ["#f08a3c", "#3d7bd9", "#4ab88a"],
       solids: (color) => [
@@ -286,7 +289,7 @@ const tanker = {
     },
     orbit: {
       name: "Ice tanker",
-      puff: "dust",
+      puff: "ash",
       exhaust: { x: -26, y: 0, z: 2 },
       paints: ["#3d7bd9", "#8fe3ff", "#f08a3c"],
       solids: (color) => [
@@ -310,6 +313,8 @@ const tanker = {
 };
 
 const plow = {
+  blinks: true,
+  shines: ["#ffe9a8", "#ff9a1a"],
   box: { w: 80, h: 78, ox: 40, oy: 53 },
   foot: { x: 23, y: 10 },
   puff: "snow",
@@ -338,6 +343,8 @@ const plow = {
 };
 
 const forklift = {
+  blinks: true,
+  shines: ["#ff9a1a"],
   box: { w: 60, h: 68, ox: 30, oy: 48 },
   foot: { x: 14, y: 7 },
   puff: null,
@@ -358,7 +365,9 @@ const forklift = {
         ...mirrored((s) => beam([-11, s * 5.6, 11], [-9, s * 5.4, 27], 0.6, 0.6, flat("#2f3a48"))),
         ...[-8.4, -4.8, -1.2, 2].map((x) => box(x, x + 1, -5.8, 5.8, 26.4, 27.6, flat("#2f3a48"))),
         ...mirrored((s) => box(-9.4, 3.4, s * 5.4 - 0.5, s * 5.4 + 0.5, 26.4, 27.6, flat("#2f3a48"))),
-        ball(-3, 0, 28.6, 1.3, 1.3, 1.4, (tone, x, y, z, n, frame) => (frame === 1 ? "#fff1a8" : "#ff9a1a")),
+        ball(-9.4, 0, 28.8, 1.4, 1.4, 1.5, (tone, x, y, z, n, frame) => (frame === 1 ? "#fff1a8" : "#ff9a1a")),
+        ...mirrored((s) => lamp(5.4, s * 5.4, 24, 1.5)),
+        ...mirrored((s) => box(-14.8, -13.6, s * 4.6 - 1, s * 4.6 + 1, 9.6, 11.2, glow(TAIL))),
         // the mast, the forks, a crate on its pallet
         ...mirrored((s) => box(8.4, 10.4, s * 4 - 0.8, s * 4 + 0.8, 1.4, 26, flat("#59636e"))),
         box(8.6, 10.2, -4, 4, 24.6, 26, flat("#59636e")),
@@ -403,6 +412,8 @@ function tramCar(color, { nose = false, end = false } = {}) {
 }
 const tramBox = { w: 72, h: 76, ox: 36, oy: 52 };
 const tram = {
+  blinks: true,
+  cosy: true,
   box: tramBox,
   foot: { x: 23, y: 7 },
   flies: 1,
@@ -411,17 +422,18 @@ const tram = {
   looks: { neon: { name: "Tram of light", paints: Object.keys(tramLines), solids: (color) => tramCar(color, { nose: true }) } },
 };
 const tramTail = [
-  { box: tramBox, foot: { x: 23, y: 7 }, flies: 1, under: "#6ff0dc", puff: null, lamp: false, looks: { neon: { paints: Object.keys(tramLines), solids: (color) => tramCar(color) } } },
-  { box: tramBox, foot: { x: 23, y: 7 }, flies: 1, under: "#6ff0dc", puff: null, lamp: false, looks: { neon: { paints: Object.keys(tramLines), solids: (color) => tramCar(color, { end: true }) } } },
+  { blinks: true, cosy: true, box: tramBox, foot: { x: 23, y: 7 }, flies: 1, under: "#6ff0dc", puff: null, lamp: false, looks: { neon: { paints: Object.keys(tramLines), solids: (color) => tramCar(color) } } },
+  { blinks: true, cosy: true, box: tramBox, foot: { x: 23, y: 7 }, flies: 1, under: "#6ff0dc", puff: null, lamp: false, looks: { neon: { paints: Object.keys(tramLines), solids: (color) => tramCar(color, { end: true }) } } },
 ];
 
 // ---------------------------------------------------------------- what animals pull
 
 // The horse in front of a cart or a sleigh: a collar and shafts instead of a saddle.
-const drawn = (paints) => ({ ...RIDE_ART.horse, gaits: "horse", puff: null, paints, solids: (color, picture) => RIDE_ART.horse.solids(color, picture, "cart") });
+const drawn = (paints) => ({ ...RIDE_ART.horse, gaits: "horse", puff: null, lantern: null, paints, solids: (color, picture) => RIDE_ART.horse.solids(color, picture, "cart") });
 const coats = ["#8a5230", "#a86a3a", "#3f3038", "#d9c2a0"];
 const cart = { ...drawn(coats), looks: { meadow: { name: "Hay cart" }, sand: { name: "Market cart" } } };
-const wheelsOf = (x, r, rim, half = 7.6) => mirrored((s) => wheel(x, s * half, r, 1.8, { tyre: "#5a3a22", rim, spokes: 8, rimSize: 0.86, lugs: 0 }));
+export const cartHorse = drawn(coats);
+export const wheelsOf = (x, r, rim, half = 7.6) => mirrored((s) => wheel(x, s * half, r, 1.8, { tyre: "#5a3a22", rim, spokes: 8, rimSize: 0.86, lugs: 0 }));
 const straw = (tone, x, y, z) => {
   const k = (Math.floor(x * 1.3) * 7 + Math.floor(y * 1.3) * 5 + Math.floor(z * 1.7) * 3) % 8;
   return k === 0 ? "#fff0b0" : k < 3 ? "#e8c65a" : ramp("#d3a83c")[tone];
@@ -431,6 +443,7 @@ const wagon = {
   foot: { x: 15, y: 7 },
   puff: null,
   lamp: false,
+  lantern: { x: 13, y: 5.4, z: 15 },
   seat: { x: 12.4, z: 15 },
   rider: true,
   looks: {
@@ -480,6 +493,7 @@ const sleighBody = {
   puff: "snow",
   exhaust: { x: -14, y: 0, z: 1 },
   lamp: false,
+  lantern: { x: 14, z: 13, hung: false },
   seat: { x: 2, z: 11.6 },
   rider: true,
   looks: {
@@ -504,6 +518,8 @@ const sleighBody = {
     },
   },
 };
+/** The frame of whatever a horse pulls: its box, its foot, a seat for whoever drives. */
+export const sledge = { box: { w: 62, h: 72, ox: 31, oy: 50 }, foot: { x: 15, y: 7 }, lamp: false, rider: true };
 
 // A caravan: somebody rides the first camel, the others carry the goods, each tied to the one in front.
 const camels = { ...RIDE_ART.camel, gaits: "camel", puff: null, rider: true, looks: { sand: { name: "Caravan" } } };
@@ -512,6 +528,7 @@ const packCamel = { ...RIDE_ART.camel, gaits: "camel", puff: null, looks: { sand
 // ---------------------------------------------------------------- under the mountain
 
 const carts = {
+  cosy: true,
   box: { w: 58, h: 64, ox: 29, oy: 45 },
   foot: { x: 15, y: 7 },
   puff: null,
@@ -538,6 +555,7 @@ const carts = {
   },
 };
 const tub = (load) => ({
+  blinks: true,
   box: { w: 48, h: 54, ox: 24, oy: 38 },
   foot: { x: 11, y: 7 },
   puff: null,
@@ -560,6 +578,7 @@ const tub = (load) => ({
 // ---------------------------------------------------------------- over the roofs
 
 const flyer = {
+  blinks: true,
   box: { w: 66, h: 64, ox: 33, oy: 42 },
   foot: { x: 16, y: 8 },
   lamp: false,
@@ -602,6 +621,7 @@ const flyer = {
     rift: {
       name: "Sky jelly",
       paints: ["#ff8ad8", "#6ff0dc", "#ffcf4d", "#b98af0"],
+      shines: ["#ff8ad8", "#6ff0dc", "#ffcf4d", "#b98af0"].flatMap((color) => [2, 3, 4, 5].map((tone) => ramp(color)[tone]).filter(Boolean)),
       cycle: LEG_PICTURES,
       foot: { x: 11, y: 11 },
       box: { w: 72, h: 84, ox: 36, oy: 58 },
@@ -629,6 +649,9 @@ const flyer = {
 const boatBox = { w: 78, h: 84, ox: 38, oy: 58 };
 const net = (tone, x, y, z) => ((Math.floor(x * 1.4 + 60) + Math.floor(z * 1.4 + y)) % 3 === 0 ? "#2f6a6a" : ramp("#4f9a8a")[tone]);
 const fishing = {
+  blinks: true,
+  cosy: true,
+  lantern: { x: 15, z: 11 },
   box: boatBox,
   foot: { x: 22, y: 9 },
   floats: true,
@@ -690,6 +713,7 @@ const fishing = {
     },
     neon: {
       name: "Canal skiff",
+      lantern: { x: 6, z: 14, hung: false },
       paints: ["#5a4fa0", "#8a3f7a", "#2f6a80"],
       solids: (color) => {
         const line = tramLines[color][0];
@@ -704,6 +728,7 @@ const fishing = {
     },
     cave: {
       name: "Lantern boat",
+      lantern: { x: 26, z: 16, hung: false },
       paints: ["#7a4f3a", "#5f6a72", "#6a5a72"],
       solids: (color) => [
         ...hull({ long: 20, nose: 24, wide: 7, high: 6.6, bottom: "#2d2637", inside: "#8a7562", sides: (tone, x, y, z) => ramp(z > 5.4 ? "#c98a3a" : Math.floor(x + 60) % 7 === 0 ? "#3d2e28" : color)[tone], deck: flat("#6b5d54") }),
@@ -729,6 +754,8 @@ function sails(mast, top, color, { stripes = null, jib = "#ffffff", boom = -16 }
   ];
 }
 const sailing = {
+  cosy: true,
+  lantern: { x: 7.4, z: 13 },
   box: { w: 84, h: 112, ox: 41, oy: 84 },
   foot: { x: 22, y: 9 },
   floats: true,
@@ -771,6 +798,8 @@ const sailing = {
 };
 
 const ferry = {
+  blinks: true,
+  cosy: true,
   box: { w: 122, h: 116, ox: 60, oy: 76 },
   foot: { x: 40, y: 14 },
   floats: true,
@@ -780,7 +809,7 @@ const ferry = {
   looks: Object.fromEntries([
     ["meadow", { name: "River ferry", hullColor: "#3f7a4a", band: "#f6ecd0", white: "#fbf4e2", red: "#b5482f", glass: GLASS.day, paints: ["#b5482f", "#e9b44c"] }],
     ["harbor", { name: "Harbour ferry", hullColor: "#2f5fb3", band: "#f2f7f8", white: "#f2f7f8", red: "#c8402e", glass: GLASS.day, paints: ["#c8402e", "#ff9a1a", "#2f8f8a"] }],
-    ["neon", { name: "Night ferry", hullColor: "#2c2749", band: "#6ff0dc", white: "#544b86", red: "#ff5fa2", glass: GLASS.night, puff: "spark", paints: ["#ff5fa2", "#ffcf4d"] }],
+    ["neon", { name: "Night ferry", hullColor: "#2c2749", band: "#6ff0dc", white: "#544b86", red: "#ff5fa2", glass: GLASS.night, puff: "spark", paints: ["#d94f92", "#eebb42"] }],
   ].map(([place, { hullColor, band, white, red, glass, ...look }]) => [place, {
     ...look,
     solids: (color) => [

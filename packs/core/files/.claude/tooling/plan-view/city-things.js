@@ -3,7 +3,8 @@
 // own way: the shape says what a thing is, the materials and the architecture say where you are.
 
 import { STATUS_COLOR, box, gridSurface, hashString, hline, mix, noise, shade, text, textWidth, vline, withAlpha, wrapText } from "./world-art.js";
-import { BIOME_NAMES, LOT, SITE, THING_SIZES } from "./city-kit.js";
+import { BIOMES, BIOME_NAMES, LOT, SITE, THING_SIZES } from "./city-kit.js";
+import { answer, bright, shineAt, thingByHour } from "./city-lights.js";
 import { pathBetween, routesFrom } from "./world-map.js";
 import { paintPiece } from "./build-blueprint.js";
 import { K, FRAME_RATE, tone, skinOf, blit, part, shape, oval, ringShape, poly, line, sag, archShape, glow, shadow, lit, pillar, gear, smoke, wall, roof, gable, win, door, post, board, plate, lamp, flag, scroll, discDoor, spire, dome, clock, dish, column, blocks, steps, plates, pipe, chimney, snowline, bush, bunting, NAUTICAL, star, note, tick, signText, num, isObject, sparkle } from "./things-kit.js";
@@ -2104,6 +2105,9 @@ function motes(s, f) {
 const frameAt = (t, frames = 1, rate = FRAME_RATE) => (frames > 1 ? Math.floor(Math.max(0, num(t)) * rate) % frames : 0);
 
 // One thing of the city. state and extra come from the world unless the page says otherwise.
+// What has to be read at night too: a small lamp shines on it, more or less.
+const READ = { wayout: 0.55, roadsign: 0.55, yardsign: 0.6, lanesign: 0.6, board: 0.6, worksign: 0.55, plotsign: 0.55, busstop: 0.4, charter: 0.35, works: 0.35, vault: 0.35, cornerstone: 0.35, plantable: 0.4 };
+
 export function thingDrawable(thing, world, { state = thing?.state, t = 0, extra = thing?.extra } = {}) {
   const kind = THINGS[thing?.kind] ? thing.kind : "lanesign";
   const S = skinOf(world?.biome);
@@ -2113,7 +2117,7 @@ export function thingDrawable(thing, world, { state = thing?.state, t = 0, extra
   const f = frameAt(t, frames, rate);
   const y = num(thing?.y);
   const feet = solids[solids.length - 1];
-  return {
+  return thingByHour({
     key: `thing:${kind}:${S.name}:${look}:${f}`,
     x: num(thing?.x),
     y,
@@ -2122,11 +2126,11 @@ export function thingDrawable(thing, world, { state = thing?.state, t = 0, extra
     sortY: y + feet.y + feet.h,
     layer: 1,
     paint: (s) => framed(s, w, h, (g) => paint(g, S, f)),
-  };
+  }, world, { seen: READ[kind] });
 }
 // Every picture is made on a grid of its own size first: nothing can leave its box.
 function framed(s, w, h, draw) {
-  const g = gridSurface(w, h);
+  const g = answer(gridSurface(w, h));
   draw(g);
   blit(s, g);
 }
@@ -2449,6 +2453,7 @@ function shed(s, S, { roof: kind, trade, alt, flip }, mode, statusColor) {
     else {
       // a lamp hangs in the light it makes
       glow(s, 32, 28, 15, S.b.glow, 0.25);
+      shineAt(s, 13, 24, 38, 22, S.b.glow, { k: 0.6, power: 0.6 });
       vline(s, 32, 24, 2, K);
       s.rect(31, 26, 3, 2, S.b.glow);
     }
@@ -2459,7 +2464,7 @@ function shed(s, S, { roof: kind, trade, alt, flip }, mode, statusColor) {
   // the status lamp on the other side
   const lx = flip ? 5 : 57;
   box(s, lx - 1, 22, 5, 3, S.metal[1]);
-  glow(s, lx + 1.5, 28, 7, statusColor, 0.45);
+  glow(s, lx + 1.5, 28, 7, statusColor, 0.45, true);
   part(s, (g) => oval(g, lx + 1.5, 27.5, 3, 3.5, [statusColor, shade(statusColor, -0.3), shade(statusColor, 0.55)]));
 }
 
@@ -2936,7 +2941,8 @@ export function lotDrawables(lot, world, look, t = 0) {
   if (l.landing) point("landing", "#DDD6FE", x + 25, y - 36);
   if (l.finding) point("finding", "#F87171", x + (l.landing ? 42 : 25), y - 36);
   if (l.crossAt !== null && l.crossAt !== undefined && num(t) - num(l.crossAt) >= 0 && num(t) - num(l.crossAt) < 2.6) out.push({ key: "lot:cross", x: x + 44, y: y + 14, w: 13, h: 13, sortY: y + 47, layer: 1, paint: (s) => framed(s, 13, 13, cross) });
-  return out;
+  // by the hour: what points somewhere is seen in the dark too
+  return world?.time ? out.map((d) => (/^(arrow|lot:)/.test(d.key) ? bright(d, world) : thingByHour(d, world, { n: seed, seen: d.key.startsWith("lotid:") ? 0.6 : 0 }))) : out;
 }
 
 // ---------------------------------------------------------------- the site: what the build stands on
@@ -3631,7 +3637,14 @@ export function siteDrawables(world, look, t = 0) {
   if (load) out.push({ key: `site:load:${load.id}`, x: lx, y: ly, w: load.w, h: load.h, sortY: y + 290.5, layer: 2, paint: (s) => blit(s, load) });
 
   add("plans", SITE.plans.x, SITE.plans.y, SITE.plans.w, SITE.plans.h, SITE.plans.solid.y + SITE.plans.solid.h, 1, (s) => plansStand(s, S));
-  return out;
+  if (!world.time) return out;
+  return out.map((d) => {
+    if (d.key?.includes(":party:")) return bright(d, world);
+    // the two lamps in the corners are turned on the build: the owner sees it at any hour
+    const side = d.key?.includes(":light:") ? (d.x < x + SITE.w / 2 ? 1 : -1) : 0;
+    const flood = side && { pools: [[7 + side * 66, -36, 92, 0.9], [7 + side * 54, -108, 76, 0.55]].map(([px, py, r, power]) => ({ x: px, y: py, r, color: BIOMES[b].glow, power })) };
+    return thingByHour(d, world, flood ? { look: flood, n: 0 } : { n: 0, seen: /:(base|plans)/.test(d.key ?? "") ? 0.4 : 0 });
+  });
 }
 
 // ---------------------------------------------------------------- a small picture for the dialogue box

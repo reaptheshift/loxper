@@ -197,7 +197,7 @@ test("odd input still gives a drawable", () => {
 });
 
 test("the pictures are pure: no page, no clock, no chance, only the painting modules", () => {
-  const allowed = new Set(["world-art.js", "pixel-kit.js", "city-kit.js", "sight-kit.js", "sight-art.js", "yard-art.js", "tree-art.js", "beyond-art.js"]);
+  const allowed = new Set(["world-art.js", "pixel-kit.js", "city-kit.js", "sight-kit.js", "sight-art.js", "yard-art.js", "tree-art.js", "beyond-art.js", "city-lights.js", "night-dress.js"]);
   for (const file of ["city-props.js", "sight-kit.js", "sight-art.js", "yard-art.js", "tree-art.js", "beyond-art.js"]) {
     const source = readFileSync(join(PV, file), "utf8");
     for (const [, from] of source.matchAll(/from "\.\/([^"]+)"/g)) assert.ok(allowed.has(from), `${file} imports ${from}`);

@@ -1944,6 +1944,13 @@
   clip-path: inset(50%);
 }
 
+/* what goes on there now matters more than what it's always like: the map keeps its room */
+@media (max-width: 1180px) {
+  .lx-place-next {
+    display: none;
+  }
+}
+
 @media (max-width: 1000px) {
   .lx-places-words {
     grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
@@ -1958,6 +1965,10 @@
   .lx-layer {
     --u: 2px;
     background: var(--night);
+  }
+
+  .lx-place-like:has(+ .lx-place-now:not([hidden])) {
+    display: none;
   }
 
   .lx-places-words {

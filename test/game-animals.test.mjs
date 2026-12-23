@@ -7,7 +7,9 @@ import { test } from "node:test";
 
 const PV = fileURLToPath(new URL("../packs/core/files/.claude/tooling/plan-view/", import.meta.url));
 const { createAnimals, createGround, ANIMALS } = await import(`${PV}animals.js`);
-const { animalPicture, homesOf, looksOf, paintEel, speciesIn, SPECIES } = await import(`${PV}animal-art.js`);
+const { animalGlow, animalPicture, homesOf, looksOf, paintEel, speciesIn, SPECIES } = await import(`${PV}animal-art.js`);
+const { DAYS, GLOWS } = await import(`${PV}animal-night.js`);
+const { momentOf, SUNS } = await import(`${PV}world-day.js`);
 const { buildWorld } = await import(`${PV}world-model.js`);
 const { SURFACE, TILE } = await import(`${PV}city-kit.js`);
 const { gridSurface } = await import(`${PV}world-art.js`);
@@ -40,7 +42,7 @@ test("every species has pictures in every look and pose, and a home", () => {
     for (let look = 0; look < looksOf(id); look += 1) for (const pose of ["stand", "walk", "run", "eat", "rest", "sleep", "sit", "alert", "fly", "swim"]) for (const view of ["side", "front", "back"]) {
       const g = animalPicture(id, { look, pose, frame: 1, view });
       const inked = g.data.reduce((n, c) => n + (c >>> 24 ? 1 : 0), 0);
-      assert.ok(inked > 8 && g.w <= 72 && g.h <= 64, `${id} ${pose} ${view}: ${inked} px in ${g.w}×${g.h}`);
+      assert.ok(inked > 8 && (id === "dreamwhale" || (g.w <= 72 && g.h <= 64)), `${id} ${pose} ${view}: ${inked} px in ${g.w}×${g.h}`);
     }
   }
   const s = gridSurface(200, 60);
@@ -241,4 +243,183 @@ test("quick enough: a step and the pictures", () => {
     const each = (performance.now() - from) / 600;
     assert.ok(each < 0.6, `${place}: ${each.toFixed(2)} ms a frame`); // about 0.1 on a quiet machine
   }
+});
+
+// ---------------------------------------------------------------- day and night
+
+// The same place at an hour of the clock (24 minutes a day, one a second).
+const clockOf = (day, hour) => ((day - 1) * 24 + hour) * 60;
+const at = (place, hour, day = 1) => ({ ...worldOf(place), time: momentOf(clockOf(day, hour), place) });
+const everything = () => true;
+const nightly = (animals) => animals.groups.filter((g) => g.nightly);
+
+test("everybody has their hours and a bed, and every place its own species of the night", () => {
+  for (const [id, kind] of Object.entries(SPECIES)) assert.ok(kind.nightly || (DAYS[id]?.awake && DAYS[id].bed), `${id} never sleeps nor wakes`);
+  for (const id of [...Object.keys(DAYS), ...Object.keys(GLOWS)]) assert.ok(SPECIES[id], `nobody is called ${id}`);
+  assert.ok(Object.values(SPECIES).filter((kind) => kind.nightly).length >= 12);
+  for (const place of PLACES) {
+    assert.ok(speciesIn(place, true).length >= 2, `${place} has no night of its own`);
+    assert.ok(speciesIn(place).every((kind) => !kind.nightly));
+  }
+});
+
+test("what shines of them is a part of their picture, as big as it", () => {
+  for (const id of Object.keys(GLOWS)) {
+    if (id === "skyeel") continue;
+    const how = { look: 0, pose: ["fly", "swim"].find((pose) => ["flutter", "swarm", "hover"].includes(SPECIES[id].mind) && pose === "fly") ?? "stand", frame: 0, view: "side" };
+    const [picture, glow] = [animalPicture(id, how), animalGlow(id, how, { seen: true, bright: 1 })];
+    assert.ok(glow, id);
+    assert.deepEqual([glow.w, glow.h], [picture.w, picture.h], id);
+  }
+});
+
+for (const place of PLACES) {
+  test(`${place}: a day and a night, everybody goes to bed and gets up again`, () => {
+    const world = at(place, 11);
+    const animals = createAnimals(world);
+    const ground = createGround(world);
+    const player = { x: world.spawn.x, y: world.spawn.y };
+    const mine = animals.all.filter((a) => !a.group.nightly);
+    const night = nightly(animals).flatMap((g) => g.members);
+    const early = mine.filter((a) => DAYS[a.species].awake === "day");
+    const late = mine.filter((a) => DAYS[a.species].awake === "night");
+    const slept = new Set();
+    const bedtimes = new Map(); // the minute they went → how many
+    const before = new Map();
+    const waits = new Map();
+    let out = 0;
+    const dt = 1 / 15;
+    for (let i = 0; i < (24 * 60) / dt; i += 1) {
+      const clock = clockOf(1, 11) + i * dt;
+      world.time = momentOf(clock, place);
+      animals.step(dt, { player, people: [], vehicles: [] });
+      if (i % 15) continue;
+      const { hour, dark } = world.time;
+      for (const a of animals.all) {
+        assert.ok([a.x, a.y, a.z].every(Number.isFinite), a.id);
+        const was = before.get(a);
+        const seen = !a.hidden && a.alpha === 1;
+        if (was?.seen && seen && !SPECIES[a.species].vanishes) assert.ok(Math.hypot(a.x - was.x, a.y - was.y) < 330, `${a.species} jumps at ${world.time.text}`);
+        before.set(a, { x: a.x, y: a.y, seen });
+        if (a.bed && !slept.has(a)) {
+          slept.add(a);
+          if (early.includes(a)) bedtimes.set(Math.floor(clock), (bedtimes.get(Math.floor(clock)) ?? 0) + 1);
+        }
+        waits.set(a, a.bed?.now === "way" ? (waits.get(a) ?? 0) + 1 : 0);
+        assert.ok(waits.get(a) < 90, `${a.species} doesn't get to bed`);
+        if (a.bed?.now === "in" && !a.hidden && !a.bed.z && SPECIES[a.species].ground !== "air") assert.ok([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => ground.stands(SPECIES[a.species].ground, a.x + dx, a.y + dy, 1)), `${a.species} sleeps off its ground`);
+      }
+      if (hour > 1 && hour < 3) for (const a of early) {
+        assert.equal(a.bed?.now, "in", `${a.species} is up at ${world.time.text}`);
+        assert.ok(a.pose === a.bed.pose || ["dog", "husky"].includes(a.species), `${a.species} should ${a.bed.pose}, not ${a.pose}`);
+      }
+      if (hour > 9.5 && hour < 11) for (const a of early) assert.equal(a.bed ?? null, null, `${a.species} is still in bed at ${world.time.text}`);
+      if (dark === 0) assert.ok(night.every((a) => a.hidden), `the night is still about at ${world.time.text}`);
+      if (hour > 1 && hour < 2) out = Math.max(out, night.filter((a) => !a.hidden && a.alpha === 1).length);
+    }
+    assert.ok(out >= 6, `only ${out} came at night`);
+    if (late.length) assert.ok(late.some((a) => slept.has(a)));
+    const most = Math.max(...bedtimes.values());
+    assert.ok(most <= Math.max(4, early.length * 0.35), `${most} of ${early.length} went to bed in the same minute`);
+  });
+}
+
+test("days that go by fast, night after night, break nothing", () => {
+  for (const place of PLACES) for (const pace of [20, 120]) {
+    const world = at(place, 18);
+    const animals = createAnimals(world);
+    const player = { x: world.spawn.x, y: world.spawn.y, moving: true };
+    let nights = 0;
+    let dark = false;
+    for (let i = 0; i < 3 * 24 * 60 * (30 / pace); i += 1) {
+      world.time = momentOf(clockOf(1, 18) + (i * pace) / 30, place);
+      if (i % 200 === 0) Object.assign(player, animals.groups[(i / 200) % animals.groups.length].at);
+      animals.step(1 / 30, { player, people: [], vehicles: [] });
+      for (const a of animals.all) assert.ok(a.state !== "fly" || a.flight, `${a.species} flies nowhere in ${place} at ${world.time.text}`);
+      if (world.time.dark > 0.9 !== dark) nights += (dark = !dark) ? 1 : 0;
+    }
+    assert.ok(nights >= 3, `${nights} nights`);
+  }
+});
+
+test("each has its own place to sleep", () => {
+  const meadow = createAnimals(at("meadow", 0, 2));
+  run(meadow, 1);
+  assert.ok(only(meadow, "hen").some((a) => a.hidden) && only(meadow, "hen").every((a) => a.hidden === Boolean(a.group.shed)), "the hens are in their shed");
+  assert.ok(only(meadow, "cow").every((a) => !a.hidden && a.pose === "sleep" && !a.z), "the cows lie in the grass");
+  assert.ok(only(meadow, "duck").every((a) => a.pose === "doze"), "the ducks sleep on the water");
+  const city = createAnimals(at("neon", 0, 2));
+  run(city, 1);
+  const pigeons = only(city, "pigeon");
+  assert.ok(pigeons.every((a) => a.z > 10), "the pigeons sit on a roof");
+  const port = at("harbor", 0, 2);
+  const seals = only(createAnimals(port), "seal");
+  assert.ok(seals.length && seals.every((a) => a.bed.now === "in" && !createGround(port).wetAt(a.x, a.y - 1)), "the seals lie on the beach");
+});
+
+test("when the hour jumps everybody is at once where that hour has them", () => {
+  const world = at("meadow", 12);
+  const animals = createAnimals(world);
+  run(animals, 2);
+  const sheep = only(animals, "sheep");
+  assert.ok(sheep.every((a) => !a.bed));
+  world.time = momentOf(clockOf(1, 23.5), "meadow");
+  animals.step(1 / 60, {});
+  assert.ok(sheep.every((a) => a.bed.now === "in" && a.pose === "sleep"));
+  assert.ok(only(animals, "firefly").some((a) => !a.hidden && a.alpha === 1));
+  world.time = momentOf(clockOf(2, 11), "meadow");
+  animals.step(1 / 60, {});
+  assert.ok(sheep.every((a) => !a.bed) && only(animals, "firefly").every((a) => a.hidden));
+});
+
+test("rare ones come only some nights", () => {
+  for (const [place, id] of [["meadow", "whitestag"], ["snow", "lynx"], ["rift", "dreamwhale"]]) {
+    const nights = Array.from({ length: 12 }, (_, k) => only(createAnimals(at(place, 23.5, k + 1)), id).some((a) => !a.hidden && a.alpha > 0));
+    const came = nights.filter(Boolean).length;
+    assert.equal(came, 12 / SPECIES[id].some, `${id} came ${came} times`);
+  }
+});
+
+test("somebody who sleeps can be petted, wakes a little cross, and sleeps on", () => {
+  const animals = createAnimals(at("meadow", 0, 2));
+  const [cow] = only(animals, "cow");
+  const e = animals.pet(cow.id);
+  assert.deepEqual([e.type, e.species, e.cross], ["pet", "cow", true]);
+  assert.notEqual(cow.pose, "sleep");
+  run(animals, 4);
+  assert.equal(cow.pose, "sleep");
+  assert.equal(animals.pet(only(animals, "dog")[0].id).cross, false);
+});
+
+test("few lamps, and none by day or without a clock", () => {
+  for (const place of PLACES) {
+    const bright = [createAnimals(worldOf(place)), createAnimals(at(place, 12))];
+    for (const animals of bright) {
+      run(animals, 1);
+      assert.ok(animals.drawables(everything, 1).every((d) => !d.glow && !d.light), `${place} shines by day`);
+    }
+    assert.ok(nightly(bright[0]).flatMap((g) => g.members).every((a) => a.hidden));
+    const animals = createAnimals(at(place, 23.5));
+    run(animals, 1);
+    const list = animals.drawables(everything, 1);
+    const [glows, pools] = [list.filter((d) => d.glow), list.flatMap((d) => d.light ?? [])];
+    assert.ok(glows.length >= 5, `${place}: ${glows.length} glows`);
+    for (const g of animals.groups) {
+      const screen = (b) => b.x < g.at.x + 480 && b.x + b.w > g.at.x - 480 && b.y < g.at.y + 270 && b.y + b.h > g.at.y - 270;
+      const n = animals.drawables(screen, 1).filter((d) => d.glow).length;
+      assert.ok(n <= 48, `${place}: ${n} glows on one screen`);
+    }
+    assert.ok(pools.length <= 20, `${place}: ${pools.length} pools`);
+    for (const { x, y, r, color, power } of pools) assert.ok([x, y].every(Number.isFinite) && r >= 12 && r <= 110 && /^#[0-9a-f]{6}$/.test(color) && power > 0 && power <= 1);
+    for (const d of glows) {
+      assert.ok(d.key && d.glow.key && d.w > 0 && d.h > 0);
+      d.glow.paint(gridSurface(d.w, d.h));
+    }
+  }
+});
+
+test("at night still means still too", () => {
+  const animals = createAnimals(at("rift", 23.5), { still: true });
+  const look = (t) => JSON.stringify(animals.drawables(everything, t).map((d) => [d.key, d.x, d.y, d.alpha, d.glow?.key, d.light]));
+  assert.equal(look(1), look(4.7));
 });

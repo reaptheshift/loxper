@@ -5,9 +5,10 @@
 import { BIOMES } from "./city-kit.js";
 import { ramp } from "./player-art.js";
 import { LEG_PICTURES, RIDE_ART } from "./ride-art.js";
-import { BEHIND, GLASS, WORKING, lit, onSide, pane, wheels, windowed } from "./traffic-models.js";
+import { BEHIND as AFTER, GLASS, WORKING, lit, onSide, pane, wheels, windowed } from "./traffic-models.js";
+import { NIGHT_BEHIND, NIGHT_WORK, nightSign } from "./traffic-night.js";
 import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, above, ball, beam, box, drum, flat, glow, hazard, lamp, mirrored, pictureBook, rusty, side, slab, striped, track, viewOf } from "./vehicle-solids.js";
-import { bodyDrawables, vehicleDrawables, vehicleSkin } from "./vehicles.js";
+import { alwaysLit, bodyDrawables, vehicleDrawables, vehicleSkin } from "./vehicles.js";
 import { withAlpha } from "./world-art.js";
 
 // ---------------------------------------------------------------- cars
@@ -40,7 +41,7 @@ const CARS = {
       const body = rusty(color, "#b9692e", 5);
       return [
         ...wheels([11, -11], 6.8, 5.2, 3.2, { spokes: 0, rim: "#e6cd9a", tyre: "#3a332e", lugs: 7 }),
-        box(-17, 17, -6.6, 6.6, 5, 11, lit((tone, x, y, z, n) => (onSide(n) && [11, -11].some((c) => Math.hypot(x - c, z - 5) < 6.2) ? "#3a332e" : onSide(n) && z > 9 && z < 10 ? (Math.floor(x + 40) % 4 < 2 ? "#2f2e3a" : "#f1c25a") : body(tone, x, y, z)), { low: 7, high: 9.4, half: 6.6 })),
+        box(-17, 17, -6.6, 6.6, 5, 11, lit((tone, x, y, z, n) => (onSide(n) && [11, -11].some((c) => Math.hypot(x - c, z - 5) < 6.2) ? "#3a332e" : onSide(n) && z > 9 && z < 10 ? (Math.floor(x + 40) % 4 < 2 ? "#2f2e3a" : "#f1c25a") : body(tone, x, y, z)), { low: 7, high: 9.4, half: 6.6, ends: [-17, 17] })),
         side([[-16, 11], [6.6, 11], [4.6, 18], [-15, 18]], -6, 6, windowed({ sill: 12.2, top: 16.6, every: 7, wide: 5.4, from: -14, to: 4.6, half: 6, body: (tone, x, y, z) => body(tone, x, y, z) })),
         box(-14, 3, -5.4, 5.4, 18.4, 19.2, striped("#7a4a26", 0, 3, 1)),
         // what's on the roof goes to the market
@@ -60,7 +61,7 @@ const CARS = {
       const body = flat(color);
       return [
         ...wheels([11, -11], 6.6, 5, 3.4, { spokes: 4, rim: "#d9dfe8", lugs: 6 }),
-        box(-17.4, 17.4, -6.8, 6.8, 5, 11.4, lit((tone, x, y, z, n) => (onSide(n) && [11, -11].some((c) => Math.hypot(x - c, z - 5) < 6) ? "#2b2a33" : onSide(n) && z < 6.4 ? "#e7edf5" : body(tone)), { low: 7.4, high: 9.8, half: 6.8 })),
+        box(-17.4, 17.4, -6.8, 6.8, 5, 11.4, lit((tone, x, y, z, n) => (onSide(n) && [11, -11].some((c) => Math.hypot(x - c, z - 5) < 6) ? "#2b2a33" : onSide(n) && z < 6.4 ? "#e7edf5" : body(tone)), { low: 7.4, high: 9.8, half: 6.8, ends: [-17.4, 17.4] })),
         side([[-16.6, 11.4], [7.4, 11.4], [5, 18], [-16, 18]], -6.2, 6.2, windowed({ sill: 12.4, top: 16.6, every: 7.4, wide: 5.8, from: -14.6, to: 5, half: 6.2, body: (tone) => body(tone) })),
         // snow on the roof and the bonnet, skis over it
         box(-15.6, 4.6, -5.8, 5.8, 18, 19, flat("#f4f8fc")),
@@ -89,6 +90,7 @@ const CARS = {
   },
   rust: {
     name: "Steam car",
+    cosy: true,
     puff: "smoke",
     exhaust: { x: 9, y: 0, z: 21 },
     paints: ["#a8501e", "#6b7079", "#8a6a2a", "#5f6a4a"],
@@ -139,7 +141,8 @@ const CARS = {
   },
   orbit: {
     name: "Moon rover",
-    puff: "dust",
+    cosy: true,
+    puff: "ash",
     exhaust: { x: -15, y: 0, z: 2 },
     paints: ["#f08a3c", "#3d7bd9", "#4ab88a", "#d9a13a"],
     solids: (color) => [
@@ -155,6 +158,7 @@ const CARS = {
   },
   cave: {
     name: "Cavern car",
+    cosy: true,
     puff: null,
     exhaust: { x: -16, y: 0, z: 3 },
     paints: ["#b0622e", "#3f8a80", "#8a7562", "#7a4f8a"],
@@ -350,7 +354,7 @@ const BUSES = {
   },
   orbit: {
     name: "Moon shuttle",
-    puff: "dust",
+    puff: "ash",
     exhaust: { x: -28, y: 0, z: 2 },
     paints: ["#f08a3c", "#3d7bd9", "#4ab88a"],
     solids: (color) => [
@@ -372,6 +376,7 @@ const BUSES = {
   },
   cave: {
     name: "Lantern omnibus",
+    blinks: true,
     puff: null,
     exhaust: { x: -28, y: 0, z: 2 },
     paints: ["#7a4f3a", "#3f6a72", "#6a5a72"],
@@ -459,6 +464,9 @@ export const TRAFFIC_KINDS = {
   rift: ["bike", "car", "bus", "ray", "loop", "flyer"],
 };
 
+// Who comes out when the others go home; at which hours: traffic-day.js.
+export const NIGHT_KINDS = { meadow: ["nightbus", "milk"], sand: ["lantern"], snow: ["sweeper", "milk"], neon: ["nightbus", "sweeper"], rust: ["sweeper"], harbor: ["nightbus", "sweeper"], orbit: ["sweeper"], cave: ["lantern"], rift: ["moon"] };
+
 // px. long: from bumper to bumper · wide: half its width · tail: what follows, its middle so far behind the first one's.
 const sized = (long, wide, tail = []) => ({ long, wide, tail, back: tail.length ? tail.at(-1).at + tail.at(-1).long / 2 - long / 2 : 0 });
 export const SHAPE = {
@@ -470,18 +478,27 @@ export const SHAPE = {
   sleigh: sized(34, 6, [{ at: 33, long: 32 }]),
   camels: sized(36, 6, [{ at: 42, long: 36 }, { at: 84, long: 36 }, { at: 126, long: 36 }]),
   carts: sized(32, 7, [{ at: 30, long: 24 }, { at: 57, long: 24 }]),
+  nightbus: sized(60, 9), sweeper: sized(42, 9), moon: sized(34, 8),
+  milk: sized(34, 6, [{ at: 33, long: 32 }]),
+  lantern: sized(36, 8, [{ at: 34, long: 32 }]),
   flyer: sized(38, 8), fishing: sized(48, 9), sailing: sized(46, 9), ferry: sized(86, 14),
 };
 export const LENGTH = Object.fromEntries(Object.entries(SHAPE).map(([kind, { long }]) => [kind, long]));
 
-const LEGS = { cart: "horse", sleigh: "horse", camels: "camel", beetle: "beetle" };
+const LEGS = { cart: "horse", sleigh: "horse", camels: "camel", beetle: "beetle", milk: "horse", lantern: "horse" };
 /** Whose legs a kind walks on (GAITS in ride-art.js), or null. */
-export const legsOf = (kind) => LEGS[kind] ?? null;
+export const legsOf = (kind, biome = null) => (kind === "lantern" && biome === "cave" ? "beetle" : LEGS[kind] ?? null);
 
+// The night bus: the day's, in dark blue with a moon on it.
+const nightly = (place, x, z, { paint = "#33417c", ...look } = {}) => [place, { ...BUSES[place], name: "Night bus", ...look, paints: [paint], solids: (color) => [...BUSES[place].solids(color), ...nightSign(x, z)] }];
+const bus = { box: { w: 80, h: 82, ox: 40, oy: 56 }, foot: { x: 29, y: 8 }, cosy: true };
+const BEHIND = { ...AFTER, ...NIGHT_BEHIND };
 const ART = {
   car: { box: { w: 60, h: 62, ox: 30, oy: 44 }, foot: { x: 17, y: 7 }, looks: CARS },
-  bus: { box: { w: 80, h: 82, ox: 40, oy: 56 }, foot: { x: 29, y: 8 }, looks: BUSES },
+  bus: { ...bus, looks: BUSES },
+  nightbus: { ...bus, box: { w: 80, h: 90, ox: 40, oy: 64 }, looks: Object.fromEntries([nightly("meadow", 6, 25.4), nightly("harbor", 24, 21.6), nightly("neon", 12, 29.8, { paint: "#2c2749", name: "Owl line" })]) },
   ...WORKING,
+  ...NIGHT_WORK,
   ...Object.fromEntries(["trike", "beetle", "ray", "loop"].map((kind) => [kind, { ...RIDE_ART[kind], rider: true }])),
 };
 const placeIn = (art, biome) => (!art.looks || art.looks[biome] ? (BIOMES[biome] ? biome : "meadow") : Object.keys(art.looks)[0]);
@@ -509,23 +526,33 @@ export function trafficSkin(biome, kind) {
 }
 
 // v: { kind, x, y, angle, heading, view, wheel, speed, paint, rider, tail, z (what flies) }
-export function trafficDrawables(v, { biome = "meadow", t = 0, still = false } = {}) {
-  if (v.kind === "bike") return vehicleDrawables(v, { biome, t, rider: v.rider, reducedMotion: still });
-  if (v.kind === "tractor") return vehicleDrawables({ ...v, kind: "hauler", trailer: v.tail?.[0] ?? null }, { biome, t, rider: v.rider, reducedMotion: still });
+// time: the moment (world.time): from dusk to dawn everybody has the lights on, as `glow` and `light` (world-light.js)
+export function trafficDrawables(v, { biome = "meadow", t = 0, still = false, time = null } = {}) {
+  if (v.kind === "bike") return vehicleDrawables(v, { biome, t, rider: v.rider, time, reducedMotion: still });
+  if (v.kind === "tractor") return vehicleDrawables({ ...v, kind: "hauler", trailer: v.tail?.[0] ?? null }, { biome, t, rider: v.rider, time, reducedMotion: still });
   const place = placeIn(ART[v.kind], biome);
   const look = `${place}:${v.paint ?? 0}`;
-  const night = Boolean(BIOMES[place].night);
-  const own = Boolean(ART[v.kind].rider);
+  const night = alwaysLit(place, time);
+  const own = Boolean(modelOf(v.kind, look).rider);
   const out = [];
   if (v.layer === "sea" && v.speed > 4 && !still) out.push(wakeDrawable(v, t));
-  out.push(...bodyDrawables(v, { kind: v.kind, look, model: modelOf(v.kind, look), book }, { t, rider: own ? v.rider : null, night, reducedMotion: still }));
+  out.push(...bodyDrawables(v, { kind: v.kind, look, model: modelOf(v.kind, look), book, biome }, { t, rider: own ? v.rider : null, night, time, reducedMotion: still }));
   if (v.tail) for (let k = 0; k < v.tail.length; k += 1) {
     const kind = `${v.kind}+${k}`;
     const model = modelOf(kind, look);
-    out.push(...bodyDrawables({ ...v.tail[k], id: v.id, paint: v.paint, speed: v.speed, kind: v.kind }, { kind, look, model, book }, { t, rider: model.rider ? v.rider : null, night, reducedMotion: still }));
+    out.push(...bodyDrawables({ ...v.tail[k], id: v.id, paint: v.paint, speed: v.speed, brakes: v.brakes, kind: v.kind }, { kind, look, model, book, biome }, { t, rider: model.rider ? v.rider : null, night, time, reducedMotion: still }));
   }
+  if (v.tail && time) twoPools(out);
   if (v.layer === "air") for (const d of out) if (d.layer === 1) d.layer = 2;
   return out;
+}
+
+// A train of cars throws no more light on the road than one: in front, and somewhere along it.
+function twoPools(out) {
+  const lit = out.filter((d) => d.light);
+  if (lit.reduce((n, d) => n + d.light.length, 0) <= 2) return;
+  const last = lit.length > 2 ? lit[2] : lit.at(-1);
+  for (const d of lit) d.light = d === lit[0] || d === last ? d.light.slice(0, 1) : [];
 }
 
 // Two lines of foam that open behind a boat, and a little at its bow.

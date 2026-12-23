@@ -11,8 +11,10 @@
 
 import { BIOMES, ROOF_CLEAR } from "./city-kit.js";
 import { createRandom, gridSurface, hashString, mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
-import { SNOW, P, ball, blit, block, halo, hash8, hexOf, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
+import { SNOW, P, ball, blit, block, halo as softly, hash8, hexOf, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
 import { FRAME_RATE, GOODS, STALL_CLOTH, awning, drum } from "./city-props.js";
+import { SUNS, darkAt } from "./world-day.js";
+import { DAYS, SHIFTS, landmarks } from "./folk-day.js";
 
 const biomeOf = (world) => BIOMES[world?.biome] ?? BIOMES.meadow;
 
@@ -27,6 +29,17 @@ const dice = (seed) => {
     pick: (list) => list[Math.floor(next() * list.length)],
   };
 };
+
+// Light. Without a clock a house is painted once, with its lights on. With one (world.time) it is painted twice from the
+// same dice, with every light on and with every light out, and each light's place is marked: the hour then says whose
+// pixels to take from which. What differs between the two is what shines. Nothing but these four knows about it.
+let power = true; // are the lights on in the picture being painted?
+let clocked = false; // is it one of the two?
+const gleam = (color, out = mix(color, "#4d4a58", 0.62)) => (power ? color : out);
+const halo = (...round) => { if (power) softly(...round); };
+// what: "window", "shop" (its windows on the street), "sign", "screen", "lamp", "fire", "night" (on from dusk to dawn), "always"
+const mark = (g, what, [x, y, w, h], id = 0) => g.marks.push({ what, x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w), h: Math.ceil(h), id });
+const shine = (g, what, box, draw, id = 0) => { mark(g, what, box, id); draw(power); };
 
 // The picture a house is painted on.
 //   part(paint, { outline })            something on a sheet of its own, laid down with a dark line around it
@@ -78,6 +91,8 @@ function easel(w, h) {
   };
   const put = ({ x, y, w: bw, h: bh }, px) => { for (let j = 0; j < bh; j += 1) data.set(px.subarray(j * bw, (j + 1) * bw), (y + j) * w + x); };
   g.flips = [];
+  g.marks = [];
+  g.chimneys = []; // with a clock: where smoke may rise
   g.flip = (x, y, fw, fh, n, draw, by = "quick", { hold = 1, late = 0 } = {}) => {
     const left = Math.max(0, Math.floor(x));
     const top = Math.max(0, Math.floor(y));
@@ -100,23 +115,25 @@ function easel(w, h) {
       if (a === 255) data[(y + j) * w + x + i] = value;
       else if (a) g.px(x + i, y + j, hexOf(value));
     }
+    for (const m of other.marks) g.marks.push({ ...m, x: m.x + x, y: m.y + y });
+    for (const c of other.chimneys) g.chimneys.push({ ...c, x: c.x + x, y: c.y + y });
     for (const f of other.flips) if (f.b.x + x >= 0 && f.b.y + y >= 0 && f.b.x + x + f.b.w <= w && f.b.y + y + f.b.h <= h) g.flips.push({ ...f, b: { ...f.b, x: f.b.x + x, y: f.b.y + y } });
   };
-  // The picture at one moment.
-  g.moment = (quick, slow) => {
-    const out = data.slice();
-    for (const { b, takes, by, hold, late } of g.flips) {
-      const take = takes[Math.floor(((by === "slow" ? slow : quick) + late) / hold) % takes.length];
-      if (take === takes[0]) continue;
-      for (let j = 0; j < b.h; j += 1) for (let i = 0; i < b.w; i += 1) {
-        const k = j * b.w + i;
-        const at = (b.y + j) * w + b.x + i;
-        if (take[k] !== takes[0][k] && data[at] === takes[0][k]) out[at] = take[k];
-      }
-    }
-    return out;
-  };
   return g;
+}
+// The picture at one moment.
+function momentOf({ data, w, flips }, quick, slow = 0) {
+  const out = data.slice();
+  for (const { b, takes, by, hold, late } of flips) {
+    const take = takes[Math.floor(((by === "slow" ? slow : quick) + late) / hold) % takes.length];
+    if (take === takes[0]) continue;
+    for (let j = 0; j < b.h; j += 1) for (let i = 0; i < b.w; i += 1) {
+      const k = j * b.w + i;
+      const at = (b.y + j) * w + b.x + i;
+      if (take[k] !== takes[0][k] && data[at] === takes[0][k]) out[at] = take[k];
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- walls, doors, windows
@@ -217,6 +234,7 @@ function pane(g, x, y, w, h, { frame = "#6b4226", lit = true, glass = "#ffe07a",
     g.rect(x, y, w, 1, mix(glass, "#ffffff", 0.45));
     g.rect(x, y + h - 1, w, 1, mix(glass, "#e2803a", 0.28));
   } else {
+    if (clocked) g.rect(x, y, w, h, mix(dark, "#9cc0e0", 0.24)); // by day there's sky in it
     g.rect(x, y, Math.max(1, w >> 1), 1, mix(dark, "#cfe6ff", 0.55));
     g.px(x, y + 1, mix(dark, "#cfe6ff", 0.4));
   }
@@ -232,7 +250,8 @@ function pane(g, x, y, w, h, { frame = "#6b4226", lit = true, glass = "#ffe07a",
 // inside the given box.
 function light(g, spec, share, [x, y, w, h], draw) {
   const i = spec.windows++;
-  if (i === spec.nightOwl && spec.blinks) g.flip(x, y, w, h, 2, (k) => draw(k === 0), "slow");
+  if (clocked) shine(g, "window", [x, y, w, h], draw, hash8(i, spec.salt, 31) < share * 256 + 40 ? 1 + hash8(i, spec.salt, 32) : 0); // 0: nobody lives there
+  else if (i === spec.nightOwl && spec.blinks) g.flip(x, y, w, h, 2, (k) => draw(k === 0), "slow");
   else draw(hash8(i, spec.salt, 31) < share * 256);
   return i;
 }
@@ -247,7 +266,7 @@ function doorway(g, { x, y, w, h }, color, { arch = false, frame = OUTLINE, knob
   g.rect(x, y, 1, h, lt);
   if (boarded) for (let i = 3; i < w - 1; i += 3) g.rect(x + i, y, 1, h, dk);
   g.rect(x + w - 1, y, 1, h, dk);
-  if (glass) { g.rect(x + 2, y + 2, w - 4, 4, frame); g.rect(x + 2, y + 2, w - 4, 3, glass); }
+  if (glass) { g.rect(x + 2, y + 2, w - 4, 4, frame); shine(g, "lamp", [x + 2, y + 2, w - 4, 3], (on) => g.rect(x + 2, y + 2, w - 4, 3, on ? glass : "#56657f")); }
   if (knob) g.px(x + w - 3, y + (h >> 1), knob);
   if (step) { g.rect(x - 2, y + h, w + 4, 1, step); g.rect(x - 2, y + h + 1, w + 4, 1, OUTLINE); }
 }
@@ -338,8 +357,9 @@ function chimneyStack(g, x, y, w, h, tones3, { pots = 1, snow = false } = {}) {
   });
   if (snow) g.rect(x - 1, y - 1, w + 2, 2, SNOW[2]);
 }
-// Smoke climbs from a chimney, drifting to the right.
+// Smoke climbs from a chimney, drifting to the right. A house that knows the hour only says where: see plumes().
 function smoke(g, x, y, [dk, lt] = ["#8b93a3", "#dfe3ea"], size = 1) {
+  if (clocked) { g.chimneys.push({ x, y, tones: [dk, lt], size }); return; }
   const up = Math.round(24 * size);
   g.flip(x - 5 * size, y - up, 22 * size, up + 2, 4, (quick) => {
     for (let k = 0; k < 4; k += 1) {
@@ -368,7 +388,7 @@ function climber(g, x, y, w, h, seed, leaves = ["#3f7a34", "#4a8f38", "#6faf4a"]
     g.px(x + i, y - j, bloom && n > 238 ? bloom : leaves[n % 3]);
   }
 }
-const lantern = (g, x, y, glass = "#fff1a8") => { g.rect(x, y, 3, 4, "#2b2b36"); g.rect(x + 1, y + 1, 1, 2, glass); };
+const lantern = (g, x, y, glass = "#fff1a8") => { g.rect(x, y, 3, 4, "#2b2b36"); shine(g, "lamp", [x, y, 3, 4], (on) => g.rect(x + 1, y + 1, 1, 2, on ? glass : "#6d6a70")); };
 
 // What's sold where: one board for each shop.
 const SHOP_SIGNS = {
@@ -376,6 +396,16 @@ const SHOP_SIGNS = {
   neon: ["RAMEN", "ARCADE", "NOODLE", "SYNTH", "24/7", "KARAOKE", "BYTES", "SUSHI", "BAR", "SPA", "PAWN", "EYES", "TEA", "CHIPS", "GUM", "TOFU", "VR", "HOTEL", "TATTOO"], rust: ["BOLTS", "FORGE", "TOOLS", "PARTS", "PUB", "WELDING", "GEARS", "COAL", "BOILERS", "CHAINS"], harbor: ["FISH", "ROPES", "SAILS", "CAFE", "CHARTS", "NETS", "BAIT", "PAINT", "BOATS", "RUM"], orbit: ["OXYGEN", "SEEDS", "SUITS", "CAFE", "ROVERS", "LAB", "MAIL", "PLANTS"],
   cave: ["LAMPS", "ORE", "ROPE", "SOUP", "GEMS", "PICKS", "SPORES", "HIDES", "TEA"], rift: ["ECHOES", "KEYS", "HOURS", "DREAMS", "NAMES", "ODDS", "MOONS", "WISHES", "SHADOWS", "TIDES", "WINDS", "STARS"],
 };
+const tradeOf = (spec, list) => {
+  const one = spec.pick(list);
+  return spec.sign ?? one; // the plan knows better: a pub is a pub
+};
+// A round light in a gable or over a door: the last to go out.
+const roundLight = (g, spec, cx, cy, r, tones3, outline, off = ["#2c3a52", "#4a6484", "#a8c8e4"]) => shine(g, "window", [cx - r, cy - r, r * 2 + 1, r * 2 + 1], (on) => g.part((l) => ball(l, cx, cy, r, r, on ? tones3 : off), { outline }), 1 + (spec.salt & 63));
+// The face of a clock: lit from behind as long as it's dark.
+const clockFace = (g, cx, cy, r) => shine(g, "always", [cx - r - 1, cy - r - 1, r * 2 + 3, r * 2 + 3], (on) => g.part((l) => ball(l, cx, cy, r, r, on ? ["#d9c7a2", "#fff6dc", "#ffffff"] : ["#a8966e", "#d0c29a", "#ddd2b0"])));
+// What's written on a shop: a lamp hangs over it while it's open.
+const litText = (g, str, cx, y, color, maxWidth) => shine(g, "sign", [cx - maxWidth / 2 - 1, y - 1, maxWidth + 2, 7], (on) => signText(g, str, cx, y, on ? color : mix(color, "#4d4a58", 0.4), maxWidth));
 function signText(g, str, cx, y, color, maxWidth) {
   let label = str;
   while (label.length > 1 && textWidth(label, "3x5") > maxWidth) label = label.slice(0, -1);
@@ -623,7 +653,7 @@ function gableHouse(g, b, spec, st, door) {
       if (!snowy) for (let i = x + 4; i < x + ww - 3; i += 3) { const up = Math.round(top + (Math.abs(i + 0.5 - w / 2) / (ww / 2)) * rise) + 1; if (up < ty) g.rect(i, up, 1, ty - up, mix(tone[1], beam[1], 0.55)); }
     }
     st.windows(g, plan.wins);
-    if (spec.chance(0.3)) g.part((l) => ball(l, w / 2, top + rise * 0.66, 3.4, 3.4, ["#c98a3a", b.glass, "#fff6d0"]), { outline: st.trim });
+    if (spec.chance(0.3)) roundLight(g, spec, w / 2, top + rise * 0.66, 3.4, ["#c98a3a", b.glass, "#fff6d0"], st.trim);
     else st.windows(g, [{ x: Math.round(w / 2) - 3, y: top + Math.round(rise * 0.52), w: 6, h: Math.max(4, Math.min(7, Math.round(rise * 0.42))), floor: 1 }]);
     doorway(g, door, st.door, { arch: spec.chance(0.5), frame: beam[0], glass: spec.chance(0.3) ? b.glass : null });
     if (shop) hangSign = shopFront(g, b, spec, plan, { x, ww, y: h - 1 - inside, wallH: inside, snowy });
@@ -779,11 +809,13 @@ function shopFront(g, b, spec, plan, { x, ww, y, wallH, snowy }) {
   const base = y + wallH;
   for (const p of plan.wins) if (p.floor === 0) {
     const wy = base - 15;
-    pane(g, p.x, wy, p.w, 10, { frame: "#4a2e1a", lit: true, glass: "#ffefb0", bars: false, sill: "#c9a878" });
-    for (let i = 1; i < p.w - 2; i += 4) {
-      g.rect(p.x + i, wy + 6 - (i & 1), 3, 4 + (i & 1), goods[(i >> 2) % 3]);
-      g.px(p.x + i, wy + 6 - (i & 1), mix(goods[(i >> 2) % 3], "#ffffff", 0.5));
-    }
+    shine(g, "shop", [p.x, wy, p.w, 10], (on) => {
+      pane(g, p.x, wy, p.w, 10, { frame: "#4a2e1a", lit: on, glass: "#ffefb0", bars: false, sill: "#c9a878" });
+      for (let i = 1; i < p.w - 2; i += 4) {
+        g.rect(p.x + i, wy + 6 - (i & 1), 3, 4 + (i & 1), gleam(goods[(i >> 2) % 3], mix(goods[(i >> 2) % 3], "#2a3148", 0.45)));
+        g.px(p.x + i, wy + 6 - (i & 1), mix(goods[(i >> 2) % 3], "#ffffff", on ? 0.5 : 0.1));
+      }
+    });
   }
   const ay = base - 22;
   if (spec.chance(0.75)) {
@@ -792,7 +824,8 @@ function shopFront(g, b, spec, plan, { x, ww, y, wallH, snowy }) {
   } else { // a painted board over the whole front instead
     g.part((l) => { l.rect(x - 1, ay + 1, ww + 2, 6, ca); l.rect(x - 1, ay + 1, ww + 2, 1, mix(ca, "#ffffff", 0.35)); l.rect(x - 1, ay + 6, ww + 2, 1, "#c9a24a"); });
   }
-  const label = spec.pick(SHOP_SIGNS[b.name]);
+  const label = tradeOf(spec, SHOP_SIGNS[b.name]);
+  spec.trade = label;
   const sw = Math.min(ww - 4, textWidth(label, "3x5") + 8);
   const sx = Math.round(x + ww / 2 - sw / 2);
   const sy = ay - 9;
@@ -800,7 +833,7 @@ function shopFront(g, b, spec, plan, { x, ww, y, wallH, snowy }) {
   // the caller hangs the board once the roof is on: over a low shop it covers the eaves
   return () => {
     g.part((l) => { l.rect(sx, sy, sw, 9, board); l.rect(sx, sy, sw, 1, "#c9a24a"); l.rect(sx, sy + 8, sw, 1, "#c9a24a"); });
-    signText(g, label, sx + sw / 2, sy + 2, "#fff1a8", sw - 4);
+    litText(g, label, sx + sw / 2, sy + 2, "#fff1a8", sw - 4);
   };
 }
 
@@ -811,7 +844,7 @@ function gableHall(g, b, spec, st) {
   const x = 3;
   const ww = w - 6;
   const clockAt = (cx, cy, r = 5.4) => {
-    g.part((l) => ball(l, cx, cy, r, r, ["#d9c7a2", "#fff6dc", "#ffffff"]));
+    clockFace(g, cx, cy, r);
     g.rect(Math.round(cx), Math.round(cy) - 4, 1, 4, OUTLINE);
     g.rect(Math.round(cx), Math.round(cy), 3, 1, OUTLINE);
   };
@@ -950,7 +983,7 @@ function gableTower(g, b, spec, st) {
     }
     const cy = top + 36;
     if (cy + 10 < h - 24) {
-      g.part((l) => ball(l, cx, cy, 8, 8, ["#d9c7a2", "#fff6dc", "#ffffff"]));
+      clockFace(g, cx, cy, 8);
       ring(g, cx, cy, 8, 8, "#c9a24a", 1.4);
       for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) g.px(Math.round(cx + dx - 0.5), Math.round(cy + dy - 0.5), OUTLINE);
       stroke(g, cx - 0.5, cy - 0.5, cx - 0.5, cy - 5, OUTLINE);
@@ -1082,9 +1115,10 @@ function gableBlock(g, b, spec, st) {
     st.stack(g, Math.round(w * 0.22), Math.max(6, top - 8), 13);
     chimneyStack(g, Math.round(w * 0.72), Math.max(6, top - 10), 6, 13, stone, { snow: true });
     const label = spec.pick(["HOTEL", "INN", "LODGE", "SPA"]);
+    spec.trade = "HOTEL"; // all of them have a night porter
     const sw = textWidth(label, "3x5") + 8;
     g.part((l) => { l.rect(Math.round(w / 2 - sw / 2), wy + 5, sw, 9, "#2f4a44"); l.rect(Math.round(w / 2 - sw / 2), wy + 5, sw, 1, "#c9a24a"); });
-    signText(g, label, w / 2, wy + 7, "#fff1a8", sw);
+    litText(g, label, w / 2, wy + 7, "#fff1a8", sw);
     return;
   }
   // a street corner of the old town: a shop below, balconies, a steep roof with rooms in it
@@ -1109,8 +1143,10 @@ function gableBlock(g, b, spec, st) {
   // the ground floor: shop windows under one long awning, the passage to the yard
   const goods = goodsOf(b, spec);
   for (const p of plan.wins) if (!p.floor) {
-    pane(g, p.x - 1, h - 14, p.w + 3, 9, { frame: "#4a2e1a", lit: true, glass: "#ffefb0", bars: false });
-    for (let i = 0; i < p.w; i += 3) g.rect(p.x + i, h - 9 + (i & 1), 2, 4 - (i & 1), goods[i % 3]);
+    shine(g, "shop", [p.x - 1, h - 14, p.w + 3, 9], (on) => {
+      pane(g, p.x - 1, h - 14, p.w + 3, 9, { frame: "#4a2e1a", lit: on, glass: "#ffefb0", bars: false });
+      for (let i = 0; i < p.w; i += 3) g.rect(p.x + i, h - 9 + (i & 1), 2, 4 - (i & 1), gleam(goods[i % 3], mix(goods[i % 3], "#2a3148", 0.45)));
+    });
   }
   doorway(g, door, st.door, { arch: true, frame: stone[0], glass: b.glass });
   const [ca, cb] = clothOf(b, spec);
@@ -1311,7 +1347,7 @@ function gableHut(g, b, spec, st) {
     const rise = Math.round(w * 0.32);
     const top = Math.max(9, y - Math.round(rise * 0.5));
     g.part((l) => gableWall(l, cx, top, cx - 3, rise, h - 1, fill));
-    g.part((l) => ball(l, cx, top + rise * 0.7, 2.6, 2.6, ["#c98a3a", b.glass, "#fff6d0"]), { outline: beam[0] });
+    roundLight(g, spec, cx, top + rise * 0.7, 2.6, ["#c98a3a", b.glass, "#fff6d0"], beam[0]);
     if (Math.abs(door.x + door.w / 2 - cx) > 3) st.windows(g, [{ x: door.x < cx ? door.x + 14 : door.x - 9, y: door.y + 2, w: 5, h: 6, floor: 0, bare: true }]);
     doorway(g, door, st.door, { frame: beam[0], arch: look === "stone" });
     if (turf) g.part((l) => gableRoof(l, cx, top, cx - 0.5, rise + 2, Math.max(7, top - 2), ["#4a7a34", "#6a9a45", "#8fbf5a"], { seed: spec.salt, kind: "smooth", barge: beam, thick: 3 }));
@@ -1415,7 +1451,7 @@ function mudStyle(g, b, spec) {
     crenel: spec.pick([0, 0, 0, 5, 6]),
   };
   st.windows = (s, list, lattice = 0.4, share = 0.5) => {
-    for (const p of list) light(s, spec, share, [p.x - 1, p.y - 1, p.w + 2, p.h + 2], (lit) => archWindow(s, p.x, p.y, p.w, p.h, { frame: wall[0], lit, glass: b.glass, dark: "#4a3a3a", lattice: p.floor > 0 && hash8(p.x, spec.salt, 9) < lattice * 256 }));
+    for (const p of list) light(s, spec, share, [p.x - 1, p.y - 1, p.w + 2, p.h + 2], (lit) => archWindow(s, p.x, p.y, p.w, p.h, { frame: wall[0], lit, glass: b.glass, dark: clocked ? "#5a5560" : "#4a3a3a", lattice: p.floor > 0 && hash8(p.x, spec.salt, 9) < lattice * 256 }));
   };
   st.beams = (s, x, y, ww) => { for (let i = x + 4; i < x + ww - 3; i += 6) { s.rect(i, y, 2, 2, wood); s.px(i, y + 2, wall[0]); } };
   st.tiles = (s, x, y, ww) => {
@@ -1565,7 +1601,7 @@ function mudHouse(g, b, spec, st, door) {
     const ay = h - 25;
     for (const p of plan.wins) {
       g.rect(p.x - 5, h - 14, 16, 12, wall[0]);
-      g.rect(p.x - 4, h - 13, 14, 5, "#4a3020");
+      shine(g, "shop", [p.x - 4, h - 13, 14, 5], () => g.rect(p.x - 4, h - 13, 14, 5, clocked ? gleam("#e0913a", "#4a3020") : "#4a3020"));
       const goods = goodsOf(b, spec);
       for (let i = 0; i < 3; i += 1) poly(g, [[p.x - 5 + i * 5, h - 6], [p.x - 2.5 + i * 5, h - 12], [p.x + i * 5, h - 6]], goods[i]);
       g.rect(p.x - 5, h - 6, 16, 2, "#a5743f");
@@ -1582,9 +1618,10 @@ function mudHouse(g, b, spec, st, door) {
     g.rect(2, ay, 1, 24, wood);
     g.rect(w - 3, ay, 1, 24, wood);
     if (spec.chance(0.7)) { // what it is, on a board hung from the roof
-      const label = spec.pick(SHOP_SIGNS.sand);
+      const label = tradeOf(spec, SHOP_SIGNS.sand);
+      spec.trade = label;
       const sw = textWidth(label, "3x5") + 6;
-      if (sw < w - 6) { const sx = Math.round(w / 2 - sw / 2); g.part((l) => { l.rect(sx, ay - 9, sw, 8, "#7a4a26"); l.rect(sx, ay - 9, sw, 1, "#c98f4a"); }); signText(g, label, w / 2, ay - 7, "#ffe2a0", sw); }
+      if (sw < w - 6) { const sx = Math.round(w / 2 - sw / 2); g.part((l) => { l.rect(sx, ay - 9, sw, 8, "#7a4a26"); l.rect(sx, ay - 9, sw, 1, "#c98f4a"); }); litText(g, label, w / 2, ay - 7, "#ffe2a0", sw); }
     }
   } else {
     if (spec.chance(0.45)) { // an awning over the door
@@ -1661,7 +1698,7 @@ function mudTower(g, b, spec, st) {
     st.windows(g, Array.from({ length: Math.max(0, Math.floor((h - foot - 9 - deck - 14) / 13)) }, (_, i) => ({ x: Math.round(cx) - 2 + (i & 1 ? 3 : -3), y: deck + 14 + i * 13, w: 3, h: 6, floor: 0 })));
     g.part((l) => tube(l, Math.round(cx - r + 4), deck - 16, r * 2 - 8, 14, wall));
     for (const at of [-4, 1]) {
-      g.rect(Math.round(cx) + at, deck - 13, 3, 9, b.glass);
+      shine(g, "night", [Math.round(cx) + at, deck - 13, 3, 9], (on) => g.rect(Math.round(cx) + at, deck - 13, 3, 9, on ? b.glass : "#6b4a30"));
       g.px(Math.round(cx) + at + 1, deck - 14, "#4a3020");
     }
     g.part((l) => {
@@ -1750,10 +1787,9 @@ function mudHall(g, b, spec, st) {
       g.rect(Math.round(mx - half), h - 9, half * 2, 7, "#a5743f");
       g.rect(Math.round(mx - half), h - 9, half * 2, 1, "#d09a5a");
       for (let i = 1; i < half * 2 - 2; i += 4) poly(g, [[Math.round(mx - half) + i, h - 9], [Math.round(mx - half) + i + 2, h - 13], [Math.round(mx - half) + i + 4, h - 9]], goods[((i >> 2) + k) % 3]);
-      for (const i of [-half + 3, half - 4]) { g.rect(Math.round(mx + i), top + 5, 1, 3, "#1c1210"); g.rect(Math.round(mx + i) - 1, top + 8, 3, 3, "#ffcf6b"); }
+      for (const i of [-half + 3, half - 4]) { g.rect(Math.round(mx + i), top + 5, 1, 3, "#1c1210"); shine(g, "shop", [mx + i - 1, top + 8, 4, 3], (on) => g.rect(Math.round(mx + i) - 1, top + 8, 3, 3, on ? "#ffcf6b" : "#7a5a34")); }
     }
-    g.rect(door.x, h - 20, door.w, 19, "#ffcf6b");
-    g.rect(door.x, h - 20, door.w, 4, "#e08a3a");
+    shine(g, "shop", [door.x, h - 20, door.w, 19], () => { g.rect(door.x, h - 20, door.w, 19, gleam("#ffcf6b", "#5a3a26")); g.rect(door.x, h - 20, door.w, 4, gleam("#e08a3a", "#4a2e20")); });
     st.tiles(g, 1, spring + 4, w - 2);
     return;
   }
@@ -1787,8 +1823,7 @@ function mudHall(g, b, spec, st) {
     }, { outline: "#fff6dc" });
     for (let j = 0; j < 3; j += 1) for (let i = -3 + j; i <= 3 - j; i += 1) g.rect(Math.round(cx + i * 4) - 1, top + 14 + j * 3, 3, 2, j & 1 ? "#8a6238" : "#a87c4c"); // honeycomb in the vault
     g.rect(door.x - 1, door.y - 1, door.w + 2, door.h + 1, "#3a2418");
-    g.rect(door.x, door.y, door.w, door.h, "#ffcf6b");
-    g.rect(door.x, door.y, door.w, 4, "#e08a3a");
+    shine(g, "lamp", [door.x, door.y, door.w, door.h], () => { g.rect(door.x, door.y, door.w, door.h, gleam("#ffcf6b", "#5a3a26")); g.rect(door.x, door.y, door.w, 4, gleam("#e08a3a", "#4a2e20")); });
     for (const side of [0, 1]) {
       const tx = side ? w - 10 : 2;
       g.part((l) => { tube(l, tx, 12, 8, h - 13, wall); for (let y = 22; y < h - 8; y += 9) l.rect(tx, y, 8, 2, tiles3[1]); });
@@ -1819,8 +1854,7 @@ function mudHall(g, b, spec, st) {
     ball(l, cx, top + 7, aw / 2, 7, ["#5a3a24", "#5a3a24", "#5a3a24"]);
   }, { outline: accent[0] });
   const dw = pw - 20;
-  g.rect(Math.round(cx - dw / 2), h - 19, dw, 18, "#ffcf6b");
-  g.rect(Math.round(cx - dw / 2), h - 19, dw, 4, "#e08a3a");
+  shine(g, "lamp", [cx - dw / 2, h - 19, dw + 1, 18], () => { g.rect(Math.round(cx - dw / 2), h - 19, dw, 18, gleam("#ffcf6b", "#5a3a26")); g.rect(Math.round(cx - dw / 2), h - 19, dw, 4, gleam("#e08a3a", "#4a2e20")); });
   for (const side of [-1, 1]) for (let k = 0; k < 2; k += 1) {
     const ax = Math.round(cx + side * (pw / 2 + 9 + k * 13)) - 4;
     if (ax < 4 || ax > w - 13) continue;
@@ -1867,7 +1901,7 @@ function mudHut(g, b, spec, st) {
     else if (band === 2) for (let i = -reach + 1; i < reach - 2; i += 5) { g.rect(Math.round(cx + i), by, 3, 1, st.accent[1]); g.px(Math.round(cx + i) + 1, by - 1, st.accent[1]); g.px(Math.round(cx + i) + 1, by + 1, st.accent[0]); }
     else if (band === 3) for (const j of [-1, 2]) g.rect(Math.round(cx) - reach + (j < 0 ? 1 : 0), by + j, reach * 2 - (j < 0 ? 2 : 0), 1, j < 0 ? st.accent[1] : st.accent[0]);
     const eye = spec.int(0, 3); // a little window high up, or a pair of them
-    if (eye) for (const s of eye === 1 ? [0] : [-1, 1]) light(g, spec, 0.55, [Math.round(cx + s * 5) - 2, Math.round(h * 0.36), 4, 6], (lit) => archWindow(g, Math.round(cx + s * 5) - 1, Math.round(h * 0.36) + 1, 3, 4, { frame: wall[0], lit, glass: b.glass, dark: "#4a3a3a" }));
+    if (eye) for (const s of eye === 1 ? [0] : [-1, 1]) light(g, spec, 0.55, [Math.round(cx + s * 5) - 2, Math.round(h * 0.36), 4, 6], (lit) => archWindow(g, Math.round(cx + s * 5) - 1, Math.round(h * 0.36) + 1, 3, 4, { frame: wall[0], lit, glass: b.glass, dark: clocked ? "#5a5560" : "#4a3a3a" }));
     doorway(g, { ...door, y: h - 2 - 12, h: 12 }, st.door, { arch: true, frame: wall[0], step: "#c9a672" });
     if (spec.chance(0.4)) g.part((l) => { for (let i = 0; i < door.w + 6; i += 1) l.rect(door.x - 3 + i, h - 19, 1, 4, (i >> 1) & 1 ? cloth[0] : cloth[1]); });
     return;
@@ -1894,10 +1928,10 @@ function mudHut(g, b, spec, st) {
     g.rect(door.x, door.y, door.w, door.h, "#3a2418");
     g.rect(door.x, door.y, door.w, 6, cloth[0]);
     for (let i = 0; i < door.w; i += 2) g.px(door.x + i, door.y + 6, cloth[1]);
-    g.rect(door.x + 2, door.y + 8, door.w - 4, 5, "#ffb54d");
+    shine(g, "lamp", [door.x + 2, door.y + 8, door.w - 4, 5], (on) => g.rect(door.x + 2, door.y + 8, door.w - 4, 5, on ? "#ffb54d" : "#4a3022"));
     const hung = spec.int(0, 3);
     const hy = Math.round(h * 0.4);
-    if (hung === 0) for (const s of [-1, 1]) { g.rect(Math.round(cx + s * 7) - 1, hy, 3, 4, "#ffcf6a"); g.px(Math.round(cx + s * 7), hy - 1, "#4a2f1c"); halo(g, cx + s * 7 + 0.5, hy + 2, 5, "#ffb04a", 0.25); } // two lamps
+    if (hung === 0) for (const s of [-1, 1]) { g.rect(Math.round(cx + s * 7) - 1, hy, 3, 4, gleam("#ffcf6a", "#8a6a44")); g.px(Math.round(cx + s * 7), hy - 1, "#4a2f1c"); halo(g, cx + s * 7 + 0.5, hy + 2, 5, "#ffb04a", 0.25); } // two lamps
     else if (hung === 1) { for (let j = 0; j < 7; j += 1) { const half = 3 - Math.abs(j - 3); g.rect(Math.round(cx) - half, hy - 4 + j, half * 2 + 1, 1, j & 1 ? cloth[1] : cloth[0]); } } // a woven sign
     else if (hung === 2) for (let j = 0; j < 9; j += 3) g.rect(Math.round(cx) - 8, hy - 4 + j, 17, 1, j === 3 ? cloth[1] : cloth[0]); // coloured cords
     return;
@@ -2064,6 +2098,11 @@ function neonStyle(g, b, spec) {
   const { plan: { c1, c2, ground }, salt } = spec;
   const wall = ramp(spec.pick(NIGHT_WALLS), 0.42, 0.18);
   const st = { wall, c1, c2, ground, script: salt % 3, top: mix(wall[2], "#ffffff", 0.08), steel: ramp("#5f5a80") };
+  // by day a sign is grey tubes on a dark board (its colours come from the plan, see paintedBuilding), glass has sky in it
+  const glassOff = clocked ? "#2b3058" : "#1a1733";
+  const paneOff = clocked ? "#2b3058" : "#1d1b3c";
+  const cloth = (color) => (spec.plan.cloth ? spec.plan.cloth[color === c1 ? 0 : 1] : color);
+  const bright = (color, k) => mix(color, "#ffffff", power ? k : k * 0.3);
   let signs = 0;
   // One step of eight a sign is out: few signs, and not the same step everywhere.
   const tired = () => (hash8(signs++, salt, 77) < 46 ? hash8(signs, salt, 78) & 7 : -1);
@@ -2075,7 +2114,7 @@ function neonStyle(g, b, spec) {
       l.rect(x, y + roofD, w, bottom - y - roofD, tone[1]);
       for (let i = 0; i < ((bottom - y) * w) / 70; i += 1) l.rect(x + 2 + ((hash8(i, salt, 51) * (w - 7)) >> 8), y + roofD + 2 + ((hash8(i, salt, 52) * Math.max(1, bottom - y - roofD - 4)) >> 8), 3, 1, mix(tone[1], tone[0], 0.45));
       if (seams) for (let i = seams; i < w - 3; i += seams) l.rect(x + i, y + roofD, 1, bottom - y - roofD, mix(tone[1], tone[0], 0.6));
-      if (glowFoot) for (let j = 0; j < 20; j += 1) l.rect(x, bottom - 1 - j, w, 1, withAlpha(c1, 0.2 - j * 0.01));
+      if (glowFoot && power) for (let j = 0; j < 20; j += 1) l.rect(x, bottom - 1 - j, w, 1, withAlpha(c1, 0.2 - j * 0.01));
       l.rect(x, y + roofD, 1, bottom - y - roofD, tone[2]);
       l.rect(x + w - 3, y + roofD, 3, bottom - y - roofD, tone[0]);
       l.rect(x, y, w, roofD, mix(dark, tone[1], 0.45));
@@ -2086,7 +2125,7 @@ function neonStyle(g, b, spec) {
       l.rect(x, y + roofD, w, 1, tone[0]);
     });
   };
-  st.tube = (x, y, w, h, color, on = true) => g.rect(x, y, w, h, on ? mix(color, "#ffffff", 0.22) : mix(color, "#1a1733", 0.65));
+  st.tube = (x, y, w, h, color, on = true) => g.rect(x, y, w, h, on ? bright(color, 0.22) : mix(color, "#1a1733", 0.65));
   // rows of windows: some offices never sleep; whole floors are dark
   st.cells = (x, y, w, h, { cw = 3, ch = 3, gx = 2, gy = 3, share = 0.5, tint = c1 } = {}) => {
     const cols = Math.max(1, Math.floor((w + gx) / (cw + gx)));
@@ -2100,9 +2139,9 @@ function neonStyle(g, b, spec) {
         light(g, spec, awake, [px, py, cw, ch], (on) => {
           const n = hash8(c, r, salt + 12);
           const color = n < 176 ? "#ffd27a" : n < 214 ? mix(tint, "#ffffff", 0.3) : n < 236 ? "#fff0c0" : "#a8e4f0";
-          g.rect(px, py, cw, ch, on ? color : "#1a1733");
+          g.rect(px, py, cw, ch, on ? color : glassOff);
           if (on && ch > 2) { g.rect(px, py + ch - 1, cw, 1, mix(color, "#b0502f", 0.4)); if (n % 7 === 0) g.rect(px + 1, py + 1, 1, ch - 1, "#4a3a3a"); }
-          else if (!on) g.px(px, py, "#34305e");
+          else if (!on) g.px(px, py, clocked ? "#55619a" : "#34305e");
         });
       }
     }
@@ -2114,7 +2153,7 @@ function neonStyle(g, b, spec) {
       for (let i = 0; i < w;) {
         const n = hash8(i, r, salt + 14);
         const len = Math.min(w - i, 4 + (n % 11));
-        if (n > 96) { const color = n > 226 ? mix(c2, "#ffffff", 0.25) : n > 200 ? "#a8e4f0" : "#ffd27a"; g.rect(x + i, y + j, len, 2, color); g.rect(x + i, y + j + 2, len, 1, mix(color, "#7a3a4a", 0.5)); }
+        if (n > 96) { const color = n > 226 ? mix(c2, "#ffffff", 0.25) : n > 200 ? "#a8e4f0" : "#ffd27a"; shine(g, "window", [x + i, y + j, len, 3], (on) => { g.rect(x + i, y + j, len, 2, on ? color : "#3a4478"); g.rect(x + i, y + j + 2, len, 1, on ? mix(color, "#7a3a4a", 0.5) : glassOff); }, 1 + hash8(i, r, salt + 15)); }
         i += len + 1;
       }
     }
@@ -2134,7 +2173,7 @@ function neonStyle(g, b, spec) {
     for (let k = -h; k < w; k += 13) for (let j = 0; j < h; j += 1) { const i = k + Math.floor(j * 0.6); if (i >= 0 && i < w - 1) g.px(x + i, y + j, withAlpha("#bff4f0", 0.16)); }
     for (let j = 5; j < h; j += 6) g.rect(x, y + j, w, 1, "#1a2342");
     for (let i = 5; i < w; i += 6) g.rect(x + i, y, 1, h, "#22305a");
-    for (let j = 0; j + 5 < h; j += 6) for (let i = 0; i + 5 <= w; i += 6) if (hash8(i, j, salt + 16) > 200) g.rect(x + i, y + j, 5, 5, hash8(i, j, 3) & 1 ? "#ffd27a" : "#e0f4d0");
+    for (let j = 0; j + 5 < h; j += 6) for (let i = 0; i + 5 <= w; i += 6) if (hash8(i, j, salt + 16) > 200) shine(g, "window", [x + i, y + j, 5, 5], (on) => { if (on) g.rect(x + i, y + j, 5, 5, hash8(i, j, 3) & 1 ? "#ffd27a" : "#e0f4d0"); }, 1 + hash8(i, j, salt + 17));
   };
   // homes: every cell somebody's window, with what they put outside it
   st.homes = (x, y, w, h, { cw = 12, ch = 11, busy = 1 } = {}) => {
@@ -2149,7 +2188,7 @@ function neonStyle(g, b, spec) {
       const m = hash8(c, r, salt + 22);
       light(g, spec, 0.62, [px - 1, py - 1, 9, 7], (on) => {
         const color = m < 170 ? "#ffd27a" : m < 205 ? "#ff9ac6" : m < 235 ? "#8fe8e0" : "#fff0c0";
-        pane(g, px, py, 7, 5, { frame: "#1c1832", lit: on, glass: color, dark: "#1d1b3c", bars: (n & 3) === 0 });
+        pane(g, px, py, 7, 5, { frame: "#1c1832", lit: on, glass: color, dark: paneOff, bars: (n & 3) === 0 });
         if (on && (n & 12) === 4) { g.rect(px + 2, py + 2, 2, 3, "#3a2a3a"); g.px(px + 2, py + 1, "#3a2a3a"); } // somebody at home
         if (on && (n & 12) === 8) g.rect(px, py, 2, 5, mix(color, "#8a3a5a", 0.5));
       });
@@ -2200,10 +2239,11 @@ function neonStyle(g, b, spec) {
     const from = y1 - 7 - room;
     g.flip(x - 1, from - 2, 7, room + 9, 8, (k) => {
       const at = Math.round(from + (room * Math.abs(4 - ((k + (salt & 7)) & 7))) / 4);
-      g.rect(x, at - 1, 5, 7, withAlpha("#ffe9a8", 0.35));
-      g.rect(x + 1, at, 3, 5, "#fff6d0");
-      g.rect(x + 1, at + 4, 3, 1, "#ffc04a");
+      if (power) g.rect(x, at - 1, 5, 7, withAlpha("#ffe9a8", 0.35));
+      g.rect(x + 1, at, 3, 5, gleam("#fff6d0", "#a8a4b8"));
+      g.rect(x + 1, at + 4, 3, 1, gleam("#ffc04a", "#7a7488"));
     });
+    mark(g, "always", [x, y0, 5, y1 - y0]);
   };
   st.halo = (cx, cy, r, color, amount = 0.1) => halo(g, cx, cy, r, color, amount);
   // an upright sign
@@ -2214,13 +2254,13 @@ function neonStyle(g, b, spec) {
     const off = tired();
     st.halo(x + w / 2, y + hh / 2, hh * 0.55, color, 0.09);
     g.flip(x - 1, y - 1, w + 2, hh + 2, off < 0 ? 1 : 8, (k) => {
-      const on = k !== off;
+      const on = !power || k !== off;
       g.part((l) => l.rect(x, y, w, hh, INKY));
       const line = on ? color : mix(color, INKY, 0.6);
       g.rect(x, y, w, 1, line); g.rect(x, y + hh - 1, w, 1, line); g.rect(x, y, 1, hh, line); g.rect(x + w - 1, y, 1, hh, line);
       const n = Math.max(1, Math.floor((hh - 3) / (size + 2)));
       const pad = Math.floor((hh - n * (size + 2) + 1) / 2);
-      for (let i = 0; i < n; i += 1) glyph(g, x + 2, y + pad + i * (size + 2), size, salt + i * 7, script, on ? mix(color, "#ffffff", 0.72) : mix(color, INKY, 0.4));
+      for (let i = 0; i < n; i += 1) glyph(g, x + 2, y + pad + i * (size + 2), size, salt + i * 7, script, on ? bright(color, 0.72) : mix(color, INKY, 0.4));
     });
   };
   // a board with a word on it, or with signs
@@ -2228,11 +2268,11 @@ function neonStyle(g, b, spec) {
     const off = tired();
     st.halo(x + w / 2, y + h / 2, w * 0.55, color, 0.09);
     g.flip(x - 1, y - 1, w + 2, h + 2, off < 0 ? 1 : 8, (k) => {
-      const on = k !== off;
+      const on = !power || k !== off;
       g.part((l) => l.rect(x, y, w, h, INKY));
       const line = on ? color : mix(color, INKY, 0.6);
       g.rect(x, y, w, 1, line); g.rect(x, y + h - 1, w, 1, line); g.rect(x, y, 1, h, line); g.rect(x + w - 1, y, 1, h, line);
-      const ink = on ? mix(color, "#ffffff", 0.55) : mix(color, INKY, 0.4);
+      const ink = on ? bright(color, 0.55) : mix(color, INKY, 0.4);
       if (word && big) text(g, word, Math.round(x + w / 2 - textWidth(word) / 2), y + ((h - 7) >> 1), ink);
       else if (word) signText(g, word, x + w / 2, y + ((h - 5) >> 1), ink, w - 4);
       else for (let i = 0; i * 7 + 8 < w; i += 1) glyph(g, x + 3 + i * 7 + ((w - 5) % 7 >> 1), y + ((h - 5) >> 1), 5, salt + i * 11 + y, st.script, ink);
@@ -2251,7 +2291,7 @@ function neonStyle(g, b, spec) {
     const off = tired();
     st.halo(cx, cy, r * 1.5, color, 0.12);
     g.flip(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4, off < 0 ? 1 : 8, (k) => {
-      const c = k === off ? mix(color, INKY, 0.6) : mix(color, "#ffffff", 0.3);
+      const c = power && k === off ? mix(color, INKY, 0.6) : bright(color, 0.3);
       const p = (pts, close = true) => { for (let i = 0; i < pts.length - (close ? 0 : 1); i += 1) { const [ax, ay] = pts[i]; const [bx, by] = pts[(i + 1) % pts.length]; stroke(g, cx + ax * r, cy + ay * r, cx + bx * r, cy + by * r, c); } };
       if (what === 0) { p([[-0.9, -0.1], [-0.9, -0.95], [-0.4, -0.5], [0.4, -0.5], [0.9, -0.95], [0.9, -0.1], [0.5, 0.75], [-0.5, 0.75]]); g.rect(cx - r * 0.45, cy, 1, 2, c); g.rect(cx + r * 0.4, cy, 1, 2, c); g.rect(cx - 1, cy + r * 0.35, 2, 1, c); } // a cat
       else if (what === 1) { p([[-0.95, 0], [0.95, 0], [0.55, 0.8], [-0.55, 0.8]]); p([[0.1, -0.1], [0.8, -0.95]], false); p([[0.35, -0.1], [0.98, -0.8]], false); p([[-0.5, -0.25], [-0.3, -0.5], [-0.5, -0.75]], false); } // a bowl
@@ -2265,11 +2305,13 @@ function neonStyle(g, b, spec) {
   // a screen: two pictures that take turns, each moving a little
   st.screen = (x, y, w, h, { first = spec.int(0, SCENES.length - 1), rim = c2 } = {}) => {
     const other = (first + 1 + spec.int(0, SCENES.length - 2)) % SCENES.length;
+    mark(g, "screen", [x - 1, y - 1, w + 2, h + 2]);
     st.halo(x + w / 2, y + h / 2, Math.max(w, h) * 0.62, c1, 0.08);
     g.part((l) => l.rect(x - 2, y - 2, w + 4, h + 4, "#201b3c"));
     g.rect(x - 1, y - 1, w + 2, h + 2, mix(rim, "#201b3c", 0.35));
     g.flip(x, y, w, h, 8, (k) => {
       const view = { w, h, px: (i, j, c) => { i = Math.floor(i); j = Math.floor(j); if (i >= 0 && j >= 0 && i < w && j < h) g.px(x + i, y + j, c); }, rect: (i, j, rw, rh, c) => { const l = Math.max(0, Math.floor(i)); const t = Math.max(0, Math.floor(j)); const r = Math.min(w, Math.floor(i) + Math.floor(rw)); const e = Math.min(h, Math.floor(j) + Math.floor(rh)); if (r > l && e > t) g.rect(x + l, y + t, r - l, e - t, c); } };
+      if (!power) { view.rect(0, 0, w, h, "#1d1a38"); for (let i = -h; i < w; i += 9) for (let j = 0; j < h; j += 1) view.px(i + j, j, "#292650"); return; } // asleep: dark glass
       const flip = k > 3;
       SCENES[flip ? other : first](view, w, h, flip ? [c2, c1] : [c1, c2], k & 3, salt);
       for (let j = 2; j < h; j += 3) g.rect(x, y + j, w, 1, withAlpha("#0c0a1a", 0.2));
@@ -2277,7 +2319,7 @@ function neonStyle(g, b, spec) {
   };
   st.hologram = (cx, cy, r, color, what = spec.int(0, 3)) => {
     st.halo(cx, cy, r * 1.3, color, 0.1);
-    g.flip(cx - r - 1, cy - r - 1, r * 2 + 3, r * 2 + 3, 4, (k) => {
+    if (power) g.flip(cx - r - 1, cy - r - 1, r * 2 + 3, r * 2 + 3, 4, (k) => {
       for (let y = Math.max(0, Math.round(cy - r)); y < cy + r; y += 1) for (let x = Math.max(0, Math.round(cx - r)); x < cx + r; x += 1) {
         const dx = (x + 0.5 - cx) / r;
         const dy = (y + 0.5 - cy) / r;
@@ -2291,7 +2333,7 @@ function neonStyle(g, b, spec) {
       }
     });
   };
-  st.beacon = (x, y, color = "#ff4a5a", phase = 0) => g.flip(x - 1, y - 1, 3, 3, 8, (k) => { const on = ((k + phase) & 7) < 3; g.rect(x, y, 1, 1, on ? mix(color, "#ffffff", 0.3) : mix(color, "#1a1733", 0.6)); if (on) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.px(x + dx, y + dy, withAlpha(color, 0.45)); });
+  st.beacon = (x, y, color = "#ff4a5a", phase = 0) => { mark(g, "always", [x - 1, y - 1, 3, 3]); g.flip(x - 1, y - 1, 3, 3, 8, (k) => { const on = power && ((k + phase) & 7) < 3; g.rect(x, y, 1, 1, on ? mix(color, "#ffffff", 0.3) : mix(color, "#1a1733", 0.6)); if (on) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.px(x + dx, y + dy, withAlpha(color, 0.45)); }); };
   st.mast = (x, y, tall) => {
     g.rect(x, y - tall, 1, tall, HULL);
     for (let j = 3, k = 0; j < tall - 2; j += 4, k += 1) g.rect(x - 1 - (k & 1), y - tall + j, 3 + (k & 1) * 2, 1, HULL);
@@ -2312,7 +2354,7 @@ function neonStyle(g, b, spec) {
         g.part((l) => { l.rect(px - 1, e - 4, 13, 3, "#4a4470"); for (let k = 0; k < 4; k += 1) ball(l, px + 1 + k * 3, e - 6 - (k & 1) * 2, 2.6, 2.8, ramp(["#2f8a6a", "#4fae7a", "#2a7a72"][(k + i) % 3]), 0.8, k + i); });
         g.px(px + 3, e - 8, c1); g.px(px + 8, e - 6, "#ffd27a");
       }
-      else if (what === 6) { g.part((l) => { l.rect(px, e - 9, 9, 8, wall[2]); l.rect(px, e - 9, 9, 2, st.top); }); g.rect(px + 2, e - 6, 4, 5, "#ffd27a"); g.rect(px + 2, e - 7, 4, 1, c2); }
+      else if (what === 6) { g.part((l) => { l.rect(px, e - 9, 9, 8, wall[2]); l.rect(px, e - 9, 9, 2, st.top); }); g.rect(px + 2, e - 6, 4, 5, gleam("#ffd27a", "#3a4478")); g.rect(px + 2, e - 7, 4, 1, c2); }
       else g.part((l) => { for (const k of [0, 5]) { l.rect(px + k, e - 6, 4, 5, st.steel[1]); l.rect(px + k, e - 6, 4, 1, st.steel[2]); l.rect(px + k + 1, e - 5, 2, 1, "#2a2546"); } });
     }
   };
@@ -2343,9 +2385,10 @@ function neonStyle(g, b, spec) {
       const frame = mix(c2, INKY, 0.3);
       g.rect(door.x - 1, door.y - 1, door.w + 2, door.h + 1, "#2a2546");
       g.rect(door.x, door.y, door.w, door.h, mix("#2a2546", c2, 0.18));
-      const leaf = mix("#ffe0b0", c2, 0.25);
+      mark(g, "lamp", [door.x + 1, door.y + 2, door.w - 2, door.h - 3]);
+      const leaf = gleam(mix("#ffe0b0", c2, 0.25), "#4a5080");
       g.rect(door.x + 1, door.y + 2, door.w - 2, door.h - 3, leaf);
-      g.rect(door.x + 1, door.y + 2, door.w - 2, 2, "#fff6dc");
+      g.rect(door.x + 1, door.y + 2, door.w - 2, 2, gleam("#fff6dc", "#7a84b0"));
       g.rect(door.x + (door.w >> 1), door.y + 1, 1, door.h - 1, "#2a2546");
       g.rect(door.x + 1, door.y + door.h - 5, door.w - 2, 1, mix(leaf, "#2a2546", 0.5));
       for (const px of [door.x - 2, door.x + door.w + 1]) g.rect(px, door.y - 1, 1, door.h + 1, frame);
@@ -2354,40 +2397,41 @@ function neonStyle(g, b, spec) {
     }
   };
   function stall(x, y, w, tall, kind, k) {
-    const warm = ["#ffc860", "#ff9ac6", "#8fe8e0", "#ffe0a0"][hash8(k, salt, 82) & 3];
+    const warm = gleam(["#ffc860", "#ff9ac6", "#8fe8e0", "#ffe0a0"][hash8(k, salt, 82) & 3], "#565c8c");
+    mark(g, "shop", [x, y, w, tall]);
     const dark = mix(warm, "#1c1236", 0.66);
     const b1 = ground - 1;
     if (w < 6) { g.rect(x, y + 3, w, tall - 4, wall[0]); return; }
     if (kind === "bar" && w > 10) { // noodles: a counter under split curtains, stools, steam
       g.rect(x, y + 2, w, tall - 3, "#5a2f3a");
-      g.rect(x, y + 3, w, tall - 9, "#ffb54d");
+      g.rect(x, y + 3, w, tall - 9, gleam("#ffb54d", "#4f3a50"));
       g.rect(x, y + 6, w, 1, "#c8743a");
-      for (let i = 2; i < w - 2; i += 4) { g.rect(x + i, y + 4, 2, 2, i & 4 ? "#8a3a2a" : "#fff0c0"); }
-      for (let i = 0; i < w; i += 1) if (i % 5 !== 4) g.rect(x + i, y + 1, 1, 4 + (i % 5 === 1 || i % 5 === 2 ? 1 : 0), c1);
+      for (let i = 2; i < w - 2; i += 4) { g.rect(x + i, y + 4, 2, 2, i & 4 ? "#8a3a2a" : gleam("#fff0c0", "#8a7a88")); }
+      for (let i = 0; i < w; i += 1) if (i % 5 !== 4) g.rect(x + i, y + 1, 1, 4 + (i % 5 === 1 || i % 5 === 2 ? 1 : 0), cloth(c1));
       for (let i = 2; i < w - 2; i += 5) g.rect(x + i - 1, y + 2, 2, 1, "#ffffff");
       g.rect(x, b1 - 6, w, 2, "#c8804a"); g.rect(x, b1 - 4, w, 3, "#6a3a30");
       for (let i = 2; i < w - 2; i += 5) { g.rect(x + i, b1 - 4, 3, 1, "#ff6a5a"); g.rect(x + i + 1, b1 - 3, 1, 3, "#8b87b0"); }
       const sx = x + (w >> 1);
-      g.flip(sx - 3, y + 2, 8, 9, 4, (q) => { for (let j = 0; j < 7; j += 1) g.px(sx + Math.round(Math.sin((j + q * 1.6) * 0.9) * 1.6), y + 9 - j, withAlpha("#ffffff", 0.6 - j * 0.07)); });
+      if (power) g.flip(sx - 3, y + 2, 8, 9, 4, (q) => { for (let j = 0; j < 7; j += 1) g.px(sx + Math.round(Math.sin((j + q * 1.6) * 0.9) * 1.6), y + 9 - j, withAlpha("#ffffff", 0.6 - j * 0.07)); });
     } else if (kind === "shutter") { // half down: somebody is still at work behind it
       const open = 5 + (hash8(k, salt, 83) % 5);
       g.rect(x, y + 2, w, tall - 3, "#5a5478");
       for (let j = 2; j < tall - 2; j += 2) g.rect(x, y + j + 1, w, 1, "#443f62");
-      g.rect(x, b1 - open, w, open, warm); g.rect(x, b1 - open, w, 1, "#ffffff");
+      g.rect(x, b1 - open, w, open, warm); g.rect(x, b1 - open, w, 1, gleam("#ffffff", "#8a90b8"));
       g.rect(x + 2, b1 - open + 2, 3, open - 2, dark); if (w > 11) g.rect(x + w - 5, b1 - open + 1, 2, open - 1, dark);
       if (w > 9 && tall - open > 8) glyph(g, x + 2 + (salt & 1), y + 4, 5, salt + k, 1, mix(c2, "#5a5478", 0.25)); // a name sprayed on it
     } else if (kind === "vend") {
       for (let i = 0; i + 7 <= w; i += 8) {
         const c = [c1, "#5f8fe0", c2][(i / 8 + k) % 3 | 0];
         g.rect(x + i, b1 - 14, 7, 14, mix(c, INKY, 0.35));
-        g.rect(x + i + 1, b1 - 13, 5, 7, "#dff6ff");
+        g.rect(x + i + 1, b1 - 13, 5, 7, gleam("#dff6ff", "#7a88b0"));
         for (let j = 0; j < 3; j += 1) for (let q = 0; q < 2; q += 1) g.rect(x + i + 1 + q * 3, b1 - 12 + j * 2, 2, 1, [c1, "#ffc04a", "#3f9a8a", c2][(i + j + q) & 3]);
         g.rect(x + i + 2, b1 - 4, 3, 1, INKY);
       }
     } else if (kind === "arcade") {
       g.rect(x, y + 2, w, tall - 3, mix(c2, INKY, 0.7));
-      for (let i = 1; i + 5 <= w; i += 6) { g.rect(x + i, b1 - 12, 5, 12, "#2a2450"); g.rect(x + i + 1, b1 - 11, 3, 4, (i / 6 + k) & 1 ? c1 : "#ffe07a"); g.rect(x + i, b1 - 6, 5, 1, HULL); g.px(x + i + 1, b1 - 7, "#ff5a5a"); }
-      for (let i = 0; i < w; i += 2) g.px(x + i, y + 2, i & 2 ? c1 : "#ffe07a");
+      for (let i = 1; i + 5 <= w; i += 6) { g.rect(x + i, b1 - 12, 5, 12, "#2a2450"); g.rect(x + i + 1, b1 - 11, 3, 4, (i / 6 + k) & 1 ? c1 : gleam("#ffe07a", "#4a4a72")); g.rect(x + i, b1 - 6, 5, 1, HULL); g.px(x + i + 1, b1 - 7, "#ff5a5a"); }
+      for (let i = 0; i < w; i += 2) g.px(x + i, y + 2, i & 2 ? c1 : gleam("#ffe07a", "#7a7488"));
     } else { // a window full of light and things
       g.rect(x, y + 2, w, tall - 4, warm);
       g.rect(x, y + 2, w, 2, mix(warm, "#ffffff", 0.6));
@@ -2398,8 +2442,8 @@ function neonStyle(g, b, spec) {
     g.rect(x + w, y + 1, 1, tall - 1, wall[0]);
   }
   // cloth or tin over the pavement
-  st.canopy = (x, y, w, color = c1) => g.part((l) => { for (let i = 0; i < w; i += 1) { l.rect(x + i, y, 1, 4, (i >> 2) & 1 ? mix(color, INKY, 0.25) : mix(color, INKY, 0.55)); l.px(x + i, y, mix(color, "#ffffff", 0.3)); } });
-  st.lanterns = (x, y, w) => { for (let i = 4; i < w - 3; i += 9) { g.px(x + i, y, OUTLINE); g.rect(x + i - 1, y + 1, 3, 4, "#ff5a4a"); g.rect(x + i - 1, y + 2, 1, 2, "#ffb08a"); g.px(x + i, y + 5, "#ffc04a"); } };
+  st.canopy = (x, y, w, color = c1) => g.part((l) => { color = cloth(color); for (let i = 0; i < w; i += 1) { l.rect(x + i, y, 1, 4, (i >> 2) & 1 ? mix(color, INKY, 0.25) : mix(color, INKY, 0.55)); l.px(x + i, y, mix(color, "#ffffff", 0.3)); } });
+  st.lanterns = (x, y, w) => { for (let i = 4; i < w - 3; i += 9) { g.px(x + i, y, OUTLINE); g.rect(x + i - 1, y + 1, 3, 4, gleam("#ff5a4a", "#a8485a")); g.rect(x + i - 1, y + 2, 1, 2, gleam("#ffb08a", "#c87a80")); g.px(x + i, y + 5, gleam("#ffc04a", "#a08a6a")); } };
   return st;
 }
 
@@ -2599,7 +2643,7 @@ function neonMega(g, b, spec, st) {
     const gapR = Math.max(ax, bx);
     if (gapR - gapL > 3) for (const y of [by + 24, Math.round((by + py) / 2) + 10]) {
       g.part((l) => { l.rect(gapL - 1, y, gapR - gapL + 2, 9, st.wall[1]); l.rect(gapL - 1, y, gapR - gapL + 2, 2, st.top); });
-      g.rect(gapL, y + 4, gapR - gapL, 3, "#ffd27a");
+      g.rect(gapL, y + 4, gapR - gapL, 3, gleam("#ffd27a", "#3a4478"));
       for (let i = gapL + 2; i < gapR; i += 4) g.rect(i, y + 4, 1, 3, INKY);
     }
     if (gapR - gapL > 9) st.hologram(Math.round((gapL + gapR) / 2), by + 6, Math.min(12, (gapR - gapL) / 2 + 3), c2);
@@ -2830,7 +2874,7 @@ function neonHall(g, b, spec, st) {
     st.roofStuff(4, y0 + 6, w - 8, roofD - 1, 5);
     const y = y0 + 6 + roofD;
     const n = Math.max(3, Math.round(w / 24));
-    for (let i = 0; i < n; i += 1) st.board(Math.round(4 + ((w - 8) * i) / n), y + 2 + (i & 1) * 2, Math.round((w - 8) / n) - 2, 10, i & 1 ? null : st.word(Math.round((w - 8) / n) - 2), [c1, c2, NEON.amber][i % 3]);
+    for (let i = 0; i < n; i += 1) st.board(Math.round(4 + ((w - 8) * i) / n), y + 2 + (i & 1) * 2, Math.round((w - 8) / n) - 2, 10, i & 1 ? null : st.word(Math.round((w - 8) / n) - 2), [c1, c2, gleam(NEON.amber, "#8a80a0")][i % 3]);
     st.street(2, w - 4, ground - y - 17, door, { kinds: ["bar", "bar", "glass", "vend", "bar", "arcade"] });
     st.canopy(3, ground - (ground - y - 17) - 2, w - 6, c1);
     st.lanterns(4, ground - (ground - y - 17) + 3, w - 8);
@@ -2875,9 +2919,9 @@ function neonBlock(g, b, spec, st) {
       for (let i = 0, k = 0; i + 13 <= ww; i += 13, k += 1) {
         const m = hash8(k, f, spec.salt + 5);
         g.rect(from + i + 1, y + 1, 4, e - y - 3, mix([c1, c2, "#5f8fe0", "#c8a070"][m & 3], "#1c1236", 0.45));
-        light(g, spec, 0.62, [from + i + 6, y + 1, 6, 5], (on) => { g.rect(from + i + 6, y + 1, 6, 5, on ? (m > 190 ? "#8fe8e0" : "#ffd27a") : "#1d1b3c"); g.rect(from + i + 9, y + 1, 1, 5, "#1c1832"); });
+        light(g, spec, 0.62, [from + i + 6, y + 1, 6, 5], (on) => { g.rect(from + i + 6, y + 1, 6, 5, on ? (m > 190 ? "#8fe8e0" : "#ffd27a") : clocked ? "#2b3058" : "#1d1b3c"); g.rect(from + i + 9, y + 1, 1, 5, "#1c1832"); });
       }
-      g.rect(from, y, ww, 1, mix("#ffe0a0", st.wall[0], 0.45)); // the lamps of the walkway
+      g.rect(from, y, ww, 1, mix(gleam("#ffe0a0", "#6a6890"), st.wall[0], 0.45)); // the lamps of the walkway
       g.rect(from - 1, e - 4, ww + 2, 1, HULL);
       for (let i = 0; i < ww; i += 3) g.rect(from + i, e - 3, 1, 2, "#5f5a80");
       g.rect(from - 1, e - 1, ww + 2, 1, st.wall[2]);
@@ -2930,8 +2974,8 @@ function neonFarm(g, b, spec, st) {
   for (let r = 0; r < rows; r += 1) {
     const e = Math.round(y + (r + 1) * rh);
     const t = Math.round(y + r * rh);
-    for (let j = 0; j < e - t - 2; j += 1) g.rect(x, t + j, ww, 1, mix("#ff4fc0", "#2a1840", 0.42 + j * 0.05));
-    g.rect(x, t, ww, 1, "#ffb0e8");
+    for (let j = 0; j < e - t - 2; j += 1) g.rect(x, t + j, ww, 1, mix(gleam("#ff4fc0", "#a85a98"), "#2a1840", 0.42 + j * 0.05));
+    g.rect(x, t, ww, 1, gleam("#ffb0e8", "#b890b8"));
     for (let i = 0; i < ww - 2; i += 3) { const n = hash8(i, r, spec.salt); const tall = 2 + (n % 4); g.rect(x + i, e - 2 - tall, 2, tall, ["#3fae6a", "#7fd86a", "#2f8a7a"][n % 3]); if (n > 210) g.px(x + i, e - 2 - tall, "#ff5a4a"); }
     g.rect(x, e - 2, ww, 1, "#c8c4e0");
     g.rect(x, e - 1, ww, 1, INKY);
@@ -2944,11 +2988,11 @@ function neonFarm(g, b, spec, st) {
   st.pipe(left ? sx + 16 : sx - 2, top + 14, ground - 3);
   g.rect(door.x - 1, door.y - 1, door.w + 2, door.h + 1, INKY);
   g.rect(door.x, door.y, door.w, door.h, mix(c2, "#2a2546", 0.55));
-  g.rect(door.x + 2, door.y + 2, door.w - 4, 5, "#ffd0f0");
+  g.rect(door.x + 2, door.y + 2, door.w - 4, 5, gleam("#ffd0f0", "#565c8c"));
   g.rect(door.x - 2, door.y - 3, door.w + 4, 1, mix(c2, "#ffffff", 0.3));
   g.rect(door.x - 2, ground - 1, door.w + 4, 1, HULL);
   const word = spec.pick(["GREENS", "ALGAE", "FRESH", "HERBS", "TOMATO"]);
-  st.board(Math.round(x + ww / 2 - textWidth(word, "3x5") / 2 - 5), top + 6, textWidth(word, "3x5") + 10, 9, word, "#7dff9a");
+  st.board(Math.round(x + ww / 2 - textWidth(word, "3x5") / 2 - 5), top + 6, textWidth(word, "3x5") + 10, 9, word, gleam("#7dff9a", "#6a8a90"));
 }
 
 function neonHut(g, b, spec, st) {
@@ -2956,7 +3000,7 @@ function neonHut(g, b, spec, st) {
   const doorHere = (color) => {
     g.rect(door.x - 1, door.y - 1, door.w + 2, door.h + 1, INKY);
     g.rect(door.x, door.y, door.w, door.h, color);
-    g.rect(door.x + 2, door.y + 2, door.w - 4, 4, "#ffd27a");
+    shine(g, "lamp", [door.x + 2, door.y + 2, door.w - 4, 4], (on) => g.rect(door.x + 2, door.y + 2, door.w - 4, 4, on ? "#ffd27a" : "#565c8c"));
     g.rect(door.x - 1, door.y - 3, door.w + 2, 1, mix(c2, "#ffffff", 0.3));
     g.rect(door.x - 1, ground - 1, door.w + 2, 1, HULL);
   };
@@ -2978,7 +3022,7 @@ function neonHut(g, b, spec, st) {
     st.board(3, 6, w - 6, 9, st.word(w - 6, ["24/7", "TEA", "BYTES", "FIX", "KEYS"]), c1);
     doorHere(mix(c2, "#2a2546", 0.5));
     const [x0, x1] = beside;
-    if (x1 - x0 > 6) { g.rect(x0, ground - 17, x1 - x0, 9, "#ffd98a"); for (let i = 1; i < x1 - x0 - 1; i += 3) { g.rect(x0 + i, ground - 16, 2, 2, i % 2 ? c1 : "#8a3a5a"); g.rect(x0 + i, ground - 12, 2, 3, i % 2 ? "#3f8a7a" : c2); } g.rect(x0 - 1, ground - 8, x1 - x0 + 2, 2, HULL); }
+    if (x1 - x0 > 6) { mark(g, "shop", [x0, ground - 17, x1 - x0, 9]); g.rect(x0, ground - 17, x1 - x0, 9, gleam("#ffd98a", "#565c8c")); for (let i = 1; i < x1 - x0 - 1; i += 3) { g.rect(x0 + i, ground - 16, 2, 2, i % 2 ? c1 : "#8a3a5a"); g.rect(x0 + i, ground - 12, 2, 3, i % 2 ? "#3f8a7a" : c2); } g.rect(x0 - 1, ground - 8, x1 - x0 + 2, 2, HULL); }
     st.canopy(2, 20, w - 4, c2);
     st.lanterns(2, 24, w - 4);
     return;
@@ -3011,6 +3055,7 @@ function neonShop(g, b, spec, st) {
   st.street(2, w - 4, streetH - 1, door, { kinds });
   const words = { bar: ["RAMEN", "NOODLE", "SUSHI", "SAKE", "TEA", "SOUP"], arcade: ["ARCADE", "PLAY", "KARAOKE", "BYTES", "LEVEL 9"], store: ["24/7", "SYNTH", "EYES", "CHROME", "PARTS", "VINYL"] }[look];
   const word = spec.pick(words);
+  spec.trade = word;
   const free = sy - 11 - y;
   if (free > 9) {
     if (spec.chance(0.45) && free > 13) st.screen(6, y + 3, Math.round(w * 0.4), free - 5);
@@ -3216,10 +3261,11 @@ function ironStyle(g, b, spec) {
     g.rect(x - 2, y - 2, dw + 4, dh + 2, "#2b1c12");
     if (open) { // the furnace inside
       halo(g, x + dw / 2, y + dh - 3, dw * 0.85, "#ff9a1a", 0.14);
+      mark(g, "fire", [x, y, dw, dh]);
       g.flip(x, y, dw, dh, 4, (k) => {
-        g.rect(x, y, dw, dh, "#5a2410");
-        g.rect(x + 2, y + 5, dw - 4, dh - 5, ["#ff8a1a", "#ff9a2a", "#ffa83a", "#ff9a2a"][k]);
-        g.rect(x + 5, y + 9, dw - 10, dh - 9, "#ffd35c");
+        g.rect(x, y, dw, dh, gleam("#5a2410", "#2b1c18"));
+        g.rect(x + 2, y + 5, dw - 4, dh - 5, gleam(["#ff8a1a", "#ff9a2a", "#ffa83a", "#ff9a2a"][k], "#3a2420"));
+        g.rect(x + 5, y + 9, dw - 10, dh - 9, gleam("#ffd35c", "#5a3024"));
         g.rect(x, y, dw, 5, "#6b7079");
         for (let j = 1; j < 5; j += 2) g.rect(x, y + j, dw, 1, "#50545c");
       });
@@ -3229,12 +3275,14 @@ function ironStyle(g, b, spec) {
   // sawteeth: each a slope of sheet and a face of glass
   st.teeth = (x, y, ww, hh, n) => {
     const tw = ww / n;
+    const inside = clocked && power; // at night the fires show through the glass
+    mark(g, "night", [x, y, ww, hh]);
     g.part((l) => {
       for (let k = 0; k < n; k += 1) for (let i = Math.round(x + k * tw); i < Math.round(x + (k + 1) * tw); i += 1) {
         const u = (i - (x + k * tw)) / tw;
         const top = Math.round(y + (1 - u) * hh * 0.62);
         const glass = u > 0.8;
-        for (let j = top; j < y + hh; j += 1) l.px(i, j, glass ? (j - top < 2 ? roof[2] : (j - top) % 6 === 5 ? "#3a3f47" : i % 3 === 0 ? "#6f98a8" : j < y + hh * 0.5 ? "#cfeaf2" : "#9fd3e4") : j - top < 1 ? roof[2] : (i + k) % 4 === 0 ? roof[2] : (i + k) % 4 === 3 ? mix(roof[1], roof[0], 0.6) : roof[1]);
+        for (let j = top; j < y + hh; j += 1) l.px(i, j, glass ? (j - top < 2 ? roof[2] : (j - top) % 6 === 5 ? "#3a3f47" : i % 3 === 0 ? (inside ? "#b0602a" : "#6f98a8") : j < y + hh * 0.5 ? (inside ? "#e08a3a" : "#cfeaf2") : inside ? "#ffc468" : "#9fd3e4") : j - top < 1 ? roof[2] : (i + k) % 4 === 0 ? roof[2] : (i + k) % 4 === 3 ? mix(roof[1], roof[0], 0.6) : roof[1]);
       }
     });
     for (let k = 1; k < n; k += 1) g.rect(Math.round(x + k * tw), y + 2, 1, hh - 2, OUTLINE);
@@ -3387,7 +3435,8 @@ function foundryShop(g, b, spec, st) {
     l.rect(5, sy, w - 10, 9, "#2b2420");
     for (let i = 5; i < w - 5; i += 1) if (((i + y) >> 2) & 1) { l.px(i, sy, "#ffcf4d"); l.px(i, sy + 8, "#ffcf4d"); }
   });
-  signText(g, spec.pick(SHOP_SIGNS.rust), w / 2, sy + 2, "#ffcf4d", w - 16);
+  spec.trade = tradeOf(spec, SHOP_SIGNS.rust);
+  litText(g, spec.trade, w / 2, sy + 2, "#ffcf4d", w - 16);
   if (spec.chance(0.5)) st.gear(w - 10, sy - 4, 5, "#aab1ba");
 }
 
@@ -3397,7 +3446,9 @@ function foundryHall(g, b, spec, st) {
   const roofH = Math.round(h * 0.36);
   const wy = 12 + roofH;
   const tallWindow = (wx, y, ww, hh, arch) => {
-    const lit = hash8(wx, spec.salt, 31) < 205;
+    const busy = hash8(wx, spec.salt, 31) < 205;
+    const lit = busy && power;
+    if (busy) mark(g, "window", [wx, y - 2, ww, hh + 2], 1 + hash8(wx, spec.salt, 32));
     g.part((l) => { l.rect(wx, y, ww, hh, lit ? "#ffb54d" : "#46505e"); if (arch) { l.rect(wx + 1, y - 1, ww - 2, 1, lit ? "#ffb54d" : "#46505e"); l.rect(wx + 2, y - 2, ww - 4, 1, lit ? "#ffe0a0" : "#7f93a8"); } });
     for (let j = 3; j < hh; j += 4) g.rect(wx, y + j, ww, 1, "#2f2a2c");
     for (let i = 3; i < ww - 1; i += 4) g.rect(wx + i, y, 1, hh, "#2f2a2c");
@@ -3416,13 +3467,13 @@ function foundryHall(g, b, spec, st) {
     const top = 13;
     g.part((l) => gableWall(l, cx, top, mid / 2, rise, ground, (s, ...at) => brickwork(s, ...at, [wall[0], mix(wall[1], wall[2], 0.25), wall[2]], spec.salt + 3)));
     for (let i = -mid / 2; i < mid / 2; i += 1) { const yy = Math.round(top + (Math.abs(i + 0.5) / (mid / 2)) * rise); g.rect(cx + i, yy, 1, 2, "#cdb79a"); }
-    ball(g, cx, top + rise + 2, 6.5, 6.5, ["#cdb79a", "#fff6dc", "#ffffff"]); ring(g, cx, top + rise + 2, 6.5, 6.5, "#2b1c12", 1);
+    shine(g, "always", [cx - 7, top + rise - 5, 15, 15], (on) => ball(g, cx, top + rise + 2, 6.5, 6.5, on ? ["#cdb79a", "#fff6dc", "#ffffff"] : ["#a08a6c", "#d0c29a", "#ddd2b0"])); ring(g, cx, top + rise + 2, 6.5, 6.5, "#2b1c12", 1);
     stroke(g, cx, top + rise + 2, cx, top + rise - 2, "#2b1c12"); stroke(g, cx, top + rise + 2, cx + 3, top + rise + 3, "#2b1c12");
     const wh = ground - 12 - wy - 6;
     const n = Math.max(1, Math.floor((w - mid) / 2 / 15));
     for (let i = 0; i < n; i += 1) for (const x of [6 + i * 14, w - 15 - i * 14]) tallWindow(x, wy + 7, 9, wh, true);
     st.roller(door.x, door.y, door.w, door.h, spec.chance(0.5));
-    for (const x of [door.x - 7, door.x + door.w + 4]) g.part((l) => { l.rect(x, door.y + 2, 3, 6, "#2b2b36"); l.rect(x + 1, door.y + 3, 1, 4, "#fff1a8"); });
+    for (const x of [door.x - 7, door.x + door.w + 4]) g.part((l) => { l.rect(x, door.y + 2, 3, 6, "#2b2b36"); l.rect(x + 1, door.y + 3, 1, 4, gleam("#fff1a8", "#8a867c")); });
     return;
   }
   st.stack(spec.chance(0.5) ? 7 : w - 17, 6, 10, wy, 1.3);
@@ -3581,7 +3632,7 @@ function foundryBlock(g, b, spec, st) {
   const fh = (ground - top - 10) / floors;
   const plan = layout(door, 3, top + 10, w - 6, ground - top - 10, floors, { cell: 15, winW: 6, winH: 8 });
   for (const p of plan.wins) {
-    if (p.floor && (p.col + p.floor + salt) % 3 === 0) { const dy = Math.round(ground - fh * p.floor - 14); g.rect(p.x - 1, dy - 1, 8, 14, wall[0]); g.rect(p.x, dy, 6, 13, FOUNDRY_DOORS[hash8(p.x, p.y, salt) % 6]); g.rect(p.x + 1, dy + 2, 4, 3, "#ffc65a"); }
+    if (p.floor && (p.col + p.floor + salt) % 3 === 0) { const dy = Math.round(ground - fh * p.floor - 14); g.rect(p.x - 1, dy - 1, 8, 14, wall[0]); g.rect(p.x, dy, 6, 13, FOUNDRY_DOORS[hash8(p.x, p.y, salt) % 6]); shine(g, "window", [p.x + 1, dy + 2, 4, 3], (on) => g.rect(p.x + 1, dy + 2, 4, 3, on ? "#ffc65a" : "#56657f"), 1 + hash8(p.x, p.y, salt + 5)); }
     else st.panes([p], 0.66);
   }
   st.doorHere();
@@ -3663,7 +3714,7 @@ function foundryHut(g, b, spec, st) {
     const free = door.x - 7;
     if (free > 5) st.panes([{ x: 7, y: ground - 13, w: Math.min(6, free - 1), h: 6 }, { x: w - 7 - Math.min(6, free - 1), y: ground - 13, w: Math.min(6, free - 1), h: 6 }], 0.8);
     st.doorHere({ frame: "#2b1c12" });
-    ball(g, cx, door.y - 5, 2.6, 2.6, ["#e0913a", b.glass, "#fff0b0"]); ring(g, cx, door.y - 5, 3.2, 3.2, "#2f2a2c", 1);
+    ball(g, cx, door.y - 5, 2.6, 2.6, power ? ["#e0913a", b.glass, "#fff0b0"] : ["#2a2f3a", "#4a5564", "#8a9cb0"]); ring(g, cx, door.y - 5, 3.2, 3.2, "#2f2a2c", 1);
     if (spec.chance(0.5)) st.pots(5, ground, 2);
     return;
   }
@@ -3933,17 +3984,21 @@ function portShop(g, b, spec, st) {
   const [ca, cb] = clothOf(b, spec);
   const goods = goodsOf(b, spec);
   for (const p of plan.wins) if (p.floor === 0) {
-    pane(g, p.x, h - 16, p.w, 9, { frame: trim, lit: true, glass: "#dff2fa", bars: false });
-    for (let i = 1; i < p.w - 2; i += 4) {
-      g.rect(p.x + i, h - 10 - ((i >> 2) & 1), 3, 2, goods[(i >> 2) % 3]);
-      g.px(p.x + i + 3, h - 10 - ((i >> 2) & 1), goods[(i >> 2) % 3]);
-    }
+    shine(g, "shop", [p.x, h - 16, p.w, 9], (on) => {
+      pane(g, p.x, h - 16, p.w, 9, { frame: trim, lit: on, glass: clocked ? "#ffefc4" : "#dff2fa", dark: "#3f6f8a", bars: false });
+      for (let i = 1; i < p.w - 2; i += 4) {
+        const c = gleam(goods[(i >> 2) % 3], mix(goods[(i >> 2) % 3], "#2a3a50", 0.45));
+        g.rect(p.x + i, h - 10 - ((i >> 2) & 1), 3, 2, c);
+        g.px(p.x + i + 3, h - 10 - ((i >> 2) & 1), c);
+      }
+    });
   }
   g.part((l) => awning(l, 1, h - 24, w - 2, 7, ca, cb, 5));
-  const label = spec.pick(SHOP_SIGNS.harbor);
+  const label = tradeOf(spec, SHOP_SIGNS.harbor);
+  spec.trade = label;
   const sw = textWidth(label, "3x5") + 10;
   g.part((l) => { l.rect(Math.round(w / 2 - sw / 2), signY, sw, 9, "#234a8e"); l.rect(Math.round(w / 2 - sw / 2), signY, sw, 1, "#ffcf4d"); });
-  signText(g, label, w / 2, signY + 2, white, sw - 2);
+  litText(g, label, w / 2, signY + 2, white, sw - 2);
   if (spec.chance(0.5)) st.fishBox(door.x > w / 2 ? 5 : w - 15, ground);
 }
 
@@ -4036,9 +4091,11 @@ function portTower(g, b, spec, st) {
     for (let x = 6; x < w - 5; x += 4) l.rect(x, headY + 13, 1, 4, "#c3cbca");
   });
   g.part((l) => {
-    l.rect(9, headY + 4, w - 18, 13, "#58b0c8");
+    const awake = clocked && power; // somebody watches the harbour all night
+    mark(g, "night", [9, headY + 4, w - 18, 13]);
+    l.rect(9, headY + 4, w - 18, 13, awake ? "#ffd890" : "#58b0c8");
     for (let x = 9; x < w - 9; x += 7) l.rect(x, headY + 4, 1, 13, white);
-    l.rect(9, headY + 4, w - 18, 2, "#bfe6f5");
+    l.rect(9, headY + 4, w - 18, 2, awake ? "#fff4cc" : "#bfe6f5");
   });
   for (let x = 12; x < w - 12; x += 7) stroke(g, x, headY + 14, x + 3, headY + 8, "#dff2fa");
   g.part((l) => { l.rect(6, headY - 2, w - 12, 6, roof[1]); l.rect(6, headY - 2, w - 12, 2, roof[2]); l.rect(6, headY + 3, w - 12, 1, roof[0]); });
@@ -4046,8 +4103,9 @@ function portTower(g, b, spec, st) {
   g.rect(mid, 1, 1, headY - 3, "#4a5560");
   g.flip(mid - 5, 0, 11, 9, 4, (k) => { // the radar turns
     g.rect(mid - 4 + k, 6, 9 - k * 2, 2, white);
-    g.rect(mid, 0, 1, 2, k > 1 ? "#ff5a4a" : "#8a2a1e");
+    g.rect(mid, 0, 1, 2, k > 1 ? gleam("#ff5a4a", "#8a2a1e") : "#8a2a1e");
   });
+  mark(g, "always", [mid - 1, 0, 3, 3]);
 }
 
 function portHall(g, b, spec, st) {
@@ -4068,7 +4126,7 @@ function portHall(g, b, spec, st) {
       const y = ground - 18;
       g.rect(x - 1, y - 1, 15, 19, "#e8dcc4"); g.rect(x, y - 3, 13, 2, "#e8dcc4"); g.rect(x + 3, y - 4, 7, 1, "#e8dcc4");
       g.rect(x, y, 13, 18, "#243444"); g.rect(x + 1, y - 2, 11, 2, "#243444"); g.rect(x + 4, y - 3, 5, 1, "#243444");
-      g.rect(x + 5, y - 1, 3, 3, "#ffe9a8");
+      g.rect(x + 5, y - 1, 3, 3, gleam("#ffe9a8", "#6a7480"));
       if (k === at) { g.rect(x, y + 6, 13, 12, "#3a5468"); g.rect(x + 6, y + 6, 1, 12, "#243444"); g.rect(x + 1, y + 7, 5, 4, "#8fd0dc"); g.rect(x + 7, y + 7, 5, 4, "#8fd0dc"); continue; }
       g.rect(x, ground - 8, 13, 5, "#dff2fa"); g.rect(x, ground - 3, 13, 3, "#4f8fd0");
       for (let i = 1; i < 12; i += 4) { const c = ["#8b9fb0", "#e8a07a", "#c8d4dc"][(i + k + spec.salt) % 3]; g.rect(x + i, ground - 7 + (i & 2 ? 2 : 0), 3, 1, c); g.px(x + i + 3, ground - 7 + (i & 2 ? 2 : 0), mix(c, "#2b3a5a", 0.4)); }
@@ -4101,7 +4159,7 @@ function portHall(g, b, spec, st) {
     g.rect(dx, h - 22, dw, 21, open ? "#2a3440" : "#9aa6a8");
     if (open) {
       g.rect(dx, h - 22, dw, 4, "#9aa6a8");
-      g.rect(dx + 2, h - 17, dw - 4, 1, "#ffe9a8");
+      g.rect(dx + 2, h - 17, dw - 4, 1, gleam("#ffe9a8", "#5a6674"));
       g.part((l) => { l.rect(dx + 3, h - 10, 8, 9, "#b89a6a"); l.rect(dx + 11, h - 8, 8, 7, "#9a7a4a"); l.rect(dx + 5, h - 15, 7, 6, "#4f8fd0"); });
     }
     else for (let j = 2; j < 21; j += 3) g.rect(dx, h - 22 + j, dw, 1, "#7f8c90");
@@ -4285,6 +4343,7 @@ const SHELLS = [["#a3a9b9", "#dde1ea", "#ffffff"], ["#a3a9b9", "#dde1ea", "#ffff
 const STRIPES = ["#3d7bd9", "#f08a3c", "#4fae7a", "#c8503a", "#8b6fe0", "#e0b23f"];
 const MOONDUST = ["#5f5f70", "#8b8a9a", "#b4b2c0"];
 const PORTHOLE = ["#3d7bb0", "#8fe3ff", "#e8fbff"];
+const WARM_GLASS = ["#c98a3a", "#ffd978", "#fff6d0"];
 
 function moonPlan(d) {
   const { w, h, kind } = d;
@@ -4327,8 +4386,8 @@ function moonStyle(g, b, spec) {
     g.rect(x, y, dw, dh, stripe);
     g.rect(x, y, 1, dh, mix(stripe, "#ffffff", 0.4));
     g.rect(x + (dw >> 1), y, 1, dh, mix(stripe, "#1c1236", 0.5));
-    g.rect(x + 2, y + 3, dw - 4, 3, "#c8f4ff");
-    g.flip(x + dw + 1, y + 6, 1, 2, 4, (k) => g.rect(x + dw + 1, y + 6, 1, 2, k > 1 ? "#7dff9a" : "#3f8a5a"));
+    g.rect(x + 2, y + 3, dw - 4, 3, gleam("#c8f4ff", "#5a7a96"));
+    g.flip(x + dw + 1, y + 6, 1, 2, 4, (k) => g.rect(x + dw + 1, y + 6, 1, 2, k > 1 ? gleam("#7dff9a", "#3f8a5a") : "#3f8a5a"));
     g.rect(x - 3, y + dh, dw + 6, 2, "#c9cdd8"); // a ramp of two steps
     g.rect(x - 3, y + dh + 1, dw + 6, 1, "#8f95a6");
   };
@@ -4343,7 +4402,7 @@ function moonStyle(g, b, spec) {
   st.aerial = (x, y, tall) => {
     g.rect(x, y - tall, 1, tall, "#8f95a6");
     g.rect(x - 2, y - tall + 2, 5, 1, "#8f95a6");
-    g.flip(x, y - tall - 1, 1, 2, 4, (k) => g.rect(x, y - tall - 1, 1, 2, k > 1 ? "#ff5a4a" : "#7a2a2a"));
+    g.flip(x, y - tall - 1, 1, 2, 4, (k) => g.rect(x, y - tall - 1, 1, 2, k > 1 ? gleam("#ff5a4a", "#7a2a2a") : "#7a2a2a"));
   };
   st.dish = (x, y) => g.part((l) => { l.rect(x + 3, y + 4, 2, 6, "#8f95a6"); ball(l, x + 4, y + 2.5, 5, 3.6, shell); l.px(x + 4, y + 1, stripe); });
   st.tanks = (x, y) => g.part((l) => { for (const dx of [0, 11]) { tube(l, x + dx, y - 11, 9, 14, shell); ball(l, x + dx + 4.5, y - 11, 4.5, 3, shell); l.rect(x + dx, y - 5, 9, 2, stripe); } });
@@ -4363,6 +4422,8 @@ function moonStyle(g, b, spec) {
   });
   st.dome = (cx, base, rx, ry, clear = false, plants = false, tone = shell) => {
     const beds = Math.max(2, Math.floor(rx / 3));
+    const lamps = clear && clocked && power; // the plants get their sun from lamps
+    if (clear) mark(g, "night", [cx - rx, base - ry, rx * 2, ry]);
     if (plants) for (let i = 0; i < beds; i += 1) g.part((l) => ball(l, cx - rx * 0.66 + (i * rx * 1.32) / (beds - 1), base - ry * 0.28 - (i & 1) * 2, 3.4, 4, ramp(["#4fae7a", "#7cc45a", "#3f9a78"][i % 3]), 0.8, i));
     for (let y = Math.max(0, Math.floor(base - ry)); y < base; y += 1) for (let x = Math.floor(cx - rx); x < cx + rx; x += 1) {
       const dx = (x + 0.5 - cx) / rx; const dy = (y + 0.5 - base) / ry; const d = dx * dx + dy * dy;
@@ -4371,7 +4432,7 @@ function moonStyle(g, b, spec) {
       const lum = -dx * 0.55 - dy * 0.5;
       const lon = Math.abs(((dx / Math.sqrt(Math.max(0.02, 1 - dy * dy))) * 3 + 9) % 1);
       const mesh = lon < 0.09 || Math.abs(dy + 0.5) < 0.05;
-      if (clear) g.px(x, y, rim ? "#e8f8ff" : mesh ? withAlpha("#dff6ff", 0.7) : withAlpha(lum > 0.6 ? "#ffffff" : "#8fe3ff", lum > 0.6 ? 0.5 : 0.26));
+      if (clear) g.px(x, y, rim ? "#e8f8ff" : mesh ? withAlpha("#dff6ff", 0.7) : withAlpha(lum > 0.6 ? "#ffffff" : lamps ? "#ecffa8" : "#8fe3ff", lum > 0.6 ? 0.5 : lamps ? 0.55 : 0.26));
       else g.px(x, y, rim ? OUTLINE : mesh ? tone[0] : lum > 0.5 ? tone[2] : lum > -0.05 ? tone[1] : tone[0]);
     }
     if (clear) for (let a = 0; a <= 60; a += 1) {
@@ -4388,13 +4449,15 @@ function moonStyle(g, b, spec) {
   // glass with green behind it, from x to x + w
   st.vault = (x, base, w, tall, bulge = 4) => {
     for (let i = 0; i < Math.floor((w - 10) / 8); i += 1) g.part((l) => ball(l, x + 9 + i * 8, base - 8 - (hash8(i, spec.salt, 2) & 7), 4.6, 6, ramp(["#4fae7a", "#7cc45a", "#3f9a78", "#e08fb4"][hash8(i, spec.salt, 1) & 3]), 0.8, i));
+    const lamps = clocked && power;
+    mark(g, "night", [x, base - tall, w, tall]);
     for (let i = 0; i < w; i += 1) {
       const u = (i + 0.5 - w / 2) / (w / 2);
       const topY = Math.max(4, Math.round(base - tall * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** bulge))));
       for (let y = topY; y < base; y += 1) {
         const rib = i % 16 === 0;
         const rail = (y - 4) % 14 === 0;
-        g.px(x + i, y, y === topY ? "#ffffff" : rib ? "#dfe6f2" : rail ? withAlpha("#dfe6f2", 0.65) : withAlpha(y < base - tall * 0.6 ? "#dff6ff" : "#8fe3ff", 0.27));
+        g.px(x + i, y, y === topY ? "#ffffff" : rib ? "#dfe6f2" : rail ? withAlpha("#dfe6f2", 0.65) : withAlpha(lamps ? "#ecffa8" : y < base - tall * 0.6 ? "#dff6ff" : "#8fe3ff", lamps ? 0.2 + (0.4 * (y - topY)) / (base - topY) : 0.27));
       }
       g.px(x + i, topY - 1, OUTLINE);
       if (i === 0 || i === w - 1) g.rect(x + i, topY, 1, base - topY, OUTLINE);
@@ -4405,7 +4468,7 @@ function moonStyle(g, b, spec) {
     const sw = Math.min(most, textWidth(label, "3x5") + 8);
     g.part((l) => l.rect(Math.round(cx - sw / 2), y, sw, 9, "#10182c"));
     g.rect(Math.round(cx - sw / 2), y + 8, sw, 1, stripe);
-    signText(g, label, cx, y + 2, "#8fe3ff", sw - 2);
+    litText(g, label, cx, y + 2, "#8fe3ff", sw - 2);
   };
   // a flag, a bed of plants under a small lid, boots by the door: somebody's home
   st.bed = (x, bw = 9) => { g.part((l) => { l.rect(x, ground - 8, bw, 3, "#8f95a6"); }); for (let i = 0; i < bw; i += 2) g.rect(x + i, ground - 11 + (hash8(i, spec.salt, 3) & 1), 2, 3, i & 2 ? "#4fae7a" : "#7cc45a"); };
@@ -4527,12 +4590,14 @@ function moonShop(g, b, spec, st) {
   const { w, h, plan: { look, ground, door } } = spec;
   const { stripe, shell } = st;
   const goods = goodsOf(b, spec);
-  const label = spec.pick(SHOP_SIGNS.orbit);
+  const label = tradeOf(spec, SHOP_SIGNS.orbit);
+  spec.trade = label;
   const gx = door.x < w / 2 ? door.x + 16 : 7;
   const gw = w - 32;
   const show = () => {
-    g.part((l) => { l.rect(gx, h - 23, gw, 15, "#16202e"); l.rect(gx + 1, h - 22, gw - 2, 13, "#bff0ff"); l.rect(gx + 1, h - 22, gw - 2, 2, "#ffffff"); });
-    for (let i = gx + 3; i < gx + gw - 4; i += 5) { g.rect(i, h - 14, 3, 5, goods[(i >> 1) % 3]); g.rect(i, h - 15, 3, 1, "#ffffff"); }
+    mark(g, "shop", [gx, h - 23, gw, 15]);
+    g.part((l) => { l.rect(gx, h - 23, gw, 15, "#16202e"); l.rect(gx + 1, h - 22, gw - 2, 13, gleam("#bff0ff", "#2f4a6e")); l.rect(gx + 1, h - 22, gw - 2, 2, gleam("#ffffff", "#6a8cae")); });
+    for (let i = gx + 3; i < gx + gw - 4; i += 5) { g.rect(i, h - 14, 3, 5, gleam(goods[(i >> 1) % 3], mix(goods[(i >> 1) % 3], "#1f2f4a", 0.45))); g.rect(i, h - 15, 3, 1, gleam("#ffffff", "#7a8ca8")); }
   };
   st.skid(3, w - 6);
   if (look === "drum") {
@@ -4570,9 +4635,10 @@ function moonTower(g, b, spec, st) {
     const stem = Math.round(w * 0.17);
     st.can(cx, top + 14, stem, 4, h - 26 - top, 0);
     for (let y = top + 34; y < h - 34; y += 12) st.port(cx, y, 2.4);
-    g.flip(Math.round(cx + stem) - 5, top + 26, 3, h - top - 56, 4, (k) => { const x = Math.round(cx + stem) - 5; g.rect(x, top + 26, 3, h - top - 56, "#4a4f62"); g.rect(x, top + 28 + Math.round((k / 3) * (h - top - 66)), 3, 5, "#ffe07a"); });
+    g.flip(Math.round(cx + stem) - 5, top + 26, 3, h - top - 56, 4, (k) => { const x = Math.round(cx + stem) - 5; g.rect(x, top + 26, 3, h - top - 56, "#4a4f62"); g.rect(x, top + 28 + Math.round((k / 3) * (h - top - 66)), 3, 5, gleam("#ffe07a", "#8a8468")); });
     g.part((l) => { ball(l, cx, top + 11, w / 2 - 2, 9, [shell[0], shell[0], shell[1]]); });
-    g.part((l) => { drum(l, cx, top + 4, w / 2 - 4, 6, 5, PORTHOLE, shell[2]); for (let x = 6; x < w - 5; x += 6) l.rect(x, top + 5, 1, 9, "#dfe6f2"); });
+    mark(g, "sign", [4, top - 2, w - 8, 20]);
+    g.part((l) => { drum(l, cx, top + 4, w / 2 - 4, 6, 5, clocked && power ? WARM_GLASS : PORTHOLE, shell[2]); for (let x = 6; x < w - 5; x += 6) l.rect(x, top + 5, 1, 9, "#dfe6f2"); });
     g.part((l) => ball(l, cx, top + 1, w / 2 - 9, 7, shell));
     for (let x = 7; x < w - 6; x += 1) { const dx = (x + 0.5 - cx) / (w / 2 - 6); if (Math.abs(dx) < 1) g.rect(x, Math.round(top + 13 + 4 * Math.sqrt(1 - dx * dx)), 1, 1, stripe); }
     st.aerial(Math.round(cx), top - 5, 9);
@@ -4596,7 +4662,8 @@ function moonTower(g, b, spec, st) {
     else for (let k = -1; k <= 1; k += 1) st.port(cx + k * half * 0.56, band + 4 - Math.abs(k), 2.6);
   }
   // a ring of glass at the top where you see everything
-  g.part((l) => { drum(l, cx, 20, w / 2 - 4, 6, 6, PORTHOLE, shell[2]); for (let x = 6; x < w - 5; x += 6) l.rect(x, 20, 1, 12, "#dfe6f2"); });
+  mark(g, "night", [4, 14, w - 8, 19]);
+  g.part((l) => { drum(l, cx, 20, w / 2 - 4, 6, 6, clocked && power ? WARM_GLASS : PORTHOLE, shell[2]); for (let x = 6; x < w - 5; x += 6) l.rect(x, 20, 1, 12, "#dfe6f2"); });
   g.part((l) => ball(l, cx, 15.5, w / 2 - 12, 7, shell));
   st.aerial(Math.round(cx), 9, 7);
   st.lock();
@@ -4664,7 +4731,7 @@ function moonHall(g, b, spec, st) {
   }
   if (open) { g.part((l) => { ball(l, w / 2, h - 11, dw * 0.2, 6, [stripe, "#dde1ea", "#ffffff"]); ball(l, w / 2, h - 15, 4, 4, PORTHOLE); }); }
   text(g, String((spec.salt % 9) + 1), Math.round(dx + dw * 0.08), dy + 5, stripe);
-  g.flip(dx + dw + 6, dy + 4, 2, 15, 4, (k) => { for (let i = 0; i < 3; i += 1) g.rect(dx + dw + 6, dy + 4 + i * 6, 2, 3, i === k % 3 ? "#7dff9a" : "#3f5a4a"); });
+  g.flip(dx + dw + 6, dy + 4, 2, 15, 4, (k) => { for (let i = 0; i < 3; i += 1) g.rect(dx + dw + 6, dy + 4 + i * 6, 2, 3, i === k % 3 ? gleam("#7dff9a", "#4f7a5a") : "#3f5a4a"); });
 }
 
 // Homes in a frame: modules slid in like drawers, a lift beside them.
@@ -4723,7 +4790,7 @@ function moonBlock(g, b, spec, st) {
   g.part((l) => { l.rect(lift, top - 3, 10, ground - top + 3, shell[1]); l.rect(lift, top - 3, 10, 4, shell[2]); });
   g.rect(lift + 3, top + 4, 4, ground - top - 10, "#2b2f42");
   const room = ground - top - 22;
-  g.flip(lift + 3, top + 4, 4, room + 8, 4, (k) => { const y = top + 5 + Math.round((room * [0, 1, 2, 1][k]) / 2); g.rect(lift + 3, y, 4, 7, "#ffe07a"); g.rect(lift + 3, y, 4, 1, "#fffbe0"); });
+  g.flip(lift + 3, top + 4, 4, room + 8, 4, (k) => { const y = top + 5 + Math.round((room * [0, 1, 2, 1][k]) / 2); g.rect(lift + 3, y, 4, 7, gleam("#ffe07a", "#8a8468")); g.rect(lift + 3, y, 4, 1, gleam("#fffbe0", "#a8a490")); });
   g.part((l) => { block(l, x0 - 2, ground - 23, ww + 3, 23, 4, shell); });
   g.rect(x0 - 2, ground - 18, ww + 3, 2, stripe);
   for (let px = x0 + 7; px < x0 + ww - 5; px += 14) if (Math.abs(px - door.x - 5) > 11) st.port(px, ground - 10, 3);
@@ -4751,7 +4818,8 @@ function moonFarm(g, b, spec, st) {
       const tx = Math.round(fx + step * (i + 0.5) - 3.5);
       const c = ["#3f9a5a", "#5fbf5a", "#2f8a7a"][hash8(i, spec.salt, 4) % 3];
       const full = y + 2 + (hash8(i, spec.salt, 5) % Math.max(1, Math.round(hh * 0.3)));
-      g.part((l) => { l.rect(tx, y + 1, 7, hh - 2, "#cfeef2"); l.rect(tx, full, 7, y + hh - 1 - full, c); l.rect(tx + 1, y + 1, 1, hh - 2, mix(c, "#ffffff", 0.6)); l.rect(tx + 6, y + 1, 1, hh - 2, mix(c, "#10301f", 0.4)); l.rect(tx, full, 7, 1, mix(c, "#ffffff", 0.5)); });
+      mark(g, "night", [tx, y + 1, 7, hh - 2]);
+      g.part((l) => { l.rect(tx, y + 1, 7, hh - 2, "#cfeef2"); l.rect(tx, full, 7, y + hh - 1 - full, clocked && power ? mix(c, "#c8ff7a", 0.5) : c); l.rect(tx + 1, y + 1, 1, hh - 2, mix(c, "#ffffff", 0.6)); l.rect(tx + 6, y + 1, 1, hh - 2, mix(c, "#10301f", 0.4)); l.rect(tx, full, 7, 1, mix(c, "#ffffff", 0.5)); });
       g.flip(tx, y + 2, 7, hh - 4, 4, (k) => { for (let j = 0; j < 3; j += 1) { const by = y + hh - 4 - ((k * 4 + j * 13 + i * 5) % Math.max(4, y + hh - 6 - full)); g.rect(tx + 2 + ((i + j) % 3), by, 1 + (j & 1), 1, "#e8fff0"); } });
     }
     g.rect(fx, ground - 7, fw, 2, stripe);
@@ -4956,16 +5024,19 @@ function caveStyle(g, b, spec) {
       else if (dist < r + 2.2) { const a = Math.floor((Math.atan2(dy, dx) + 7) * 3.2); g.px(i, j, dist < r + 0.7 ? "#2a1d1c" : dy < 0 ? (a & 1 ? cut[2] : cut[1]) : j % 4 === 0 ? cut[0] : cut[2]); }
       else if (dist < r + 3) g.px(i, j, OUTLINE);
     }
-    ball(g, cx, cy - 1, 1.8, 1.8, ["#e08a3a", b.glass, "#ffe9a8"]);
+    ball(g, cx, cy - 1, 1.8, 1.8, power ? ["#e08a3a", b.glass, "#ffe9a8"] : ["#2a2436", "#3f3850", "#6a6480"]);
     g.px(Math.round(cx + r - 3), Math.round(cy + 3), "#ffcf6a");
     g.rect(x - 3, ground, dw + 6, 1, cut[2]);
   };
   st.lamp = (x, y) => { // it burns unevenly, slowly
     g.rect(x + 1, y - 3, 1, 3, "#2a1d1c");
-    g.flip(x - 6, y - 5, 15, 15, 4, (k) => { glow(x + 1.5, y + 2, [6.5, 5.6, 6, 5.2][k], 0.24); g.rect(x, y, 3, 4, "#2a1d1c"); g.rect(x + 1, y + 1, 1, 2, ["#fff1b8", "#ffd98a", "#ffe9a8", "#ffcf7a"][k]); g.px(x + 1, y - 1, "#7a5236"); });
+    mark(g, "lamp", [x - 6, y - 5, 15, 15]);
+    g.flip(x - 6, y - 5, 15, 15, 4, (k) => { glow(x + 1.5, y + 2, [6.5, 5.6, 6, 5.2][k], 0.24); g.rect(x, y, 3, 4, "#2a1d1c"); g.rect(x + 1, y + 1, 1, 2, gleam(["#fff1b8", "#ffd98a", "#ffe9a8", "#ffcf7a"][k], "#5a5464")); g.px(x + 1, y - 1, "#7a5236"); });
   };
   // mushrooms that shine by themselves
-  st.caps = (x, y, n, tint = GLOWCAP) => {
+  st.caps = (x, y, n, shade = GLOWCAP) => {
+    const tint = gleam(shade, mix(shade, "#1a1424", 0.45));
+    mark(g, "always", [x - 5, y - 9, n * 4 + 8, 12]);
     for (let i = 0; i < n; i += 1) {
       const big = (i + (salt & 1)) & 1;
       const px = x + i * 4 + (hash8(i, x, salt) & 1);
@@ -4976,7 +5047,7 @@ function caveStyle(g, b, spec) {
       if (big) g.px(px - 1, y - tall - 2, mix(tint, "#ffffff", 0.7));
     }
   };
-  st.crystals = (x, y, tint = "#b98be0") => { for (const [dx, tall, c] of [[0, 5, tint], [2, 8, mix(tint, "#ffffff", 0.35)], [5, 6, tint]]) g.part((l) => poly(l, [[x + dx, y], [x + dx, y - tall + 2], [x + dx + 1.5, y - tall], [x + dx + 3, y - tall + 2], [x + dx + 3, y]], c)); };
+  st.crystals = (x, y, shade = "#b98be0") => { const tint = gleam(shade, mix(shade, "#1a1424", 0.45)); mark(g, "always", [x - 1, y - 9, 10, 10]); for (const [dx, tall, c] of [[0, 5, tint], [2, 8, mix(tint, "#ffffff", 0.35)], [5, 6, tint]]) g.part((l) => poly(l, [[x + dx, y], [x + dx, y - tall + 2], [x + dx + 1.5, y - tall], [x + dx + 3, y - tall + 2], [x + dx + 3, y]], c)); };
   // a chimney of loose stones, leaning a little
   st.chimney = (x, y, tall) => {
     g.part((l) => { fieldstone(l, x, y - tall, 7, tall + 2, cut, salt + 3); l.rect(x - 1, y - tall, 9, 2, cut[2]); l.rect(x + 2, y - tall, 3, 1, "#1a1424"); });
@@ -5171,8 +5242,9 @@ function caveHut(g, b, spec, st) {
     if (drawn === 1) { ring(g, cx, my, 3, 3, red, 1.2); g.rect(Math.round(cx) - 1, my - 1, 2, 2, pale); }
     else if (drawn === 2) for (const s of [-1, 1]) { g.rect(Math.round(cx + s * 4) - 1, my, 3, 3, red); for (const k of [-1, 0, 1]) g.px(Math.round(cx + s * 4) + k, my - 2, red); } // two hands
     else if (drawn === 3) { g.rect(Math.round(cx) - 3, my, 6, 2, red); for (const k of [-3, -1, 1, 2]) g.px(Math.round(cx) + k, my + 2, red); g.rect(Math.round(cx) + 3, my - 1, 2, 2, red); g.px(Math.round(cx) + 4, my - 2, red); } // an animal
+    mark(g, "fire", [cx - 12, ground - 18, 24, 18]);
     halo(g, cx, ground - 6, 11, "#ffb04a", 0.2);
-    for (let y = 0; y < 13; y += 1) { const hw = 0.8 + y * 0.32; g.rect(Math.round(cx - hw), ground - 13 + y, Math.max(1, Math.round(hw * 2)), 1, y > 7 ? "#ffcf6a" : "#e08a3a"); }
+    for (let y = 0; y < 13; y += 1) { const hw = 0.8 + y * 0.32; g.rect(Math.round(cx - hw), ground - 13 + y, Math.max(1, Math.round(hw * 2)), 1, y > 7 ? gleam("#ffcf6a", "#5a3a2a") : gleam("#e08a3a", "#3a2a28")); }
     stroke(g, cx, ground - 14, cx - 5.4, ground - 1, st.hide[2], 1.4); stroke(g, cx, ground - 14, cx + 5.4, ground - 1, st.hide[0], 1.4);
     return;
   }
@@ -5191,7 +5263,8 @@ function caveShop(g, b, spec, st) {
   const goods = goodsOf(b, spec);
   const gx = left ? door.x + door.w + 6 : 7;
   const gw = w - door.w - 21;
-  const label = spec.pick(SHOP_SIGNS.cave);
+  const label = tradeOf(spec, SHOP_SIGNS.cave);
+  spec.trade = label;
   if (look === "stall") {
     // under a mushroom wide enough for the whole street
     const tone = spec.pick(CAPS);
@@ -5207,10 +5280,11 @@ function caveShop(g, b, spec, st) {
   }
   // the counter: a wide arch full of light
   const gy = ground - 17;
+  mark(g, "shop", [gx - 3, gy - 2, gw + 6, 14]);
   halo(g, gx + gw / 2, gy + 7, gw * 0.7, "#ffb04a", 0.12);
   g.rect(gx - 1, gy - 1, gw + 2, 18, wood[0]); g.rect(gx, gy - 2, gw, 1, wood[0]);
-  g.rect(gx, gy, gw, 10, "#c8743a"); g.rect(gx, gy, gw, 4, b.glass); g.rect(gx, gy, gw, 1, "#ffe9a8");
-  for (let i = 2; i < gw - 3; i += 5) { g.rect(gx + i, gy + 5, 3, 5, goods[(i >> 1) % 3]); g.rect(gx + i, gy + 5, 3, 1, mix(goods[(i >> 1) % 3], "#ffffff", 0.45)); if (i % 10 < 5) g.rect(gx + i + 1, gy + 1, 1, 3, wood[0]); }
+  g.rect(gx, gy, gw, 10, gleam("#c8743a", "#2f2838")); g.rect(gx, gy, gw, 4, gleam(b.glass, "#3a3246")); g.rect(gx, gy, gw, 1, gleam("#ffe9a8", "#4a4256"));
+  for (let i = 2; i < gw - 3; i += 5) { g.rect(gx + i, gy + 5, 3, 5, gleam(goods[(i >> 1) % 3], mix(goods[(i >> 1) % 3], "#1a1424", 0.4))); g.rect(gx + i, gy + 5, 3, 1, mix(goods[(i >> 1) % 3], "#ffffff", 0.45)); if (i % 10 < 5) g.rect(gx + i + 1, gy + 1, 1, 3, wood[0]); }
   g.rect(gx - 1, gy + 10, gw + 2, 2, wood[2]); g.rect(gx - 1, gy + 12, gw + 2, 5, wood[1]); for (let i = 3; i < gw; i += 4) g.rect(gx + i, gy + 12, 1, 5, wood[0]);
   g.part((l) => awning(l, gx - 3, gy - 6, gw + 6, 6, ca, cb, 4));
   st.roundDoor();
@@ -5220,7 +5294,7 @@ function caveShop(g, b, spec, st) {
   const sx = Math.round(Math.max(5, Math.min(w - 5 - sw, gx + gw / 2 - sw / 2)));
   g.rect(sx + 2, sy - 4, 1, 4, "#c8a878"); g.rect(sx + sw - 3, sy - 4, 1, 4, "#c8a878");
   g.part((l) => { l.rect(sx, sy, sw, 9, wood[1]); l.rect(sx, sy, sw, 1, wood[2]); });
-  signText(g, label, sx + sw / 2, sy + 2, "#ffe0a0", sw - 2);
+  litText(g, label, sx + sw / 2, sy + 2, "#ffe0a0", sw - 2);
   st.lamp(left ? door.x + door.w + 2 : door.x - 5, door.y - 4);
 }
 
@@ -5238,8 +5312,9 @@ function caveTower(g, b, spec, st) {
       for (let x = Math.round(cx - r0); x < cx + r0; x += 1) { const u = (x + 0.5 - cx) / r0; const d = 6 * Math.sqrt(1 - u * u); l.rect(x, Math.round(top - d), 1, Math.round(d * 2), hash8(x >> 1, 3, spec.salt) > 150 ? rock[2] : mix(rock[1], rock[2], 0.6)); }
     });
     // on top: a lamp of crystal that stands for the sun
+    mark(g, "always", [cx - 15, 0, 30, 24]);
     halo(g, cx, 9, 15, GLOWCAP, 0.2);
-    for (const [dx, tall, c] of [[-6, 9, "#2fa09a"], [2, 10, "#2fa09a"], [-3, 16, GLOWCAP]]) g.part((l) => { poly(l, [[cx + dx, 19], [cx + dx, 19 - tall + 4], [cx + dx + 3, 19 - tall], [cx + dx + 6, 19 - tall + 4], [cx + dx + 6, 19]], c); l.rect(Math.round(cx + dx + 1), 19 - tall + 5, 1, tall - 6, "#d8fff8"); });
+    for (const [dx, tall, c] of [[-6, 9, gleam("#2fa09a", "#1f5a5c")], [2, 10, gleam("#2fa09a", "#1f5a5c")], [-3, 16, gleam(GLOWCAP, "#2f7a78")]]) g.part((l) => { poly(l, [[cx + dx, 19], [cx + dx, 19 - tall + 4], [cx + dx + 3, 19 - tall], [cx + dx + 6, 19 - tall + 4], [cx + dx + 6, 19]], c); l.rect(Math.round(cx + dx + 1), 19 - tall + 5, 1, tall - 6, "#d8fff8"); });
     const n = Math.max(3, Math.round((ground - top - 26) / 21));
     for (let f = 0; f < n; f += 1) {
       const y = Math.round(top + 13 + ((ground - 30 - top - 13) * f) / Math.max(1, n - 1));
@@ -5308,9 +5383,10 @@ function caveHall(g, b, spec, st) {
       const tall = ground - fy - 14 - (k === n >> 1 ? 0 : 5);
       const y = ground - tall;
       g.part((l) => { for (let i = -2; i < aw + 2; i += 1) { const u = (i + 0.5 - aw / 2) / (aw / 2 + 2); const up = Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * aw * 0.5); l.rect(x + i, y - up + Math.round(aw * 0.5), 1, tall - Math.round(aw * 0.5) + up, i < 0 || i >= aw ? cut[2] : "#1a1424"); l.rect(x + i, y - up + Math.round(aw * 0.5), 1, 2, cut[2]); } });
+      if (k !== n >> 1) mark(g, "fire", [x - 2, ground - tall, aw + 4, tall]);
       halo(g, x + aw / 2, ground - 5, aw * 0.75, "#ff9a3a", 0.24);
-      if (k !== n >> 1) g.flip(x + aw / 2 - 5, ground - 13, 11, 13, 4, (q) => { const c = x + (aw >> 1); for (let j = 0; j < 9; j += 1) { const half = Math.max(0, 3.2 - j * 0.42 + Math.sin(q * 1.6 + j) * 0.6); g.rect(Math.round(c - half + Math.sin(q * 1.6 + j * 0.8) * 0.8), ground - 4 - j, Math.round(half * 2), 1, j < 3 ? "#ffe07a" : j < 6 ? "#ffa83a" : "#e0623a"); } g.rect(c - 4, ground - 4, 8, 2, "#5a5464"); g.rect(c - 3, ground - 2, 6, 2, "#3f3a48"); });
-      else { g.rect(door.x + 1, door.y + 8, door.w - 2, door.h - 8, wood[1]); for (let i = 3; i < door.w - 2; i += 3) g.rect(door.x + i, door.y + 8, 1, door.h - 8, wood[0]); g.rect(door.x + 1, door.y + 8, door.w - 2, 1, wood[2]); g.rect(door.x + 7, door.y + 8, 2, door.h - 8, wood[0]); g.rect(door.x + 3, door.y + 11, 3, 4, b.glass); g.rect(door.x + 10, door.y + 11, 3, 4, b.glass); }
+      if (k !== n >> 1) g.flip(x + aw / 2 - 5, ground - 13, 11, 13, 4, (q) => { const c = x + (aw >> 1); for (let j = 0; j < 9; j += 1) { const half = Math.max(0, 3.2 - j * 0.42 + Math.sin(q * 1.6 + j) * 0.6); g.rect(Math.round(c - half + Math.sin(q * 1.6 + j * 0.8) * 0.8), ground - 4 - j, Math.round(half * 2), 1, gleam(j < 3 ? "#ffe07a" : j < 6 ? "#ffa83a" : "#e0623a", "#1a1424")); } g.rect(c - 4, ground - 4, 8, 2, "#5a5464"); g.rect(c - 3, ground - 2, 6, 2, "#3f3a48"); });
+      else { g.rect(door.x + 1, door.y + 8, door.w - 2, door.h - 8, wood[1]); for (let i = 3; i < door.w - 2; i += 3) g.rect(door.x + i, door.y + 8, 1, door.h - 8, wood[0]); g.rect(door.x + 1, door.y + 8, door.w - 2, 1, wood[2]); g.rect(door.x + 7, door.y + 8, 2, door.h - 8, wood[0]); for (const i of [3, 10]) g.rect(door.x + i, door.y + 11, 3, 4, gleam(b.glass, "#3f3850")); }
     }
     return;
   }
@@ -5321,7 +5397,7 @@ function caveHall(g, b, spec, st) {
   const rise = Math.round(Math.min(13, fw * 0.17));
   const wy = fy + rise + 5;
   for (let i = -3; i < fw + 3; i += 1) { const u = Math.abs((i + 0.5 - fw / 2) / (fw / 2 + 3)); const y = Math.round(fy + u * rise); g.rect(fx + i, y - 1, 1, 1, OUTLINE); g.rect(fx + i, y, 1, 2, cut[2]); g.rect(fx + i, y + 2, 1, wy - y - 2, i < fw * 0.5 ? mix(cut[1], cut[0], 0.35) : mix(cut[1], cut[0], 0.55)); }
-  halo(g, cx, fy + rise * 0.72, 7, GLOWCAP, 0.3); ball(g, cx, fy + rise * 0.72, 3, 3, ["#2fa09a", GLOWCAP, "#e8fffb"]);
+  mark(g, "always", [cx - 7, fy + rise * 0.72 - 7, 14, 14]); halo(g, cx, fy + rise * 0.72, 7, GLOWCAP, 0.3); ball(g, cx, fy + rise * 0.72, 3, 3, power ? ["#2fa09a", GLOWCAP, "#e8fffb"] : ["#1f5a5c", "#2f7a78", "#8ab8b8"]);
   g.rect(fx - 4, wy - 1, fw + 8, 5, OUTLINE); g.rect(fx - 3, wy, fw + 6, 2, cut[2]); g.rect(fx - 3, wy + 2, fw + 6, 1, cut[0]);
   for (let i = fx; i < fx + fw; i += 4) g.rect(i, wy + 2, 2, 1, "#c98a3a");
   g.rect(fx, wy + 4, fw, ground - wy - 4, mix(cut[0], "#1a1424", 0.45));
@@ -5346,7 +5422,7 @@ function caveHall(g, b, spec, st) {
   const dy = Math.max(wy + 7, door.y);
   halo(g, cx, dy + 12, 17, "#ffb04a", 0.2);
   g.rect(door.x - 2, dy - 2, door.w + 4, ground - dy + 2, cut[2]); g.rect(door.x - 1, dy - 1, door.w + 2, ground - dy + 1, "#2a1d1c");
-  g.rect(door.x, dy, door.w, ground - dy, "#ffcf6a"); g.rect(door.x, dy, door.w, 3, "#ffe9a8"); g.rect(door.x, ground - 7, door.w, 7, "#e08a3a");
+  g.rect(door.x, dy, door.w, ground - dy, gleam("#ffcf6a", "#4a3440")); g.rect(door.x, dy, door.w, 3, gleam("#ffe9a8", "#5a4450")); g.rect(door.x, ground - 7, door.w, 7, gleam("#e08a3a", "#3f2c38"));
   for (const x of [door.x, door.x + door.w - 5]) { g.rect(x, dy, 5, ground - dy, st.door); g.rect(x, dy, 1, ground - dy, mix(st.door, "#ffffff", 0.3)); g.rect(x + 4, dy, 1, ground - dy, mix(st.door, "#1a1424", 0.4)); for (let j = 3; j < ground - dy - 2; j += 5) g.rect(x + 1, dy + j, 3, 2, mix(st.door, "#1a1424", 0.35)); }
   g.part((l) => { l.rect(door.x - 6, ground - 2, door.w + 12, 2, cut[2]); });
   st.lamp(door.x - 6, dy + 5); st.lamp(door.x + door.w + 3, dy + 5);
@@ -5425,16 +5501,18 @@ function caveFarm(g, b, spec, st) {
       for (let i = 5, k = 0; i < z - a - 5; i += 8, k += 1) {
         const tall = 5 + (hash8(i, r, salt + 2) % 4);
         const cx = a + i;
+        mark(g, "always", [cx - 6, y - 4 - tall, 13, 13]);
         halo(g, cx + 0.5, y + 3 - tall, 6, tone[2], 0.12);
         g.rect(cx - 1, y + 4 - tall, 3, tall, "#d8c8b8"); g.rect(cx + 1, y + 4 - tall, 1, tall, "#a8988c");
-        g.part((l) => ball(l, cx + 0.5, y + 3 - tall, 3.6, 2.7, tone));
-        g.px(cx - 1, y + 2 - tall, "#fff6e8");
+        g.part((l) => ball(l, cx + 0.5, y + 3 - tall, 3.6, 2.7, power ? tone : tone.map((c) => mix(c, "#1a1424", 0.35))));
+        g.px(cx - 1, y + 2 - tall, gleam("#fff6e8", "#b8a8b0"));
       }
     }
     if (spec.chance(0.7)) st.lamp(left ? x1 - 8 : x0 + 6, Math.round(top + (ground - top) * 0.6));
   } else {
     // logs in rows on trestles, oysters growing out of them; a trough of water that shines
-    g.part((l) => { l.rect(x0, ground - 7, ww, 7, cut[1]); l.rect(x0, ground - 7, ww, 1, cut[2]); l.rect(x0 + 2, ground - 9, ww - 4, 3, "#2f8f9a"); l.rect(x0 + 2, ground - 9, ww - 4, 1, "#8fe8e0"); });
+    mark(g, "always", [x0, ground - 15, ww, 13]);
+    g.part((l) => { l.rect(x0, ground - 7, ww, 7, cut[1]); l.rect(x0, ground - 7, ww, 1, cut[2]); l.rect(x0 + 2, ground - 9, ww - 4, 3, gleam("#2f8f9a", "#1f5a68")); l.rect(x0 + 2, ground - 9, ww - 4, 1, gleam("#8fe8e0", "#4a8f94")); });
     for (const x of [x0 + 3, x1 - 6]) g.part((l) => l.rect(x, Math.round(h * 0.28), 3, ground - 8 - Math.round(h * 0.28), wood[1]));
     const rows = Math.max(3, Math.floor((ground - 12 - h * 0.3) / 10));
     for (let r = 0; r < rows; r += 1) {
@@ -5458,6 +5536,7 @@ function caveFarm(g, b, spec, st) {
 const PEARL = ["#a68fd0", "#e2d5f8", "#ffffff"];
 const ODD = { rose: ["#b03f8e", "#ff7ac0", "#ffc8e8"], mint: ["#1f8a94", "#3fd6c8", "#b8fff2"], gold: ["#b8762a", "#ffcf4d", "#fff4c4"], dusk: ["#3a2266", "#6b45a0", "#a884e0"], sky: ["#3a64b8", "#6fa8f4", "#c8e4ff"], pearl: PEARL };
 const INSIDE = "#fff0b0"; // the light that lives in these houses
+const SEED = () => (power ? ["#ffa85a", INSIDE, "#ffffff"] : ["#8a5ab8", "#c49ae0", "#f0dcff"]);
 
 function riftPlan(d) {
   const { w, h, kind } = d;
@@ -5489,7 +5568,8 @@ function riftStyle(g, b, spec) {
   // windows: a drop, an eye, a moon. Lit by dice of their place, so a house may move with them in it.
   st.eye = (cx, cy, r = 3, k = 0) => {
     const n = hash8(Math.round(cx) + k * 31, Math.round(cy / 3), salt);
-    const tone = n > 60 ? ["#ffa85a", INSIDE, "#ffffff"] : ["#2a1a58", "#46308a", "#8affea"];
+    if (n > 60) mark(g, "window", [cx - r * 2.3 - 1, cy - r * 2.3 - 1, r * 4.6 + 2, r * 4.6 + 2], 1 + hash8(Math.round(cx) + k * 31, 7, salt));
+    const tone = n > 60 && power ? ["#ffa85a", INSIDE, "#ffffff"] : ["#2a1a58", "#46308a", "#8affea"];
     const shape = (salt + k) % 4;
     if (n > 60) st.shine(cx, cy, r * 2.3);
     if (shape === 0) { ball(g, cx, cy, r + 1, r + 1, [OUTLINE, OUTLINE, OUTLINE]); ball(g, cx, cy, r, r, tone); }
@@ -5500,13 +5580,14 @@ function riftStyle(g, b, spec) {
   // a door is a hole with light in it
   st.way = ({ x, y, w: dw, h: dh } = spec.plan.door, rim = other) => {
     const r = dw / 2;
+    mark(g, "lamp", [x - 3, y - 3, dw + 6, dh + 5]);
     st.shine(x + r, y + dh / 2, dh * 0.95, 0.22);
     for (const [s, color] of [[2.6, OUTLINE], [1.8, rim[2]], [0.6, rim[0]], [0, null]]) for (let j = Math.floor(y - s); j < y + dh; j += 1) for (let i = Math.floor(x - s); i < x + dw + s; i += 1) {
       const dx = i + 0.5 - x - r;
       const dy = Math.min(0, j + 0.5 - y - r);
       if (Math.hypot(dx, dy) > r + s) continue;
       const v = (j - y) / dh;
-      g.px(i, j, color ?? (Math.abs(dx) < r * 0.45 && v > 0.25 ? "#ffffff" : v > 0.75 ? "#ffd08a" : INSIDE));
+      g.px(i, j, color ?? (Math.abs(dx) < r * 0.45 && v > 0.25 ? gleam("#ffffff", "#e8c8f0") : v > 0.75 ? gleam("#ffd08a", "#a878c0") : gleam(INSIDE, "#c49ae0")));
     }
     g.rect(x - 2, y + dh, dw + 4, 2, "#ffffff"); g.rect(x - 2, y + dh + 1, dw + 4, 1, rim[0]);
   };
@@ -5562,11 +5643,11 @@ function riftStyle(g, b, spec) {
       const v = (y - t) / (e - t);
       const u = (x - a) / (z - a) + (v < 0.3 ? (0.3 - v) * 0.5 : 0); // the edges lean in towards the point
       const c = u < 0.3 ? tone[2] : u < 0.62 ? tone[1] : tone[0];
-      l.px(x, y, (x + y * 2) % 23 < 2 && u < 0.62 ? "#ffffff" : v > 0.6 ? mix(c, INSIDE, (v - 0.6) * 0.8) : c);
+      l.px(x, y, (x + y * 2) % 23 < 2 && u < 0.62 ? "#ffffff" : v > 0.6 ? mix(c, gleam(INSIDE, "#ffd6f0"), (v - 0.6) * (power ? 0.8 : 0.4)) : c);
     }
   });
   st.bubbles = (x, y, n) => g.flip(x - 4, y - 26, 10, 28, 8, (k) => { for (let i = 0; i < n; i += 1) { const age = ((k + i * (8 / n)) % 8) / 8; const r = 1 + (i & 1); const px = Math.round(x + Math.sin(age * 7 + i * 2) * 2); const py = Math.round(y - age * 23); g.rect(px, py, r, r, withAlpha(i & 1 ? "#8affea" : "#ffd6f0", 0.9 - age * 0.7)); } });
-  st.flower = (x, y, tall, tone) => { g.rect(x, y - tall, 1, tall, "#3fd6c8"); g.rect(x - 1, y - tall - 2, 3, 2, tone[1]); g.px(x - 1, y - tall - 2, tone[2]); g.px(x, y - tall - 1, INSIDE); if (tall > 4) g.px(x + 1, y - 2, "#6fd8a0"); };
+  st.flower = (x, y, tall, tone) => { g.rect(x, y - tall, 1, tall, "#3fd6c8"); g.rect(x - 1, y - tall - 2, 3, 2, tone[1]); g.px(x - 1, y - tall - 2, tone[2]); g.px(x, y - tall - 1, gleam(INSIDE, "#e0b8e8")); if (tall > 4) g.px(x + 1, y - 2, "#6fd8a0"); };
   return st;
 }
 
@@ -5616,7 +5697,7 @@ function riftHouse(g, b, spec, st) {
     for (const s of [-1, 1]) st.petal(cx + s * 3, foot, cx + s * (w / 2 - 4), tip + h * 0.2, w * 0.2, [mix(main[0], "#3a2266", 0.4), main[0], mix(main[1], main[0], 0.4)]);
     st.petal(cx, foot, cx, tip - 4, w * 0.25, [mix(main[0], "#3a2266", 0.3), mix(main[1], main[0], 0.6), main[1]]);
     for (const s of [-1, 1]) st.petal(cx + s * 4, foot, cx + s * w * 0.3, tip + h * 0.07, w * 0.23, main);
-    ball(g, cx, h * 0.32, 3, 3, ["#ffa85a", INSIDE, "#ffffff"]); st.shine(cx, h * 0.32, 9, 0.3);
+    ball(g, cx, h * 0.32, 3, 3, SEED()); st.shine(cx, h * 0.32, 9, 0.3);
     st.petal(cx, foot + 1, cx, h * 0.34, w * 0.3, [main[0], mix(main[1], main[2], 0.25), main[2]]);
     st.eye(cx - w * 0.29, h * 0.52, 2.6, 0); st.eye(cx + w * 0.29, h * 0.52, 2.6, 1);
     if (door.y - h * 0.34 > 16) st.eye(cx, door.y - 9, 2.6, 2);
@@ -5681,7 +5762,7 @@ function riftHouse(g, b, spec, st) {
     else riftRoom(g, st, x0, yy, x1 - x0, ph, i & 1 ? PEARL : other, { k: i * 5, lid: 2, eyes: ph > 7 });
   });
   const by = ground - 3 - base;
-  for (let x = 8; x < w - 8; x += 7) g.rect(x, by - 2, 2, 1, INSIDE);
+  for (let x = 8; x < w - 8; x += 7) g.rect(x, by - 2, 2, 1, gleam(INSIDE, "#c49ae0"));
   g.part((l) => { for (let j = by; j < ground - 2; j += 1) for (let x = 4; x < w - 4; x += 1) l.px(x, j, x === 4 ? "#ffffff" : x > w - 8 ? PEARL[0] : j < by + 2 ? PEARL[2] : st.sheen(x, j, PEARL[1], 0.3)); });
   for (const u of [0.18, 0.5, 0.82]) { const px = 4 + (w - 8) * u; if (Math.abs(px - door.x - door.w / 2) > 11) st.eye(px, ground - 13, 2.8, Math.round(u * 9)); }
   st.way();
@@ -5714,7 +5795,7 @@ function riftHut(g, b, spec, st) {
       for (let y = top; y < ground - 4; y += 1) {
         const v = (y - top) / (ground - 4 - top);
         const hw = (w / 2 - 5) * (0.3 + 0.62 * Math.sin(Math.min(1, v * 1.25) * Math.PI * 0.5)) + (v > 0.8 ? (v - 0.8) * 14 : 0);
-        for (let x = Math.round(cx - hw); x < cx + hw; x += 1) { const u = (x + 0.5 - cx) / hw; const rib = Math.abs(((u * 2.5 + 8) % 1) - 0.5) < 0.08; l.px(x, y, v > 0.92 ? main[2] : rib ? main[0] : u < -0.45 ? main[2] : u > 0.5 ? main[0] : v > 0.55 ? mix(main[1], INSIDE, (v - 0.55) * 0.6) : main[1]); }
+        for (let x = Math.round(cx - hw); x < cx + hw; x += 1) { const u = (x + 0.5 - cx) / hw; const rib = Math.abs(((u * 2.5 + 8) % 1) - 0.5) < 0.08; l.px(x, y, v > 0.92 ? main[2] : rib ? main[0] : u < -0.45 ? main[2] : u > 0.5 ? main[0] : v > 0.55 ? mix(main[1], gleam(INSIDE, main[2]), (v - 0.55) * 0.6) : main[1]); }
       }
     });
     if (spots) for (let i = 0; i < 9; i += 1) { const v = 0.12 + hash8(i, salt, 51) / 420; const x = Math.round(cx + (hash8(i, salt, 52) / 128 - 1) * (w / 2 - 7) * (0.3 + v * 0.6)); const y = Math.round(top + (ground - 4 - top) * v); g.rect(x, y, spots, spots, other[2]); }
@@ -5741,7 +5822,8 @@ function riftShop(g, b, spec, st) {
   const { main, other } = st;
   const goods = goodsOf(b, spec);
   const left = door.x < w / 2;
-  const label = spec.pick(SHOP_SIGNS.rift);
+  const label = tradeOf(spec, SHOP_SIGNS.rift);
+  spec.trade = label;
   const sw = textWidth(label, "3x5") + 10;
   const gx = left ? 23 : 5;
   const gw = w - 28;
@@ -5760,7 +5842,7 @@ function riftShop(g, b, spec, st) {
     st.eye(door.x + door.w / 2, h * 0.4 + 9, 2.4, 3);
     st.way();
     const sy = Math.max(top + 7, Math.round(h * 0.42));
-    st.float(gx + Math.round((gw - sw) / 2), sy, sw, 9, 2, (k) => { const x = gx + Math.round((gw - sw) / 2); g.part((l) => { l.rect(x, sy + k, sw, 9, "#3a2266"); l.rect(x, sy + k, sw, 1, other[1]); l.rect(x, sy + k + 8, sw, 1, other[1]); }); signText(g, label, x + sw / 2, sy + k + 2, "#ffffff", sw - 2); });
+    st.float(gx + Math.round((gw - sw) / 2), sy, sw, 9, 2, (k) => { const x = gx + Math.round((gw - sw) / 2); g.part((l) => { l.rect(x, sy + k, sw, 9, "#3a2266"); l.rect(x, sy + k, sw, 1, other[1]); l.rect(x, sy + k + 8, sw, 1, other[1]); }); signText(g, label, x + sw / 2, sy + k + 2, gleam("#ffffff", "#b8a0dc"), sw - 2); });
     return;
   }
   // a clam as wide as the street, open while there's daylight, whatever that is here
@@ -5783,12 +5865,12 @@ function riftShop(g, b, spec, st) {
   fan(hinge, up, -1, main);
   st.shine(cx, hinge + 5, rx * 0.8, 0.22);
   // inside: light, a pearl, the goods
-  g.part((l) => { l.rect(5, hinge - 1, w - 10, 13, "#5a2a6a"); l.rect(5, hinge + 4, w - 10, 8, "#c86aa0"); l.rect(5, hinge + 8, w - 10, 4, INSIDE); });
+  g.part((l) => { l.rect(5, hinge - 1, w - 10, 13, "#5a2a6a"); l.rect(5, hinge + 4, w - 10, 8, gleam("#c86aa0", "#7a4488")); l.rect(5, hinge + 8, w - 10, 4, gleam(INSIDE, "#b98ad8")); });
   g.part((l) => { l.rect(3, hinge + 11, w - 6, ground - hinge - 11, PEARL[1]); for (let i = 0; i < w - 6; i += 1) { const f = i % 9; l.rect(3 + i, hinge + 11, 1, ground - hinge - 11, f === 8 ? PEARL[0] : f < 3 ? PEARL[2] : st.sheen(i, 9, PEARL[1], 0.4)); } l.rect(3, hinge + 11, w - 6, 2, "#ffffff"); l.rect(3, ground - 2, w - 6, 2, PEARL[0]); });
   g.flip(gx + 1, hinge + 1, gw - 2, 10, 2, (k) => things(hinge + 7, k), "quick", { hold: 4 });
   st.way();
   const sy = Math.max(2, hinge - Math.round(up * 0.62));
-  st.float(Math.round(cx - sw / 2), sy, sw, 9, salt & 7, (k) => { const x = Math.round(cx - sw / 2); g.part((l) => { l.rect(x, sy + k, sw, 9, "#3a2266"); l.rect(x, sy + k, sw, 1, other[1]); l.rect(x, sy + k + 8, sw, 1, other[1]); }); signText(g, label, cx, sy + k + 2, "#ffffff", sw - 2); });
+  st.float(Math.round(cx - sw / 2), sy, sw, 9, salt & 7, (k) => { const x = Math.round(cx - sw / 2); g.part((l) => { l.rect(x, sy + k, sw, 9, "#3a2266"); l.rect(x, sy + k, sw, 1, other[1]); l.rect(x, sy + k + 8, sw, 1, other[1]); }); signText(g, label, cx, sy + k + 2, gleam("#ffffff", "#b8a0dc"), sw - 2); });
 }
 
 function riftTower(g, b, spec, st) {
@@ -5822,7 +5904,7 @@ function riftTower(g, b, spec, st) {
       }
     });
     whorls.forEach(([t, tall], k) => { if (tall < 9) return; const y = t + tall * 0.58; const hw = halfAt(y); for (const u of k ? (tall > 16 ? [-0.45, 0.4] : [((k & 1) - 0.5) * 0.7]) : [-0.62, 0.62]) st.eye(cx + u * hw, y - u * hw * 0.2 * lean, Math.min(3, tall * 0.2), k); });
-    st.shine(cx, top, 8, 0.3); ball(g, cx, top - 1, 2.4, 2.4, ["#ffa85a", INSIDE, "#ffffff"]);
+    st.shine(cx, top, 8, 0.3); ball(g, cx, top - 1, 2.4, 2.4, SEED());
     st.way();
     return;
   }
@@ -5875,7 +5957,7 @@ function riftHall(g, b, spec, st) {
       g.part((l) => { for (let x = -half; x < half; x += 1) { const u = (x + 0.5) / half; const y = Math.round(top + (1 - Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.4))) * h * 0.4); for (let yy = y; yy < ground - 4; yy += 1) l.px(Math.round(cx + off + x), yy, yy < y + 2 ? tone[2] : x < -half + 2 ? tone[2] : x > half - 4 ? tone[0] : st.sheen(x + k * 20, yy, tone[1], 0.25)); } });
       if (k < 2) for (const s of [-1, 1]) st.eye(cx + off + s * half * 0.9 - s * 1.5, h * 0.62, 2.2, k + s + 1);
       const spots = 7 - k;
-      for (let i = 0; i < spots; i += 1) { const a = Math.PI * (0.2 + (0.6 * i) / (spots - 1)); const x = cx + off - Math.cos(a) * half * 0.86; const y = top + 6 + (1 - Math.sin(a)) * h * 0.2; g.rect(Math.round(x), Math.round(y), 2, 2, INSIDE); }
+      for (let i = 0; i < spots; i += 1) { const a = Math.PI * (0.2 + (0.6 * i) / (spots - 1)); const x = cx + off - Math.cos(a) * half * 0.86; const y = top + 6 + (1 - Math.sin(a)) * h * 0.2; g.rect(Math.round(x), Math.round(y), 2, 2, gleam(INSIDE, "#c49ae0")); }
     }
     st.shine(cx, h * 0.72, w * 0.24, 0.3);
     st.way();
@@ -5901,7 +5983,7 @@ function riftHall(g, b, spec, st) {
       const lum = f < 0.45 ? 0.6 : f > 0.75 ? -0.6 : 0;
       const ringed = Math.floor(d * 14) % 4 === 0;
       const lit = (f < 0.07 || f > 0.95) && d < 0.9;
-      l.px(x, y, lit ? (d > 0.45 ? "#ffcf7a" : INSIDE) : d > wave - 0.05 ? tone[2] : lum > 0 ? mix(tone[1], tone[2], ringed ? 0.2 : 0.55) : lum < 0 ? mix(tone[1], tone[0], ringed ? 0.8 : 0.5) : ringed ? mix(tone[1], tone[0], 0.3) : st.sheen(x, y, tone[1], 0.2));
+      l.px(x, y, lit ? (d > 0.45 ? gleam("#ffcf7a", "#c08ad0") : gleam(INSIDE, "#d8b0e8")) : d > wave - 0.05 ? tone[2] : lum > 0 ? mix(tone[1], tone[2], ringed ? 0.2 : 0.55) : lum < 0 ? mix(tone[1], tone[0], ringed ? 0.8 : 0.5) : ringed ? mix(tone[1], tone[0], 0.3) : st.sheen(x, y, tone[1], 0.2));
     }
   });
   for (let i = 1; i < ribs - 1; i += 1) { const a = ((i + 0.5) / ribs) * Math.PI; st.eye(cx + Math.cos(a) * rx * 0.72, foot - Math.sin(a) * ry * 0.74, 2.8, i); }
@@ -5929,7 +6011,7 @@ function riftBlock(g, b, spec, st) {
     const split = hash8(f, salt, 90) > 105;
     const off = (hash8(f, salt, 91) % 9) - 4;
     const cut = split ? Math.round(w * (0.36 + hash8(f, salt, 92) / 900)) : 0;
-    g.rect(8, y + hh + 1, w - 16, 1, withAlpha(INSIDE, 0.75));
+    g.rect(8, y + hh + 1, w - 16, 1, withAlpha(gleam(INSIDE, "#b088d8"), 0.75));
     for (const [i, [x0, x1]] of (split ? [[4, cut], [cut + 3, w - 4]] : [[5, w - 5]]).entries()) {
       const a = Math.max(2, x0 + (i ? -off >> 1 : off));
       const z = Math.min(w - 2, x1 + (i ? off : split ? 0 : off));
@@ -6013,7 +6095,7 @@ function specOf(building, biome) {
   const floors = whole(building?.floors, 1, 1, 12);
   if (kind === "mega" && biome.name !== "neon") kind = "tower";
   const id = hashString(`${biome.name}:${kind}:${Math.trunc(Number(building?.variant) || 0)}:${Math.trunc(Number(building?.seed) || 0)}`);
-  return { kind, w, h, floors, id, salt: id & 0xffff };
+  return { kind, w, h, floors, id, salt: id & 0xffff, sign: typeof building?.sign === "string" ? building.sign.slice(0, 8) : null };
 }
 function planOf(spec, biome) {
   const plan = BUILDERS[biome.roofs].plan({ ...spec, ...dice(spec.id ^ 0x5bd1e995) }, biome);
@@ -6022,7 +6104,21 @@ function planOf(spec, biome) {
   return plan;
 }
 
-function paintedBuilding(biome, base) {
+// A house without a lamp at its door gets one for the night, where the wall beside the door is free.
+const WALL_LAMPS = new Set(["gable", "snowgable", "dome", "sawtooth", "shed"]);
+function wallLamp(g, { door, foot }) {
+  const from = Math.min(...foot.map((f) => f.x)) + 3;
+  const to = Math.max(...foot.map((f) => f.x + f.w)) - 3;
+  const y = door.y + 2;
+  for (const x of [door.x + door.w + 2, door.x - 5]) {
+    if (x < from || x + 3 > to || g.marks.some((m) => m.what !== "smoke" && m.x < x + 4 && m.x + m.w > x - 1 && m.y < y + 5 && m.y + m.h > y - 1)) continue;
+    lantern(g, x, y);
+    return;
+  }
+}
+
+// lights: true or false for one of the two paintings of a house that knows the hour, null for the one that doesn't.
+function paintedBuilding(biome, base, lights = null) {
   const { smokes } = BUILDERS[biome.roofs];
   const { id } = base;
   const spec = {
@@ -6031,11 +6127,22 @@ function paintedBuilding(biome, base) {
     windows: 0,
     nightOwl: 0,
     blinks: ((id >>> 16) & 3) === 0,
-    smokes: ((id >>> 8) & 255) < smokes * 256,
+    smokes: lights !== null || ((id >>> 8) & 255) < smokes * 256, // the hour says when there's smoke
     plan: planOf(base, biome),
   };
+  const { plan } = spec;
+  if (lights === false && plan.c1) { // tubes without light are milky glass; cloth keeps its colour
+    plan.cloth = [plan.c1, plan.c2];
+    for (const c of ["c1", "c2"]) plan[c] = mix(plan[c], "#77739a", 0.62);
+  }
   const g = easel(base.w, base.h);
-  BUILDERS[biome.roofs].paint(g, biome, spec);
+  power = lights !== false;
+  clocked = lights !== null;
+  try {
+    BUILDERS[biome.roofs].paint(g, biome, spec);
+    if (clocked && WALL_LAMPS.has(biome.roofs) && !g.marks.some((m) => m.what === "lamp")) wallLamp(g, plan);
+  } finally { power = true; clocked = false; }
+  g.trade = spec.trade ?? null;
   return g;
 }
 
@@ -6055,7 +6162,7 @@ function momentsOf(biome, base, key) {
   const pictures = new Map();
   const prints = new Map();
   for (let slow = 0; slow < slows; slow += 1) for (let quick = 0; quick < quicks; quick += 1) {
-    const data = g.flips.length ? g.moment(quick, slow) : g.data;
+    const data = g.flips.length ? momentOf(g, quick, slow) : g.data;
     let print = 2166136261;
     for (let i = 0; i < data.length; i += 1) print = Math.imul(print ^ data[i], 16777619);
     if (!prints.has(print)) {
@@ -6077,10 +6184,317 @@ function momentsOf(biome, base, key) {
   return known;
 }
 
+// ---------------------------------------------------------------- the hour: who's up, what's open, which chimney smokes
+
+// A house that knows the hour is put together from its two paintings (lights on, lights off), group by group. Its state
+// is a number: how many of its windows are lit, in a few steps, and what else is on. It comes from the house and the
+// hour, never from a moment's chance, and a house has only a handful of them in a day.
+const GROUPS = ["shop", "sign", "screen", "lamp", "fire", "night", "always", "smoke"];
+const [SHOP, SIGN, SCREEN, LAMP, FIRE, NIGHT, ALWAYS, SMOKE] = GROUPS.map((_, i) => i + 1);
+const NOBODY = 9; // a window nobody lives behind; the windows' steps follow it
+const UNMARKED = { flat: SIGN, module: ALWAYS, shell: ALWAYS }; // what lights belong to that say nothing (their halos), else to the lamps
+
+const OPEN = { meadow: [8, 18.5], sand: [7.5, 23], snow: [8.5, 17.4], neon: [10, 26.5], rust: [6, 19.5], harbor: [7, 19], orbit: [7, 20], cave: [7, 20], rift: [9, 21] };
+const ALL_NIGHT = /^(HOTEL|24\/7)$/;
+const EARLY = /^(BAKERY|BREAD)$/;
+const LATE = /^(INN|PUB|RUM|CAFE|TEA|SOUP|COCOA|WINE)$/;
+// When people go to bed (every house up to an hour and a half earlier or later); with the hours past midnight from 24 on.
+const BED = { meadow: 22.8, sand: 23.6, snow: 21.8, neon: 25.6, rust: 22.6, harbor: 22.4, orbit: 22.8, cave: 21.3, rift: 22.6 };
+// How much of a house of many homes is lit: [hour, share] from noon to noon; the first steps are the place's dusk.
+const CROWD = [[21.6, 1], [22.6, 0.75], [23.6, 0.45], [24.6, 0.22], [26, 0.12], [28.4, 0.14], [29.6, 0.3], [30.6, 0.6]];
+const CITY_CROWD = [[24, 1], [25.5, 0.8], [27, 0.5], [28.6, 0.3], [29.4, 0.3], [30.6, 0.5]];
+const within = (hour, from, to) => (hour >= from && hour < to) || (hour + 24 >= from && hour + 24 < to);
+
+function crowd(list, n, dusk) {
+  if (n < dusk[0]) return 0;
+  const at = list.findIndex(([hour]) => n < hour);
+  if (at === 0) return Math.min(1, (n - dusk[0]) / (dusk[1] - dusk[0]));
+  if (at < 0) return list.at(-1)[1];
+  const [[a, x], [b, y]] = [list[at - 1], list[at]];
+  return mix1(x, y, (n - a) / (b - a));
+}
+const mix1 = (a, b, k) => a + (b - a) * k;
+
+function stateOf(house, place, hour, role) {
+  const { id, kind, trade, steps: most, has } = house;
+  const roll = (n) => hash8(id & 0xffff, id >>> 16, 200 + n) / 256;
+  const { light: [, sunrise], dark: dusk } = SUNS[place];
+  const dark = darkAt(place, hour);
+  const n = hour < 12 ? hour + 24 : hour; // the evening and the night after it, in one line
+  const day = DAYS[place];
+  const homely = kind === "house" || kind === "hut" || kind === "farm" || kind === "shop";
+  const shift = place === "rust" ? id % 3 : -1; // the foundry's homes live by three shifts
+  const loose = place === "cave" ? 0.3 : 1; // down there everybody hears the same bell
+
+  let up = day.wake - 0.4 + (roll(1) - 0.5) * 1.6 * loose;
+  if (roll(2) < (place === "harbor" ? 0.28 : 0.18)) up = (place === "harbor" ? 3.5 : 4.4) + roll(1) * 0.9; // fishers, bakers, whoever can't sleep
+  let bed = BED[place] + (roll(3) + roll(4) - 1) * 1.6 * loose;
+  if (shift === 0) [up, bed] = [SHIFTS[0] - 1.1 + roll(1) * 0.4, 20.9 + roll(3)];
+  else if (shift === 1) [up, bed] = [7.6 + roll(1), SHIFTS[2] + 1.6 + roll(3) * 1.2];
+  const evening = dusk[0] + (dusk[1] - dusk[0]) * (0.12 + 0.72 * roll(5));
+
+  // the shop, the pub, the inn
+  let open = false;
+  if (role === "pub") open = within(hour, 11, place === "snow" ? 23.4 : 25.2);
+  else if (role === "bakery" || EARLY.test(trade)) open = within(hour, 3.9 + roll(6) * 0.2, OPEN[place][1] - 0.6);
+  else if (ALL_NIGHT.test(trade)) open = true;
+  else if (trade === "FISH") open = within(hour, 4.6, 16);
+  else {
+    const late = LATE.test(trade) ? (place === "snow" ? 5 : place === "neon" ? 2 : 4.6) : 0;
+    const wide = place === "neon" ? 3 : 0.8;
+    open = place === "neon" && roll(6) < 0.3 ? true : within(hour, OPEN[place][0] + (roll(6) - 0.5) * 0.8, OPEN[place][1] + late + (roll(7) - 0.5) * wide);
+  }
+
+  // the windows
+  let lit = 0;
+  if (homely) {
+    if (shift === 2) lit = n >= evening && n < SHIFTS[2] - 0.6 ? most : hour >= SHIFTS[0] + 0.3 && hour < SHIFTS[0] + 1.5 ? 1 : 0; // they work at night
+    else if (n >= evening && n < bed) lit = Math.min(most, 1 + Math.floor((n - evening) / 0.4), Math.ceil((bed - n) / 0.4));
+    else if (hour >= up && hour < sunrise) lit = Math.min(2, most, 1 + Math.floor((hour - up) / 0.6));
+    else if (dark > 0.6 && roll(8) < 0.07) lit = 1; // somebody reads
+    if (role === "pub" && open && dark > 0.2) lit = most;
+    if (place === "cave" && within(hour, up, bed)) lit = Math.min(most, 1 + Math.floor((hour - up) / 0.3) + (hour < up ? most : 0), Math.ceil((bed - hour) / 0.3)); // no sun: the lamps are up all day
+    if (place === "neon" && dark < 0.3) lit = roll(8) < 0.3 ? 1 : 0;
+  } else {
+    let share = crowd(place === "neon" ? CITY_CROWD : CROWD, n + (roll(3) - 0.5) * 0.9, [dusk[0], mix1(dusk[0], dusk[1], 0.8)]);
+    if (place === "rust" && kind !== "block") share = Math.max(share, 0.75); // the works never stop
+    if (place === "orbit") share = Math.max(share, 0.35);
+    if (kind === "tower" && place === "harbor") share = Math.max(share, 0.3);
+    if (ALL_NIGHT.test(trade) || place === "sand" && kind === "hall") share = Math.max(share, 0.3);
+    if (hour < 12 && hour >= sunrise || hour >= 12 && n < dusk[0]) share = place === "neon" ? 0.18 : 0;
+    if (place === "cave") share = within(hour, 6.4, 21) ? 1 : share * 0.6;
+    lit = share <= 0.04 ? 0 : Math.max(1, Math.round(share * most));
+  }
+  // over there nobody sleeps when the others do
+  if (place === "rift") lit = Math.max(dark > 0.4 ? 1 : 0, Math.round(most * (0.5 + 0.5 * Math.sin(hour * 0.9 + roll(1) * 6.28)) * (dark > 0.4 ? 1 : 0.6)));
+
+  // the lamps at the door, the signs, the screens
+  const night = dark > 0.22;
+  let lamp = night && (!homely || roll(9) < 0.3 || n < bed + 0.3 || (hour >= up && hour < 12));
+  if (place === "sand") lamp = night && (n < 24.3 + roll(9) || !homely);
+  if (place === "cave") lamp = within(hour, up, bed + 0.25) || roll(9) < (homely ? 0.18 : 1);
+  if (place === "rift") lamp = true;
+  if (place === "neon") lamp = night || roll(9) < 0.25;
+  if (kind === "shop" && open && night) lamp = true;
+  let sign = open;
+  if (place === "neon") sign = roll(10) < 0.16 || (within(hour, 17.6 + roll(11) * 1.8, 30.6 + roll(12) * 1.6) && (kind !== "shop" || open || roll(9) < 0.4));
+  else if (kind === "tower") sign = within(hour, evening, 24.5); // the restaurant up there
+  const screen = !within(hour, 3.4 + roll(6), 5.6 + roll(7));
+
+  // smoke: breakfast, supper; in the snow the stoves burn all night
+  let smoke = roll(13) < 0.75 && (within(hour, up, up + 1.9) || within(hour, day.end - 0.8 + roll(14), day.end + 2.6 + roll(12)));
+  if (roll(13) < 0.12) smoke = smoke || within(hour, up, 21);
+  if (place === "snow") smoke = roll(13) < 0.93 && (within(hour, 15 + roll(14), 32.4 + roll(12) * 2) || roll(14) < 0.4);
+  if (place === "rust" && !homely) smoke = true;
+  if (place === "cave" && roll(13) < 0.5) smoke = smoke || within(hour, up, bed);
+  if (kind === "shop" && (role || EARLY.test(trade) || LATE.test(trade))) smoke = open || smoke;
+
+  if (place === "neon" && dark < 0.25) open = open && roll(8) < 0.2; // by day nobody sees a lamp behind glass
+  const on = [open, sign, screen, lamp, true, night, true, smoke];
+  let state = lit;
+  for (let i = 0; i < on.length; i += 1) if (on[i] && has[i + 1]) state |= 16 << i;
+  return state;
+}
+
+// The two paintings of a house and which light each pixel belongs to. What's known of a house stays; its paintings are
+// kept for the houses seen last.
+const housesByHour = new Map();
+const KEPT_PAINTINGS = 2.4e6;
+let keptPaintings = 0;
+function paintings(biome, base, name) {
+  let house = housesByHour.get(name);
+  if (house?.on) return house;
+  const { w, h } = base;
+  const [on, off] = [true, false].map((lights) => { const g = paintedBuilding(biome, base, lights); return { data: g.data, w, flips: g.flips, marks: g.marks, chimneys: g.chimneys, trade: g.trade }; });
+  // the windows people live behind, in the order they go out: one, then a few, then the rest
+  const { marks, chimneys } = on; // later covers earlier, like the paint
+  let ids = [...new Set(marks.filter((m) => m.what === "window" && m.id).map((m) => m.id))];
+  const alone = ids.length ? null : marks.find((m) => m.what === "window");
+  if (alone) ids = [0];
+  ids.sort((a, b) => a - b);
+  const steps = Math.min(ids.length, ids.length > 14 ? 5 : 3);
+  const upTo = steps === 5 ? [0.1, 0.28, 0.52, 0.76, 1] : steps === 3 ? [0.2, 0.6, 1] : steps === 2 ? [0.5, 1] : [1];
+  const stepOf = new Map(ids.map((one, i) => [one, 1 + upTo.findIndex((share, k) => i < Math.max(k + 1, Math.round(share * ids.length)))]));
+  const groups = new Uint8Array(w * h).fill(UNMARKED[biome.roofs] ?? LAMP);
+  for (const m of marks) {
+    const group = m.what !== "window" ? GROUPS.indexOf(m.what) + 1 : (m.id || m === alone) && stepOf.has(m.id) ? NOBODY + stepOf.get(m.id) : NOBODY;
+    for (let y = Math.max(0, m.y); y < Math.min(h, m.y + m.h); y += 1) groups.fill(group, y * w + Math.max(0, m.x), y * w + Math.max(0, Math.min(w, m.x + m.w)));
+  }
+  // what of it there really is, and where a shop's light or a sign's falls
+  const has = new Uint8Array(16);
+  const pools = {};
+  const quicks = on.flips.length || off.flips.length ? BUILDERS[biome.roofs].steps ?? 4 : 1;
+  for (let i = 0; i < groups.length; i += 1) if (on.data[i] !== off.data[i]) has[groups[i]] = 1;
+  if (chimneys.length) has[SMOKE] = 1;
+  for (const m of on.marks) if ((m.what === "shop" || m.what === "fire" || m.what === "always") && m.y + m.h > h - 26) {
+    const p = (pools[m.what] ??= { from: w, to: 0 });
+    p.from = Math.min(p.from, m.x);
+    p.to = Math.max(p.to, m.x + m.w);
+  }
+  const plan = planOf(base, biome);
+  const { door } = plan;
+  const known = house ?? { id: base.id, kind: base.kind, trade: on.trade, steps, has, pools, quicks, color: plan.glow, door: { x: door.x + door.w / 2, y: Math.min(h, door.y + door.h) }, stands: Math.max(...plan.foot.map((f) => f.y + f.h)), chimneys, sky: Math.max(0, ...chimneys.map(({ y, size }) => Math.ceil(PLUME * size - y))), pictures: new Map(), slot: -1, role: null, state: 0 };
+  known.on = on;
+  known.off = off;
+  known.groups = groups;
+  housesByHour.delete(name);
+  housesByHour.set(name, known);
+  keptPaintings += w * h;
+  for (const [other, one] of housesByHour) {
+    if (keptPaintings <= KEPT_PAINTINGS) break;
+    if (!one.on || other === name) continue;
+    keptPaintings -= one.groups.length;
+    one.on = one.off = one.groups = null;
+  }
+  return known;
+}
+
+const RIFT_LINES = ["#ffb8e8", "#a8fff0", "#ffe9a0", "#b8d8ff", "#dcb8ff"];
+const lumOf = (c) => (c & 255) * 0.35 + ((c >>> 8) & 255) * 0.5 + ((c >>> 16) & 255) * 0.15;
+// A house at one hour and moment: its picture, and what of it shines: what the lights have changed, soft where they only
+// touched a wall. On the other side the edges of things shine too.
+function composed(biome, base, name, state, quick) {
+  const { on, off, groups } = paintings(biome, base, name);
+  const { w, h } = base;
+  const active = new Uint8Array(16);
+  for (let i = 0; i < GROUPS.length; i += 1) active[i + 1] = state & (16 << i) ? 1 : 0;
+  for (let k = 1; k <= (state & 15); k += 1) active[NOBODY + k] = 1;
+  const [a, b] = [on, off].map((one) => (one.flips.length ? momentOf(one, quick) : one.data));
+  const data = new Uint32Array(w * h);
+  const glow = new Uint32Array(w * h);
+  let shines = false;
+  for (let i = 0; i < data.length; i += 1) {
+    const lit = a[i];
+    const dull = b[i];
+    if (lit === dull || !active[groups[i]]) { data[i] = dull; continue; }
+    data[i] = lit;
+    if (lit >>> 24 < 40 || lumOf(lit) < lumOf(dull) + 5) continue;
+    const change = Math.abs((lit & 255) - (dull & 255)) + Math.abs(((lit >>> 8) & 255) - ((dull >>> 8) & 255)) + Math.abs(((lit >>> 16) & 255) - ((dull >>> 16) & 255));
+    const most = Math.max(lit & 255, (lit >>> 8) & 255, (lit >>> 16) & 255);
+    const amount = dull >>> 24 < 40 ? (lit >>> 24) / 255 : change >= 100 && most > 150 ? 1 : Math.min(0.8, change / 130);
+    if (amount < 0.04) continue;
+    glow[i] = ((lit & 0xffffff) | (Math.round(Math.round(amount * 12) * 21.25) << 24)) >>> 0;
+    shines = true;
+  }
+  if (shines && biome.roofs !== "flat") { // a window's light on its own frame
+    const bright = [];
+    for (let i = 0; i < glow.length; i += 1) if (glow[i] >>> 24 > 200) bright.push(i);
+    for (const i of bright) for (const [step, stays] of [[-1, i % w > 0], [1, i % w < w - 1], [-w, i >= w], [w, i < glow.length - w]]) if (stays && glow[i + step] >>> 24 < 70 && data[i + step] >>> 24 > 200) glow[i + step] = ((glow[i] & 0xffffff) | (74 << 24)) >>> 0;
+  }
+  if (biome.roofs === "shell") {
+    const line = P(RIFT_LINES[base.id % 5]) & 0xffffff;
+    const dark = P(OUTLINE);
+    for (let i = 0; i < data.length; i += 1) {
+      if (data[i] >>> 24 < 200 || glow[i] >>> 24 > 200) continue;
+      const x = i % w;
+      const edge = i < w || i >= data.length - w || x === 0 || x === w - 1 || data[i - w] >>> 24 < 128 || data[i + w] >>> 24 < 128 || data[i - 1] >>> 24 < 128 || data[i + 1] >>> 24 < 128;
+      if (edge) glow[i] = (line | (230 << 24)) >>> 0;
+      else if (data[i] === dark) glow[i] = (line | (96 << 24)) >>> 0;
+    }
+    shines = true;
+  }
+  return { data, glow: shines ? glow : null };
+}
+function printOf(data) {
+  let print = 2166136261;
+  for (let i = 0; i < data.length; i += 1) print = Math.imul(print ^ data[i], 16777619);
+  return (print >>> 0).toString(36);
+}
+
+// The smoke over a house's chimneys at one of four moments that follow each other: puffs that climb, drift and thin out.
+// It rises above the house's box, so the picture gets some sky while there's smoke.
+const PLUME = 34; // px above a chimney of size 1
+const SMOKE_TONES = { snow: ["#4f5068", "#7d7e96"], rust: ["#7d6e66", "#baaca2"] }; // pale smoke is lost on snow, dark smoke on slag
+function plumes({ chimneys, sky }, biome, w, h, step) {
+  const out = new Uint32Array(w * (h + sky));
+  for (const { x, y, tones, size } of chimneys) {
+    const [dk, lt] = SMOKE_TONES[biome.name] ?? tones;
+    const colors = [dk, lt, mix(lt, "#ffffff", 0.45)].map((c) => P(c) & 0xffffff);
+    for (let k = 0; k < 6; k += 1) {
+      const age = k + step / 4;
+      const r = (1.7 + age * 0.68) * size;
+      const alpha = Math.min(0.78, Math.round((0.86 - age * 0.105) * 10) / 10); // never solid: birds look for something solid to sit on
+      const cx = Math.min(w - 1 - r, x + (age * 1.5 + Math.sin(age * 1.7) * 0.9) * size);
+      const cy = y + sky - (2 + age * 4.6) * size;
+      for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(h + sky - 1, cy + r); j += 1) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(w - 1, cx + r); i += 1) {
+        const [u, v] = [(i + 0.5 - cx) / r, (j + 0.5 - cy) / (r * 0.88)];
+        if (u * u + v * v > 1) continue;
+        const a = Math.round(alpha * 255);
+        const light = u * 0.5 - v;
+        if (out[j * w + i] >>> 24 < a) out[j * w + i] = (colors[light > 0.55 ? 2 : light > -0.35 ? 1 : 0] | (a << 24)) >>> 0;
+      }
+    }
+  }
+  return out;
+}
+
+const WARM = "#ffc070";
+// Pools on the ground, few: at the door, before the shop or under the sign, by the fire.
+function poolsOf(house, base, state, biome, x, y) {
+  const list = [];
+  const { door, pools, color } = house;
+  const is = (group) => state & (16 << (group - 1));
+  const middle = ({ from, to }) => x + (from + to) / 2;
+  const wide = ({ from, to }, least, most) => Math.max(least, Math.min(most, Math.round((to - from) * 0.55 + 14)));
+  const lampColor = { orbit: "#bfe0ff", cave: "#ffb45a", rift: "#ffd8f4", neon: color ?? WARM }[biome.name] ?? WARM;
+  if (is(FIRE) && pools.fire) list.push({ x: middle(pools.fire), y: y + base.h + 2, r: wide(pools.fire, 34, 54), color: "#ff9a40", power: 0.9 });
+  if (is(SHOP) && pools.shop) list.push({ x: middle(pools.shop), y: y + base.h + 5, r: wide(pools.shop, 28, 56), color: biome.name === "orbit" ? "#c8ecff" : "#ffcf88", power: 0.8 });
+  if (biome.name === "neon") {
+    if (is(SIGN) && list.length < 2) list.push({ x: x + base.w / 2, y: y + base.h + 6, r: Math.min(70, Math.round(base.w * 0.5 + 12)), color: lampColor, power: 0.7 });
+  } else if ((is(LAMP) || (biome.name === "orbit" && is(NIGHT + 1))) && !(list.length && is(SHOP))) list.push({ x: x + door.x, y: y + door.y + 4, r: base.kind === "hall" ? 38 : 27, color: lampColor, power: biome.name === "rift" ? 0.6 : 0.75 });
+  else if (!list.length && (state & 15) > 1) list.push({ x: x + base.w / 2, y: y + base.h + 2, r: Math.min(44, Math.round(base.w * 0.42)), color: WARM, power: 0.35 }); // windows light the grass a little
+  if (biome.name === "cave" && pools.always && list.length < 2) list.push({ x: middle(pools.always), y: y + base.h, r: 22, color: "#5fe0d0", power: 0.55 });
+  return list;
+}
+
+function byTheHour(building, world, t, faded, biome, base, name) {
+  const house = housesByHour.get(name) ?? paintings(biome, base, name);
+  const hour = ((world.time.hour % 24) + 24) % 24;
+  const place = biome.name;
+  let role = null;
+  if (base.kind === "shop") {
+    const { pubs, bakery } = landmarks(world);
+    role = building === bakery ? "bakery" : pubs.includes(building) ? "pub" : null;
+  }
+  const slot = Math.floor(hour * 20); // every three minutes of the clock
+  if (house.slot !== slot || house.role !== role) Object.assign(house, { slot, role, state: stateOf(house, place, slot / 20 + 0.025, role) });
+  const { state } = house;
+  const { pace = 1 } = BUILDERS[biome.roofs];
+  const time = Number.isFinite(t) ? Math.max(0, t) + (base.id % 40) / 4 : 0;
+  const beat = Math.floor((time * FRAME_RATE) / pace);
+  const quick = beat % house.quicks;
+  const which = state * 8 + quick;
+  let picture = house.pictures.get(which);
+  if (!picture) {
+    const { data, glow } = composed(biome, base, name, state, quick);
+    picture = { key: printOf(data), glow: glow && printOf(glow), at: which };
+    house.pictures.set(which, picture);
+  }
+  const { x = 0, y = 0 } = building ?? {};
+  const alpha = faded ? 0.42 : 1;
+  const smokes = state & (16 << (SMOKE - 1));
+  const sky = smokes ? house.sky : 0;
+  const lay = (part) => (s) => blit(s, composed(biome, base, name, state, quick)[part], base.w, base.h, 0, sky, { alpha });
+  const d = {
+    key: `building:${name}:h${picture.key}${smokes ? `~${beat % 4}` : ""}:${faded ? 1 : 0}`,
+    x, y: y - sky, w: base.w, h: base.h + sky,
+    sortY: y + house.stands - 1,
+    layer: 1,
+    paint: smokes ? (s) => { lay("data")(s); blit(s, plumes(house, biome, base.w, base.h, beat % 4), base.w, base.h + sky, 0, 0, { alpha }); } : lay("data"),
+  };
+  if ((world.time.dark ?? darkAt(place, hour)) > 0) {
+    if (picture.glow) d.glow = { key: `${name}:${picture.glow}:${sky}:${faded ? 1 : 0}`, paint: lay("glow") };
+    const light = poolsOf(house, base, state, biome, x, y);
+    if (light.length) d.light = light;
+  }
+  return d;
+}
+
 export function buildingDrawable(building, world, t = 0, { faded = false } = {}) {
   const biome = biomeOf(world);
   const base = specOf(building, biome);
-  const name = `${biome.name}:${base.kind}:${base.w}x${base.h}:${base.floors}:${base.id.toString(36)}`;
+  const name = `${biome.name}:${base.kind}:${base.w}x${base.h}:${base.floors}:${base.id.toString(36)}${base.sign ? `:${base.sign}` : ""}`;
+  if (Number.isFinite(world?.time?.hour)) return byTheHour(building, world, t, faded, biome, base, name);
   const known = moments.get(name) ?? momentsOf(biome, base, name);
   const { pace = 1 } = BUILDERS[biome.roofs];
   const time = Number.isFinite(t) ? Math.max(0, t) + (base.id % 40) / 4 : 0;

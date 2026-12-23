@@ -51,15 +51,15 @@ const surfacesFor = (facts) => {
   return made;
 };
 
-export function paintCityChunk(s, world, cx, cy) {
-  paintCityRect(s, world, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
+export function paintCityChunk(s, world, cx, cy, options) {
+  paintCityRect(s, world, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK, options);
 }
 
 const SIDE = 14; // px around the piece whose surface is known too: enough for the highest bank
 const FALL = 62; // the same above and below where rocks or islands stand: enough for the tallest face
 
 // Any box of the still ground, at (0, 0) of `s`. Everything depends on world coordinates only, so boxes join.
-export function paintCityRect(s, world, x0, y0, w, h) {
+export function paintCityRect(s, world, x0, y0, w, h, { lamps = true } = {}) {
   const direct = s.data instanceof Uint32Array && s.w === w && s.h === h;
   const out = direct ? s.data : new Uint32Array(w * h);
   const facts = factsOf(world);
@@ -227,7 +227,7 @@ export function paintCityRect(s, world, x0, y0, w, h) {
   paintGroundDetails(pen);
   paintPlots(pen);
   paintEdgeOfTheWorld(pen);
-  paintShadowsAndLight(pen);
+  paintShadowsAndLight(pen, lamps);
 
   if (!direct) blit(s, out, w, h, 0, 0);
 }

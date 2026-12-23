@@ -49,6 +49,33 @@ function besides(feet) {
   return out;
 }
 
+// The furniture, without what stands where one drives: a road through a fence is a gap in the fence.
+const LANES = 24; // px from the middle of a street to the outer side of a car in its lane
+const ROUND = 11; // the roundabout has one lane, in the middle
+function offTheLanes(props, drive) {
+  const road = new Map(); // by squares of 32 px: points along the streets
+  const put = (x, y, r) => {
+    const key = `${x >> 5},${y >> 5}`;
+    if (!road.has(key)) road.set(key, []);
+    road.get(key).push([x, y, r]);
+  };
+  for (const { points, kind } of drive.edges) for (let k = 1; k < points.length; k += 1) {
+    const [[ax, ay], [bx, by]] = [points[k - 1], points[k]];
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+    for (let i = 0; i <= steps; i += 1) put(ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps, kind === "ring" ? ROUND : LANES);
+  }
+  const inTheWay = ({ x, y, w, h }) => {
+    for (let cy = (y - LANES) >> 5; cy <= (y + h + LANES) >> 5; cy += 1) for (let cx = (x - LANES) >> 5; cx <= (x + w + LANES) >> 5; cx += 1) {
+      for (const [px, py, r] of road.get(`${cx},${cy}`) ?? []) if (Math.hypot(Math.max(x - px, 0, px - x - w), Math.max(y - py, 0, py - y - h)) < r) return true;
+    }
+    return false;
+  };
+  return props.filter((p) => {
+    const { solid, solids } = PROPS[p.kind];
+    return !solid || !(solids ?? [solid]).some((r) => inTheWay({ x: p.x + r.x, y: p.y + r.y, w: r.w, h: r.h }));
+  });
+}
+
 // Whether somebody who came on foot stands within a step of (x, y) px.
 function nearSeen(seen, tilesW, x, y) {
   for (let ty = Math.floor((y - 14) / TILE); ty <= Math.floor((y + 14) / TILE); ty += 1) for (let tx = Math.floor((x - 14) / TILE); tx <= Math.floor((x + 14) / TILE); tx += 1) {
@@ -122,6 +149,15 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
     return { id: q.milestone.id, index: q.index, staked: Boolean(q.milestone.staked), rect: at(q.part.box), lots, lanes, sign: at({ ...q.part.sign, w: 3, h: 3 }), entrance: { x: at({ x: 0, y: 0, w: 3, h: 3 }).x + 24, y: at({ x: 0, y: 0, w: 3, h: 3 }).y + 24 } };
   });
   const exits = (found.exits ?? []).map((exit) => ({ ...exit, at: moved(exit.at), ask: moved(exit.ask), arrive: moved(exit.arrive), boat: moved(exit.boat), out: exit.out ? exit.out.map(([x, y]) => [x - ox, y - oy]) : null }));
+
+  // ---- what one drives on
+  const px = ([x, y]) => [x * TILE - ox, y * TILE - oy];
+  const { ring } = board.wayout;
+  const graph = driveGraph(board, { ...ring, rx: ring.rx * 0.94, ry: ring.ry * 0.94 });
+  const drive = {
+    nodes: graph.nodes.map(({ x, y, out }) => ({ x: x * TILE - ox, y: y * TILE - oy, ...(out ? { out } : {}) })),
+    edges: graph.edges.map((edge) => ({ ...edge, width: edge.width * TILE, points: edge.points.map(px) })),
+  };
 
   // ---- what nobody walks through, in cells of 4 px
   const gate = things.find((t) => t.kind === "gate");
@@ -202,7 +238,7 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
     }
     return { mask, solid, seen };
   };
-  let kept = props;
+  let kept = offTheLanes(props, drive);
   let { mask, solid, seen } = walk(kept);
   // whatever stands in front of a door or a thing, so that nobody gets to it, isn't there
   const doors = buildings.map((b) => {
@@ -231,7 +267,7 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
     b.yard = open > 2 ? { x: x0 * TILE, y: y0 * TILE, w: (x1 - x0 + 1) * TILE, h: (y1 - y0 + 1) * TILE } : null;
   }
 
-  // ---- names, streets, what one drives on
+  // ---- names and streets
   const names = dice(seed, "names").shuffle(STREET_NAMES[biome] ?? STREET_NAMES.meadow);
   let named = 0;
   const streets = board.streets.filter((street) => street.way.length > 3).map((street) => ({
@@ -241,13 +277,6 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
     width: street.width * TILE,
     points: corners(street.way).map(([x, y]) => [(x + street.width / 2) * TILE - ox, (y + street.width / 2) * TILE - oy]),
   }));
-  const px = ([x, y]) => [x * TILE - ox, y * TILE - oy];
-  const { ring } = board.wayout;
-  const graph = driveGraph(board, { ...ring, rx: ring.rx * 0.94, ry: ring.ry * 0.94 });
-  const drive = {
-    nodes: graph.nodes.map(({ x, y, out }) => ({ x: x * TILE - ox, y: y * TILE - oy, ...(out ? { out } : {}) })),
-    edges: graph.edges.map((edge) => ({ ...edge, width: edge.width * TILE, points: edge.points.map(px) })),
-  };
   // a stop where no bus gets to is a bench with a roof
   const passed = (stop) => drive.edges.some(({ points }) => points.some(([bx, by], k) => {
     const [ax, ay] = points[Math.max(0, k - 1)];

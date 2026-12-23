@@ -463,6 +463,33 @@ test("people live there: houses of many kinds along the streets, many with a yar
   });
 });
 
+test("the pubs and the bakery say what they are", async () => {
+  const { landmarks } = await import(join(PV, "folk-day.js"));
+  const at = (biome) => landmarks(model.buildWorld({ plan: { title: "Anywhere" }, milestones: [] }, null, { biome, seed: 5, visit: true }));
+  const town = at("meadow");
+  assert.equal(town.pub.sign, "INN");
+  assert.equal(town.bakery.sign, "BAKERY");
+  assert.equal(at("rust").pub.sign, "PUB");
+  assert.equal(at("rift").pub?.sign, undefined, "on the other side nobody says so");
+});
+
+test("nothing solid stands in a lane, whatever the place", () => {
+  for (const biome of BIOME_NAMES) {
+    const { drive, props } = model.buildWorld({ plan: { title: "Anywhere" }, milestones: [] }, null, { biome, seed: 21, visit: true });
+    const road = drive.edges.filter((edge) => edge.kind !== "ring").flatMap(({ points }) => points.slice(1).flatMap(([bx, by], k) => {
+      const [ax, ay] = points[k];
+      const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 8) || 1;
+      return Array.from({ length: steps + 1 }, (_, i) => [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps]);
+    }));
+    assert.ok(road.length > 500, biome);
+    for (const p of props) for (const r of PROPS[p.kind].solid ? PROPS[p.kind].solids ?? [PROPS[p.kind].solid] : []) {
+      const [x, y] = [p.x + r.x, p.y + r.y];
+      const at = road.find(([rx, ry]) => Math.hypot(Math.max(x - rx, 0, rx - x - r.w), Math.max(y - ry, 0, ry - y - r.h)) < 22);
+      assert.equal(at, undefined, `${biome}: a ${p.kind} at ${p.x},${p.y} stands in the way of the cars`);
+    }
+  }
+});
+
 test("each environment is another kind of place, not only another colour", () => {
   const share = (biome, test) => mean(towns(biome).map(test));
   const count = (code) => (world) => world.surface.reduce((sum, c) => sum + (c === code ? 1 : 0), 0) / world.surface.length;

@@ -2,13 +2,16 @@
 // benches, sweep, fish, hang up washing, and each has a part of the world of their own: farmers are in the fields, somebody
 // is alone at the lighthouse, and most of them are where a town is busy. They stop when they meet and talk (what they say:
 // folk-voice.js), wait at the kerb, make room for the owner, jump out of the way of the bike and cheer when a piece goes
-// in. They never block the owner. Pure: no DOM, no canvas; world-folk.js draws them.
+// in. They never block the owner. When there's a clock, everybody has a home and a day (folk-day.js): they walk home, go in
+// and are gone until the morning. Pure: no DOM, no canvas; world-folk.js draws them.
 
 import { SURFACE, TILE } from "./city-kit.js";
 import { newGait, standStill, walkOn } from "./player-art.js";
 import { createRandom, hashString } from "./world-art.js";
 import { personality } from "./folk-voice.js";
 import { dress } from "./folk-wear.js";
+import { INDOORS, NIGHT, behindDoor, onShift, planAt, planOf } from "./folk-day.js";
+import { dancesAt, doorsOf, drawn, homeNear, meetingPoints, officeFor, placesFor, suits } from "./folk-home.js";
 
 // ---------------------------------------------------------------- finding the way
 
@@ -22,6 +25,7 @@ const STREET = new Set([SURFACE.WALK, SURFACE.PLAZA, SURFACE.PARK, SURFACE.ALLEY
 const TRAFFIC = new Set([SURFACE.ROAD, SURFACE.CROSSING, SURFACE.RAIL]);
 const FAR = 420; // the most a way may cost
 const LOOKED = 5200; // tiles looked at before a way is given up: a world has sixty thousand
+const HOMEWARD = { far: 1000, looked: 22000 }; // home is worth a longer look
 const RING = 32; // more than the dearest step and what it can lead away from the goal
 const CELL = 4; // px, of the world's mask
 
@@ -39,7 +43,7 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
   };
 
   // The cheapest way over the tiles, or null: [start, …, goal]. It looks towards the goal first, so a short way costs little.
-  function find(start, goal) {
+  function find(start, goal, far, most) {
     if (!cost[start] || !cost[goal]) return null;
     round += 1;
     const [gx, gy] = [goal % W, Math.floor(goal / W)];
@@ -49,10 +53,10 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
     from[start] = -1;
     seen[start] = round;
     const begin = ahead(start, start % W);
-    if (begin > FAR) return null;
+    if (begin > far) return null;
     rings[begin % RING].push(start);
     let looked = 0;
-    for (let at = begin, empty = 0; at <= FAR && empty < RING; at += 1) {
+    for (let at = begin, empty = 0; at <= far && empty < RING; at += 1) {
       const ring = rings[at % RING];
       empty = ring.length ? 0 : empty + 1;
       while (ring.length) {
@@ -66,7 +70,7 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
           return path.reverse();
         }
         looked += 1;
-        if (looked > LOOKED) return null;
+        if (looked > most) return null;
         for (let side = 0; side < 4; side += 1) {
           const next = side === 0 ? (x + 1 < W ? tile + 1 : -1) : side === 1 ? (x ? tile - 1 : -1) : side === 2 ? tile + W : tile - W;
           if (next < 0 || next >= cost.length || !cost[next]) continue;
@@ -104,8 +108,8 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
 
   const tileOf = (p) => Math.floor((p.y - 1) / TILE) * W + Math.floor(p.x / TILE);
   // A way as points to walk to. lane: how far beside the middle of the tiles this one walks, so nobody walks in a row.
-  function way(a, b, lane = { x: 0, y: 0 }) {
-    const tiles = find(tileOf(a), tileOf(b));
+  function way(a, b, lane = { x: 0, y: 0 }, { far = FAR, looked = LOOKED } = {}) {
+    const tiles = find(tileOf(a), tileOf(b), far, looked);
     if (!tiles) return null;
     const points = tiles.map((i) => {
       const [x, y] = [(i % W) * TILE + 8, Math.floor(i / W) * TILE + 11];
@@ -113,7 +117,7 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
     });
     points[0] = { x: a.x, y: a.y };
     points[points.length - 1] = { x: b.x, y: b.y };
-    const out = [];
+    const out = points.length > 1 ? [] : points; // on the same tile already
     let at = 0;
     while (at < points.length - 1) {
       let to = at + 1;
@@ -130,11 +134,11 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
     return out;
   }
 
-  // Every tile that can be walked to from here: 1.
-  function reach(p) {
+  // Every tile that can be walked to from here: 1. found: stop at the first tile it says yes to, and return that one.
+  function reach(p, found = null) {
     const there = new Uint8Array(W * H);
     const start = tileOf(p);
-    if (!cost[start]) return there;
+    if (!cost[start]) return found ? null : there;
     const queue = new Int32Array(W * H);
     let [head, tail] = [0, 1];
     queue[0] = start;
@@ -142,6 +146,7 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
     while (head < tail) {
       const tile = queue[head];
       head += 1;
+      if (found?.(tile)) return tile;
       const x = tile % W;
       for (const next of [x + 1 < W ? tile + 1 : -1, x ? tile - 1 : -1, tile + W < W * H ? tile + W : -1, tile - W]) {
         if (next < 0 || there[next] || !cost[next]) continue;
@@ -150,7 +155,7 @@ export function createRouter({ tilesW: W, tilesH: H, solid, surface, mask = null
         tail += 1;
       }
     }
-    return there;
+    return found ? null : there;
   }
   return { way, free, reach, tileOf, costAt: (x, y) => cost[Math.floor((y - 1) / TILE) * W + Math.floor(x / TILE)] ?? 0, groundAt: (x, y) => surface[Math.floor((y - 1) / TILE) * W + Math.floor(x / TILE)] };
 }
@@ -197,6 +202,7 @@ export const ACTS = {
   mourn: { pose: "bow", time: [10, 26], rate: 0.6 },
   dance: { pose: "dance", time: [10, 30], rate: 4 },
   play: { time: [5, 14], rate: 5 },
+  gaze: { time: [18, 60], talks: true },
 };
 
 // How many people belong to a named place in a town of 160, and how many of them are children and old: by its kind.
@@ -369,23 +375,35 @@ function placesOf(world, router, random) {
       if (add(x, y, ["down", "left", "right"][Math.floor(random() * 3)], step ? "floor" : "open", { spot, act: step ? "dance" : null, weight: step ? 2 : 0.8 })) found += 1;
     }
   }
-  return { places, streets, spots, fires };
+  return { places, streets, spots, fires, there };
 }
 
 // ---------------------------------------------------------------- the town
 
-// The best of a list by chance: how many of them, the heavier ones first more often.
-const drawn = (random, list, many, weight) => list.map((item) => [random() ** (1 / Math.max(0.001, weight(item))), item]).sort((a, b) => b[0] - a[0]).slice(0, many).map(([, item]) => item);
+function newPerson(town, i, seed, at, { age, job, haunts = null, range = null }) {
+  const { biome, manners, random } = town;
+  const who = personality(biome, i, seed, { town: town.called, age, job });
+  const by = BY_AGE[age];
+  const person = {
+    id: `folk:${i}`, biome, ...who, ...dress(biome, who.job, seed, who), look: `${biome}:${seed}`,
+    x: at.x, y: at.y, dir: at.dir, gait: newGait(), state: "stay", act: null, until: 0, since: 0, owed: 0,
+    pace: (27 + random() * 17) * manners.pace * by.pace, patience: manners.stay * by.stay, lane: { x: Math.round(random() * 8 - 4), y: Math.round(random() * 4 - 2) },
+    place: at, spot: at.spot, range: range ?? by.range, haunts, path: null, chat: null, social: random() * 12, hop: null, held: false,
+  };
+  at.taken = person.id;
+  return person;
+}
 
 export function createTown(world, { count = null, voice = () => [] } = {}) {
   const random = createRandom(hashString(`${world.seed}:${world.biome}:folk`));
   const { biome } = world;
   const router = createRouter(world);
-  const { places, streets, spots, fires } = placesOf(world, router, random);
+  const { places, streets, spots, fires, there } = placesOf(world, router, random);
   const wanted = count ?? (world.empty ? 5 : Math.max(FOLK.least, Math.min(CROWD[biome] ?? FOLK.most, Math.round(streets / FOLK.tilesEach))));
   const manners = MANNERS[biome] ?? MANNERS.meadow;
-  const town = { t: 0, frame: 0, manners, router, places, random, fires, people: [], chats: [], voice, nextMeet: 1.5, nextLook: 0, nextGather: 0.5, around: AROUND[biome] ?? 12 };
   const called = `${world.seed}:${biome}`;
+  // people: whoever is outside; indoors: the others, who cost nothing; day: null as long as nobody says what time it is
+  const town = { t: 0, frame: 0, biome, called, manners, router, places, spots, there, random, fires, people: [], indoors: [], chats: [], voice, nextMeet: 1.5, nextLook: 0, nextGather: 0.5, around: AROUND[biome] ?? 12, day: null, world };
 
   // nobody stands where the owner walks in
   const clear = places.filter((at) => !world.spawn || Math.hypot(at.x - world.spawn.x, at.y - world.spawn.y) > 40);
@@ -395,15 +413,7 @@ export function createTown(world, { count = null, voice = () => [] } = {}) {
     const seed = Math.floor(random() * 1e6);
     const roll = random();
     const age = job ? (ages[1] === 1 ? "old" : "grown") : at.kind === "play" ? "child" : roll < ages[0] ? "child" : roll > 1 - ages[1] ? "old" : "grown";
-    const who = personality(biome, i, seed, { town: called, age, job });
-    const by = BY_AGE[age];
-    const person = {
-      id: `folk:${i}`, biome, ...who, ...dress(biome, who.job, seed, who), look: `${biome}:${seed}`,
-      x: at.x, y: at.y, dir: at.dir, gait: newGait(), state: "stay", act: null, until: 0, since: 0, owed: 0,
-      pace: (27 + random() * 17) * manners.pace * by.pace, patience: manners.stay * by.stay, lane: { x: Math.round(random() * 8 - 4), y: Math.round(random() * 4 - 2) },
-      place: at, spot: at.spot, range: range ?? by.range, haunts, path: null, chat: null, social: random() * 12, hop: null, held: false,
-    };
-    at.taken = person.id;
+    const person = newPerson(town, i, seed, at, { age, job, haunts, range });
     begin(town, person);
     person.until = 1 + random() * (person.act ? ACTS[person.act].time[1] * 0.6 : 9);
     town.people.push(person);
@@ -467,10 +477,190 @@ function hauntsOf({ places, random }, p) {
   const fits = places.filter((at) => at !== p.place && Math.abs(at.x - p.x) < p.range && Math.abs(at.y - p.y) < p.range && (p.spot ? at.spot === p.spot || (!LONELY.has(p.spot.kind) && random() < 0.12) : !at.spot || random() < 0.4) && suits(p, at));
   return [...drawn(random, fits, 11, (at) => at.weight * (p.spot && at.spot === p.spot ? 3 : 1)), p.place];
 }
-// Children play, they don't dig; and nobody else plays on the swings.
-const suits = (p, at) => (p.age === "child" ? !["fish", "hoe", "sweep", "build", "mourn", "hang", "warm"].includes(at.act) : at.act !== "play" || at.kind === "yard") && (at.act !== "build" || p.job === "monument builder");
 
 export const findPerson = (town, id) => town?.people.find((p) => p.id === id) ?? null;
+
+// ---------------------------------------------------------------- their day
+
+const LEAP = 30; // minutes: more than that at once is a trip, or a game that was loaded
+const DOORSTEP = 0.45; // seconds in the doorway
+const AT_DOOR = new Set(["door", "into", "out"]);
+
+// The first time somebody says what time it is: everyone gets a home, a place to work, and the night its own people.
+function startDays(town) {
+  town.doors = doorsOf(town.world, town.router, town.there);
+  town.meet = meetingPoints(town, town.world);
+  town.size = town.people.length;
+  for (const p of town.people) {
+    p.anchor = { x: p.place.x, y: p.place.y };
+    p.base = p.place;
+    p.daily = p.haunts;
+    p.lives = homeNear(town, p.anchor);
+    if (!onShift(p, town.biome)) continue;
+    // a shift works together and lives around its works, so the streets there are full of them three times a day; a third
+    // of it is inside, behind the gate
+    const { works } = town.meet;
+    const at = works[p.seed % Math.max(1, works.length)];
+    if (!at) continue;
+    p.lives.who -= 1;
+    const way = town.random() * 6.3;
+    const lives = homeNear(town, { x: at.x + Math.cos(way) * 420, y: at.y + Math.sin(way) * 420 });
+    Object.assign(p, { works: at.spot, labour: LABOUR[at.spot.kind] ?? null, gate: p.seed % 9 < 3 ? at.door : null, lives, anchor: { x: lives.x, y: lives.y }, daily: null });
+  }
+  if (town.world.empty) return;
+  for (const night of NIGHT[town.biome] ?? []) {
+    const [job, often, , , what] = night;
+    for (let many = Math.floor((often * town.size) / 160 + town.random()); many > 0; many -= 1) {
+      const start = town.places[Math.floor(town.random() * town.places.length)];
+      const at = placesFor(town, { age: "grown", job, anchor: start, id: `folk:${town.people.length}` }, what, true).find((place) => !place.taken) ?? town.places.find((place) => !place.taken);
+      if (!at) return;
+      const old = what !== "dig" && what !== "ski" && town.random() < 0.25;
+      const p = newPerson(town, town.people.length, Math.floor(town.random() * 1e6), at, { age: old ? "old" : "grown", job });
+      Object.assign(p, { night, anchor: { x: at.x, y: at.y }, base: null, daily: null, lives: homeNear(town, at), labour: what === "dig" ? "dig" : null });
+      if (what === "asleep") Object.assign(p, { pace: p.pace * 0.6, patience: 0.2 });
+      town.people.push(p);
+    }
+  }
+}
+
+// What the plan says now, and until when. True when it's something else than before.
+function turnOver(town, p) {
+  const { day, hour, clock } = town.day;
+  if (p.planned !== day) Object.assign(p, { plan: planOf(p, town.biome, day), planned: day });
+  const now = planAt(p.plan, hour);
+  p.turn = clock + (now.until - hour) * 60;
+  const what = now.what === "work" && p.gate ? "office" : now.what;
+  if (what === p.what) return false;
+  p.what = what;
+  if (what === "office") p.office ??= p.gate ?? (p.lives && officeFor(town, p.lives));
+  p.haunts = INDOORS.has(what) ? [] : asEver(p) ? p.daily : placesFor(town, p, what);
+  return true;
+}
+// Work, and a walk through town, are where they always were.
+const asEver = (p) => Boolean(p.daily) && (p.what === "work" ? !p.works : p.what === "town" && !p.spot);
+const doorFor = (p) => (p.what === "office" ? p.office : INDOORS.has(p.what) ? p.lives : null) ?? null;
+
+// Everybody at once where this hour has them. unseen: only whoever has something else to do by now, and only where the
+// owner doesn't see it (when nothing may move on the screen).
+function arrange(town, player, unseen = false) {
+  const seen = (at) => player && Math.abs(at.x - player.x) < SEEN.x && Math.abs(at.y - player.y) < SEEN.y;
+  const { clock } = town.day;
+  if (!unseen) for (const chat of [...town.chats]) endChat(town, chat);
+  const everyone = [...town.people, ...town.indoors];
+  const moves = everyone.filter((p) => !p.held && !(unseen && (clock < p.turn || (!p.inside && seen(p)))));
+  for (const p of moves) {
+    if (p.place) p.place.taken = null;
+    p.place = null;
+  }
+  for (const p of moves) {
+    turnOver(town, p);
+    p.inside = doorFor(p);
+    if (!p.inside) {
+      const free = (at) => !at.taken && !(unseen && seen(at)) && !(player && Math.hypot(at.x - player.x, at.y - player.y) < 40);
+      const at = (asEver(p) && free(p.base) ? p.base : null) ?? p.haunts.find(free) ?? placesFor(town, p, "town").find(free) ?? town.places.find((place) => free(place) && suits(p, place) && Math.hypot(place.x - p.lives?.x, place.y - p.lives?.y) < 900);
+      if (at) takePlace(town, p, at);
+      else p.inside = p.lives;
+    }
+    if (p.inside) stayIn(town, p);
+  }
+  town.people = everyone.filter((p) => !p.inside);
+  town.indoors = everyone.filter((p) => p.inside);
+  town.arranged = clock;
+}
+function takePlace(town, p, at) {
+  at.taken = p.id;
+  Object.assign(p, { x: at.x, y: at.y, place: at });
+  rest(town, p, 0);
+  begin(town, p);
+  Object.assign(p, { fall: 0, owed: 0, until: town.t + town.random() * (p.until - town.t) });
+}
+function stayIn(town, p) {
+  if (p.place) p.place.taken = null;
+  rest(town, p, 0);
+  Object.assign(p, { state: "in", place: null, x: p.inside.x, y: p.inside.y, woken: false, fall: 0, owed: 0 });
+}
+
+function keepTime(town, { clock, day, hour }, { player, still }) {
+  const before = town.day?.clock;
+  town.day = { clock, day, hour };
+  town.still = Boolean(still);
+  if (before === undefined) startDays(town);
+  if (before === undefined || Math.abs(clock - before) > LEAP) arrange(town, player);
+  else if (still && clock - town.arranged >= LEAP) arrange(town, player, true);
+}
+
+// Whoever has something to do now comes out; not all at once through the same door.
+function comeOut(town) {
+  const { clock } = town.day;
+  let out = false;
+  for (const p of town.indoors) {
+    if (clock < p.turn || atDoor(town, p.inside) > 2) continue;
+    const door = p.inside;
+    turnOver(town, p);
+    if (doorFor(p) === door) continue; // and that's in there as well
+    Object.assign(p, beforeDoor(town, p, door), { inside: null, state: "out", dir: "down", since: town.t, until: town.t + DOORSTEP, goal: door });
+    town.people.push(p);
+    out = true;
+  }
+  if (out) town.indoors = town.indoors.filter((p) => p.inside);
+}
+const atDoor = (town, door) => town.people.reduce((sum, p) => sum + (p.goal === door && AT_DOOR.has(p.state) ? 1 : 0), 0);
+// A little to the left or the right, so two who live there don't stand in each other.
+function beforeDoor(town, p, door) {
+  const x = door.x + [0, -7, 7][p.seed % 3];
+  return town.router.free(x, door.y - 1) ? { x, y: door.y } : { x: door.x, y: door.y };
+}
+
+const wayTo = (town, p, door) => town.router.way(p, beforeDoor(town, p, door), p.lane, HOMEWARD);
+const long = (from, path) => path.reduce(([sum, last], at) => [sum + Math.hypot(at.x - last.x, at.y - last.y), at], [0, from])[0];
+// Home, or into the office. No way there: then around the corner, when nobody looks.
+function goIn(town, p, player) {
+  let door = doorFor(p);
+  let path = wayTo(town, p, door);
+  if (path && p.what === "in" && !p.moved && long(p, path) > 2 * Math.hypot(door.x - p.x, door.y - p.y) + 400) {
+    // next door by the bird, half a day on foot around the rocks: they move to the first house they come to, once
+    p.moved = true;
+    const free = new Map(town.doors.filter((d) => d !== door && d.who < d.rooms).map((d) => [town.router.tileOf(d), d]));
+    const other = free.get(town.router.reach(p, (tile) => free.has(tile)));
+    const shorter = other && wayTo(town, p, other);
+    if (shorter && long(p, shorter) < long(p, path) * 0.8) [door, path] = [other, shorter];
+    p.lives.who -= 1;
+    door.who += 1;
+    p.lives = door;
+  }
+  if (path) {
+    if (p.place) p.place.taken = null;
+    Object.assign(p, { fall: liftOf(town, p), state: "walk", path, goal: door, place: null, since: town.t, act: null, seat: null, waits: 0, hurry: 1.25 });
+  } else if (!(player && Math.abs(p.x - player.x) < SEEN.x && Math.abs(p.y - player.y) < SEEN.y)) p.inside = door;
+  else rest(town, p, 4 + town.random() * 4);
+}
+// A step further at the door: they stand before it, go in, and are gone.
+function throughDoor(town, p) {
+  if (town.t < p.until) return;
+  if (p.state === "door") Object.assign(p, { state: "into", since: town.t, until: town.t + DOORSTEP });
+  else if (p.state === "into") p.inside = p.goal;
+  else rest(town, p, 0.2 + town.random() * 0.8);
+}
+
+/** The door the owner stands before, when there's somebody behind it; or null. */
+export function doorNear(town, { x, y }) {
+  if (!town?.day || !town.indoors.length) return null;
+  const door = town.doors.find((d) => Math.abs(d.x - x) < 10 && y > d.y - 12 && y < d.y + 14);
+  return door && town.indoors.some((p) => p.inside === door) ? door : null;
+}
+/** Somebody knocks: a grown-up if there's one opens and stays until the talk is over. → the person, held, or null. */
+export function knock(town, id, player) {
+  const [p] = town?.indoors.filter((q) => q.inside.id === id).sort((a, b) => (a.age === "child") - (b.age === "child")) ?? [];
+  if (!p) return null;
+  const door = p.inside;
+  // in the doorway, or beside it when the owner stands there
+  const spots = [[0, -5], [13, 0], [-13, 0], [0, 0]].map(([dx, dy]) => ({ x: door.x + dx, y: door.y + dy })).filter((at) => town.router.free(at.x, at.y - 1));
+  const { x, y } = spots.find((s) => Math.hypot(s.x - player.x, s.y - player.y) > 11) ?? door;
+  town.indoors = town.indoors.filter((q) => q !== p);
+  town.people = [...town.people, p];
+  Object.assign(p, { x, y, inside: null, woken: behindDoor(p, town.biome, town.day.hour) });
+  return hold(town, p.id, player);
+}
 
 // ---------------------------------------------------------------- what they do
 
@@ -482,7 +672,7 @@ const EVERY = 6; // frames, for them
 
 /**
  * One moment. now: { player: { x, y, moving, dir } | null, vehicle: { x, y, vx, vy } | null, traffic: [{ x, y, angle, speed,
- * layer }], still (nobody moves) }. Returns what happened: { type: "jump", person } | { type: "meet", chat } | { type: "say",
+ * layer }], still (nobody moves), time: { clock, day, hour } | null (as world.time) }. Returns what happened: { type: "jump", person } | { type: "meet", chat } | { type: "say",
  * person, text }.
  */
 export function stepTown(town, dt, now = {}) {
@@ -490,6 +680,7 @@ export function stepTown(town, dt, now = {}) {
   const time = Math.min(0.1, Math.max(0, dt));
   town.t += time;
   town.frame += 1;
+  if (now.time) keepTime(town, now.time, now);
   if (now.still) return events;
   const { player } = now;
   if (player) {
@@ -500,7 +691,10 @@ export function stepTown(town, dt, now = {}) {
   if (now.vehicle) dodge(town, now.vehicle, events);
   else if (player?.moving) giveWay(town, player);
   let routes = ROUTES_A_FRAME;
+  if (town.day && town.frame % 12 === 0) comeOut(town);
   const { people } = town;
+  const clock = town.day?.clock ?? -Infinity;
+  let gone = false;
   for (let i = 0; i < people.length; i += 1) {
     const p = people[(i + town.frame) % people.length]; // each has the first turn once
     if (p.held) continue;
@@ -511,22 +705,31 @@ export function stepTown(town, dt, now = {}) {
       step = Math.min(0.6, p.owed);
     }
     p.owed = 0;
-    if (p.state === "walk") walk(town, p, step, now);
+    if (clock >= p.turn && p.state === "walk") rest(town, p, 0); // it's time for something else, wherever they were going
+    if (AT_DOOR.has(p.state)) throughDoor(town, p);
+    else if (p.state === "walk") walk(town, p, step, now);
     else if (p.state === "hop" || p.state === "aside") {
       const [x, y] = [p.x + p.hop.x * step, p.y + p.hop.y * step];
       if (town.router.free(x, y - 1)) Object.assign(p, { x, y });
       if (p.state === "aside") p.gait = walkOn(p.gait, Math.hypot(p.hop.x, p.hop.y) * step, "walk");
       if (town.t >= p.until) rest(town, p, 0.8 + town.random() * 1.2);
     } else if (p.state === "come") approach(town, p, step);
-    else if ((p.state === "stay" || p.state === "cheer") && town.t >= p.until && routes > 0) {
+    else if ((p.state === "stay" || p.state === "cheer") && (town.t >= p.until || (clock >= p.turn && p.state === "stay")) && routes > 0) {
       routes -= 1;
-      setOut(town, p);
+      setOut(town, p, player);
     }
+    if (p.inside) gone = true;
+  }
+  if (gone) {
+    const inside = people.filter((p) => p.inside);
+    for (const p of inside) stayIn(town, p);
+    town.indoors.push(...inside);
+    town.people = people.filter((p) => !p.inside);
   }
   if (player && town.t >= town.nextLook) {
     // whoever stands about looks at the owner coming past
     town.nextLook = town.t + 0.3;
-    for (const p of people) if (p.state === "stay" && !p.held && (!p.act || p.act === "look" || p.act === "wait") && Math.abs(p.x - player.x) < 34 && Math.hypot(p.x - player.x, p.y - player.y) < 34) p.dir = dirTo(player.x - p.x, player.y - p.y);
+    for (const p of town.people) if (p.state === "stay" && !p.held && p.what !== "asleep" && (!p.act || p.act === "look" || p.act === "wait") && Math.abs(p.x - player.x) < 34 && Math.hypot(p.x - player.x, p.y - player.y) < 34) p.dir = dirTo(player.x - p.x, player.y - p.y);
   }
   if (player && town.t >= town.nextGather) {
     town.nextGather = town.t + 0.5;
@@ -548,13 +751,16 @@ function gather(town, player, unseen = false) {
   const within = (at, box) => Math.abs(at.x - player.x) < box.x && Math.abs(at.y - player.y) < box.y;
   const here = town.places.filter((at) => within(at, BOX));
   const known = town.people.reduce((sum, p) => sum + (within(p, BOX) ? 1 : 0), 0);
-  if (known >= Math.min(town.around, here.length * 0.45)) return false;
+  // as many fewer as are out at this hour, but somebody always is
+  const around = town.day ? Math.ceil(town.around * Math.min(1, town.people.length / town.size)) : town.around;
+  if (known >= Math.min(around, here.length * 0.45)) return false;
   const open = here.filter((at) => !at.taken && (unseen ? Math.hypot(at.x - player.x, at.y - player.y) > 44 : !within(at, SCREEN)) && ["door", "open", "stop", "sight"].includes(at.kind));
   if (!open.length) return false;
   let from = null;
   let far = 900;
   for (const p of town.people) {
-    if (p.spot || p.held || p.chat || (p.state !== "stay" && p.state !== "walk")) continue;
+    if ((p.spot && !p.night) || p.held || p.chat || (p.state !== "stay" && p.state !== "walk")) continue;
+    if (town.day && (p.goal || p.works || !["town", "work", "hub", "party", "beat", "shade"].includes(p.what))) continue;
     const d = Math.hypot(p.x - player.x, p.y - player.y);
     if (d > far) [from, far] = [p, d];
   }
@@ -565,29 +771,49 @@ function gather(town, player, unseen = false) {
   Object.assign(from, { x: at.x, y: at.y, place: at, dir: at.dir });
   rest(town, from, town.random() * 2);
   from.haunts = hauntsOf(town, from);
+  if (town.day) {
+    // and they live around here, or they'd be on their way home all evening
+    if (from.lives) from.lives.who -= 1;
+    Object.assign(from, { anchor: { x: at.x, y: at.y }, base: at, daily: from.night ? null : from.haunts, lives: homeNear(town, at), office: null });
+  }
   return true;
 }
 
 function rest(town, p, seconds) {
   p.fall = liftOf(town, p); // stopped in the middle of a step: down from there
   p.gait = standStill(p.gait);
-  Object.assign(p, { state: "stay", until: town.t + seconds, since: town.t, path: null, act: null, seat: null, waits: 0 });
+  Object.assign(p, { state: "stay", until: town.t + seconds, since: town.t, path: null, goal: null, act: null, seat: null, waits: 0, hurry: 1 });
 }
 
 // Where they are now, there's something to do.
 function begin(town, p) {
   const { place } = p;
   // a hammer and a spanner need something to work on; the ground is everywhere
-  let act = p.labour && (["job", "pad"].includes(place.kind) || (place.kind === "open" && ["dig", "hoe"].includes(p.labour))) ? p.labour : place.act;
+  let act = p.labour && (!town.day || p.what === "work" || p.what === "dig") && (["job", "pad"].includes(place.kind) || (place.kind === "open" && ["dig", "hoe"].includes(p.labour))) ? p.labour : place.act;
   if (act && (act === "play" ? p.age !== "child" : p.age === "child" && !["sit", "wait", "dance"].includes(act))) act = null;
   if (act === "fish" && !/fisher|angler/.test(p.job) && hashString(`${p.id}:fish`) % 3) act = "look"; // most people only look at the water
   if (act === "sit" && town.random() < 0.08) act = null;
+  if (town.day) act = byHour(town, p, act);
   const [least, most] = ACTS[act ?? "look"].time;
-  p.dir = place.dir;
+  p.dir = act === "gaze" ? ["up", "up", "left", "right"][p.seed % 4] : place.dir;
   Object.assign(p, { act, seat: act === "sit" ? place.seat : null, until: town.t + (least + town.random() * (most - least)) * p.patience });
 }
 
-function setOut(town, p) {
+// What nobody does in the dark, and what one does only then.
+const BY_DAY = new Set(["hoe", "sweep", "hang", "play", "build"]);
+function byHour(town, p, act) {
+  if (p.what === "asleep") return null;
+  if (p.what === "stars") return act === "sit" || act === "warm" ? act : p.job === "frog counter" ? "look" : "gaze";
+  if (p.what === "party" && !act && p.age !== "child" && p.place.kind !== "door" && dancesAt(town, p.place) && town.random() < 0.55) return "dance";
+  return BY_DAY.has(act) && p.what !== "work" && p.what !== "dig" && (town.day.hour < 5.5 || town.day.hour > 20.5) ? null : act;
+}
+
+function setOut(town, p, player) {
+  if (town.day) {
+    if (town.day.clock >= p.turn) turnOver(town, p);
+    if (doorFor(p)) return goIn(town, p, player);
+    if (!p.haunts.length) p.haunts = hauntsOf(town, p).filter(Boolean);
+  }
   const { random } = town;
   const { haunts } = p;
   for (let k = 0; k < 5 && haunts.length; k += 1) {
@@ -595,7 +821,7 @@ function setOut(town, p) {
     if (at.taken || Math.hypot(at.x - p.x, at.y - p.y) < 22) continue;
     const path = town.router.way(p, at, p.lane);
     if (!path) {
-      if (at !== p.home) haunts.splice(haunts.indexOf(at), 1); // too far, or there's no way: not asked again
+      haunts.splice(haunts.indexOf(at), 1); // too far, or there's no way: not asked again
       break;
     }
     if (p.place) p.place.taken = null;
@@ -631,9 +857,17 @@ function walk(town, p, time, now) {
   }
   // whoever has waited long enough goes all the way: it's only forgotten once they're on the road
   if (p.waits <= PATIENCE || TRAFFIC.has(town.router.groundAt(p.x, p.y))) p.waits = 0;
-  if (!goTo(p, p.path[0], time)) return;
+  if (!goTo(p, p.path[0], p.hurry > 1 ? time * p.hurry : time)) return;
   p.path.shift();
   if (p.path.length) return;
+  if (p.goal) {
+    // a moment for the key; nobody queues, whoever comes fourth goes straight in
+    const { goal } = p;
+    const crowd = atDoor(town, goal) > 2;
+    rest(town, p, 0);
+    Object.assign(p, { state: crowd ? "into" : "door", goal, dir: "up", until: town.t + (crowd ? DOORSTEP : 0.5 + town.random() * 0.6) });
+    return;
+  }
   rest(town, p, 0);
   begin(town, p);
 }
@@ -656,7 +890,7 @@ function atKerb(town, p, { traffic }) {
 // ---------------------------------------------------------------- two who meet
 
 const HEAR = 560; // px from the owner: nobody hears those further away, so they only nod
-const canMeet = (town, p, player) => !p.held && !p.chat && (p.state === "walk" ? !p.waits : p.state === "stay" && (!p.act || ACTS[p.act].talks)) && town.t >= p.social && (!player || (Math.abs(p.x - player.x) < HEAR && Math.abs(p.y - player.y) < HEAR)) && town.router.costAt(p.x, p.y) < COST[SURFACE.GROUND] && !TRAFFIC.has(town.router.groundAt(p.x, p.y));
+const canMeet = (town, p, player) => !p.held && !p.chat && p.what !== "asleep" && (p.state === "walk" ? !p.waits : p.state === "stay" && (!p.act || ACTS[p.act].talks)) && town.t >= p.social && (!player || (Math.abs(p.x - player.x) < HEAR && Math.abs(p.y - player.y) < HEAR)) && town.router.costAt(p.x, p.y) < COST[SURFACE.GROUND] && !TRAFFIC.has(town.router.groundAt(p.x, p.y));
 
 function meet(town, events, player) {
   const ready = town.people.filter((p) => canMeet(town, p, player)).sort((a, b) => a.x - b.x);
@@ -803,11 +1037,20 @@ export function release(town, id) {
   const { act, seat } = p;
   rest(town, p, 1 + town.random() * 2);
   if (act === "sit") Object.assign(p, { act, seat, until: town.t + 5 + town.random() * 10 });
+  if (!town.still || !doorFor(p)) return;
+  // nothing may move: then they are simply back inside
+  p.inside = doorFor(p);
+  stayIn(town, p);
+  town.people = town.people.filter((q) => q !== p);
+  town.indoors.push(p);
 }
+
+/** How much of somebody is there, 0 to 1: less and less as they go in at a door. */
+export const fadeOf = (town, p) => Math.max(0, Math.min(1, p.state === "into" ? 1 - (town.t - p.since) / DOORSTEP : p.state === "out" ? (town.t - p.since) / DOORSTEP : 1));
 
 // A piece went in: everyone around the build sees it.
 export function cheer(town, { x, y }, reach = 300, seconds = 2.2) {
-  const seen = town.people.filter((p) => !p.held && p.state !== "hop" && Math.hypot(p.x - x, p.y - y) < reach);
+  const seen = town.people.filter((p) => !p.held && p.state !== "hop" && !AT_DOOR.has(p.state) && p.what !== "asleep" && Math.hypot(p.x - x, p.y - y) < reach);
   for (const p of seen) {
     if (p.chat) endChat(town, p.chat);
     rest(town, p, seconds + town.random());
@@ -844,6 +1087,9 @@ export function poseOf(town, p, { still = false } = {}) {
   const own = hashString(p.id) % 11;
   const act = p.act ? ACTS[p.act] : null;
   if (still) return { pose: act?.pose === "sit" ? "sit" : "stand", dir: p.dir, step: 0 };
+  if (p.state === "door") return { pose: "stand", dir: "up", step: 0 };
+  if (p.state === "into" || p.state === "out") return { pose: "walk", dir: p.dir, step: Math.floor((town.t - p.since) * 8) % 4 };
+  if (p.what === "asleep" && !p.held) return { pose: "sleepwalk", dir: p.dir, step: p.state === "walk" && !p.waits ? p.gait.step : 0 };
   if (p.state === "walk" && p.waits) return { pose: "stand", dir: p.dir, step: 0 };
   if (p.state === "walk" || p.state === "come" || p.state === "aside") return { pose: "walk", dir: p.dir, step: p.gait.step };
   if (p.state === "hop") return { pose: "cheer", dir: p.dir, step: 1 };

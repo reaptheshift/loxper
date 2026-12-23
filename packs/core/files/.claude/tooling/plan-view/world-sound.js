@@ -4,6 +4,7 @@
 // sound is off. The songs are the owner's own files; without any, there's the air.
 
 import { ridesOf } from "./city-kit.js";
+import { momentsBetween } from "./sound-hours.js";
 import { EFFECTS, ROOMS, VOICES, air, airMix, fittingSongs, makeSound, momentHere, nextSong, restBefore, songOf, voiceOf } from "./sound-recipes.js";
 import { RATE, ROLL, engineFor, hasLoop, isElectric, loopSpeeds, makeFall, makeStep, mixLoops, newEngine, nextVariant, stepEngine } from "./sound-synth.js";
 import { speak } from "./sound-voice.js";
@@ -19,6 +20,7 @@ const QUIET = 0.0001;
 const STEP = 0.4; // a footstep's loudness
 const ENGINE = { bike: 0.3, hauler: 0.32 }; // an engine pulling at full revs; the others say it themselves (g)
 const LOOK = 0.3; // seconds between two looks at what's near
+const BELL = { loud: 1, near: 260, far: 0.65 }; // a bell or a siren over the town; near (px) it comes to its full strength
 const ROOM_OF_WAY = { mine: "cave", cave: "cave", portal: "rift" }; // on a journey
 
 // One part of a sound into the audio graph. Every one starts and ends at silence, so nothing clicks.
@@ -95,6 +97,7 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
   let motor = null;
   let room = null; // the echo: { key, send, out }
   let ducked = false;
+  let evening = 0; // how much softer the songs are because it's night, 0–1
 
   // ---------------------------------------------------------------- the graph
 
@@ -111,6 +114,7 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
       bus[name].connect(limit);
     }
     bus.end = limit;
+    mix(); // it may be night already
     hire();
     // the first sentence shouldn't be the one that waits for the browser to get quick at this
     speak(VOICES.mira, voiceOf("mira", "Good morning."));
@@ -163,7 +167,7 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
   const glide = (param, value, time = 0.05) => param.setTargetAtTime(value, context.currentTime, time);
   function mix() {
     if (!context) return;
-    for (const name of Object.keys(BUS)) glide(bus[name].gain, BUS[name] * volume[name] * (ducked && (name === "music" || name === "air") ? 0.45 : 1), 0.12);
+    for (const name of Object.keys(BUS)) glide(bus[name].gain, BUS[name] * volume[name] * (ducked && (name === "music" || name === "air") ? 0.45 : 1) * (name === "music" ? 1 - 0.28 * evening : 1), 0.12);
   }
 
   // ---------------------------------------------------------------- one sound
@@ -531,6 +535,25 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
     return near;
   }
 
+  // The clock passes seven: the bell. Only while the owner is there: whoever comes in later, or lets the night go by in one
+  // step, doesn't get what they missed.
+  let clock = null; // { biome, time } of the last look
+  function strikes(biome, time, world, there) {
+    const before = clock?.biome === biome ? clock.time : null;
+    clock = there && time ? { biome, time } : null;
+    for (const { name, from, loud } of clock ? momentsBetween(biome, before, time) : []) {
+      if (name === "newday") play(name, { loud: 0.7 });
+      else play(name, { ...over(world, from), loud: loud * over(world, from).loud, bus: "air", rate: 1 });
+    }
+  }
+  // From which side something over the roofs comes, and how loud: always heard, more when it's near.
+  function over(world, kind) {
+    const spots = kind && ear ? (world?.spots ?? []).filter((spot) => spot.kind === kind) : [];
+    const [near] = spots.map(({ x, y, w = 0, h = 0 }) => ({ dx: x + w / 2 - ear.x, far: Math.hypot(x + w / 2 - ear.x, y + h / 2 - ear.y) })).sort((a, b) => a.far - b.far);
+    if (!near) return { loud: BELL.loud * BELL.far, side: 0 };
+    return { loud: BELL.loud * (BELL.far + (1 - BELL.far) * Math.min(1, BELL.near / Math.max(1, near.far))), side: Math.max(-0.7, Math.min(0.7, near.dx / 600)) };
+  }
+
   // ---------------------------------------------------------------- the songs
 
   const music = (() => {
@@ -571,12 +594,12 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
     }
     function finish() {
       playing = null;
-      rest = restBefore(files, wanted ?? ""); // the city alone for a while
+      rest = restBefore(files, wanted ?? "", Math.random, evening); // the city alone for a while
     }
 
-    // moment: "title", "finale", "journey" or "<environment>-<calm|work>". Called every frame.
-    function follow(asked, dt) {
-      let moment = momentHere(asked, near, playing?.moment === "neon-city" || wanted === "neon-city" ? "neon-city" : null);
+    // moment: "title", "finale", "journey" or "<environment>-<calm|work>"; dark: 0–1. Called every frame.
+    function follow(asked, dt, dark) {
+      let moment = momentHere(asked, near, playing?.moment === "neon-city" || wanted === "neon-city" ? "neon-city" : null, dark);
       if (moment === "journey" && !fittingSongs(files, moment).length) moment = wanted ?? moment; // the song that plays comes along
       if (moment !== wanted) {
         if (wanted === "title") rest = 0;
@@ -635,9 +658,17 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
     drive,
     music,
     // Once a frame: who hears it, where, and what's going on there. world: what's near is read from it (or give near, the
-    // weights of airMix, yourself). way: on a journey, the kind of way: then only that is heard.
-    update(dt, { listener = null, biome = null, moment = null, quiet = false, world = null, near: given = null, way: journey = null } = {}) {
+    // weights of airMix, yourself). way: on a journey, the kind of way: then only that is heard. time: world.time ({ hour, dark,
+    // day }); without it, it's an ordinary day.
+    update(dt, { listener = null, biome = null, moment = null, quiet = false, world = null, near: given = null, way: journey = null, time = null } = {}) {
       ear = listener;
+      // the title has its own song, and the night city is loud at night
+      const dark = moment === "title" || !Number.isFinite(time?.dark) ? 0 : time.dark;
+      const softer = String(biome).startsWith("neon") ? 0 : Math.round(dark * 50) / 50;
+      if (softer !== evening) {
+        evening = softer;
+        mix();
+      }
       if (quiet !== ducked) {
         ducked = quiet;
         mix();
@@ -646,10 +677,11 @@ export function createSound({ enabled = true, levels = {}, onSongs = () => {} } 
       if (typeof biome === "string" && ready()) {
         warmUp(biome);
         enter(journey ? ROOM_OF_WAY[journey] ?? "none" : biome);
-        blow(air(biome, journey ? {} : surroundings(dt, world, given), journey), dt);
+        blow(air(biome, journey ? {} : surroundings(dt, world, given), journey, time), dt);
+        strikes(biome, time, world, !journey && moment !== "title");
         work();
       }
-      if (moment) music.follow(moment, dt);
+      if (moment) music.follow(moment, dt, dark);
     },
     // Has to be called from a key press or a click.
     allow() {

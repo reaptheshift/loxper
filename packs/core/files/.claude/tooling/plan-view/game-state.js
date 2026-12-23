@@ -6,6 +6,7 @@
 // on the ground where it was put down, or on the build.
 
 import { SITE, TRAILER_CAPACITY, PERSON } from "./city-kit.js";
+import { MORNING } from "./world-day.js";
 
 export const SNAP = 26; // px between the carried piece and its place on the build
 export const CARRY_MAX = 64; // a bigger piece is carried drawn smaller
@@ -13,7 +14,7 @@ export const DROP = 4; // px: a piece is put down this far in front of the feet
 export const REACH = 26; // px from the owner's feet to a piece on the ground
 
 export function newSave() {
-  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, site: null, seen: {}, rev: 0 };
+  return { version: 1, placed: {}, hand: null, trailer: [], ground: {}, vehicles: null, player: null, site: null, seen: {}, clock: MORNING, rev: 0 };
 }
 
 const isPoint = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
@@ -33,6 +34,7 @@ export function readSave(value) {
   if (isPoint(value.player)) save.player = point(value.player);
   if (isPoint(value.site)) save.site = { x: value.site.x, y: value.site.y };
   if (isPoint(value.vehicles?.bike) && isPoint(value.vehicles?.hauler)) save.vehicles = { bike: point(value.vehicles.bike), hauler: point(value.vehicles.hauler) };
+  if (Number.isFinite(value.clock) && value.clock >= 0) save.clock = value.clock;
   if (Number.isInteger(value.rev) && value.rev > 0) save.rev = value.rev; // the server counts saves, see saveNow
   if (value.seen && typeof value.seen === "object") for (const key of Object.keys(value.seen).slice(0, 200)) if (value.seen[key] === true) save.seen[key.slice(0, 80)] = true;
   return save;

@@ -4,7 +4,8 @@
 //   BEYOND[place][kind] = { looks, frames, slow, flips, layer, draw(g, b, look, frame) }     city-props.js makes the drawables
 
 import { mix, OUTLINE, withAlpha } from "./world-art.js";
-import { IRON, STEEL, ball, block, groundShadow, halo, hash8, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
+import { halo } from "./city-lights.js";
+import { IRON, STEEL, ball, block, groundShadow, hash8, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
 import { CAVE, HUES, area, backWord, candle, cat, dome, drum, fill, gate, glass, masonry, patches, rocky, shard, shroom, skull, word } from "./sight-art.js";
 
 const PALE = ["#8f7cc4", "#d8ccf4", "#ffffff"];

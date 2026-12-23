@@ -549,7 +549,7 @@ export function createPlay(hooks) {
       for (const [key, v] of Object.entries(play.vehicles)) {
         const mine = play.riding === key;
         if (!mine && near && !near({ x: v.x - 40, y: v.y - 60, w: 80, h: 90 })) continue;
-        out.push(...vehicleDrawables(v, { biome: world.biome, t, rider: mine ? hooks.character() : null, load: key === "hauler" ? onTrailer : [], piece: key === "bike" && mine ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (mine && d.key ? { ...d, show: true } : d)));
+        out.push(...vehicleDrawables(v, { biome: world.biome, t, time: world.time, rider: mine ? hooks.character() : null, load: key === "hauler" ? onTrailer : [], piece: key === "bike" && mine ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (mine && d.key ? { ...d, show: true } : d)));
       }
     }
     if (play.save.hand && !play.riding && player && !inAir(play.save.hand)) {

@@ -121,7 +121,8 @@ export const flat = (color) => {
   const tones = ramp(color);
   return (tone) => tones[tone];
 };
-export const glow = (color) => () => color;
+// A colour that no light changes: it shines by itself, by day and by night.
+export const glow = (color) => Object.assign(() => color, { shines: true });
 export const striped = (color, axis, every, line = 1, by = 1) => {
   const tones = ramp(color);
   return (tone, x, y, z) => tones[Math.max(1, ((([x, y, z][axis] % every) + every) % every) < line ? tone - by : tone)];
@@ -189,6 +190,7 @@ function cast(solids, angle, frame, { w, h, ox, oy }, tilt) {
   const near = new Float32Array(w * h).fill(-Infinity);
   const group = new Array(w * h).fill(null);
   const glass = new Array(w * h).fill(null);
+  const bright = new Uint8Array(w * h); // painted with glow()
   // towards the viewer: (0, UP, GROUND), in the vehicle's own axes
   const v = [f, right, u].map((axis) => axis[1] * UP + axis[2] * GROUND);
   for (const item of solids) {
@@ -262,6 +264,7 @@ function cast(solids, angle, frame, { w, h, ox, oy }, tilt) {
         const [nx, ny, nz] = normal;
         const tone = toneOf(nx * f[0] + ny * right[0] + nz * u[0], nx * f[1] + ny * right[1] + nz * u[1], nx * f[2] + ny * right[2] + nz * u[2]);
         color[at] = item.paint(tone, x, y, z, normal, frame);
+        bright[at] = item.paint.shines ? 1 : 0;
       }
   }
   // where one part stands clearly in front of another, the one behind gets a dark line
@@ -275,8 +278,11 @@ function cast(solids, angle, frame, { w, h, ox, oy }, tilt) {
         break;
       }
   }
-  for (const at of lines) color[at] = mix(color[at], OUTLINE, 0.62);
-  return { w, h, ox, oy, color, near, glass, axes };
+  for (const at of lines) {
+    color[at] = mix(color[at], OUTLINE, 0.62);
+    bright[at] = 0;
+  }
+  return { w, h, ox, oy, color, near, glass, axes, bright };
 }
 
 export const CHROME = "#c9ced8";
@@ -350,18 +356,16 @@ export function pictureBook(model, frames, most = 320) {
   return { castOf, frameOf, leanOf };
 }
 
-// The vehicle, what stands on it (each hidden where the vehicle is in front), the outline and the shadow.
-// An item is a flat picture at a point of the vehicle (x, y, z): the rider, a piece. (ax, ay): its cell on that point.
-export function compose(s, picture, angle, items, { lift = 0, shadow = null } = {}) {
-  const { w, h, ox, oy, near, glass } = picture;
+// The vehicle's cells with what stands on it, each hidden where the vehicle is in front. of[at]: 0 the vehicle's own cell,
+// 1 something on it, 2 something on it that shines.
+function layered(picture, items) {
+  const { w, h, ox, oy, near } = picture;
   const out = picture.color.slice();
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
   const { f, r, u } = picture.axes;
   const on = ({ x, y = 0, z }, i) => x * f[i] + y * r[i] + z * u[i];
   const placed = items.map((item) => ({ ...item, wx: on(item, 0), wy: on(item, 1), wz: on(item, 2) })).sort((a, b) => a.wy - b.wy || a.wz - b.wz);
   const front = new Float32Array(w * h).fill(-Infinity);
-  const owned = new Uint8Array(w * h);
+  const of = new Uint8Array(w * h);
   for (const item of placed) {
     const left = Math.round(ox + item.wx) - item.ax;
     const top = Math.round(oy + item.wy * GROUND - item.wz * UP) - item.ay;
@@ -376,9 +380,19 @@ export function compose(s, picture, angle, items, { lift = 0, shadow = null } = 
         if (near[at] > depth + (item.bias ?? 3)) continue;
         out[at] = color;
         front[at] = depth;
-        owned[at] = 1;
+        of[at] = item.shines ? 2 : 1;
       }
   }
+  return { out, front, of };
+}
+
+// The vehicle, what stands on it, the outline and the shadow.
+// An item is a flat picture at a point of the vehicle (x, y, z): the rider, a piece. (ax, ay): its cell on that point.
+export function compose(s, picture, angle, items, { lift = 0, shadow = null } = {}) {
+  const { w, h, ox, oy, near, glass } = picture;
+  const { out, front, of: owned } = layered(picture, items);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
   const { color } = picture;
   for (let at = 0; at < out.length; at += 1) {
     const pane = glass[at];
@@ -402,6 +416,71 @@ export function compose(s, picture, angle, items, { lift = 0, shadow = null } = 
     }
     if (value) s.px(x, y - (value === SHADOW ? 0 : lift), value);
   }
+}
+
+// ---------------------------------------------------------------- in the dark
+
+// What shines of a vehicle at night: lamps, lit lines and signs, in the colours their paints give them, place by place.
+// Everything painted with glow() does anyway.
+const SHINES = {
+  any: [LAMP, TAIL, "#fff1c8", "#eafffb"],
+  neon: ["#6ff0dc", "#ff5fa2", "#8ff8ea", "#ff8ac0", "#ffcf4d", "#fff6cc", "#ffffff"],
+  rust: ["#ffb54d", "#ff6a2a", "#c23a1a"],
+  cave: ["#ffd28a", "#ffe0a0", "#ffc46b", "#fff6cc", "#ffbf5f", "#8affea", "#5fe0d0", "#b98af0"],
+  rift: ["#8affea", "#c8fff4", "#3fd6c8", "#fff6cc", "#ffffff"],
+  orbit: ["#c8f4ff", "#8fe3ff"],
+};
+// Glass with somebody behind it who has the light on: what each tone of a pane turns into.
+const PANES = { "#4f7f96": "#a8672f", "#7fb4cc": "#f2b24e", "#bfe6f5": "#ffe39a", "#ffcf6b": "#ffcf6b", "#fff1a8": "#fff1a8", "#7a4a2a": "#a8672f", "#ffb54d": "#ffb54d", "#ffe0a0": "#ffe0a0", "#dff8ff": "#dff8ff", "#8fe3ff": "#8fe3ff", "#2f6f96": "#3f86ad" };
+const tables = new Map();
+// cosy: people sit behind its windows. more: other colours that shine on this one.
+function tableOf(place, { cosy = false, shines = [] }) {
+  const key = `${place}:${cosy}:${shines}`;
+  if (!tables.has(key)) {
+    const table = new Map([...SHINES.any, ...(SHINES[place] ?? []), ...shines].map((color) => [color, color]));
+    if (cosy) for (const [pane, light] of Object.entries(PANES)) if (!table.has(pane)) table.set(pane, light);
+    tables.set(key, table);
+  }
+  return tables.get(key);
+}
+const STOP = "#ff9a7a"; // a tail light while it brakes
+/** Only what shines of a vehicle, on the same cells as compose(). model: { cosy, shines }. */
+export function composeGlow(s, picture, items, { place, model, lift = 0, brakes = false }) {
+  const { w, h, color, bright } = picture;
+  const { out, of } = layered(picture, items);
+  const table = tableOf(place, model);
+  const lit = new Array(w * h).fill(null);
+  for (let at = 0; at < lit.length; at += 1) {
+    if (!out[at] || of[at] === 1) continue;
+    lit[at] = of[at] === 2 ? (LANTERN_LIT.has(out[at]) ? out[at] : null) : bright[at] ? out[at] : table.get(out[at]) ?? null;
+    if (brakes && out[at] === TAIL) lit[at] = STOP;
+  }
+  const edge = place === "rift"; // over there everything has a line of light round it at night
+  for (let at = 0; at < lit.length; at += 1) {
+    const x = at % w;
+    const y = Math.floor(at / w);
+    let value = lit[at];
+    if (!value) {
+      const beside = [x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, at - w, at + w].filter((k) => k >= 0 && k < lit.length);
+      // the air right around a lamp is bright too; not around a window
+      const lamp = beside.find((k) => lit[k] && lit[k] === (out[k] === TAIL && brakes ? STOP : out[k]) && !(out[k] in PANES && model.cosy));
+      if (lamp !== undefined) value = withAlpha(lit[lamp], 0.3);
+      else if (edge && !out[at] && beside.some((k) => color[k])) value = y < picture.oy - 6 ? "#c9b4ffb0" : "#8f7cf099";
+    }
+    if (value) s.px(x, y - lift, value);
+  }
+}
+// A small lantern somebody hung on it when it got dark: an item for compose(), at a point of the vehicle.
+const LANTERN = ["..k..", ".kck.", "kcccK", "KllLK", "KlwLK", "KllLK", "kcccK", ".kkk."];
+const LANTERN_COLORS = { k: OUTLINE, K: OUTLINE, c: "#8a5a30", l: "#ffc46b", L: "#ffe0a0", w: "#fffbe6" };
+const LANTERN_LIT = new Set([LANTERN_COLORS.l, LANTERN_COLORS.L, LANTERN_COLORS.w]);
+let lanternCells = null;
+export function lanternItem({ x, y = 0, z }) {
+  if (!lanternCells) {
+    lanternCells = gridSurface(5, LANTERN.length);
+    LANTERN.forEach((row, py) => [...row].forEach((c, px) => c !== "." && lanternCells.px(px, py, LANTERN_COLORS[c])));
+  }
+  return { cells: lanternCells, ax: 2, ay: LANTERN.length - 1, x, y, z, bias: 3.4, shines: true };
 }
 
 // Which way the rider is drawn in each view.

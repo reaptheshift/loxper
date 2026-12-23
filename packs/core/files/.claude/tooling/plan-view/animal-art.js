@@ -4,6 +4,7 @@
 
 import { OUTLINE, withAlpha } from "./world-art.js";
 import { ball, halo, hash8, picture, poly, ramp } from "./pixel-kit.js";
+import { GLOWS, NIGHT_PAINTERS, NIGHT_SIZES, nightBirds, nightCreatures, nightKits, nightLooks, nightSpecies, paintSpark } from "./animal-night.js";
 
 // ---------------------------------------------------------------- the sprite kit
 
@@ -415,7 +416,7 @@ function bird(g, k, pal, { pose, frame, view }) {
   }
   if (k.poses?.stand) return whole(g, k, pal, k.poses.stand, frame);
   const moving = pose === "walk" || pose === "run";
-  const swims = pose === "swim";
+  const swims = pose === "swim" || pose === "doze"; // doze: asleep on the water
   const sits = swims || pose === "rest" || pose === "sleep";
   const { len } = k;
   const top = k.h - 2 - len;
@@ -429,7 +430,7 @@ function bird(g, k, pal, { pose, frame, view }) {
   g.part((l) => stamp(l, k.body, pal, k.x, y));
   const [hx, hy] = pose === "eat" && frame % 2 === 0 ? k.low : k.high;
   // a walking bird's head goes back and forth; asleep it's drawn in
-  const [nx, ny] = moving ? [frame % 2, 0] : pose === "sleep" ? [-2, 2] : [0, 0];
+  const [nx, ny] = moving ? [frame % 2, 0] : pose === "sleep" || pose === "doze" ? [-2, 2] : [0, 0];
   g.part((l) => stamp(l, k.head, pal, k.x + hx + nx, y + hy + ny));
   if (!swims) return;
   // the water closes over its belly, with a small wake
@@ -527,7 +528,8 @@ const BIRDS = {
   owl: {
     w: 26, h: 20, shadow: 9,
     fly: ["...aaaaaaww.", "aaaAAAAAwEkw", "bbAAsAAAwwow", "..bbbbbaaww."], wing: "large", wingAt: [8, 1],
-    poses: { stand: [["wEewEew", "wEewEew"], ["EewwEew", "EewwEew"], ["wEewwEe", "wEewwEe"], ["wwwwwww", "keewkee"]].map((eyes) => [".a.....a.", "aaa...aaa", "aAAAaAAAa", `a${eyes[0]}a`, `a${eyes[1]}a`, "aawwowwaa", "aAwwwwwAa", "aBAsAsABa", "aBsAsAsBa", "bBAsAsABb", "bBAAsAABb", ".bbbbbbb.", "..yy.yy.."]) },
+    poses: { stand: [["wEewEew", "wEewEew"], ["EewwEew", "EewwEew"], ["wEewwEe", "wEewwEe"], ["wwwwwww", "keewkee"]].map((eyes) => [".a.....a.", "aaa...aaa", "aAAAaAAAa", `a${eyes[0]}a`, `a${eyes[1]}a`, "aawwowwaa", "aAwwwwwAa", "aBAsAsABa", "aBsAsAsBa", "bBAsAsABb", "bBAAsAABb", ".bbbbbbb.", "..yy.yy.."]),
+      sleep: ["aaa...aaa", "aAAAaAAAa", "aAAAAAAAa", "akkwAwkka", "aawwowwaa", "aAwwwwwAa", "aBAsAsABa", "aBsAsAsBa", "bBAsAsABb", ".bbbbbbb.", "..yy.yy.."] },
   },
   vulture: {
     w: 38, h: 26, x: 10, shadow: 13, len: 4, legs: [6, 9],
@@ -581,6 +583,7 @@ const CREATURES = {
   beetle: {
     w: 34, h: 23, shadow: 22, poses: {
       stand: ["......................n.", ".....................nn.", ".......aaaaaa.......nn..", "....aaaACCAAaaaa...nn...", "...aAACCAAAAbAAAaannn.nn", "..aAACAAAAAAbAAAAannnnn.", ".aAAAAAAAAAAbAAAAaeann..", ".aAAAAAAAAAbAAAAAaaaa...", ".baaaaaaaaabaaaaabaa....", "..bbbbbbbbbbbbbbbb.b....", "...k...k.k....k..k......", "..kk..k...k..k....kk....", "..k...k....k.k.....k...."],
+      sleep: [".......aaaaaa...........", "....aaaACCAAaaaa........", "...aAACCAAAAbAAAaa......", "..aAACAAAAAAbAAAAan.....", ".aAAAAAAAAAAbAAAAann....", ".aAAAAAAAAAbAAAAAannn...", ".baaaaaaaaabaaaaabbn....", "..bbbbbbbbbbbbbbbb......"],
       walk: [["......................n.", ".....................nn.", ".......aaaaaa.......nn..", "....aaaACCAAaaaa...nn...", "...aAACCAAAAbAAAaannn.nn", "..aAACAAAAAAbAAAAannnnn.", ".aAAAAAAAAAAbAAAAaeann..", ".aAAAAAAAAAbAAAAAaaaa...", ".baaaaaaaaabaaaaabaa....", "..bbbbbbbbbbbbbbbb.b....", "...k...k.k....k..k......", "..kk..k...k..k....kk....", "..k...k....k.k.....k...."], ["......................n.", ".....................nn.", ".......aaaaaa.......nn..", "....aaaACCAAaaaa...nn...", "...aAACCAAAAbAAAaannn.nn", "..aAACAAAAAAbAAAAannnnn.", ".aAAAAAAAAAAbAAAAaeann..", ".aAAAAAAAAAbAAAAAaaaa...", ".baaaaaaaaabaaaaabaa....", "..bbbbbbbbbbbbbbbb.b....", "....k..k..k..k...k......", "...k....k.k...k..k......", "...k....k..k..k..kk....."]],
     },
   },
@@ -626,6 +629,9 @@ const CREATURES = {
   },
 };
 CREATURES.peeper.poses.walk = CREATURES.peeper.poses.stand;
+Object.assign(KITS, nightKits(KITS, KINDS.deer.stag));
+Object.assign(BIRDS, nightBirds(BIRDS));
+Object.assign(CREATURES, nightCreatures(CREATURES));
 
 // A body along a wave, thick in the middle: the snake on the sand, the olm in its lake.
 function wave(l, { x, y, long, tall, turn, thick, head }, color) {
@@ -729,6 +735,11 @@ function paintClocksnail(g, pal, pose, frame) {
 // A crane folded from one sheet of paper: it stands, or beats two stiff wings.
 function paintPaperbird(g, pal, pose, frame) {
   const flat = (points, color) => g.part((l) => poly(l, points, color));
+  if (pose === "sleep") {
+    flat([[3, 17], [13, 9], [23, 17]], pal.a);
+    flat([[3, 17], [13, 9], [13, 17]], pal.A);
+    return flat([[13, 13], [19, 17], [13, 17]], pal.b);
+  }
   if (pose === "stand" || pose === "eat" || pose === "rest") {
     const low = pose === "eat" && frame % 2 === 0 ? 5 : 0;
     flat([[3, 6], [10, 15], [5, 17]], pal.b);
@@ -771,7 +782,7 @@ function parse(color) {
   return ((255 << 24) | ((value & 255) << 16) | (value & 0xff00) | (value >>> 16)) >>> 0;
 }
 
-Object.assign(LOOKS, {
+Object.assign(LOOKS, nightLooks, {
   hen: [
     coat("#fffaf0", "#e8dccb", "#b3a291", { B: "#d6c6b2" }), coat("#d98a4a", "#b3632c", "#74401f", { B: "#8f4c22" }), coat("#5f5563", "#443b49", "#2b2530", { B: "#7a6f7e" }), coat("#f0cf8c", "#d4aa5c", "#96733a", { B: "#b98d48" }),
   ],
@@ -821,15 +832,18 @@ KINDS.duck = { duckling: { ...BIRDS.duck, w: 14, h: 12, x: 3, shadow: 6, len: 2,
 
 // ---------------------------------------------------------------- one picture
 
-const TINY = { snake: [30, 19], olm: [28, 13], drifter: [25, 26], gazer: [22, 22], clocksnail: [28, 21], paperbird: [27, 24] };
+const TINY = { snake: [30, 19], olm: [28, 13], drifter: [25, 26], gazer: [22, 22], clocksnail: [28, 21], paperbird: [27, 24], ...NIGHT_SIZES };
 export const EEL = { long: 24, gap: 4 }; // how many joints a sky eel has, and how far apart (px)
 
 export const looksOf = (species) => LOOKS[species].length;
 
 // The picture of an animal, looking right: { look, pose, frame, view: "side" | "front" | "back", gaze (gazer), helmet (a cat on the moon) }.
 // Its feet are in the middle, two rows above the bottom.
-export function animalPicture(species, { look = 0, pose = "stand", frame = 0, view = "side", gaze = 0, helmet = false } = {}) {
-  const pal = { ...BASE, ...LOOKS[species][look % LOOKS[species].length] };
+export function animalPicture(species, how = {}) {
+  const { look = 0 } = how;
+  return draw(species, { ...BASE, ...LOOKS[species][look % LOOKS[species].length] }, how);
+}
+function draw(species, pal, { look = 0, pose = "stand", frame = 0, view = "side", gaze = 0, helmet = false } = {}) {
   const kit = (pal.kit && KINDS[species][pal.kit]) || KITS[species] || BIRDS[species] || CREATURES[species];
   if (species === "stardeer") {
     const size = look === 1 ? KITS.deer : KINDS.deer.stag;
@@ -839,7 +853,11 @@ export function animalPicture(species, { look = 0, pose = "stand", frame = 0, vi
   }
   const [w, h] = TINY[species] ?? [kit.w, kit.h];
   const g = picture(w, h);
-  const aloft = pose === "fly" || pose === "glide" || pose === "soar" || pose === "hang" || pose === "swim" || pose === "leap";
+  if (NIGHT_PAINTERS[species]) {
+    NIGHT_PAINTERS[species](g, pal, { pose, frame });
+    return g;
+  }
+  const aloft = ["fly", "glide", "soar", "hang", "swim", "doze", "leap"].includes(pose);
   if (kit?.shadow && !aloft) shade(g, Math.floor(w / 2), h - 2, kit.shadow);
   if (species === "snake" && !kit.poses[pose]) paintSnake(g, pal, pose === "walk" || pose === "run" ? frame % 4 : 0);
   else if (species === "dolphin" && pose !== "swim") paintDolphin(g, pal, frame);
@@ -853,7 +871,7 @@ export function animalPicture(species, { look = 0, pose = "stand", frame = 0, vi
   else if (KITS[species]) quad(g, kit, pal, { pose, frame, view });
   else if (BIRDS[species]) bird(g, kit, pal, { pose, frame, view });
   else whole(g, kit, pal, kit.poses[pose] ?? kit.poses[INSTEAD[pose]] ?? kit.poses.stand ?? Object.values(kit.poses)[0], frame);
-  if (species === "moonhen" && pose !== "fly") bubble(g, pose === "eat" && frame % 2 === 0 ? [14, 14] : [12 + (pose === "walk" ? frame % 2 : 0), pose === "rest" ? 12 : 9], 5);
+  if (species === "moonhen" && pose !== "fly") bubble(g, pose === "eat" && frame % 2 === 0 ? [14, 14] : pose === "sleep" ? [10, 13] : [12 + (pose === "walk" ? frame % 2 : 0), pose === "rest" ? 12 : 9], 5);
   if (species === "cat" && helmet) bubble(g, pose === "sit" ? [8, 8] : pose === "sleep" ? [7, 13] : view === "side" ? [13, pose === "eat" ? 12 : pose === "rest" ? 11 : 9] : [10, 9], 6);
   if (species === "glowworm") for (let y = -4; y <= 3; y += 1) for (let x = -7; x <= 7; x += 1) {
     const d = Math.hypot(x / 7.5, y / 4.5);
@@ -861,6 +879,36 @@ export function animalPicture(species, { look = 0, pose = "stand", frame = 0, vi
   }
   if (species === "drone" && pose === "fly") g.px(6 + (frame % 2) * 11, 6, frame % 2 ? "#ff4b3a" : "#7dff8a");
   return g;
+}
+
+/**
+ * What shines of that picture in the dark, in the same box, or null. The letters that shine are painted in a colour nothing
+ * else has and picked out again, so whatever lies over them still does. seen: it looks towards you, so its eyes shine too.
+ */
+export function animalGlow(species, how = {}, { seen = false, bright = 2 } = {}) {
+  const { fly, all, body, eyes } = GLOWS[species] ?? {};
+  if (fly) {
+    const g = picture(CREATURES[species].w, CREATURES[species].h);
+    if (bright) paintSpark(g, fly, bright);
+    return bright ? g : null;
+  }
+  const own = { ...BASE, ...LOOKS[species][(how.look ?? 0) % LOOKS[species].length] };
+  const letters = Object.entries({ ...body, ...(seen ? eyes : null) }).filter(([letter]) => own[letter]);
+  if (!all && !letters.length) return null;
+  const marks = letters.map(([letter, color], i) => ({ letter, color: parse(color ?? own[letter].slice(0, 7)), mark: `#fe${(i + 1).toString(16).padStart(2, "0")}fd` }));
+  const from = draw(species, letters.length ? { ...own, ...Object.fromEntries(marks.map((m) => [m.letter, m.mark])) } : own, how);
+  const g = picture(from.w, from.h);
+  let any = 0;
+  for (let i = 0; i < from.data.length; i += 1) {
+    const value = from.data[i];
+    if (!(value >>> 24)) continue;
+    const mark = marks.find((m) => parse(m.mark) === value);
+    if (mark) g.data[i] = mark.color;
+    else if (all && value !== parse(OUTLINE)) g.data[i] = ((Math.round((value >>> 24) * all) << 24) | (value & 0xffffff)) >>> 0;
+    else continue;
+    any += 1;
+  }
+  return any ? g : null;
 }
 // A round helmet of glass, with a glint.
 function bubble(g, [x, y], r) {
@@ -941,8 +989,10 @@ export const SPECIES = {
   clocksnail: kind("Clock snail", ["rift"], ["crystal", "float"], { mind: "crawl", group: [1, 3], groups: 4, size: 8, space: 40, pace: 3, shy: 22, friendly: true, shell: true }),
   paperbird: kind("Paper bird", ["rift"], ["float", "crystal"], { mind: "flock", ground: "town", group: [4, 7], groups: 3, size: 6, space: 22, shy: 50, pace: 10, height: 44, roofs: 0, friendly: true }),
 };
+Object.assign(SPECIES, nightSpecies(kind));
 for (const [id, s] of Object.entries(SPECIES)) s.id = id;
-export const speciesIn = (place) => Object.values(SPECIES).filter((s) => s.places.includes(place));
+/** Who lives there; nightly: those who come only when it's dark. */
+export const speciesIn = (place, nightly = false) => Object.values(SPECIES).filter((s) => s.places.includes(place) && Boolean(s.nightly) === nightly);
 export const homesOf = (species, place) => (Array.isArray(species.habitats) ? species.habitats : species.habitats[place] ?? species.habitats.any);
 
 // The sky eel, straight onto the frame: joints from head to tail, [x, y, z]. First the dark edge of all of it, then the

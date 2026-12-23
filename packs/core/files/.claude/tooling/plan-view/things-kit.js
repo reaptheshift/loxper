@@ -3,6 +3,7 @@
 
 import { OUTLINE, box, gridSurface, hline, mix, noise, outlinedText, shade, text, textWidth, vline, withAlpha } from "./world-art.js";
 import { BIOMES } from "./city-kit.js";
+import { lightAt, pane } from "./city-lights.js";
 
 export const K = OUTLINE;
 export const FRAME_RATE = 4; // the page's animation clock: four pictures a second
@@ -119,7 +120,8 @@ export function archShape(s, x, y, w, h, color, { pointed = false } = {}) {
   }, color);
 }
 // Soft light (a glow round a lamp, a window at night).
-export function glow(s, cx, cy, r, color, strength = 0.35) {
+export function glow(s, cx, cy, r, color, strength = 0.35, always = false) {
+  if (!lightAt(s, cx, cy, r, color, strength, always)) return; // by day there's none (city-lights.js)
   shape(s, cx - r, cy - r, cx + r, cy + r, (x, y) => Math.hypot(x - cx, y - cy) <= r, (x, y) => withAlpha(color, strength * (1 - Math.floor((Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r) * 3) / 3)));
 }
 // The shadow a thing throws on the ground, to the bottom right.
@@ -536,6 +538,7 @@ export function gable(s, S, x, y, w, h, { alt = false, thick = 4 } = {}) {
 
 export function win(s, S, x, y, w = 8, h = 8, { on = true } = {}) {
   const glass = on ? S.b.glass : mix(S.b.glass, "#20243a", 0.7);
+  if (on) pane(s, x, y, w, h, glass, S.name === "harbor" || S.name === "orbit" ? "#ffe9b0" : null);
   switch (S.name) {
     case "sand":
       part(s, (g) => archShape(g, x, y, w, h, glass, { pointed: true }));

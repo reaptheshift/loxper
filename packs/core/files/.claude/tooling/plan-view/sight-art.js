@@ -9,7 +9,8 @@
 // path of footprints) goes through flat(), so the test that compares picture and box can tell the two apart.
 
 import { mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
-import { DARKWOOD, IRON, SNOW, STEEL, WOODEN, ball, block, groundShadow, halo, hash8, hexOf, picture, poly, ramp, ring, slab, smooth, stroke, tube } from "./pixel-kit.js";
+import { halo, pane, turnLights } from "./city-lights.js";
+import { DARKWOOD, IRON, SNOW, STEEL, WOODEN, ball, block, groundShadow, hash8, hexOf, picture, poly, ramp, ring, slab, smooth, stroke, tube } from "./pixel-kit.js";
 
 // ---------------------------------------------------------------- what the big pictures are made of
 
@@ -173,6 +174,7 @@ export function backWord(g, str, cx, y, color) {
 }
 /** Turns a finished picture to face the other way. */
 export function turned(g) {
+  turnLights(g);
   for (let y = 0; y < g.h; y += 1) g.data.subarray(y * g.w, (y + 1) * g.w).reverse();
   return g;
 }
@@ -185,6 +187,7 @@ export function glass(g, x, y, w, h, light, frame = "#4a2e1a", bars = true) {
     if (bars && w > 3) l.rect(x + (w >> 1), y, 1, h, frame);
     if (bars && h > 4) l.rect(x, y + (h >> 1), w, 1, frame);
   });
+  pane(g, x, y, w, h, light);
 }
 export function gate(g, x, y, w, h, tones, { dark = false, arch = true } = {}) {
   g.part((l) => {
@@ -1031,7 +1034,7 @@ const hullShape = (x0, x1, top, low, rake, dip) => {
 };
 
 Object.assign(SIGHT_ART, {
-  lighthouse: { looks: 2, frames: 8, draw(g, b, look, frame) {
+  lighthouse: { looks: 2, frames: 8, slow: 4, draw(g, b, look, frame) {
     const inland = b.name === "meadow";
     const red = ramp(look ? "#2f5fb3" : "#c8402e");
     const white = ramp("#e8ecea", 0.3, 0.6);

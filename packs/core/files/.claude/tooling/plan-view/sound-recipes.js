@@ -3,7 +3,8 @@
 // computed in sound-synth.js, voices and animals in sound-voice.js. Pure: no audio, no DOM.
 
 import { BIOME_NAMES, SURFACE, TILE } from "./city-kit.js";
-import { CALLS, PASSERS, callVariants, makeCall, makePass } from "./sound-calls.js";
+import { CALLS, PASSERS, callVariants, makeCall, makePass, render } from "./sound-calls.js";
+import { BACKWARDS, HOURLY, atThisHour, leaves, surf } from "./sound-hours.js";
 import { RATE, engineFor, makeLoop, makeRoom } from "./sound-synth.js";
 import { speak } from "./sound-voice.js";
 import { createRandom } from "./world-art.js";
@@ -159,9 +160,12 @@ export const EFFECTS = {
   wrench: [0, 0.055, 0.11, 0.165].map((at) => hiss("bandpass", 3400, 2600, at, 0.022, 0.8, { q: 4 })),
   poke: [tone("square", 740, 1480, 0, 0.05, 0.1), tone("square", 1110, 370, 0.06, 0.1, 0.1)],
 
-  // computed ones (sound-calls.js): { call, happy } an animal and the like, { pass } a vehicle of a place that goes by,
+  // computed ones (sound-calls.js): { call, happy, cross } an animal and the like, { pass } a vehicle of a place that goes by,
   // { radio } somebody far away says a word
-  ...Object.fromEntries(Object.keys(CALLS).flatMap((name) => [[`call-${name}`, { call: name, n: callVariants(name) }], [`pet-${name}`, { call: name, happy: true, n: 3 }]])),
+  ...Object.fromEntries(Object.keys(CALLS).flatMap((name) => [[`call-${name}`, { call: name, n: callVariants(name) }], [`pet-${name}`, { call: name, happy: true, n: 3 }], [`cross-${name}`, { call: name, cross: true, n: 2 }]])),
+  // { hourly } the bells and the evening (sound-hours.js), { back } something from its end to its beginning
+  ...Object.fromEntries(Object.entries(HOURLY).map(([name, { n = 4 }]) => [name, { hourly: name, n }])),
+  ...Object.fromEntries(Object.entries(BACKWARDS).map(([name, back]) => [name, { back, n: HOURLY[back]?.n ?? 4 }])),
   ...Object.fromEntries(BIOME_NAMES.flatMap((biome) => PASSERS.map((kind) => [`pass-${biome}-${kind}`, { pass: [biome, kind], n: 2 }]))),
   radio: { radio: true, n: 5 },
 };
@@ -219,18 +223,23 @@ export const passing = (biome, kind) => `pass-${BIOME_NAMES.includes(biome) ? bi
 
 // ---------------------------------------------------------------- animals, journeys, monuments: an event → an effect
 
-const VOICELESS = ["butterfly", "moth", "lizard", "spider", "scorpion", "crab", "olm", "glowworm"];
+const VOICELESS = ["butterfly", "moth", "lizard", "spider", "scorpion", "crab", "olm", "glowworm", "firefly", "lampmoth", "ghostcrab", "jellyfish", "moonmoth", "lanternfish", "newt"];
 const FLEES = {
-  flock: ["hen", "rooster", "duck", "crow", "pigeon", "vulture", "owl", "gull", "pelican", "moonhen", "songbird"], bats: ["bat"], papers: ["paperbird", "butterfly", "moth"],
-  runoff: ["sheep", "cow", "deer", "dog", "goat", "camel", "ibex", "chamois", "wolf", "husky", "horse", "robodog"], crystals: ["stardeer", "drifter", "gazer", "skyeel"], drone: ["drone"], plop: ["frog", "seal", "dolphin", "olm"], beetle: ["beetle", "crab", "scorpion"],
+  flock: ["hen", "rooster", "duck", "crow", "pigeon", "vulture", "owl", "gull", "pelican", "moonhen", "songbird", "nightjar", "barnowl"], bats: ["bat", "foundrybat"], papers: ["paperbird", "butterfly", "moth"], puff: ["hedgehog", "dustbunny"], snort: ["badger"], wisp: ["wisp"],
+  runoff: ["sheep", "cow", "deer", "dog", "goat", "camel", "ibex", "chamois", "wolf", "husky", "horse", "robodog", "whitestag", "lynx"], crystals: ["stardeer", "drifter", "gazer", "skyeel"], drone: ["drone", "fixbot"], plop: ["frog", "toad", "seal", "dolphin", "olm", "newt", "lanternfish"], beetle: ["beetle", "crab", "ghostcrab", "scorpion"],
 };
 const LARGE = ["cow", "camel", "horse", "seal", "dolphin", "pelican", "wolf", "husky", "sheep", "deer"];
-/** What an animal is heard as. what: "call" (its own voice; null for those without one), "flee", "splash", "pet" or "steal". */
-export function animalSound(species, what = "call") {
+/**
+ * What an animal is heard as. what: "call" (its own voice; null for those without one), "flee", "splash", "pet", "steal",
+ * "spark" (a repair robot at work) or "wake"; cross: it was asleep when it was petted.
+ */
+export function animalSound(species, what = "call", { cross = false } = {}) {
   const known = species in CALLS && !VOICELESS.includes(species);
   if (what === "flee") return `call-${Object.keys(FLEES).find((name) => FLEES[name].includes(species)) ?? "rustle"}`;
   if (what === "splash") return LARGE.includes(species) ? "call-splash" : "call-plop";
-  if (what === "pet") return known ? `pet-${species}` : "pet-hum";
+  if (what === "pet") return `${cross ? "cross" : "pet"}-${known ? species : "hum"}`;
+  if (what === "spark") return "weld";
+  if (what === "wake" && species !== "rooster") return known ? `cross-${species}` : null; // the cock is up: the whole crow
   if (VOICELESS.includes(species)) return null;
   return known ? `call-${species}` : "call-hum";
 }
@@ -453,6 +462,8 @@ export function computed(name, variant = 0) {
   const effect = EFFECTS[name];
   if (effect.call) return makeCall(effect.call, variant, effect);
   if (effect.pass) return makePass(...effect.pass, variant);
+  if (effect.hourly) return render(HOURLY[effect.hourly], 40009 + Object.keys(HOURLY).indexOf(effect.hourly) * 613 + variant * 31);
+  if (effect.back) return computed(effect.back, variant).reverse();
   const voice = { ...folkVoice({ seed: 71 + variant * 13, biome: "orbit", nature: "practical" }), loud: 0.034 };
   return speak(voice, voiceOf(voice, RADIO[variant % RADIO.length]));
 }
@@ -552,8 +563,6 @@ export const AIR = {
 };
 
 // What one hears where, on top of the place's own air: by the sea, among trees, at the station. Each place has its own.
-const surf = (g, slow = 0.085) => [{ n: "lowpass", f: 460, q: 0.3, g: 0.34 * g, sway: [slow, 0.92] }, { n: "bandpass", f: 1500, q: 0.5, g: 0.06 * g, sway: [slow, 0.98] }, { n: "lowpass", f: 700, q: 0.3, g: 0.16 * g, sway: [slow * 0.63, 0.95] }];
-const leaves = (f, g, q = 0.6) => [{ n: "bandpass", f, q, g, sway: [0.13, 0.75] }, { n: "bandpass", f: f * 1.7, q, g: g * 0.5, sway: [0.21, 0.8] }];
 const NEAR = {
   sea: {
     any: { wind: surf(1), now: [["call-gull", 9, 26, 0.6]] },
@@ -633,9 +642,10 @@ const WAY_AIR = { sea: ["sea"], climb: ["high"], rail: ["station", 0.3], cave: [
 
 /**
  * What the air is made of here: [{ key, recipe, g }]. near: the weights of airMix(). way: on a journey, the kind of way; then
- * only that is heard.
+ * only that is heard. time: world.time; without it, an ordinary day.
  */
-export function air(biome, near = {}, way = null) {
+export const air = (biome, near = {}, way = null, time = null) => atThisHour(airOf(biome, near, way), biome, way ? null : near ?? {}, time);
+function airOf(biome, near, way) {
   if (way) {
     const [kind, g = 1] = WAY_AIR[way] ?? [];
     const own = { mine: "cave", cave: "cave", portal: "rift" }[way];
@@ -734,10 +744,10 @@ export function songOf(file) {
 const BORROWS = { cave: ["snow", "rust"], rift: ["orbit", "snow"] };
 
 // What moment it is: the page says "<place>-<calm|work>"; in the middle of the night city that becomes the city's own, and it
-// stays until one is well out of it.
-export function momentHere(moment, near, before = null) {
-  if (!/^neon-(calm|work)$/.test(moment ?? "")) return moment;
-  return (near?.city ?? 0) > (before === "neon-city" ? 0.4 : 0.65) ? "neon-city" : moment;
+// stays until one is well out of it. When it's dark the calm songs play, whoever still works; only the night city never sleeps.
+export function momentHere(moment, near, before = null, dark = 0) {
+  if (/^neon-(calm|work)$/.test(moment ?? "")) return (near?.city ?? 0) > (before === "neon-city" ? 0.4 : 0.65) ? "neon-city" : moment;
+  return dark > 0.5 && moment ? moment.replace(/-work$/, "-calm") : moment;
 }
 
 // The songs that fit a moment: its own, else what's closest to it.
@@ -759,8 +769,8 @@ export function nextSong(files, moment, last = null, random = Math.random) {
 }
 
 // Seconds with only the city before the next song. When the same one would come again, it stays away longer: a tune
-// heard every four minutes stops being the background.
-export function restBefore(files, moment, random = Math.random) {
+// heard every four minutes stops being the background. At night the pauses are twice as long.
+export function restBefore(files, moment, random = Math.random, dark = 0) {
   const [from, to] = fittingSongs(files, moment).length > 1 ? [10, 26] : [45, 100];
-  return from + random() * (to - from);
+  return (from + random() * (to - from)) * (1 + Math.max(0, Math.min(1, dark)));
 }

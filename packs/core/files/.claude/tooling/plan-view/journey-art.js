@@ -6,6 +6,7 @@
 import { BIOMES } from "./city-kit.js";
 import { OUTLINE, gridSurface, mix, noise, offsetSurface, text, textWidth, withAlpha } from "./world-art.js";
 import { BAYER, P, ball, blend, blit, halo, hexOf, picture, poly, ramp, ring, smooth, stroke } from "./pixel-kit.js";
+import { aurora, between as spotOf, darkOn, fallOn, framesAt, gradeOn, heavensOn, lampsOfHeaven, milkyWay, moonPicture, skiesAt, SPILL, starPicture, strengths, sunPicture } from "./journey-light.js";
 import { propDrawable } from "./city-props.js";
 import { buildingDrawable } from "./city-houses.js";
 
@@ -38,15 +39,16 @@ const toned = (tones, k, x, y) => {
 
 /**
  * A brush for one piece of a layer: it takes the layer's own px (x from the way's beginning, y from the layer's top) and
- * paints what falls inside the piece.
+ * paints what falls inside the piece. how: { clear: the sky itself is left out, stars and all (it's another picture) ·
+ * night: whoever is up has their lamps on · noon: the day's version of what is painted by night }.
  */
-function brush(grid, x0, y0 = 0) {
+function brush(grid, x0, y0 = 0, how = {}) {
   const s = offsetSurface(grid, -x0, -y0);
   const { w, h, data } = grid;
   const x1 = x0 + w;
   const y1 = y0 + h;
   return {
-    grid, x0, x1, y0, y1, w, h,
+    ...how, grid, x0, x1, y0, y1, w, h,
     rect: s.rect,
     px: s.px,
     put(x, y, packed) {
@@ -57,7 +59,8 @@ function brush(grid, x0, y0 = 0) {
       if (!p) return;
       x = Math.round(x);
       y = Math.round(y);
-      const image = light && light.amount > 0.03 ? lit(p, light) : p;
+      const own = how.night && p.asleep ? p.asleep() : p;
+      const image = light && light.amount > 0.03 ? lit(own, light) : own;
       const from = Math.max(x, x0);
       const to = Math.min(x + p.w, x1);
       for (let yy = Math.max(y, y0); yy < Math.min(y + p.h, y1); yy += 1) for (let xx = from; xx < to; xx += 1) {
@@ -119,8 +122,26 @@ function house(kind, place, w, h, seed = 1, floors = Math.max(1, Math.round(h / 
     const d = buildingDrawable({ id: `way-${kind}-${seed}`, kind, x: 0, y: 0, w, h, floors, variant: seed, seed }, { biome: place }, 0);
     const p = gridSurface(d.w, d.h);
     d.paint(p);
+    p.asleep = () => kept(`asleep:${kind}:${place}:${w}x${h}:${seed}`, () => shining(byNight(p, place, seed), ...GLOWS));
     return shining(p, ...GLOWS);
   });
+}
+// A house at night: half of its windows are dark, the others warm.
+const PANES = Object.fromEntries(Object.entries(BIOMES).map(([place, { glass }]) => [place, P(glass)]));
+function byNight(p, place, seed) {
+  const q = gridSurface(p.w, p.h);
+  q.data.set(p.data);
+  const [pane, on, off] = [PANES[place], P(place === "harbor" ? "#ffd98a" : BIOMES[place].glass), P(place === "neon" ? "#2c2658" : "#5c6a8c")];
+  for (let i = 0; i < p.data.length; i += 1) {
+    if (q.data[i] !== pane || (i && p.data[i - 1] === pane) || (i >= p.w && p.data[i - p.w] === pane)) continue;
+    // the pane from its upper left corner
+    let [w, h] = [1, 1];
+    while (p.data[i + w] === pane) w += 1;
+    while (p.data[i + h * p.w] === pane) h += 1;
+    const color = noise(i % p.w, Math.floor(i / p.w), seed + 40) < (place === "neon" ? 0.7 : 0.55) ? on : off;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (p.data[i + y * p.w + x] === pane) q.data[i + y * p.w + x] = color;
+  }
+  return q;
 }
 
 // Slots along the way: one thing about every `every` px, always the same ones. reach: how far a thing sticks out.
@@ -152,6 +173,8 @@ function bands(g, stops, to = g.h, from = 0) {
     for (let x = 0; x < g.w; x += 1) g.data[y * g.w + x] = k > BAYER[((y & 3) << 2) | (x & 3)] + 0.5 ? packed[i + 1] : packed[i];
   }
 }
+// The sky of a scene, unless it's painted by the hour.
+const heaven = (b, stops, to) => b.clear || bands(b.grid, stops, to);
 function starfield(g, many, seed, { colors = ["#ffffff", "#8d93b8", "#4a4f78"], to = g.h } = {}) {
   for (let i = 0; i < many; i += 1) {
     const [x, y, n] = [Math.floor(noise(i, seed, 7) * g.w), Math.floor(noise(i, seed, 8) * to), noise(i, seed, 9)];
@@ -290,15 +313,17 @@ SCENERY.highway = ({ w, gy, rt, h, u }) => {
   const nearRim = fade([0, "#9bcb82"], [0.3, "#c0b36c"], [0.5, "#80688a"], [0.7, "#3a2a66"], [1, "#2c1d54"]);
   const tone = fade([0, "#ffffff"], [0.3, "#fff0cc"], [0.48, "#f0a08c"], [0.66, "#4d2f70"], [1, "#2c1a50"]);
   const under = fade([0, "#d3e9f2"], [0.3, "#efc9a0"], [0.48, "#a4648c"], [0.66, "#371f58"], [1, "#201240"]);
+  const [plain, shaded] = [fade([0, "#ffffff"], [0.46, "#f0ecf4"], [0.66, "#4d2f70"], [1, "#2c1a50"]), fade([0, "#d3e9f2"], [0.46, "#c4c0dc"], [0.66, "#371f58"], [1, "#201240"])]; // by the hour
   const heavens = { 0: ["#6db7e6", "#97d2f1", "#c9ebf4", "#eef7e6"], 0.28: ["#5f9fd0", "#a8c4d8", "#f4d7a0", "#fbe9b8"], 0.46: ["#3a3a78", "#7d4f8f", "#dc7a86", "#f9bd7c"], 0.66: ["#0b0920", "#1b1140", "#3a1c5e", "#7a2f7c"], 0.86: ["#0b0920", "#1b1140", "#3a1c5e", "#7a2f7c"] };
   return {
     moods: [0, 0.28, 0.46, 0.66, 0.86], pose: 0.32,
+    suns: [[0.4, "meadow"], [0.64, "neon"]], day: () => heavens[0],
     skyDepth: 0.06, skyHigh: gy + 8,
     sky(b, m) {
-      bands(b.grid, heavens[m]);
-      if (m > 0.4) starfield(b.grid, (b.w * (m > 0.6 ? 1 : 0.2)) / 4, 4, { to: gy * (m > 0.6 ? 0.7 : 0.35) });
-      if (m === 0.46) blob(b, w * 0.42, gy - 12 * u, 11 * u, 11 * u, "#ffe6a8");
-      along(b, 62 * u, 3, 30 * u, (x, n, i) => cloud(b, x, gy * (0.14 + n * 0.34), (8 + n * 8) * u, tone.at(m), under.at(m), i));
+      heaven(b, heavens[m]);
+      if (m > 0.4 && !b.clear) starfield(b.grid, (b.w * (m > 0.6 ? 1 : 0.2)) / 4, 4, { to: gy * (m > 0.6 ? 0.7 : 0.35) });
+      if (m === 0.46 && !b.clear) blob(b, w * 0.42, gy - 12 * u, 11 * u, 11 * u, "#ffe6a8");
+      along(b, 62 * u, 3, 30 * u, (x, n, i) => cloud(b, x, gy * (0.14 + n * 0.34), (8 + n * 8) * u, (b.clear ? plain : tone).at(m), (b.clear ? shaded : under).at(m), i));
       ridge(b, () => m, { base: gy, high: 30 * u, shape: (x) => 0.25 + 0.75 * wave(x, 1, 21 * u), tones: far.hills, rim: far.rim });
       skyline(b, () => m + 0.08, { base: gy + 6, wide: 11 * u, big: 66 * u, seed: 21, tones: fade([0.3, "#8a7590"], [0.5, "#6a3f74"], [0.7, "#2e1c56"], [1, "#241548"]), windows: fade([0.3, "#d6b48a"], [0.7, "#8a6f4c"]), density: (at) => between(at, 0.3, 0.86), u });
     },
@@ -339,7 +364,7 @@ SCENERY.highway = ({ w, gy, rt, h, u }) => {
               b.rect(x, y - hh, hw, hh, shade("#f0e2c4"));
               b.rect(x + hw, y - hh, 4 * u, hh, shade("#d9c7a2"));
               for (let q = 0; q < 5 * u; q += 1) b.rect(x - 1 + q * 0.5, y - hh - q, hw + 4 * u + 2 - q, 1, shade(q < 1 ? "#8f3524" : "#c2543a"));
-              for (const q of [2, 6]) b.rect(x + q * u, y - 4 * u, 2 * u, 2 * u, m > 0.27 ? "#ffe07a" : shade("#7a90a0"));
+              for (const q of [2, 6]) b.rect(x + q * u, y - 4 * u, 2 * u, 2 * u, b.night ? (noise(i, q, 41) < 0.6 ? "#ffe07a" : shade("#5c6a8c")) : m > 0.27 ? "#ffe07a" : shade("#7a90a0"));
             }
           });
           if (b.x0 < w + 60 * u) windmill(b, Math.round(66 * u + w * 0.42), gy + 4 * u, u);
@@ -420,11 +445,12 @@ SCENERY["desert-road"] = ({ w, h, gy, rt, u }) => {
   const heavens = { 0: ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], 0.3: ["#7a3f22", "#c0682e", "#e89a4c", "#f7c97e"], 0.54: ["#d9763c", "#eda052", "#f8c878", "#fde3aa"], 0.78: ["#e98a4e", "#f3ad62", "#f9d08a", "#fdecc0"] };
   return {
     moods: [0, 0.3, 0.54, 0.78], pose: 0.34,
+    suns: [[0.2, "rust"], [0.76, "sand"]], day: (m) => heavens[m], noon: () => 0.4,
     skyDepth: 0.06, skyHigh: Math.ceil(gy + 9 * u),
     sky(b, m) {
           const k = () => m;
-          bands(b.grid, heavens[m]);
-          for (const [r, color] of [[9, "#fff0c4"], [7, "#fffbe6"]].slice(m > 0.4 ? 0 : 1)) blob(b, w * 0.44, gy * 0.42, r * u, r * u, m < 0.2 ? "#f7c46a" : m < 0.4 ? "#ffe2a0" : color);
+          heaven(b, heavens[m]);
+          if (!b.clear) for (const [r, color] of [[9, "#fff0c4"], [7, "#fffbe6"]].slice(m > 0.4 ? 0 : 1)) blob(b, w * 0.44, gy * 0.42, r * u, r * u, m < 0.2 ? "#f7c46a" : m < 0.4 ? "#ffe2a0" : color);
           along(b, 40 * u, 7, 30 * u, (x, n, i) => {
             if (m < 0.5) cloud(b, x, gy * (0.12 + n * 0.3), (10 + n * 9) * u * (1 - m), mix("#6d3a20", "#d98a4a", m * 1.6), mix("#4a2413", "#b86c38", m * 1.6), i);
           });
@@ -664,8 +690,9 @@ function seaScene({ w, h, gy, u }, spec) {
   const bands4 = [[0, 0.1, 1.2, 0.42], [0.09, 0.3, 2, 0.2], [0.26, 0.6, 3.2, 0.06], [0.54, 1, 5, 0]]; // where it begins, its depth, how big its waves are, how pale
   return {
     moods: spec.moods, skyDepth: 0.05, skyHigh: gy + 6, glide: [0.1, 0.12],
+    suns: spec.suns, day: (m) => spec.heavens[m], noon: spec.noon, beacons: spec.beacons,
     sky(b, m) {
-      bands(b.grid, spec.heavens[m]);
+      heaven(b, spec.heavens[m]);
       spec.coast(b, m);
     },
     strips: [
@@ -696,6 +723,19 @@ function island(b, x, y, wide, u, [rock, face, top, edge], grow) {
   b.rect(x - 2 * u, y, wide + 4 * u, Math.max(1, u), edge);
   grow?.((part) => [x + wide * part, y - Math.sin(part * Math.PI) ** 0.7 * wide * 0.24]);
 }
+// Where a lighthouse has its lamp: { X, y: in the px of its layer, depth, r }. Its beam goes round (journey.js).
+const beaconAt = (x, y) => ({ X: x + 22, y: y - 68, depth: 0.72, r: 20 }); // the one on a breakwater
+function farBeacons({ w, h, gy, u, D }) {
+  const y = Math.round(gy + (h - gy) * 0.17);
+  const [span, every] = [D * 0.34, 150 * u];
+  const out = [];
+  for (let i = 0; i * every < span + w; i += 2) {
+    const x = Math.round((i + 0.1 + noise(i, 11, 1) * 0.8) * every);
+    const at = clamp((x - w / 2) / span);
+    if (at >= 0.16 && at <= 0.84) out.push({ X: x + (17 + noise(i, 11, 2) * 8) * u * 0.5, y: Math.round(y - (17 + noise(i, 11, 2) * 8) * u * 0.24 + 1.5 * u - 26 * u), depth: 0.34, r: Math.round(10 * u) });
+  }
+  return out;
+}
 function farLight(b, x, y, u, [white, red] = ["#f7f4ea", "#d94b3a"]) {
   const high = Math.round(24 * u);
   for (let q = 0; q < high; q += 1) {
@@ -720,7 +760,7 @@ function palmFar(b, x, y, size, lean = 1) {
 SCENERY.bay = (env) => {
   const { w, gy, u } = env;
   return seaScene(env, {
-    moods: [0, 0.3, 0.66], haze: "#cfe9f0", foam: "#ffffff",
+    moods: [0, 0.3, 0.66], haze: "#cfe9f0", foam: "#ffffff", suns: [[0.2, "meadow"], [0.8, "harbor"]], beacons: [...farBeacons(env), beaconAt(Math.round(env.D * 0.72 + w * 0.56) - 84, Math.round(gy + (env.h - gy) * 0.34) + 10)],
     heavens: { 0: ["#6db7e6", "#97d2f1", "#c9ebf4", "#eef7e6"], 0.3: ["#4fa0dc", "#7cc0ea", "#b4def2", "#e2f4f6"], 0.66: ["#6fb8da", "#9ed4e8", "#cbeaf0", "#f3f6e4"] },
     water: [[0, ["#4a8fc4", "#8cc4e6", "#3a78ac"]], [0.42, ["#2f7db4", "#6fb2da", "#235f92"]], [0.75, ["#1f6f8f", "#58b0c8", "#154f69"]], [1, ["#1f6f8f", "#58b0c8", "#154f69"]]],
     coast(b, m) {
@@ -828,11 +868,11 @@ function harborCrane(b, x, base, u, color) {
 SCENERY["warm-sea"] = (env) => {
   const { w, gy, u } = env;
   return seaScene(env, {
-    moods: [0, 0.28, 0.52, 0.76], haze: "#f6e0b4", foam: "#fffbe8",
+    moods: [0, 0.28, 0.52, 0.76], haze: "#f6e0b4", foam: "#fffbe8", suns: [[0.2, "harbor"], [0.78, "sand"]], beacons: [beaconAt(w * 0.3 - 26, Math.round(gy + (env.h - gy) * 0.34) + 10)], noon: (c) => -0.35 + 1.1 * between(c, 0.42, 0.56),
     heavens: { 0: ["#6fb8da", "#9ed4e8", "#cbeaf0", "#f3f6e4"], 0.28: ["#58b4d8", "#93d6de", "#d6f0dc", "#fbf0c8"], 0.52: ["#e8a070", "#f4bd80", "#fbd99a", "#fff0c4"], 0.76: ["#e98a4e", "#f3ad62", "#f9d08a", "#fdecc0"] },
     water: [[0, ["#1f6f8f", "#58b0c8", "#154f69"]], [0.35, ["#1f9aa4", "#74d8d2", "#177a88"]], [0.7, ["#3fa7a0", "#a4e6d4", "#2c7f7a"]], [1, ["#3fa7a0", "#8edccc", "#2c7f7a"]]],
     coast(b, m) {
-      if (m > 0.5) for (const [r, color] of [[17, "#ffe9b4"], [13, "#fff6d8"]]) blob(b, w * 0.62, gy - 9 * u, r * u, r * u, color);
+      if (m > 0.5 && !b.clear) for (const [r, color] of [[17, "#ffe9b4"], [13, "#fff6d8"]]) blob(b, w * 0.62, gy - 9 * u, r * u, r * u, color);
       along(b, 70 * u, 5, 34 * u, (x, n, i) => m < 0.7 && cloud(b, x, gy * (0.16 + n * 0.36), (8 + n * 6) * u, m > 0.5 ? "#fff0d0" : "#ffffff", m > 0.5 ? "#eab07c" : "#cfe6ee", i));
       if (m === 0) for (let i = 0; i < 4; i += 1) harborCrane(b, b.w * (0.04 + i * 0.1), gy + 1, (0.7 + noise(i, 4, 4) * 0.5) * u, "#7ea5b2");
       if (m < 0.7) ridge(b, () => 0, { base: gy + 1, high: 8 * u, shape: (x) => Math.max(0, wave(x, 2, 30 * u) - 0.55) * 1.6, tones: fade(m > 0.5 ? "#d99a68" : "#86b3bd", "#86b3bd"), rim: null });
@@ -950,9 +990,10 @@ SCENERY["mountain-path"] = (env) => {
   const dirt = [fade([0, "#c9a874"], [0.4, "#b39c78"], [0.62, "#c4cad2"], [1, "#cdd7e4"]), fade([0, "#b08f5e"], [0.4, "#968264"], [0.62, "#aab4c0"], [1, "#b0bfd2"]), fade([0, "#e0c492"], [0.4, "#ccb892"], [0.62, "#e6ebf0"], [1, "#f8fbff"])];
   return {
     moods: [0, 0.36, 0.68], skyDepth: 0.05, glide: [0.06, 0.08], pose: 0.6,
+    suns: [[0.3, "meadow"], [0.64, "snow"]], day: (m) => heavens[m], horizon: gy,
     sky(b, m) {
-      bands(b.grid, heavens[m], h * 0.8);
-      b.rect(b.x0, h * 0.8, b.w, h, heavens[m][3]);
+      heaven(b, heavens[m], h * 0.8);
+      if (!b.clear) b.rect(b.x0, h * 0.8, b.w, h, heavens[m][3]);
       along(b, 60 * u, 5, 34 * u, (x, n, i) => cloud(b, x, gy * (0.16 + n * 0.5), (m === 0.36 ? 15 : 9) * (0.7 + n * 0.7) * u, "#ffffff", ["#d3e9f2", "#c5d5e0", "#cfdcea"][[0, 0.36, 0.68].indexOf(m)], i));
       // the high mountains, nearer with every step
       const grow = m === 0 ? 0.7 : m === 0.36 ? 1 : 1.25;
@@ -1149,8 +1190,9 @@ SCENERY["ice-cave"] = (env) => {
   const glows = ["#5fe0d0", "#a77bff", "#6ab8ff", "#ff9ad0"];
   return {
     moods: [0, 0.14, 0.44, 0.7], skyDepth: 0.05, glide: [0.06, 0.08], pose: 0.62,
+    suns: [[0.06, "snow"], [0.22, "cave"]], day: () => ["#6f9fd0", "#9cc3e4", "#cfe2f0", "#f7eef0"], open: (m) => m === 0, horizon: h * 0.55,
     sky(b, m) {
-      bands(b.grid, { 0: ["#6f9fd0", "#9cc3e4", "#cfe2f0", "#f7eef0"], 0.14: ["#1c5a8c", "#2f7cb0", "#4f9fcc", "#2a6a9c"], 0.44: ["#15182e", "#1d2a4c", "#24406a", "#1a2240"], 0.7: ["#120d1c", "#1c1428", "#2c2036", "#1c1428"] }[m]);
+      heaven(b, { 0: ["#6f9fd0", "#9cc3e4", "#cfe2f0", "#f7eef0"], 0.14: ["#1c5a8c", "#2f7cb0", "#4f9fcc", "#2a6a9c"], 0.44: ["#15182e", "#1d2a4c", "#24406a", "#1a2240"], 0.7: ["#120d1c", "#1c1428", "#2c2036", "#1c1428"] }[m]);
       if (m === 0) for (let x = b.x0; x < b.x1; x += 1) {
         const at = peaks(x + 30, 3, 58 * u);
         for (let y = Math.max(0, Math.round(h * 0.62 - 66 * u * at)); y < h; y += 1) b.put(x, y, P(peaks(x + 32, 3, 58 * u) < at ? "#93b2ca" : "#c4d8e8"));
@@ -1398,12 +1440,14 @@ SCENERY.rocket = (env) => {
   const cloudy = (k, from, to) => between(k, from, from + 0.05) * (1 - between(k, to - 0.05, to));
   return {
     up: true, moods: [0, 0.17, 0.33, 0.47], skyDepth: 0.02, pose: 0.66,
+    suns: [[0.1, "neon"], [0.2, "sky"], [0.4, "sky"], [0.5, "space"], [0.86, "space"], [0.95, "orbit"]], open: (m) => m < 0.4,
+    day: (m) => (m === 0.33 ? ["#070a20", "#142a68", "#2f6ab8", "#a4dcf4"] : ["#5fa8dc", "#8ccaf0", "#c4e6f4", "#f0f2e4"]), horizon: h * 0.8,
     // three seconds on the pad, then faster and faster; it comes down gently
     pace: (k, dir) => (dir > 0 ? (k < 0.15 ? 0 : glideOf((k - 0.15) / 0.85, 0.4, 0.3)) : k < 0.07 ? 0 : glideOf((k - 0.07) / 0.93, 0.3, 0.42)),
     sky(b, m) {
-      bands(b.grid, { 0: NIGHT, 0.17: ["#1a2560", "#4a4a98", "#c06a90", "#ffbf7a"], 0.33: ["#070a20", "#142a68", "#2f6ab8", "#a4dcf4"], 0.47: ["#05040d", "#07070f", "#0a0a18", "#05040d"] }[m]);
-      starfield(b.grid, (b.w * h) / (m === 0.47 ? 330 : m === 0.17 ? 1600 : 700), 6, { to: h * { 0: 0.7, 0.17: 0.3, 0.33: 0.5, 0.47: 1 }[m] });
-      if (m === 0.17) for (const [r, color] of [[17, withAlpha("#ffe9b4", 0.35)], [11, "#fff3cc"]]) blob(b, w * 0.78, h * 0.86, r * u, r * u, color);
+      heaven(b, { 0: NIGHT, 0.17: ["#1a2560", "#4a4a98", "#c06a90", "#ffbf7a"], 0.33: ["#070a20", "#142a68", "#2f6ab8", "#a4dcf4"], 0.47: ["#05040d", "#07070f", "#0a0a18", "#05040d"] }[m]);
+      if (!b.clear) starfield(b.grid, (b.w * h) / (m === 0.47 ? 330 : m === 0.17 ? 1600 : 700), 6, { to: h * { 0: 0.7, 0.17: 0.3, 0.33: 0.5, 0.47: 1 }[m] });
+      if (m === 0.17 && !b.clear) for (const [r, color] of [[17, withAlpha("#ffe9b4", 0.35)], [11, "#fff3cc"]]) blob(b, w * 0.78, h * 0.86, r * u, r * u, color);
       if (m === 0.47) for (let i = 0; i < 260; i += 1) {
         // the milky way
         const along = noise(i, 1, 40) * b.w;
@@ -1498,7 +1542,7 @@ SCENERY.rocket = (env) => {
       },
       {
         // the Moon's ground, coming up from below in the last part of the way
-        name: "moon", depth: 0.02, y: h, h: 158,
+        name: "moon", depth: 0.02, y: h, h: 158, suns: [[0, "orbit"]],
         lift: (c) => -(h - pad + 110) * ease(between(c, 0.87, 1)),
         paint(b) {
           const top = (x) => 100 + 7 * wave(x, 2, 23) - 9 * wave(x, 5, 60);
@@ -1545,10 +1589,11 @@ export function glideOf(k, a = 0.12, b = 0.12) {
 const LANDS = [["#2f6ab8", "#255a9e", "#4a8fd4"], ["#4f8f43", "#3f7a3a", "#7ab05a"], ["#c9a868", "#a98a50", "#e2c88c"]].map((list) => list.map(P));
 export function globe(kind, r, w, h) {
   const half = Math.round(Math.min(r + 6, w * (r > w * 0.6 ? 0.66 : 0.8)));
-  const high = Math.round(Math.min(2 * r + 12, r > w * 0.6 ? h * (kind === "earth" ? 0.62 : 0.74) : h));
+  const high = Math.round(Math.min(2 * r + 12, r > w * 0.6 ? h * (kind === "moon" ? 0.74 : 0.62) : h));
   return stamp(`globe:${kind}:${Math.round(r)}:${half}x${high}`, half * 2, high, (p) => {
     const cy = r + 6;
     const night = P("#0a0c22");
+    const late = kind === "earth-night"; // the Sun is behind it: a thin ring of air, and the cities
     const craters = kind === "moon" ? Array.from({ length: 30 }, (_, i) => {
       const a = noise(i, 1, 8) * TAU;
       const z = 0.15 + 0.85 * Math.sqrt(noise(i, 2, 8));
@@ -1569,14 +1614,14 @@ export function globe(kind, r, w, h) {
       const dots = BAYER[((y & 3) << 2) | (x & 3)] / 16;
       if (d2 >= 1) {
         const out = (Math.sqrt(d2) - 1) * r;
-        if (kind === "earth" && out < 6 && (1 - out / 6) * (0.75 - nx * 0.5 - ny * 0.5) > dots) p.data[y * p.w + x] = out < 1.6 ? 0xe0ffd890 : 0x70ffb060;
+        if (kind !== "moon" && out < 6 && (1 - out / 6) * (0.75 - nx * 0.5 - ny * 0.5) > dots) p.data[y * p.w + x] = out < 1.6 ? 0xe0ffd890 : 0x70ffb060;
         continue;
       }
       const nz = Math.sqrt(1 - d2);
-      const sun = -nx * 0.55 - ny * 0.42 + nz * 0.62;
+      const sun = late ? -0.2 - nx * 0.3 - ny * 0.3 - nz : -nx * 0.55 - ny * 0.42 + nz * 0.62;
       const [u, v] = [nx * (1 + 0.7 * d2), ny * (1 + 0.4 * d2)]; // the lands get narrower towards the edge
       let color;
-      if (kind === "earth") {
+      if (kind !== "moon") {
         if (x % wide === 0) {
           land = smooth(u * 118 + 198, v * 150 + 270, 58, 3) * 0.68 + smooth(u * 118 + 198, v * 150 + 270, 19, 4) * 0.32;
           veil = smooth(u * 130 + v * 60 + 300, v * 290 + 510, 40, 9) * 0.65 + smooth(u * 118 + 198, v * 340 + 600, 14, 10) * 0.35;
@@ -1586,8 +1631,9 @@ export function globe(kind, r, w, h) {
         color = LANDS[wet ? 0 : dry > 0.6 ? 2 : 1][land > 0.62 || (wet && land < 0.36) ? 1 : (wet ? land > 0.49 : land < 0.56) ? 2 : 0];
         if (Math.abs(ny) > 0.86 + dots * 0.06) color = cloudy;
         if (veil > 0.62 + dots * 0.03) color = blend(color, cloudy, 0.85);
-        if (sun < 0.12 - dots * 0.14) color = !wet && sun < 0 && noise(Math.floor((u * 118) / detail), Math.floor((v * 150) / detail), 12) > 0.88 ? P("#ffcf6b") : blend(color, night, sun < -0.14 ? 0.9 : 0.62);
+        if (sun < 0.12 - dots * 0.14) color = !wet && sun < 0 && noise(Math.floor((u * 118) / detail), Math.floor((v * 150) / detail), 12) > (late ? 0.8 : 0.88) ? P("#ffcf6b") : blend(color, night, sun < -0.14 ? 0.9 : 0.62);
         else if (d2 > 0.86 + dots * 0.08) color = blend(color, air, 0.42);
+        if (late && d2 > 0.95 - dots * 0.05 && nx + ny < 0.5) color = blend(color, air, 0.5);
       } else {
         if (x % wide === 0) land = smooth(u * 130 + 400, v * 130 + 400, 52, 5) * 0.7 + smooth(u * 130 + 400, v * 130 + 400, 17, 6) * 0.3;
         color = gray[land > 0.6 ? 0 : land > 0.4 ? 1 : 2];
@@ -1710,45 +1756,60 @@ export const spaceStation = (frame) => stamp(`station:${frame}`, 150, 74, (p) =>
 export const railOf = (h) => Math.round(h * 0.82); // the y of the rails
 export const ROOF = 45; // px from there up to the roof of a carriage
 const VALLEY = [0.36, 0.63];
-SCENERY["night-train"] = (env) => {
+SCENERY["night-train"] = (env) => ({ ...trainScene(env, NIGHTLY), byDay: trainScene(env, DAILY) });
+// The open country between the city and the furnaces has two versions, because by day a valley is more than a lit night.
+const NIGHTLY = {
+  far: { 0.27: ["#16264a", "#2c4676"], 0.6: ["#3f2018", "#7a3c22"] }, mid: { 0.27: "#122040", 0.6: "#2c1814" }, rim: "#8fa0ff", hills: ["#17294c", "#1c3158", "#152647"], glint: "#a8c4ff",
+  bends: ["#34578f", "#8fb4e8"], hut: ["#0f1c38", "#27406e", "#ffd98a", "#ffb54d"], village: ["#1a2a4c", "#24365c", "#ffd98a"], tree: ["#101a30", "#16284a", "#22406a"],
+  land: [["#1c2a44", "#33261f"], ["#20304c", "#3a2b22"], ["#142036", "#241a17"], ["#33507a", "#5a4030"]], river: ["#6f9ad0", "#1a3560", "#244a80"], leaves: [["#0c1836", 0.68], ["#2a140c", 0.66]],
+  stone: [["#4a5a7c", "#6a5a52"], ["#33425f", "#4a3d3a"], ["#7a8fb8", "#927c6c"]], bush: "#0a1226",
+};
+const DAILY = {
+  far: { 0.27: ["#93b4c8", "#bcd4dc"], 0.6: ["#b09070", "#ccae88"] }, mid: { 0.27: "#7fa67c", 0.6: "#a08c5c" }, rim: "#ffffff", hills: ["#86b468", "#73a458", "#64964c"], glint: "#f4ffd8",
+  bends: ["#5fa8d8", "#d4eef8"], hut: ["#f0e2c8", "#c8603e", "#5f8fa8", "#5f8fa8"], village: ["#efe0c6", "#b8543a", "#5f8fa8"], tree: ["#6b4a2a", "#3f7a3a", "#6ba650"],
+  land: [["#5b9446", "#9a8850"], ["#69a250", "#a8945a"], ["#477c38", "#7c6c40"], ["#8cc062", "#c0ac70"]], river: ["#b4e2f2", "#3578ac", "#4a94c8"], leaves: [["#ffffff", 0], ["#8a5a30", 0.18]],
+  stone: [["#a2a0a8", "#a08c7c"], ["#807e8a", "#7a685c"], ["#cac8ce", "#c4ac94"]], bush: "#2f6230",
+};
+function trainScene(env, tint) {
   const { w, h, gy, u } = env;
   const rail = railOf(h);
   const valley = (k) => between(k, VALLEY[0] - 0.05, VALLEY[0] + 0.05) * (1 - between(k, VALLEY[1] - 0.05, VALLEY[1] + 0.05));
   const heavens = { 0: ["#0b0920", "#1b1140", "#3a1c5e", "#7a2f7c"], 0.27: ["#070a1e", "#0f1a3c", "#1d3260", "#35507e"], 0.6: ["#120c18", "#331a22", "#6b3322", "#b0602c"], 0.8: ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"] };
-  const land = [fade([0, "#231d42"], [0.3, "#1c2a44"], [0.6, "#33261f"], [0.8, "#6b4022"], [1, "#7a4a26"]), fade([0, "#2a234f"], [0.3, "#20304c"], [0.6, "#3a2b22"], [0.8, "#744728"], [1, "#8a5630"]), fade([0, "#18142e"], [0.3, "#142036"], [0.6, "#241a17"], [0.8, "#4f2f1a"], [1, "#5a341a"]), fade([0, "#3a3266"], [0.3, "#33507a"], [0.6, "#5a4030"], [0.8, "#96623a"], [1, "#a8703e"])];
+  const land = [["#231d42", "#6b4022", "#7a4a26"], ["#2a234f", "#744728", "#8a5630"], ["#18142e", "#4f2f1a", "#5a341a"], ["#3a3266", "#96623a", "#a8703e"]].map(([city, forge, end], i) => fade([0, city], [0.3, tint.land[i][0]], [0.6, tint.land[i][1]], [0.8, forge], [1, end]));
   return {
     moods: [0, 0.27, 0.6, 0.8], skyDepth: 0.05, skyHigh: gy + 12, glide: [0.1, 0.12], pose: 0.5,
+    suns: [[0.14, "neon"], [0.28, "vale"], [0.54, "vale"], [0.78, "rust"]], rides: [[0, "vale"]], day: (m) => ({ 0.6: ["#7f9cb8", "#b4b8b4", "#e0c8a0", "#f4d8a0"], 0.8: heavens[0.8] })[m] ?? ["#6db7e6", "#97d2f1", "#c9ebf4", "#eef7e6"],
     sky(b, m) {
-      bands(b.grid, heavens[m]);
-      if (m < 0.7) starfield(b.grid, (b.w * (m === 0.27 ? 1.4 : 0.6)) / 4, 5, { to: gy * (m === 0.6 ? 0.4 : 0.8) });
-      if (m === 0.27) {
+      heaven(b, heavens[m]);
+      if (m < 0.7 && !b.clear) starfield(b.grid, (b.w * (m === 0.27 ? 1.4 : 0.6)) / 4, 5, { to: gy * (m === 0.6 ? 0.4 : 0.8) });
+      if (m === 0.27 && !b.clear) {
         halo(b, w * 0.66, gy * 0.34, 34 * u, "#cfe4ff", 0.2);
         blob(b, w * 0.66, gy * 0.34, 11 * u, 11 * u, "#e8f0ff");
         for (const [dx, dy, r] of [[-4, -2, 3], [3, 3, 2.4], [2, -5, 1.6]]) blob(b, w * 0.66 + dx * u, gy * 0.34 + dy * u, r * u, r * u * 0.9, "#c2d0ea");
       }
       along(b, 66 * u, 7, 30 * u, (x, n, i) => m > 0.5 && cloud(b, x, gy * (0.16 + n * 0.3), (12 + n * 9) * u, m < 0.7 ? "#4a2a26" : "#6d3a20", m < 0.7 ? "#2a1a20" : "#4a2413", i));
       if (m === 0) skyline(b, () => 0.9, { base: gy + 8, wide: 11 * u, big: 72 * u, seed: 21, tones: fade("#241548", "#241548"), windows: fade("#8a6f4c", "#8a6f4c"), density: () => 0.9, u });
-      else ridge(b, () => 0, { base: gy + 6, high: (m === 0.27 ? 34 : 20) * u, shape: (x) => (m === 0.27 ? peaks(x, 4, 36 * u) : 0.3 + 0.7 * wave(x, 3, 22 * u)), tones: fade({ 0.27: "#16264a", 0.6: "#3f2018", 0.8: "#7c431f" }[m], "#000000"), rim: fade({ 0.27: "#2c4676", 0.6: "#7a3c22", 0.8: "#a45c2c" }[m], "#000000") });
+      else ridge(b, () => 0, { base: gy + 6, high: (m === 0.27 ? 34 : 20) * u, shape: (x) => (m === 0.27 ? peaks(x, 4, 36 * u) : 0.3 + 0.7 * wave(x, 3, 22 * u)), tones: fade((tint.far[m] ?? ["#7c431f"])[0], "#000000"), rim: fade((tint.far[m] ?? ["", "#a45c2c"])[1], "#000000") });
       if (m >= 0.6) chimneys(b, () => 0, gy + 8, u, true);
     },
     strips: [
       {
         name: "mid", depth: 0.24, y: 0, h, mood: true, // seen through the arches too
         paint(b, k, m) {
-          const color = { 0: "#1c1238", 0.27: "#122040", 0.6: "#2c1814", 0.8: "#4a2614" }[m];
-          ridge(b, () => 0, { base: gy + 9 * u, high: 11 * u, shape: (x) => 0.3 + 0.7 * wave(x, 4, 24 * u), tones: fade(color, color), rim: fade(mix(color, "#8fa0ff", 0.16), "#000000") });
+          const color = { 0: "#1c1238", 0.8: "#4a2614", ...tint.mid }[m];
+          ridge(b, () => 0, { base: gy + 9 * u, high: 11 * u, shape: (x) => 0.3 + 0.7 * wave(x, 4, 24 * u), tones: fade(color, color), rim: fade(mix(color, tint.rim, 0.16), "#000000") });
           skyline(b, k, { base: gy + 10 * u, wide: 13 * u, big: 50 * u, seed: 33, tones: fade([0, "#1a1036"], [1, "#1a1036"]), windows: fade("#ffe07a", "#ffe07a"), density: (at) => 0.86 - 1.2 * between(at, 0.02, 0.32), signs: false, u });
           // the valley by moonlight: lines of hills, a village down there, the river's bends
           if (m === 0.27) {
-            for (const [low, high, seed, tone] of [[24, 9, 11, "#17294c"], [36, 11, 13, "#1c3158"], [50, 12, 17, "#152647"]]) ridge(b, () => 0, { base: gy + low * u, high: high * u, shape: (x) => 0.2 + 0.8 * wave(x, seed, 19 * u), tones: fade(tone, tone), rim: fade(mix(tone, "#a8c4ff", 0.2), tone) });
-            for (let i = 0; i < 9; i += 1) for (let x = b.x0; x < b.x1; x += 1) if (noise(x >> 2, i, 9) > 0.35 && wave(x + i * 30, 5, 40) > 0.45) b.put(x, Math.round(gy + (28 + i * 3) * u + 4 * u * Math.sin(x / (21 * u) + i * 0.3)), P(i % 3 ? "#34578f" : "#8fb4e8"));
+            for (const [low, high, seed, tone] of [[24, 9, 11, tint.hills[0]], [36, 11, 13, tint.hills[1]], [50, 12, 17, tint.hills[2]]]) ridge(b, () => 0, { base: gy + low * u, high: high * u, shape: (x) => 0.2 + 0.8 * wave(x, seed, 19 * u), tones: fade(tone, tone), rim: fade(mix(tone, tint.glint, 0.2), tone) });
+            for (let i = 0; i < 9; i += 1) for (let x = b.x0; x < b.x1; x += 1) if (noise(x >> 2, i, 9) > 0.35 && wave(x + i * 30, 5, 40) > 0.45) b.put(x, Math.round(gy + (28 + i * 3) * u + 4 * u * Math.sin(x / (21 * u) + i * 0.3)), P(tint.bends[i % 3 ? 0 : 1]));
             along(b, 9 * u, 19, 10 * u, (x, n, i, q) => {
               if (k(x) < 0.26 || k(x) > 0.7 || n < 0.4) return;
               const y = Math.round(gy + (18 + q * 30) * u);
-              b.rect(x, y, 5 * u, 3 * u, "#0f1c38");
-              for (let r = 0; r < 2 * u; r += 1) b.rect(x - u + r, y - r, 7 * u - r * 2, 1, "#27406e");
-              b.rect(x + u, y + u, u, u, "#ffd98a");
-              if (q > 0.5) b.rect(x + 3 * u, y + u, u, u, "#ffb54d");
+              b.rect(x, y, 5 * u, 3 * u, tint.hut[0]);
+              for (let r = 0; r < 2 * u; r += 1) b.rect(x - u + r, y - r, 7 * u - r * 2, 1, tint.hut[1]);
+              b.rect(x + u, y + u, u, u, tint.hut[2]);
+              if (q > 0.5) b.rect(x + 3 * u, y + u, u, u, tint.hut[3]);
             });
           }
           along(b, 17 * u, 16, 24 * u, (x, n, i, q) => {
@@ -1756,10 +1817,10 @@ SCENERY["night-train"] = (env) => {
             if (at > 0.24 && at < 0.62) {
               // villages asleep: a few windows, dark trees
               if (q > 0.72) {
-                b.rect(x, gy + (4 + n * 5) * u, 7 * u, 4 * u, "#1a2a4c");
-                for (let r = 0; r < 3 * u; r += 1) b.rect(x - u + r, gy + (4 + n * 5) * u - r, 9 * u - r * 2, 1, "#24365c");
-                b.rect(x + 2 * u, gy + (5.4 + n * 5) * u, 1.6 * u, 1.4 * u, "#ffd98a");
-              } else farTree(b, x, gy + (9 + n * 5) * u, (8 + n * 6) * u, ["#101a30", "#16284a", "#22406a"], q > 0.4 ? "pine" : "round");
+                b.rect(x, gy + (4 + n * 5) * u, 7 * u, 4 * u, tint.village[0]);
+                for (let r = 0; r < 3 * u; r += 1) b.rect(x - u + r, gy + (4 + n * 5) * u - r, 9 * u - r * 2, 1, tint.village[1]);
+                b.rect(x + 2 * u, gy + (5.4 + n * 5) * u, 1.6 * u, 1.4 * u, tint.village[2]);
+              } else farTree(b, x, gy + (9 + n * 5) * u, (8 + n * 6) * u, tint.tree, q > 0.4 ? "pine" : "round");
             } else if (at > 0.68) sawtooth(b, x, gy + (9 + n * 3) * u, n, u, i);
           });
           // furnaces with their mouths open: the glow climbs the smoke
@@ -1788,7 +1849,7 @@ SCENERY["night-train"] = (env) => {
           for (let x = b.x0; x < b.x1; x += 1) {
             const at = k(x);
             const deep = between(at, 0.43, 0.46) * (1 - between(at, 0.54, 0.57));
-            if (deep) for (let y = Math.round(top(x) + 4 + (1 - deep) * 20); y < h; y += 1) b.put(x, y, P(noise(x >> 3, y, 4) > 0.8 ? "#6f9ad0" : noise(x >> 2, y, 5) > 0.7 ? "#1a3560" : "#244a80"));
+            if (deep) for (let y = Math.round(top(x) + 4 + (1 - deep) * 20); y < h; y += 1) b.put(x, y, P(tint.river[noise(x >> 3, y, 4) > 0.8 ? 0 : noise(x >> 2, y, 5) > 0.7 ? 1 : 2]));
           }
           along(b, 92, 41, 130, (x, n, i, q) => {
             const at = k(x + 40);
@@ -1817,7 +1878,7 @@ SCENERY["night-train"] = (env) => {
             const y = top(x + 14) + 10 + q * Math.max(12, (rail - gy - 12 * u - 14) * (1 - valley(at)));
             if (at > 0.3 && at < 0.7) {
               const kind = n > 0.6 ? "bigtree" : n > 0.2 ? "tree" : "bush";
-              if (at < 0.44 || at > 0.56) b.stamp(prop(kind, "meadow", Math.abs(i) % 4), x, y - { bigtree: 56, tree: 40, bush: 16 }[kind], { light: at < 0.6 ? { color: "#0c1836", amount: 0.68 } : { color: "#2a140c", amount: 0.66 } });
+              if (at < 0.44 || at > 0.56) b.stamp(prop(kind, "meadow", Math.abs(i) % 4), x, y - { bigtree: 56, tree: 40, bush: 16 }[kind], { light: (([color, amount]) => ({ color, amount }))(tint.leaves[at < 0.6 ? 0 : 1]) });
             } else if (n > 0.62) b.stamp(prop(q > 0.5 ? "tree" : "lamp", at < 0.5 ? "neon" : "rust", Math.abs(i) % 3), x, y - (q > 0.5 ? 40 : 32));
           });
         },
@@ -1826,7 +1887,7 @@ SCENERY["night-train"] = (env) => {
         name: "track", depth: 1, y: rail - 104, h: h - rail + 104,
         paint(b, k) {
           const y0 = 104;
-          const stone = [fade([0, "#4a4270"], [0.4, "#4a5a7c"], [0.6, "#6a5a52"], [1, "#8a5a3c"]), fade([0, "#3a3462"], [0.4, "#33425f"], [0.6, "#4a3d3a"], [1, "#624028"]), fade([0, "#6a61a0"], [0.4, "#7a8fb8"], [0.6, "#927c6c"], [1, "#b07a50"])];
+          const stone = [["#4a4270", "#8a5a3c"], ["#3a3462", "#624028"], ["#6a61a0", "#b07a50"]].map(([city, forge], i) => fade([0, city], [0.4, tint.stone[i][0]], [0.6, tint.stone[i][1]], [1, forge]));
           for (let x = b.x0; x < b.x1; x += 1) {
             const at = k(x);
             const over = at > VALLEY[0] && at < VALLEY[1];
@@ -1868,7 +1929,7 @@ SCENERY["night-train"] = (env) => {
           along(b, 70, 61, 60, (x, n, i) => {
             const at = k(x);
             if (at > VALLEY[0] - 0.04 && at < VALLEY[1] + 0.04) return;
-            const color = at < 0.3 ? "#0e0a20" : at < 0.6 ? "#0a1226" : "#1c0f08";
+            const color = at < 0.3 ? "#0e0a20" : at < 0.6 ? tint.bush : "#1c0f08";
             const r = 12 + n * 20;
             for (let q = 0; q < 4; q += 1) blob(b, x + q * r * 0.6, b.h + 4 - noise(i, q, 3) * r * 0.5, r * 0.5, r * 0.6, color);
           });
@@ -1876,7 +1937,7 @@ SCENERY["night-train"] = (env) => {
       },
     ],
   };
-};
+}
 // The train of the night line, seen from the side, going right: its nose, or one of its carriages. It stands on the last row.
 export const carriage = (kind, look = 0) => stamp(`carriage:${kind}:${look}`, 150, 52, (p) => {
   const [white, pale, gray, dark] = ["#ffffff", "#e4e4f5", "#bdbbdd", "#8a83b8"];
@@ -1981,6 +2042,7 @@ SCENERY["old-mine"] = (env) => {
   };
   return {
     moods: [0, 0.8], skyDepth: 0.02, pose: 0.3,
+    suns: [[0.5, "cave"], [0.8, "rust"]], day: () => ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], open: (m) => m > 0, horizon: h * 0.74, rides: [[0.9, "cave"], [0.97, "rust"]],
     // the rails, a stop to change, the shaft
     pace: (k, dir) => {
       const [first, part] = dir > 0 ? [PIT, 0.64] : [1 - PIT, 0.36];
@@ -1988,7 +2050,7 @@ SCENERY["old-mine"] = (env) => {
     },
     sky(b, m) {
       if (m) {
-        bands(b.grid, ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], Math.round(h * 0.74));
+        heaven(b, ["#2c140b", "#5e2c14", "#a2541f", "#e59a45"], Math.round(h * 0.74));
         ridge(b, () => 0, { base: h * 0.74, high: 22 * u, shape: (x) => 0.35 + 0.65 * wave(x, 3, 20 * u), tones: fade("#7c431f", "#7c431f"), rim: fade("#8f5228", "#8f5228") });
         chimneys(b, () => 0, Math.round(h * 0.74), u, true);
         return;
@@ -2002,7 +2064,7 @@ SCENERY["old-mine"] = (env) => {
     strips: [
       {
         // big halls, with crystals as high as houses and the lamps of other galleries
-        name: "halls", depth: 0.3, far: far[0], at: rolled, lift: sink(0.3), y: 0, h,
+        name: "halls", depth: 0.3, suns: [[0, "cave"]], far: far[0], at: rolled, lift: sink(0.3), y: 0, h,
         paint(b, k) {
           ridge(b, k, { base: h * 0.86, high: h * 0.34, shape: (x) => wave(x, 6, 40), tones: fade("#221a2c", "#241a1c"), rim: fade("#3b3048", "#3d2c26") });
           along(b, 74, 12, 80, (x, n, i, q) => {
@@ -2021,7 +2083,7 @@ SCENERY["old-mine"] = (env) => {
         },
       },
       {
-        name: "wall", depth: 0.62, far: far[0], at: rolled, lift: sink(0.62), y: 0, h,
+        name: "wall", depth: 0.62, suns: [[0, "cave"]], far: far[0], at: rolled, lift: sink(0.62), y: 0, h,
         paint(b, k) {
           const open = (x, y) => {
             const i = Math.floor(x / 150);
@@ -2050,7 +2112,7 @@ SCENERY["old-mine"] = (env) => {
         },
       },
       {
-        name: "gallery", depth: 1, far: far[0], at: rolled, lift: sink(1), y: 0, h,
+        name: "gallery", depth: 1, suns: [[0, "cave"]], far: far[0], at: rolled, lift: sink(1), y: 0, h,
         paint(b, k) {
           for (let x = b.x0; x < b.x1; x += 1) {
             const line = Math.round(rails(x));
@@ -2103,7 +2165,7 @@ SCENERY["old-mine"] = (env) => {
       },
       {
         // the mountain cut open, with the shaft in the middle
-        name: "shaft", depth: 1, axis: "y", up: true, far: far[1], at: raised, shift: (c) => (1 - rolled(c)) * far[0],
+        name: "shaft", depth: 1, suns: [[0.72, "cave"], [0.8, "rust"]], axis: "y", up: true, far: far[1], at: raised, shift: (c) => (1 - rolled(c)) * far[0],
         paint(b) {
           const [mid, top, low] = [Math.round(w / 2), Math.round(h * 0.74), b.span + floor - hall - 4];
           const earth = [["#6b4022", "#5f381d", "#784a29"], ["#4e3b2c", "#443326", "#594534"], ["#453940", "#3b3037", "#50434a"], ["#574538", "#4c3c31", "#635043"]].map((list) => list.map((color) => fade(color, color)));
@@ -2272,17 +2334,20 @@ function portalScene(env, start) {
     0: start === "snow" ? ["#6f9fd0", "#9cc3e4", "#cfe2f0", "#f7eef0"] : ["#05040d", "#07070f", "#0a0a18", "#101024"],
     0.13: ["#070414", "#150a34", "#2c1260", "#5a1f86"], 0.4: ["#081a2c", "#0f4a56", "#2f9a86", "#d8f08a"], 0.68: ["#1a0d3a", "#3a2266", "#8a3f9c", "#ff9ad0"],
   };
+  // what they turn into once the night's colour lies on them: violet and deep green, not mud
+  const late = { 0.13: ["#0a0626", "#1c1054", "#3a1f9a", "#7a3ce0"], 0.4: ["#06162c", "#0c3a66", "#1f7a9a", "#4fe0d0"], 0.68: ["#160c40", "#36248a", "#8a4ad0", "#ff9af0"] };
   const from = BIOMES[start].ground.map((color) => fade(color, color));
   const to = BIOMES.rift.ground.map((color) => fade(color, color));
   const y0 = Math.round(h * 0.76);
   return {
     moods: [0, 0.13, 0.4, 0.68], skyDepth: 0.05, glide: [0.12, 0.14], pose: 0.52,
+    suns: [[0.06, start], [0.2, "rift"]], day: () => heavens[0], open: (m) => m === 0 && start === "snow", horizon: h * 0.6,
     sky(b, m) {
-      bands(b.grid, heavens[m]);
+      heaven(b, (b.night && late[m]) || heavens[m]);
       if (m === 0) {
         if (start === "orbit") {
           starfield(b.grid, (b.w * h) / 330, 6);
-          b.stamp(globe("earth", w * 0.09, w, h), w * 0.62, h * 0.1);
+          b.stamp(globe(b.night ? "earth-night" : "earth", w * 0.09, w, h), w * 0.62, h * 0.1);
         } else for (let x = b.x0; x < b.x1; x += 1) {
           const at = peaks(x + 30, 3, 58 * u);
           for (let y = Math.max(0, Math.round(h * 0.7 - 66 * u * at)); y < h; y += 1) b.put(x, y, P(peaks(x + 32, 3, 58 * u) < at ? "#93b2ca" : "#c4d8e8"));
@@ -2448,7 +2513,7 @@ export const looseCube = (look, frame) => stamp(`loosecube:${look}:${frame}`, 26
 
 const TILE = 256; // px: how long a piece of a layer is
 const AHEAD = 72; // px: this far outside the view a piece is there already, so it's painted before it's needed
-const MELT = 0.09; // one sky turns into the next within this part of the way
+const MELT = 0.09; // one mood turns into the next within this part of the way
 
 // Paints into any surface; a painting needs one in memory.
 const onGrid = (s, paint) => {
@@ -2464,22 +2529,26 @@ export function viewOf(kind, w, h) {
   return { w, h, gy, rt: Math.round(h * 0.6), u: clamp(gy / 72, 1.2, 2.4) };
 }
 
-/** A scene at c (0: its first end, 1: its other one) → { back, front }: pictures for the page, those behind the travellers and those before them. */
-export function piecesOf(scene, env, name, c, age = 0) {
+/**
+ * A scene at c (0: its first end, 1: its other one) → { back, front, hung }: pictures for the page, those behind the travellers
+ * and those before them, and the sun and the moon in it: { lamp, x, low, up, amount }. when: { hour, day }, or null: then it's the hour the scene was painted at. There may be two hours
+ * in it, and two moods: they lie on top of each other, each as strong as it's near.
+ */
+export function piecesOf(scene, env, name, c, age = 0, when = null) {
   const { w, h, D } = env;
-  const size = `${w}x${h}:${D}`;
+  const id = `way:${name}:${w}x${h}:${D}`;
   const back = [];
   const front = [];
-  const { moods, skyDepth = 0 } = scene;
+  const hung = [];
+  const { moods } = scene;
   const now = Math.max(0, moods.findLastIndex((at) => c >= at));
   const next = now + 1 < moods.length ? clamp(1 - (moods[now + 1] - c) / MELT) : 0; // how much of the next mood is there
-  const soon = now + 1 < moods.length && moods[now + 1] - c < MELT * 1.6; // it's painted ahead of time, seen or not
-  const shades = [[now, 1], ...(soon ? [[now + 1, Math.round(next * 20) / 20]] : [])];
-  for (const [i, alpha] of shades) {
-    const wide = w + Math.ceil(D * skyDepth);
-    back.push({ key: `way:${name}:${size}:sky:${i}`, x: -Math.round((scene.up ? 1 - c : c) * D * skyDepth), y: 0, w: wide, h: scene.skyHigh ?? h, alpha, paint: (s) => onGrid(s, (g) => scene.sky(brush(g, 0), moods[i])) });
-  }
-  for (const strip of scene.strips) {
+  const shades = next > 0.02 ? [[now, 1 - next], [now + 1, next]] : [[now, 1]];
+  // the same hour of the same way always looks like this
+  const mark = (frame) => (!frame || (frame.plain && !scene.byDay) ? "" : `@${frame.id}`);
+  const at = (frame) => (frame && !frame.night && scene.byDay) || scene;
+  back.push(...skyOf(scene, env, id, c, shades, age, when, mark, at, hung));
+  scene.strips.forEach((strip, n) => {
     const { depth, axis = "x", up = scene.up } = strip;
     const span = (strip.far ?? D) * depth;
     const long = axis === "y" ? h : w;
@@ -2487,27 +2556,133 @@ export function piecesOf(scene, env, name, c, age = 0) {
     const off = Math.round((up ? 1 - way : way) * span);
     const lift = Math.round(strip.lift?.(c, age) ?? 0); // a way that climbs, or the swell of the sea
     const shift = Math.round(strip.shift?.(c) ?? 0);
-    const k = (at) => {
-      const part = clamp((at - long / 2) / span);
+    const k = (px) => {
+      const part = clamp((px - long / 2) / span);
       return up ? 1 - part : part;
     };
+    const suns = strip.suns ?? scene.suns;
+    const frames = when ? framesAt(suns, when.hour) : [[null, 1]];
+    const looks = (strip.mood ? shades : [[-1, 1]]).flatMap(([mood, share]) => frames.map(([frame, part]) => ({ mood, frame, share: share * part })));
+    const alphas = strengths(looks.map((look) => look.share));
     for (let i = Math.floor((off - AHEAD) / TILE); i * TILE < off + long + AHEAD; i += 1) {
-      const at = i * TILE - off;
+      const from = i * TILE - off;
       const top = strip.top?.(i) ?? 0; // a way that climbs: every piece starts at its own height
-      const box = axis === "y" ? { x: shift, y: at, w, h: TILE } : { x: at, y: strip.y + top + lift, w: TILE, h: strip.h };
+      const box = axis === "y" ? { x: shift, y: from, w, h: TILE } : { x: from, y: strip.y + top + lift, w: TILE, h: strip.h };
       if (box.y > h + AHEAD || box.y + box.h < -AHEAD || box.x > w + AHEAD) continue;
-      for (const [hour, alpha] of strip.mood ? shades : [[-1, 1]]) (strip.front ? front : back).push({
-        key: `way:${name}:${size}:${strip.name}:${i}:${hour}`,
-        ...box, alpha,
-        paint: (s) => onGrid(s, (g) => {
-          const b = axis === "y" ? brush(g, 0, i * TILE) : brush(g, i * TILE, top);
-          b.span = span;
-          strip.paint(b, k, moods[hour]);
-        }),
+      looks.forEach(({ mood, frame }, q) => {
+        const m = moods[mood];
+        // far things have the light of the hour everywhere at once; haze lies where the place is that makes it
+        const lightThere = frame && !frame.plain && ((px) => {
+          const here = k(px);
+          return lightLine(suns, strip.mood ? (depth < 0.5 ? m : (m + here) / 2) : here, here, frame.hour);
+        });
+        (strip.front ? front : back).push({
+          key: `${id}:${strip.name}:${i}:${mood}${mark(frame)}`, ...box, alpha: alphas[q],
+          paint: (s) => inLight(s, axis === "y" ? [0, i * TILE] : [i * TILE, top], axis, frame, lightThere, (b) => {
+            b.span = span;
+            at(frame).strips[n].paint(b, k, m);
+          }),
+        });
       });
     }
+  });
+  return { back, front, hung };
+}
+
+// A piece whose upper left corner is px `x`, `y` of its layer, painted, and then the light of the hour on it. Lamps shine
+// over its edges, so it's painted with a bit more on both sides.
+function inLight(s, [x, y], axis, frame, light, paint) {
+  const how = { night: Boolean(frame?.night) };
+  if (!light) return onGrid(s, (g) => paint(brush(g, x, y, how)));
+  return onGrid(s, (g) => {
+    const [mx, my] = !frame.night && !(frame.dark > 0) ? [0, 0] : axis === "y" ? [0, SPILL] : [SPILL, 0];
+    const big = mx || my ? gridSurface(g.w + mx * 2, g.h + my * 2) : g;
+    paint(brush(big, x - mx, y - my, how));
+    fallOn(big, axis === "y" ? (i) => light(y - my + i) : (i) => light(x - mx + i), { rows: axis === "y" });
+    if (big !== g) for (let row = 0; row < g.h; row += 1) g.data.set(big.data.subarray((row + my) * big.w + mx, (row + my) * big.w + mx + g.w), row * g.w);
+  });
+}
+// { grade, dark } at a spot, worked out once: by: what decides how dark it is, there: what decides the haze.
+const lightLines = new Map();
+function lightLine(suns, by, there, hour) {
+  const [p, q] = [Math.round(by * 96), Math.round(there * 96)];
+  const key = `${suns.join()}|${hour}|${p}|${q}`;
+  let line = lightLines.get(key);
+  if (!line) {
+    const [one, two] = [gradeOn(suns, p / 96, hour), gradeOn(suns, q / 96, hour)];
+    line = { grade: { multiply: one.multiply, haze: two.haze, sun: two.sun }, dark: darkOn(suns, p / 96, hour) };
+    if (lightLines.size > 6000) lightLines.clear();
+    lightLines.set(key, line);
   }
-  return { back, front };
+  return line;
+}
+
+// How well the stars are seen over a place, and how much of the northern lights.
+const CLEAR = { neon: 0.45, rust: 0.3, orbit: 0, space: 0, cave: 0, rift: 0 };
+// The sky of a scene: in one picture as it was painted, or by the hour: the heaven, what hangs in it, and the land before it.
+function skyOf(scene, env, id, c, shades, age, when, mark, at, hung) {
+  const { w, h, D, gy, u } = env;
+  const { moods, skyDepth = 0, suns, open = () => true } = scene;
+  const high = scene.skyHigh ?? h;
+  const wide = w + Math.ceil(D * skyDepth);
+  const box = { x: -Math.round((scene.up ? 1 - c : c) * D * skyDepth), y: 0, w: wide, h: high };
+  if (!when) {
+    const alphas = strengths(shades.map(([, share]) => share));
+    return shades.map(([i], q) => ({ key: `${id}:sky:${i}`, ...box, alpha: alphas[q], paint: (s) => onGrid(s, (g) => scene.sky(brush(g, 0), moods[i])) }));
+  }
+  const { hour, day } = when;
+  const frames = framesAt(suns, hour);
+  const over = strengths(frames.map(([, part]) => part));
+  const land = (i, alpha, clear) => frames.map(([frame], q) => ({
+    key: `${id}:${clear ? "land" : "sky"}:${i}${mark(frame)}`, ...box, alpha: alpha * over[q],
+    paint: (s) => onGrid(s, (g) => {
+      at(frame).sky(brush(g, 0, 0, { clear, night: frame.night }), moods[i]);
+      if (!frame.plain) fallOn(g, () => lightLine(suns, moods[i], moods[i], frame.hour));
+    }),
+  }));
+  const [seen, hidden] = [shades.filter(([i]) => open(moods[i])), shades.filter(([i]) => !open(moods[i]))];
+  const first = open(moods[shades[0][0]]);
+  const shut = hidden.flatMap(([i, share]) => land(i, first ? share : 1, false));
+  if (!seen.length) return shut;
+  const all = first ? 1 : seen[0][1]; // under an open sky, or on the way out to one
+  const horizon = scene.horizon ?? gy;
+  const skies = skiesAt(suns, hour);
+  const looks = seen.flatMap(([i, share]) => skies.map(([turn, part]) => ({ i, turn, share: share * part })));
+  const alphas = strengths(looks.map((look) => look.share));
+  const out = looks.map(({ i, turn }, q) => ({
+    key: `${id}:heaven:${i}:${turn.toFixed(2)}`, ...box, alpha: all * alphas[q],
+    paint: (s) => onGrid(s, (g) => {
+      const colors = heavensOn(suns, moods[i], turn, scene.day(moods[i]));
+      bands(g, colors, Math.min(high, Math.round(horizon * 1.06)));
+      if (horizon * 1.06 < high) g.rect(0, Math.round(horizon * 1.06), wide, high, colors[3]);
+    }),
+  }));
+  // what hangs in it
+  const [a, b, part] = spotOf(suns, c);
+  const dark = darkOn(suns, c, hour);
+  const hang = (p, x, y, alpha) => alpha > 0.02 && x < w && x + p.w > 0 && y < high && y + p.h > 0 && out.push({ key: `way:${p.name}`, x, y, w: p.w, h: p.h, alpha: Math.min(1, alpha), paint: (s) => onGrid(s, (g) => blit(g, p.data, p.w, p.h, 0, 0)) });
+  const clear = (CLEAR[a] ?? 1) * (1 - part) + (CLEAR[b] ?? 1) * part;
+  const up = Math.round(horizon);
+  if (dark > 0) {
+    hang(milkyWay(wide, up), box.x, 0, all * dark * clear * clear * 0.8);
+    hang(starPicture(wide, up, 0), box.x, 0, all * dark * clear);
+    hang(starPicture(wide, up, 1), box.x, 0, all * dark * clear * (0.62 + 0.38 * Math.sin(age * 1.9)));
+    const north = (a === "snow" ? 1 - part : 0) + (b === "snow" ? part : 0);
+    if (north > 0) for (let look = 0; look < 3; look += 1) hang(aurora(wide + 40, up, look), box.x - 20 + Math.round(16 * Math.sin(age * 0.13 + look * 2)), 0, all * dark * north * clamp(0.5 + 0.62 * Math.sin(age * 0.3 + look * 2.1)));
+  }
+  const [one, two] = [a, b].map((name) => lampsOfHeaven(name === "space" || name === "rift" || name === "cave" ? "sky" : name, hour, scene.noon?.(c)));
+  for (const lamp of ["sun", "moon"]) {
+    const [p, q] = [one[lamp] ?? two[lamp], two[lamp] ?? one[lamp]];
+    if (!p) continue;
+    const share = (one[lamp] ? 1 - part : 0) + (two[lamp] ? part : 0);
+    const [x, y, low] = ["x", "y", "low"].map((key) => p[key] + (q[key] - p[key]) * part);
+    const image = lamp === "sun" ? sunPicture(Math.round(8 * u), low) : moonPicture(Math.round(6.5 * u), day);
+    hung.push({ lamp, x: w * x, low, up: y < 1, amount: all * share * (lamp === "sun" ? low : dark) });
+    hang(image, Math.round(w * x - image.w / 2), Math.round(horizon * y - image.h / 2), all * share * (lamp === "sun" ? 1 : dark * 1.7));
+  }
+  // the land before it: two moods side by side for a moment, never both half gone
+  for (const [i, share] of seen) out.push(...land(i, seen.length > 1 ? Math.min(1, share * 2) : all, true));
+  return first ? [...out, ...shut] : [...shut, ...out];
 }
 
 // ================================================================ small pictures that move: things to collect, to run into, to look at
@@ -2735,4 +2910,56 @@ export const floating = (kind) => stamp(`floating:${kind}`, 30, 26, (p) => {
   });
   const low = kind === "wood" ? 19 : 21;
   for (let x = 2; x < 28; x += 1) if (noise(x >> 1, 2, 3) > 0.3) p.rect(x, low + (noise(x >> 2, 4, 3) > 0.5 ? 1 : 0), 1, 1, "#e6f6fa");
+});
+
+// ---------------------------------------------------------------- what carries a light, and what is only there at night
+
+/** Where a boat has its lamps, in its own picture: [x, y, r, colour]. */
+export const BOAT_LAMPS = {
+  sail: [[22, 6, 7, "#fff6d0"], [9, 41, 13, "#ffd873"]], fisher: [[25, 9, 18, "#ffcf4d"], [24, 24, 12, "#ffd98a"], [51, 27, 8, "#7dff8a"]], dhow: [[7, 40, 15, "#ffb54d"], [47, 8, 7, "#fff6d0"]],
+  ferry: [[104, 7, 9, "#ff5a4a"], [60, 44, 34, "#ffe9a8"], [98, 26, 18, "#ffe9a8"], [184, 56, 12, "#7dff8a"]], tanker: [[18, 6, 9, "#ff5a4a"], [20, 20, 18, "#ffe9a8"], [140, 30, 9, "#7dff8a"]],
+};
+/** A small lantern in the hand; a torch for the snow. */
+export const handLantern = () => stamp("hand:lantern", 7, 11, (p) => p.part((l) => {
+  l.rect(2, 1, 3, 1, "#8a5a30");
+  l.rect(2, 2, 3, 1, "#c98a4a");
+  l.rect(1, 3, 5, 5, "#ffc46b");
+  l.rect(2, 4, 3, 3, "#ffe07a");
+  l.rect(1, 8, 5, 1, "#8a5a30");
+}));
+export const torchSkier = (step) => stamp(`torchskier:${step}`, 22, 22, (p) => p.part((l) => {
+  const coat = ["#e2443f", "#3d6aa8", "#3f8a6a"][step % 3];
+  l.rect(3, 19, 15, 1, "#f2b92e");
+  l.rect(2, 18, 2, 1, "#f2b92e");
+  stroke(l, 9, 14, 7, 18, "#2c3e60", 2);
+  stroke(l, 11, 14, 12, 18, "#2c3e60", 2);
+  l.rect(8, 9, 5, 6, coat);
+  l.rect(8, 5, 5, 4, "#e8b088");
+  l.rect(8, 3, 5, 3, coat);
+  stroke(l, 8, 10, 4, 8, coat, 2);
+  l.rect(3, 4, 1, 6, "#8a5a30");
+  l.rect(2, 1, 3, 3, "#ffb54d");
+  l.rect(3, 1, 1, 2, "#fff1a8");
+}));
+/** A comet: its head at the lower left, its tail blown away to the upper right. */
+export const comet = () => stamp("comet", 150, 84, (p) => {
+  for (let i = 0; i < 1500; i += 1) {
+    const far = noise(i, 1, 61) ** 1.5;
+    const wide = 2 + far * 21;
+    const off = (noise(i, 2, 61) + noise(i, 3, 61) - 1) * wide;
+    p.px(14 + far * 132 + off * 0.45, 70 - far * 62 + off - far * far * 6, withAlpha(far < 0.12 ? "#ffffff" : i % 5 ? "#a8dcff" : "#d8c8ff", (1 - far) * 0.75));
+  }
+  for (const [r, color] of [[8, withAlpha("#bfe6ff", 0.35)], [5, withAlpha("#e8f8ff", 0.7)], [3, "#ffffff"]]) blob(p, 14, 70, r, r, color);
+});
+/** Something of the sea that shines by itself. frame 0 to 3: it opens and closes. */
+export const jelly = (look, frame) => stamp(`jelly:${look}:${frame}`, 15, 18, (p) => {
+  const [bell, rim] = [["#7ad8ff", "#d8f8ff"], ["#ff9ae0", "#ffe0f6"]][look % 2];
+  const wide = 5 + [0, 1, 1, 0][frame];
+  for (let y = 0; y < 6; y += 1) {
+    const half = Math.round(wide * Math.sqrt(1 - ((5 - y) / 6) ** 2));
+    p.rect(7 - half, 2 + y, half * 2 + 1, 1, withAlpha(bell, 0.55));
+  }
+  p.rect(7 - wide, 7, wide * 2 + 1, 1, rim);
+  p.rect(5, 3, 3, 1, rim);
+  for (const [q, x] of [3, 6, 8, 11].entries()) for (let y = 0; y < 8 - (q % 2) * 2; y += 1) p.px(x + Math.round(Math.sin(y * 0.8 + q + frame * 1.57)), 8 + y, withAlpha(rim, 0.7 - y * 0.08));
 });

@@ -246,6 +246,21 @@ const TRADE = {
   "nothing keeper": { top: "lightrobe", cloth: "#f0f0ff", holds: "nothing" },
   "moment gardener": { top: "lightrobe", cloth: "#a8f0c0", holds: "can" },
   "star fisher": { top: "lightrobe", holds: "rod" },
+  // who is out when the others sleep
+  "night watch": { top: "jacket", cloth: "#2c3350", accent: "#f2c53d", hat: "cap", hatColor: "#2c3350", holds: "lantern" },
+  stargazer: { night: true, extras: ["scarf"], holds: "spyglass" },
+  "frog counter": { top: "raincoat", cloth: "#4f7a4a", hat: "souwester", hatColor: "#4f7a4a", holds: "openbook" },
+  "night owl": { night: true },
+  "night baker": { night: true, top: "shirt", cloth: "#f7f2e6", extras: ["apron"], holds: "bread" },
+  sleepwalker: { top: "robe", cloth: "#eceffa", accent: "#6f86cf", hat: "nightcap" },
+  "fire keeper": { night: true, holds: "logs" },
+  "torch skier": { cloth: "#e2443f", hat: "beanie", hatColor: "#f2f4f6", holds: "torch" },
+  "stove keeper": { night: true, cloth: "#46506b", holds: "logs" },
+  "shore sailor": { top: "striped", cloth: "#f2ede2", accent: "#2c3e73", hat: "beanie", hatColor: "#2c3e73", holds: "mug" },
+  "night angler": { top: "raincoat", cloth: "#3f5a6b", hat: "headlamp", holds: "rod" },
+  "night gardener": { accent: "#4aa84e", holds: "can" },
+  "night miner": { top: "overalls", hat: "headlamp", holds: "pick" },
+  "dream collector": { top: "lightrobe", holds: "net" },
   // children, and those who have done their share
   "kite flyer": { holds: "kite" },
   goalkeeper: { hat: "cap", holds: "ball" },
@@ -328,6 +343,7 @@ export function dress(biome, job, seed, { woman = hashString(`${seed}:she`) % 2 
   if (hat === "bowler" && !["suit", "shirt", "jacket"].includes(top)) hat = woman ? "kerchief" : "flatcap";
   if (child && !place.outdoors && !trade.hat && random() < 0.5) hat = "none";
   if (hat === "hood" && ["suit", "tank"].includes(top)) hat = "none";
+  if (trade.night && hat === "sunhat") hat = "none"; // not at this hour
 
   const extras = new Set([...(trade.extras ?? []), ...Object.entries(place.extras).filter(([, chance]) => random() < chance).map(([name]) => name)]);
   extras.delete("earrings");
@@ -485,6 +501,10 @@ export const HELD = {
   nothing: { rows: ["yyyyy", "y...y", "y...y", "y...y", "yyyyy"], grip: [2, 0] },
   can: { rows: ["..ccc.", "c.CcCc", ".cccc.", "..ccc."], grip: [3, 0] },
   star: { rows: ["..y..", "yylyy", ".yly.", ".y.y."], grip: [2, 1] },
+  // for the night
+  mug: { rows: [".www.", "oooo.", "oOoOo", "oOoOo", "oooo."], grip: [2, 3] },
+  torch: { rows: ["..y..", ".yly.", ".oyo.", "..r..", ".kbk.", "..b..", "..b..", "..b..", "..b.."], grip: [2, 6] },
+  spyglass: { rows: ["....yy", "..bbyy", "ybbb..", "yy...."], grip: [2, 3] },
   // children's
   kite: { rows: ["....r..", "...rry.", "..rryyy", "...yyr.", "....r..", "...w...", "..pw...", ".w.....", "w......"], grip: [0, 8] },
   ball: { rows: [".ww.", "wkww", "wwkw", ".ww."], grip: [2, 0] },
@@ -604,3 +624,49 @@ const inside = (s, x, y, color) => x >= 0 && y >= 0 && x < s.w && y < s.h && s.p
 export const DYED = new Set(WARDROBE.neon.hair.colors);
 export const PLACES = Object.keys(WARDROBE);
 export const TRADES = Object.keys(TRADE).filter((name) => name !== "neighbour");
+
+// ---------------------------------------------------------------- at night
+
+const NIGHTWEAR = ["#eceffa", "#f6e9d2", "#d9e6f2", "#f2dbe0", "#dcebd8"];
+const CAPS = ["#6f86cf", "#c2554f", "#5aa07a", "#8b6fc0", "#c98a3a"];
+const [inBed, onNightShift, atNight] = [new WeakMap(), new WeakMap(), new WeakMap()];
+/** The same person, got out of bed: a nightcap and something long and light. On the moon they answer in the suit. */
+export function forBed(character, seed = 0) {
+  if (character.top.style === "spacesuit" || character.hat.style === "bubble") return character;
+  if (!inBed.has(character)) inBed.set(character, normalizeCharacter({
+    ...character,
+    hat: { style: "nightcap", color: CAPS[seed % CAPS.length] }, top: { style: "robe", color: NIGHTWEAR[seed % NIGHTWEAR.length], accent: CAPS[seed % CAPS.length] },
+    glasses: { ...character.glasses, style: "none" }, shoes: "#b98a68", extras: character.extras.filter((name) => name === "lashes"),
+  }));
+  return inBed.get(character);
+}
+
+/** The same person at work in the dark: a lamp on the head. */
+export function forNightShift(character) {
+  if (!onNightShift.has(character)) onNightShift.set(character, normalizeCharacter({ ...character, hat: { style: "headlamp" } }));
+  return onNightShift.get(character);
+}
+
+// What of what they carry gives light: the colours that shine, and the pool it makes on the ground.
+export const HELD_LIGHT = {
+  lantern: { shines: ["l", "y"], pool: { r: 38, color: "#ffc66e", power: 0.8 } },
+  torch: { shines: ["l", "y", "o"], pool: { r: 44, color: "#ff9a4a", power: 0.85 } },
+};
+/** Only what shines of it, drawn where paintHeld() draws it. */
+export function paintHeldLight(s, name, look, x = 0, y = 0) {
+  const shines = HELD_LIGHT[name].shines.map((c) => HUES[c]);
+  paintHeld({ w: s.w, h: s.h, rect: (px, py, w, h, color) => shines.includes(color) && s.rect(px, py, w, h, color), px: (px, py, color) => shines.includes(color) && s.px(px, py, color) }, name, look, x, y);
+}
+
+// And what of what they wear: the colours that shine by themselves, or null.
+export function glowsOf(character) {
+  if (!atNight.has(character)) {
+    const { hat, top, glasses } = character;
+    const colors = [
+      ...(hat.style === "headlamp" || hat.style === "antennae" ? ["#fff6c8"] : []), ...(hat.style === "antennae" || hat.style === "halo" ? [hat.color, "#ffffff"] : []),
+      ...(["glowjacket", "lightrobe"].includes(top.style) ? [top.accent] : []), ...(glasses.style === "visor" ? [glasses.color] : []),
+    ].filter(Boolean);
+    atNight.set(character, colors.length ? colors.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))) : null);
+  }
+  return atNight.get(character);
+}

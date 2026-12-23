@@ -6,9 +6,10 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 const PV = fileURLToPath(new URL("../packs/core/files/.claude/tooling/plan-view/", import.meta.url));
-const { createMonuments, TRAILER } = await import(`${PV}monument.js`);
+const { createMonuments, shiftAt, TRAILER } = await import(`${PV}monument.js`);
 const { DESIGNS, designsOf, glowsOf, LOADS, paintMonument, partPicture, SHEET, topOf } = await import(`${PV}monument-art.js`);
 const { buildWorld } = await import(`${PV}world-model.js`);
+const { momentOf } = await import(`${PV}world-day.js`);
 const { gridSurface, offsetSurface } = await import(`${PV}world-art.js`);
 const { readSave } = await import(`${PV}game-state.js`);
 
@@ -271,4 +272,72 @@ test("the trailer: eight loads from the stack to the marked spot, with the way o
     assert.ok(site.placed >= before + TRAILER, `${site.id}: ${before} → ${site.placed}`);
   }
   assert.ok(events.length);
+});
+
+// ---------------------------------------------------------------- day and night
+
+const night = (hour) => ({ ...square(), time: momentOf((24 + hour) * 60, "neon") });
+const HALF = { sites: { site1: { design: "keeper", placed: 14, done: 0 }, site2: { design: "gate", placed: 31, done: 60 }, site3: { design: "tree", placed: 12, done: 0 } } };
+const crewOf = (monuments, site) => monuments.drawables(() => true, 1).filter((d) => d.key?.startsWith("monument-crew:") && Math.abs(d.x - site.pad.x - 112) < 180).map((d) => Number(d.key.split(":")[1]));
+
+test("at night the lamps are on: few pools, and what shines is as big as its picture", () => {
+  const monuments = createMonuments(night(23), HALF);
+  const [half, done] = monuments.sites;
+  run(monuments, 4);
+  monuments.build((monuments.take("site1"), "site1"));
+  const known = new Set();
+  for (let i = 0; i < 60; i += 1) {
+    run(monuments, 0.2);
+    const list = monuments.drawables(() => true, i * 0.2);
+    const pools = list.flatMap((d) => d.light ?? []);
+    assert.ok(pools.length >= 6 && pools.length <= 16, `${pools.length} pools`);
+    for (const { x, y, r, color, power } of pools) assert.ok([x, y].every(Number.isFinite) && r >= 12 && r <= 110 && /^#[0-9a-f]{6}$/.test(color) && power > 0 && power <= 1);
+    for (const d of list) if (d.glow) {
+      assert.ok(d.key, "what is painted straight on the picture can't shine");
+      if (known.has(d.glow.key)) continue;
+      known.add(d.glow.key);
+      const s = gridSurface(d.w, d.h);
+      d.glow.paint(s);
+      assert.ok(s.data.some((c) => c), `${d.glow.key} is empty`);
+    }
+  }
+  for (const start of ["monument-flooded:keeper", "monument-flooded:gate", "monument-tower", "monument-beam", "monument-arm", "monument-lamp", "monument-arc", "monument-pool:gate"]) assert.ok([...known].some((key) => key.startsWith(start)), `no ${start}`);
+  assert.ok(half.placed === 15 && done.done > 60);
+});
+
+test("without a clock, and by day, nothing shines", () => {
+  for (const world of [square(), night(12)]) {
+    const monuments = createMonuments(world, HALF);
+    run(monuments, 3);
+    assert.ok(monuments.drawables(() => true, 1).every((d) => !d.glow && !d.light));
+  }
+});
+
+test("three shifts: the old ones climb down, the new ones come, and there's a break", () => {
+  assert.deepEqual(shiftAt(undefined), { shift: 0, k: 1, rest: false });
+  assert.deepEqual([3, 8, 13, 16, 21, 23].map((hour) => shiftAt(hour).shift), [2, 0, 0, 1, 1, 2]);
+  assert.deepEqual([2.2, 5, 10.2, 18.2, 20].map((hour) => shiftAt(hour).rest), [true, false, true, true, false]);
+  const world = night(20);
+  const monuments = createMonuments(world, HALF);
+  const [site] = monuments.sites;
+  assert.deepEqual(crewOf(monuments, site).sort(), [3, 4, 5]);
+  // the change at ten in the evening, minute by minute: nobody jumps
+  let before = new Map();
+  let carried = false;
+  const seen = new Set();
+  for (let minute = 21.4 * 60; minute < 22.6 * 60; minute += 0.25) {
+    world.time = momentOf(24 * 60 + minute, "neon");
+    monuments.step(0.25, {});
+    const now = new Map();
+    for (const d of monuments.drawables(() => true, minute)) if (d.key?.startsWith("monument-crew:") && d.x < site.pad.x + 300) now.set(d.key.split(":")[1], d);
+    for (const [who, d] of now) {
+      const was = before.get(who);
+      if (was && site.bringing === null && !carried) assert.ok(Math.hypot(d.x - was.x, d.y - was.y) < 24, `${who} jumps ${Math.hypot(d.x - was.x, d.y - was.y)} px at ${world.time.text}`);
+      seen.add(who);
+    }
+    before = now;
+    carried = site.bringing !== null;
+  }
+  assert.deepEqual([...seen].sort(), ["3", "4", "5", "6", "7", "8"]);
+  assert.deepEqual(crewOf(monuments, site).sort(), [6, 7, 8]);
 });

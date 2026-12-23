@@ -8,7 +8,8 @@
 // at the port and a door in a boulder under the mountain.
 
 import { mix, OUTLINE, withAlpha } from "./world-art.js";
-import { DARKWOOD, IRON, SNOW, STEEL, WOODEN, ball, block, groundShadow, halo, hash8, picture, ramp, ring, stroke, tube } from "./pixel-kit.js";
+import { halo } from "./city-lights.js";
+import { DARKWOOD, IRON, SNOW, STEEL, WOODEN, ball, block, groundShadow, hash8, picture, ramp, ring, stroke, tube } from "./pixel-kit.js";
 import { CAVE, HUES, area, boards, candle, cat, dome, fill, flame, flat, gate, glass, masonry, patches, plaster, rocky, round, shard, shingles, shroom, skull, smoke, snowRoof, tint, word } from "./sight-art.js";
 
 const INK = "#1c1236";

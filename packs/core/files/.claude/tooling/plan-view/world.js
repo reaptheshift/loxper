@@ -10,6 +10,7 @@ import { blockedAt, buildWorld, worldSignature, ownPlace, seedOf, waitingForYou,
 import { createSim, withDemoTasks } from "./world-sim.js";
 import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js";
 import { paintCityChunk } from "./city-ground.js";
+import { lampsAt } from "./ground-edge.js";
 import { propDrawable } from "./city-props.js";
 import { buildingDrawable } from "./city-houses.js";
 import { mapNext, mapSpot, mapStops, paintCityMap } from "./city-map.js";
@@ -30,6 +31,10 @@ import { createMonuments } from "./monument.js";
 import { createFolk } from "./world-folk.js";
 import { createCollection, drawingOf } from "./world-collection.js";
 import { guestOn, neighboursOf, standsOn } from "./world-guest.js";
+import { DAY, HOUR, PACE, gradeAt, momentOf } from "./world-day.js";
+import { createLight } from "./world-light.js";
+import { DIAL, paintDial } from "./world-dial.js";
+import { createNight } from "./night-art.js";
 import { createJourney } from "./journey.js";
 import { createPlaces, inPlace, placeName, placeTitle } from "./world-places.js";
 import { createHowTo, readKept } from "./world-howto.js";
@@ -62,7 +67,7 @@ const BEAM_SECONDS = 1.6;
 const CALL_DISTANCE = 6 * TILE;
 const NAME_AGAIN = 90; // s before a place says its name again
 const CHUNKS_PER_FRAME = 1;
-const CHUNKS_KEPT = 60;
+const CHUNKS_KEPT = 120; // by day and by lamplight
 const WORK_SOUND = { bram: ["hammer", 2.6, 2], toma: ["scan", 0.8, 2], mendel: ["wrench", 3.5, 6], nixie: ["poke", 1.4, 4] }; // sound, pictures a second, every how many
 
 const params = new URLSearchParams(location.search);
@@ -137,6 +142,12 @@ const app = {
   traffic: null, // who drives, sails and flies here
   animals: null,
   monument: null, // the one that grows in the night city
+  night: null, // what's only there in the dark
+  hour: params.has("hour") || params.has("pace") ? Math.max(0, Math.min(23.99, Number(params.get("hour") ?? 8) || 0)) : null, // for a look: it stays that late,
+  day: Math.max(1, Math.floor(Number(params.get("day")) || 1)), // which day that is
+  pace: Math.max(0, Math.min(120, Number(params.get("pace")) || 0)), // or the day goes by this many times faster from there
+  saveAnyway: false,
+  phase: null, // dawn, day, dusk or night: what it was a moment ago
   guest: null, // on a visit: another project's build, on the plot in the middle: { build, picture }
   neighbours: new Map(), // place → the newest build of another project there
   found: new Set(readFound()), // the hidden ways they know
@@ -671,7 +682,7 @@ function goTo(place, kept = null, { legs = null, full = false } = {}) {
   app.journey = {
     ...createJourney({
       legs: way, w: VIEW.w, h: VIEW.h, rider: (at = place) => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(at, app.character)), // the coat comes off on the way down
-      vehicle: riding, load: riding === "hauler" ? play.loaded() : [], seed: app.trips, still: app.reduced, full,
+      vehicle: riding, load: riding === "hauler" ? play.loaded() : [], seed: app.trips, still: app.reduced, full, time: timeIn,
     }),
     to: place,
     pictures: new Map(), // the scenery, by key, until they're there
@@ -759,6 +770,7 @@ const places = createPlaces(el.windows, {
   note: () => (app.drawn ? "What you build stays the same: it has its own drawing." : anyPlaced() ? "What you've built so far moves along." : "") + (app.session?.saving?.kept === false ? " Kept until you stop the game." : ""),
   found: () => app.found,
   taken: () => app.neighbours,
+  time: (place) => timeIn(place),
   drawing: async (build) => drawingOf(await api.build(build.id)),
   go: (place, { route = null } = {}) => {
     const exit = route && app.world.exits.find((one) => one.route === route);
@@ -866,7 +878,7 @@ function readMonument() {
 
 function hearAnimals(events) {
   for (const e of events ?? []) {
-    const heard = animalSound(e.species, e.type); // a butterfly has no voice
+    const heard = animalSound(e.species, e.type, e); // a butterfly has no voice
     if (heard) sound.play(heard, { at: e, loud: e.type === "call" ? 0.6 : 0.8 });
   }
 }
@@ -874,7 +886,7 @@ function pet(target) {
   const e = app.animals?.pet(target.id);
   if (!e) return;
   hearAnimals([e]);
-  app.fx.push({ kind: "heart", x: Math.round(e.x), y: Math.round(e.y) - 14, born: app.t, life: 1.1 });
+  if (!e.cross) app.fx.push({ kind: "heart", x: Math.round(e.x), y: Math.round(e.y) - 14, born: app.t, life: 1.1 });
 }
 
 // Draws the city again only when something that shapes it changed. moved: the owner went somewhere else, so what's
@@ -891,8 +903,10 @@ function refreshWorld({ moved = false } = {}) {
   const next = buildWorld(app.plan, app.model, { biome: placeNow(), blueprint: app.drawn, visit: Boolean(app.visit) });
   app.worldKey = key;
   app.world = next;
+  next.time = timeIn(next.biome);
   app.traffic = createTraffic(next, { still: app.reduced });
   app.animals = createAnimals(next, { still: app.reduced });
+  app.night = createNight(next, { still: app.reduced });
   app.monument = next.worksites.length ? createMonuments(next, readMonument(), { still: app.reduced }) : null;
   Object.assign(app, { asked: null, spot: null, place: null, named: new Map() });
   void bringGuest();
@@ -937,19 +951,21 @@ function shown() {
 }
 
 // The game is saved a moment after the last change, and never in the Demo.
-function saveSoon() {
+function saveSoon({ anyway = false } = {}) {
   if (app.mode !== "live" || !app.session) return;
   clearTimeout(app.saveTimer);
+  app.saveAnyway = app.saveAnyway || anyway;
   app.saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
 }
-const contentOf = (save) => JSON.stringify({ ...save, rev: 0 });
+const contentOf = (save) => JSON.stringify({ ...save, rev: 0, clock: 0 }); // time alone is no news: two open windows would argue about it
 function saveNow({ leaving = false } = {}) {
   clearTimeout(app.saveTimer);
   app.saveTimer = null;
   if (app.mode !== "live" || !app.session) return;
   play.remember();
   // A window where nothing happened has nothing to say: another one may have the newer game.
-  if (contentOf(toKeep(play.save)) !== app.savedContent) void send(play.save, leaving);
+  if (app.saveAnyway || contentOf(toKeep(play.save)) !== app.savedContent) void send(play.save, leaving);
+  app.saveAnyway = false;
 }
 // One save at a time: each counts up from the one before it (`rev`).
 async function send(save, leaving = false) {
@@ -1552,7 +1568,7 @@ function nearestTarget() {
 function targetLabel(target) {
   if (!target) return null;
   if (target.type === "robot") return target.taskId ? `${target.name} · ${target.taskId}` : target.name;
-  if (target.type === "folk") return `${target.name}, ${target.job}`;
+  if (target.type === "folk") return target.label ?? `${target.name}, ${target.job}`; // a label: the door of somebody who sleeps
   if (target.type === "animal") return target.name;
   if (target.type === "lot") {
     const task = findTask(shown(), target.taskId)?.task;
@@ -2085,20 +2101,32 @@ function drawGround(cx, cy) {
   const world = app.world;
   const x1 = Math.floor((cx + VIEW.w - 1) / CHUNK);
   const y1 = Math.floor((cy + VIEW.h - 1) / CHUNK);
+  const lamps = lampsAt(world.biome, world.time.dark); // while it gets dark the lit ground fades in over the other one
   let budget = app.chunks.size ? CHUNKS_PER_FRAME : Infinity;
-  const draw = (x, y, visible) => {
-    if (x < 0 || y < 0 || x * CHUNK >= world.w || y * CHUNK >= world.h) return;
-    const key = `${x},${y}`;
+  const picture = (x, y, lit, wanted) => {
+    const key = `${x},${y}${lit ? "" : ",out"}`;
     let image = app.chunks.get(key);
-    if (!image && (visible || budget > 0)) {
+    if (!image && (wanted || budget > 0)) {
       budget -= 1;
       const g = art.gridSurface(CHUNK, CHUNK);
-      paintCityChunk(g, world, x, y);
+      paintCityChunk(g, world, x, y, { lamps: lit });
       image = toCanvas(g);
       if (app.chunks.size >= CHUNKS_KEPT) app.chunks.delete(app.chunks.keys().next().value);
       app.chunks.set(key, image);
     }
-    if (image && visible) ctx.drawImage(image, x * CHUNK - cx, y * CHUNK - cy);
+    return image;
+  };
+  const draw = (x, y, visible) => {
+    if (x < 0 || y < 0 || x * CHUNK >= world.w || y * CHUNK >= world.h) return;
+    const [out, lit] = [lamps < 1 && picture(x, y, false), lamps > 0 && picture(x, y, true)];
+    if (!visible) return;
+    const at = [x * CHUNK - cx, y * CHUNK - cy];
+    if (out && lit) {
+      ctx.drawImage(out, ...at);
+      ctx.globalAlpha = lamps;
+      ctx.drawImage(lit, ...at);
+      ctx.globalAlpha = 1;
+    } else ctx.drawImage(out || lit || picture(x, y, lamps > 0.5, true), ...at); // the other one follows, one a frame
   };
   for (let y = Math.floor(cy / CHUNK); y <= y1; y += 1) for (let x = Math.floor(cx / CHUNK); x <= x1; x += 1) draw(x, y, true);
   // one more a frame around the edge, so walking on never waits for paint
@@ -2159,7 +2187,9 @@ function drawablesOf(scene, target, cx, cy) {
   const world = app.world;
   const t = app.reduced ? 0 : app.t;
   const out = [];
-  const near = (o) => inView(o, cx, cy);
+  const { dark } = world.time;
+  const edge = dark > 0 ? 48 : 0; // a lamp just outside the picture still throws its light into it
+  const near = (o) => o.x - cx < VIEW.w + edge && o.y - cy < VIEW.h + edge && o.x + o.w - cx > -edge && o.y + o.h - cy > -edge;
   const p = app.player;
   const add = (d) => {
     if (!d) return;
@@ -2189,7 +2219,7 @@ function drawablesOf(scene, target, cx, cy) {
     if (actor.beam != null && !app.reduced) out.push({ key: null, x: x - 20, y: y - 80, w: 60, h: 120, sortY: actor.y + 1, layer: 2, paint: (s) => art.paintFx(s, "beam", Math.round(actor.x), Math.round(actor.y), actor.beam, robot.color) });
     if (actor.alpha === 0) continue;
     const alpha = actor.alpha == null ? 1 : Math.round(actor.alpha * 4) / 4;
-    out.push({ key: `robot:${actor.robot}:${actor.frame}:${actor.flipX ? 1 : 0}:${alpha}`, x, y, w: robot.w, h: robot.h + 1, sortY: actor.y, layer: 1, paint: (s) => {
+    out.push({ key: `robot:${actor.robot}:${actor.frame}:${actor.flipX ? 1 : 0}:${alpha}`, x, y, w: robot.w, h: robot.h + 1, sortY: actor.y, layer: 1, light: [{ x: actor.x, y: actor.y - 4, r: 26, color: robot.color, power: 0.45 * alpha }], paint: (s) => {
       if (alpha >= 1) s.rect(2, robot.h - 1, robot.w - 4, 2, art.withAlpha(art.OUTLINE, 0.35));
       art.paintRobot(s, actor.robot, actor.frame, 0, 0, { flipX: actor.flipX, alpha });
     } });
@@ -2199,21 +2229,23 @@ function drawablesOf(scene, target, cx, cy) {
     const look = pose();
     const up = Math.round(p.walk?.z ?? 0); // on the moon and the other side they aren't always on the ground
     if (up > 0) out.push({ key: `shade:${Math.min(3, up >> 2)}`, x: Math.round(p.x) - 5, y: Math.round(p.y) - 1, w: 10, h: 2, sortY: p.y - 0.1, layer: 1, paint: (s) => s.rect(Math.min(3, up >> 2), 0, 10 - 2 * Math.min(3, up >> 2), 2, art.withAlpha(art.OUTLINE, 0.3)) });
-    out.push({ key: `you:${app.wornKey}:${look.pose}:${look.dir}:${look.step}:${up > 0 ? 1 : 0}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32 - up, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
+    out.push({ key: `you:${app.wornKey}:${look.pose}:${look.dir}:${look.step}:${up > 0 ? 1 : 0}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32 - up, w: 24, h: 34, sortY: p.y, layer: 1, show: true, light: [{ x: p.x, y: p.y - 4, r: 38, color: "#ffe2b4", power: 0.36 }], paint: (s) => {
       if (look.pose !== "climb" && !up) s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
       paintCharacter(s, app.worn, look, 4, 8);
     } });
   }
   add(play.drawables(app.t, near));
-  add(app.traffic?.drawables(app.t, near));
-  add(app.animals?.drawables(near, app.t));
+  add(apart("traffic", () => app.traffic?.drawables(app.t, near)));
+  add(apart("animals", () => app.animals?.drawables(near, app.t)));
+  add(apart("night", () => app.night?.drawables(near, t, world.time)));
   add(app.monument?.drawables(near, app.t));
   if (app.guest && near(app.guest.picture)) add({ ...app.guest.picture, alpha: p && p.x > app.guest.picture.x && p.x < app.guest.picture.x + app.guest.picture.w && p.y > app.guest.picture.y && p.y < app.guest.picture.base.y ? 0.55 : undefined });
   add(howto.drawables(app.t));
-  add(folk.drawables(near));
+  add(apart("folk", () => folk.drawables(near)));
   for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
   // behind a roof the owner still shows through: the same picture once more, faint, over everything that stands
   for (const d of out.filter((x) => x.show)) out.push({ ...d, layer: 1.9, alpha: 0.42 });
+  app.lights = dark > 0 ? out.flatMap((d) => d.light ?? []) : [];
   return out.filter((d) => inView(d, cx, cy)).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY);
 }
 
@@ -2236,6 +2268,8 @@ function buildDrawables() {
   ];
 }
 
+const light = createLight(toCanvas, art.gridSurface);
+const pictureOf = (d) => d.image ?? (d.key ? cached(d.key, d.w, d.h, d.paint) : null);
 function drawOne(d, screen, cx = 0, cy = 0, g = ctx) {
   if (d.alpha === 0) return;
   g.globalAlpha = d.alpha ?? 1;
@@ -2279,6 +2313,7 @@ function renderJourney(screen, open) {
   journey.drawn = true;
   const words = journey.words();
   if (words) paintPlace(ui, words.title, words.age, words.life, 24);
+  if (journey.place) paintDial(ui, timeIn(journey.place), journey.place, 4, VIEW.h - DIAL.h - 4);
   show();
 }
 
@@ -2299,7 +2334,11 @@ function render(target) {
     drawGround(cx, cy);
     const screen = art.canvasSurface(ctx);
     const open = app.journey?.opening() ?? 1;
-    if (open > 0) for (const d of drawablesOf(scene, target, cx, cy)) drawOne(d, screen, cx, cy);
+    if (open > 0) {
+      const drawables = drawablesOf(scene, target, cx, cy);
+      for (const d of drawables) drawOne(d, screen, cx, cy);
+      light.over(ctx, { drawables, lights: app.lights, picture: pictureOf, glowOf: (d) => cached(`glow:${d.glow.key}`, d.w, d.h, d.glow.paint), grade: gradeAt(world.biome, world.time.hour), darkness: world.time.dark, cam: { x: cx, y: cy }, view: VIEW });
+    }
     if (app.journey) return renderJourney(screen, open);
     if (app.title) {
       paintTitle(ui, { title: hudTitle(), build: app.blueprint ? `Building ${app.blueprint.name}` : "", full: wantsFull(), sound: sound.isOn() }, app.t, app.reduced);
@@ -2309,6 +2348,7 @@ function render(target) {
     const busy = app.dialogue || windowOpen();
     const guide = busy ? null : howto.target() ?? play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
+    if (!app.dialogue && !app.banner) paintDial(ui, world.time, world.biome, 4, VIEW.h - DIAL.h - 4);
     const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", visiting: app.visit ? placeName(app.visit.place) : null, waiting: scene.waiting.length, ready: app.visit ? 0 : progress?.ready.length ?? 0, load: play.riding === "hauler" || play.loads() ? { n: play.loads(), max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     const below = !app.dialogue && !app.banner ? paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under) : 0;
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
@@ -2414,7 +2454,7 @@ function promptFor(target) {
   if (play.riding) return { near: null, keys: action?.label === "get off" ? [["ARROWS", "drive"], ["SPACE", "get off"]] : [...keys, ["R", "get off"]] };
   const exit = exitOf(target);
   if (exit && !(action && exitAt(app.world, app.player))) keys.push([action ? "E" : "SPACE", labelOf(exit, app.found)]);
-  else if (target && !exit) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? "talk" : target.type === "animal" ? "pet it" : isSignpost(target) ? "where to?" : target.spot === "plans" ? "read" : "look"]);
+  else if (target && !exit) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? target.verb ?? "talk" : target.type === "animal" ? "pet it" : isSignpost(target) ? "where to?" : target.spot === "plans" ? "read" : "look"]);
   if (target?.type === "robot") keys.push(["T", "write"]);
   const holding = play.save.hand || howto.holding();
   if (holding) keys.push(["X", "put down"]);
@@ -2586,7 +2626,7 @@ function listen(dt) {
   const place = journey?.place ?? biome;
   // a long way there has a song of its own; a short one already belongs to where it leads
   const moment = app.title ? "title" : journey?.steers ? "journey" : `${place}-${busy ? "work" : "calm"}`;
-  sound.update(dt, { listener: app.player, world: app.world, biome: place, way: journey?.kind ?? null, moment, quiet: Boolean(app.dialogue) || windowOpen() });
+  sound.update(dt, { listener: app.player, world: app.world, biome: place, way: journey?.kind ?? null, time: app.title ? null : timeIn(place), moment, quiet: Boolean(app.dialogue) || windowOpen() });
   const v = play.vehicles?.[play.riding] ?? null;
   const kind = v?.kind;
   const way = journey?.sound() ?? null;
@@ -2620,6 +2660,36 @@ function stepTraffic(dt, busy) {
     v.heard = app.t;
     sound.play(passing(biome, v.kind), { at: v, loud: 0.6 });
   }
+}
+
+// The first evening somebody sees, in the words of the place.
+const DUSK = {
+  sand: "It's getting dark and cool, and the bazaar wakes up.",
+  neon: "It's getting dark. The signs come on, and the city wakes up.",
+  rust: "It's getting dark. The late shift works on, and the night shift is next.",
+  orbit: "The sun goes behind the Earth. People go in, and the beacons come on.",
+  cave: "The bell rings and the lamps go down. The crystals shine on.",
+  rift: "The floor fills with stars, and the shadows get up.",
+};
+// The clock runs while somebody plays; what the hour is like here is in `world.time`, for whoever paints or lives there.
+// `?hour` and `?pace` only change what is shown: the save's own clock goes on as it would.
+const timeIn = (place) => momentOf(app.hour === null ? play.save.clock : (app.day - 1) * DAY + app.hour * HOUR, place);
+function passTime(dt) {
+  const { save } = play;
+  const before = Math.floor(save.clock / HOUR);
+  if (!app.title) save.clock += dt * PACE;
+  if (app.pace) app.hour += (dt * PACE * app.pace) / HOUR;
+  app.world.time = timeIn(app.world.biome);
+  if (Math.floor(save.clock / HOUR) !== before && document.hasFocus()) saveSoon({ anyway: true });
+  const { phase, day } = app.world.time;
+  if (phase === app.phase) return;
+  const was = app.phase;
+  app.phase = phase;
+  if (!was || app.title || app.journey) return;
+  if (phase === "dawn") app.place = { title: `Day ${day}`, born: app.t, life: 3.4 };
+  if (phase !== "dusk" || save.seen.dusk) return;
+  save.seen.dusk = true;
+  toast(`${DUSK[app.world.biome] ?? "It's getting dark. People go home, and others come out."} The dial shows when it's light again.`, "tip");
 }
 
 // The animals, and what grows on the monument.
@@ -2771,12 +2841,27 @@ window.addEventListener("resize", fit);
 fit();
 
 let last = performance.now();
+// What lives here by itself (people, traffic, animals) can't stop the game: if one of them trips over something, they rest
+// for a while and the rest of the world goes on. The console says what it was.
+const resting = new Map(); // who → until when
+function apart(who, run) {
+  if (app.t < (resting.get(who) ?? 0)) return null;
+  try {
+    return run();
+  } catch (error) {
+    resting.set(who, app.t + 20);
+    console.error(`${who} stopped for a moment:`, error);
+    return null;
+  }
+}
+
 function frame(now) {
   requestAnimationFrame(frame); // first, so one bad frame never stops the world
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   app.t += dt;
   if (!app.world || !app.player) return;
+  passTime(dt);
   if (app.sim) {
     const events = app.sim.step(dt * app.speed);
     if (events.length) {
@@ -2797,9 +2882,9 @@ function frame(now) {
   else if (!still) movePlayer(dt, input);
   else settle(app.player);
   syncActors(dt);
-  folk.step(dt);
-  if (!app.journey) stepTraffic(dt, still);
-  if (!app.journey) stepLife(dt);
+  apart("folk", () => folk.step(dt));
+  if (!app.journey) apart("traffic", () => stepTraffic(dt, still));
+  if (!app.journey) apart("animals", () => stepLife(dt));
   if (!still) lookAround();
   if (!still) askAtTheWay();
   app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));

@@ -3,7 +3,8 @@
 // under the mountain and somewhere else, and the ways between them. Pure painting: no DOM; the same facts give the same map.
 //
 // The map is painted in parts, so the window can show it at once and let the towns appear: atlasLand() (once per size),
-// atlasTown() (one place), and paintAtlas(), which puts them together with everything that moves.
+// atlasTown() (one place), and paintAtlas(), which puts them together with everything that moves. With a clock the light of
+// the hour falls on all of it (atlas-light.js), and at night something else moves.
 
 import { OUTLINE, gridSurface, mix, noise, withAlpha } from "./world-art.js";
 import { BAYER, P, ball, blend, halo, hexOf, picture, poly, smooth, smoothField } from "./pixel-kit.js";
@@ -11,6 +12,9 @@ import { fitPicture } from "./build-blueprint.js";
 import { buildingDrawable } from "./city-houses.js";
 import { propDrawable } from "./city-props.js";
 import { PLACES, ROUTES, routeOf } from "./world-map.js";
+import { DAYTIME, layLit, lightIn, litLand, litPicture, litTown, paintHeavens, shining } from "./atlas-light.js";
+import { lightOn, softer } from "./journey-light.js";
+import { HOUR, darkAt, momentOf } from "./world-day.js";
 
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 
@@ -114,6 +118,7 @@ function terrain(w, h) {
   const horizon = Math.round(h * HORIZON);
   const spots = GROUND.map((place) => ({ place, x: PLACES[place].x * w, y: PLACES[place].y * h, pull: PULL[place] ?? 1 }));
   const soils = Object.fromEntries(GROUND.map((place) => [place, SOILS[place].map(P)]));
+  const sky = new Uint8Array(w * h); // which of its colours: 1 to 4 in the middle, 5 to 8 on the left, 9 on the right
   const near = new Float32Array(w * h); // over 0: land, and how far from the shore
   const kinds = new Array(w * h).fill(null);
   const field = (cell, seed) => smoothField(0, 0, w, h, cell, seed);
@@ -125,11 +130,11 @@ function terrain(w, h) {
     near[i] = 1 - Math.sqrt(k) + (broad[i] - 0.5) * 0.34 + (fine[i] - 0.5) * 0.12;
   }
   // the sky: somebody else's on the left, day in the middle, night on the right
-  const dome = [["#1f1140", "#3a1f66", "#7a4a94", "#c98ab0"], ["#5aa6dc", "#86c3ea", "#b4dcf2", "#e3f1ee"], ["#05071a", "#0c1030", "#232a5c", "#5d4a78"]].map((list) => list.map(P));
+  const dome = [["#1f1140", "#3a1f66", "#7a4a94", "#c98ab0"], DAYTIME, ["#05071a", "#0c1030", "#232a5c", "#5d4a78"]].map((list) => list.map(P));
   const pickSky = (list, k, dot) => {
     const at = clamp(k) * (list.length - 1);
     const i = Math.min(list.length - 2, Math.floor(at));
-    return at - i > dot ? list[i + 1] : list[i];
+    return at - i > dot ? i + 1 : i;
   };
   const [pale, blue, mild, teal, light, shoal, white, dark] = ["#8fc9e2", "#2f79b4", "#a9dcd2", "#2f9a9c", "#a8e4dc", "#7fd0d6", "#ffffff", "#123a66"].map(P);
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
@@ -141,7 +146,9 @@ function terrain(w, h) {
       const left = clamp((0.245 - u + wave - v * 0.14) / 0.09);
       const right = clamp((u - 0.66 + wave + v * 0.02) / 0.12);
       const list = left > dot ? dome[0] : right > dot ? dome[2] : dome[1];
-      data[i] = pickSky(list, v / HORIZON, dot);
+      const band = pickSky(list, v / HORIZON, dot);
+      data[i] = list[band];
+      sky[i] = list === dome[2] ? 9 : band + (list === dome[0] ? 5 : 1);
       continue;
     }
     // the sea: pale at the horizon, warm in the east, light at the shore
@@ -170,6 +177,7 @@ function terrain(w, h) {
     const mixed = clamp(1 - (two.far - one.far) / 15) * 0.5;
     const { place } = mixed > dot ? two.s : one.s;
     kinds[i] = place;
+    sky[i] = 0;
     const n = noise(x >> 1, y >> 1, 5);
     data[i] = soils[place][n > 0.86 ? 2 : n < 0.16 ? 1 : 0];
     if (near[i] < 0.035 && place !== "neon") data[i] = blend(data[i], P(place === "snow" ? "#9fb4cc" : "#f0dca6"), 0.6);
@@ -185,7 +193,7 @@ function terrain(w, h) {
       data[j] = q === 5 ? P("#d8f4f0") : q === 4 ? P(OUTLINE) : cliff[Math.min(2, q >> 1)];
     }
   }
-  return { g, near, kinds, horizon };
+  return { g, near, kinds, horizon, sky };
 }
 
 // A mountain with its light side to the left and snow on top.
@@ -280,14 +288,22 @@ function cavern(g, w, h) {
   halo(g, x, y - 6, high, "#5fe0d0", 0.1);
 }
 
-/** Land, sea and sky, without the towns and the ways. */
+/** Land, sea and sky, without the towns and the ways. What the light of the hour has to know of it is in `air`. */
 export function atlasLand(w, h) {
-  const { g, near, kinds, horizon } = terrain(w, h);
+  const { g, near, kinds, horizon, sky } = terrain(w, h);
+  const parts = Uint8Array.from(kinds, (place) => (place === "neon" ? 1 : 0));
+  let before = null;
+  const changed = (what) => {
+    for (let i = 0; i < before.length; i += 1) if (before[i] !== g.data[i]) what(i);
+    before = g.data.slice();
+  };
+  before = g.data.slice();
   // stars on both sides, the day between them
   for (let i = 0; i < w / 3; i += 1) {
     const [x, y, n] = [Math.floor(noise(i, 1, 31) * w), Math.floor(noise(i, 2, 31) * horizon * 0.9), noise(i, 3, 31)];
     if (x / w < 0.18 || x / w > 0.74) g.px(x, y, n > 0.85 ? "#ffffff" : n > 0.4 ? "#a9a2d8" : "#5d5a94");
   }
+  changed((i) => sky[i] && (sky[i] = 9)); // stars stay as they are
   for (const [x, y, r] of [[0.66, 0.17, 13], [0.475, 0.055, 10], [0.7, 0.245, 9]]) cloud(g, x * w, y * h, (r * w) / 540);
   const rock = ["#8d93a8", "#6d7288", "#4d5068"];
   const k = h / 220;
@@ -296,6 +312,7 @@ export function atlasLand(w, h) {
     [0.2, 0.31, 40, 44, 3, ["#a8b4cc", "#8a96b2", "#6d7896"], 0.5], [0.42, 0.33, 52, 54, 5, ["#a8b4cc", "#8a96b2", "#6d7896"], 0.5], [0.7, 0.34, 40, 46, 11, ["#8f7c80", "#6f5f68", "#54465a"], 0.16],
     [0.31, 0.3, 56, 50, 7, rock, 0.62], [0.5, 0.385, 70, 62, 13, rock, 0.36], [0.63, 0.39, 62, 60, 17, ["#7f7f94", "#62627a", "#47465e"], 0.24], [0.565, 0.4, 84, 74, 19, rock, 0.26],
   ]) mountain(g, x * w, Math.round(y * h), high * k, wide * s, seed, tone, snow);
+  changed((i) => (sky[i] = parts[i] = 0)); // clouds and rock
   // things between the towns, where there's room for them
   const busy = Object.keys(PLACES).map((place) => ({ ...spotOf(place, w, h) }));
   const { rx, ry } = plateOf(w, h);
@@ -313,7 +330,26 @@ export function atlasLand(w, h) {
     small.push({ kind: list[Math.floor(noise(cx, cy, 44) * list.length)], x, y, n: noise(cx, cy, 45) });
   }
   for (const one of small.sort((a, b) => a.y - b.y)) tiny[one.kind](g, one.x, one.y, one.n);
+  changed((i) => (sky[i] = 0));
   cavern(g, w, h);
+  changed((i) => ((sky[i] = 0), (parts[i] = 2)));
+  g.air = { sky, parts, horizon, ways: new Uint8Array(w * h) };
+  return g;
+}
+/** The same land with these ways on it (IDs, or ways of world-map.js). */
+export function atlasWays(bare, routes) {
+  const { w, h } = bare;
+  const g = gridSurface(w, h);
+  g.data.set(bare.data);
+  const ways = new Uint8Array(w * h);
+  for (const one of routes) {
+    const id = typeof one === "string" ? one : one.id;
+    const before = g.data.slice();
+    paintWay(g, id, w, h);
+    const how = ["rocket", "portal"].includes(routeOf(id).kind) ? 2 : 1;
+    for (let i = 0; i < before.length; i += 1) if (before[i] !== g.data[i]) ways[i] = how;
+  }
+  g.air = { ...bare.air, ways };
   return g;
 }
 
@@ -374,16 +410,46 @@ const PLATES = {
 };
 
 const minis = new Map();
+const standing = ([source, kind, , , size], world) => (source === "h" ? buildingDrawable({ id: `m-${kind}-${size[2]}`, kind, x: 0, y: 0, w: size[0], h: size[1], floors: Math.max(1, Math.round(size[1] / 30)), variant: size[2], seed: size[2] }, world, 0) : propDrawable({ kind, x: 0, y: 0, variant: size ?? 0, seed: 0 }, world, 0));
 // One of the game's own pictures, a third or a quarter of its size, with a clean outline.
-function mini(place, [source, kind, , , size], by) {
+function mini(place, one, by) {
+  const [source, kind, , , size] = one;
   const key = `${place}:${source}:${kind}:${size ?? 0}:${by}`;
   if (minis.has(key)) return minis.get(key);
-  const d = source === "h" ? buildingDrawable({ id: `m-${kind}-${size[2]}`, kind, x: 0, y: 0, w: size[0], h: size[1], floors: Math.max(1, Math.round(size[1] / 30)), variant: size[2], seed: size[2] }, { biome: place }, 0) : propDrawable({ kind, x: 0, y: 0, variant: size ?? 0, seed: 0 }, { biome: place }, 0);
+  const d = standing(one, { biome: place });
   const big = gridSurface(d.w, d.h);
   d.paint(big);
   const made = edged(fitPicture(big, Math.ceil(big.w / by), Math.ceil(big.h / by)));
   minis.set(key, made);
   return made;
+}
+// What shines of it at an hour, on a sheet like mini()'s: a window is less than a px here, so a px with a part of one in it
+// has some of its light.
+function miniLight(place, one, by, hour) {
+  const p = mini(place, one, by);
+  const out = gridSurface(p.w, p.h);
+  const [day, d] = [standing(one, { biome: place }), standing(one, { biome: place, time: momentOf(hour * HOUR, place) })];
+  if (!d.glow) return out;
+  const big = gridSurface(d.w, d.h);
+  d.glow.paint(big);
+  const k = Math.max(1, Math.ceil(Math.max(day.w / Math.ceil(day.w / by), day.h / Math.ceil(day.h / by))));
+  const [dx, dy] = [Math.round(d.x - day.x), Math.round(d.y - day.y)]; // with smoke over it a picture is higher
+  const sums = new Map();
+  for (let y = 0; y < d.h; y += 1) for (let x = 0; x < d.w; x += 1) {
+    const value = big.data[y * d.w + x];
+    if (value >>> 24 < 120) continue; // the light in the air is made here, for this size
+    const i = (Math.floor((y + dy) / k) + 1) * p.w + Math.floor((x + dx) / k) + 1;
+    const sum = sums.get(i) ?? [0, 0, 0, 0];
+    const share = (value >>> 24) / 255;
+    sum[0] += (value & 255) * share, sum[1] += ((value >>> 8) & 255) * share, sum[2] += ((value >>> 16) & 255) * share, sum[3] += share;
+    sums.set(i, sum);
+  }
+  for (const [i, [r, g, b, many]] of sums) if (i >= 0 && i < p.data.length && p.data[i] >>> 24) {
+    const [y, x] = [Math.floor(i / p.w), i % p.w];
+    if (x === 0 || y === 0) continue;
+    out.data[i] = ((Math.round(Math.min(1, (many / (k * k)) * 2.6) * 255) << 24) | (Math.round(b / many) << 16) | (Math.round(g / many) << 8) | Math.round(r / many)) >>> 0;
+  }
+  return out;
 }
 // A picture with one dark px all round it, cut to what's on it.
 function edged(p, color = OUTLINE) {
@@ -449,13 +515,42 @@ export function atlasTown(place, w, h) {
   const [, , dark] = PLATES[place];
   for (let dy = -3; dy <= 3; dy += 1) for (let dx = -11; dx <= 11; dx += 1) if (inEllipse(dx, dy, by === 3 ? 11 : 8, by === 3 ? 3 : 2)) g.px(plot.x + dx, plot.y + dy, withAlpha(dark, 0.34));
   const list = TOWNS[place].map((one) => ({ one, y: Math.round(cy + one[3] * ry) })).sort((a, b) => a.y - b.y);
+  const stands = [];
   for (const { one, y } of list) {
     const p = mini(place, one, by);
-    lay(g, p, Math.round(cx + one[2] * rx - p.w / 2), y - p.h + 3);
+    const [left, top] = [Math.round(cx + one[2] * rx - p.w / 2), y - p.h + 3];
+    lay(g, p, left, top);
+    stands.push({ one, p, x: left, y: top });
   }
-  const town = { g, x: cx, y: cy, plot: { x: plot.x - cx, y: plot.y - cy } };
+  const town = { g, x: cx, y: cy, plot: { x: plot.x - cx, y: plot.y - cy }, stands };
   towns.set(key, town);
   return town;
+}
+const EVENING = 21.6; // everybody has a lamp on
+const LATE = 2.6; // nearly everybody sleeps
+/** What shines in a place in the evening and late at night: two sheets like the town's. */
+export function atlasLamps(place, w, h) {
+  const town = atlasTown(place, w, h);
+  const { by } = plateOf(w, h);
+  town.lamps ??= [EVENING, LATE].map((hour) => {
+    const g = gridSurface(town.g.w, town.g.h);
+    for (const { one, p, x, y } of town.stands) {
+      const shine = miniLight(place, one, by, hour);
+      // who stands in front covers the windows behind
+      for (let q = 0; q < p.h; q += 1) for (let r = 0; r < p.w; r += 1) if (p.data[q * p.w + r] >>> 24 && x + r >= 0 && x + r < g.w && y + q >= 0 && y + q < g.h) g.data[(y + q) * g.w + x + r] = shine.data[q * p.w + r];
+    }
+    return shining(g);
+  });
+  return town.lamps;
+}
+// The town's sheet in the light of the hour.
+function townBy(hour, place, w, h) {
+  const town = atlasTown(place, w, h);
+  const light = lightIn(place, hour);
+  const late = Math.round(clamp(hour < 12 ? 5.4 - hour : hour - 22.6) * 10) / 10; // the lamps go out one after another
+  const key = `${light.key}:${late}`;
+  if (town.lit?.key !== key) town.lit = { key, g: litTown(town.g, light, light.dark ? [[atlasLamps(place, w, h)[0], 1 - late], [atlasLamps(place, w, h)[1], late]] : []) };
+  return town.lit.g;
 }
 
 /** A build as it stands on a town's plot: small, with its outline. wide, high: the most it may be. */
@@ -501,24 +596,58 @@ const boat = (g, x, y, back, sail) => {
   g.rect(back ? x + 5 : x - 8, y + 1, 3, 1, "#ffffff");
 };
 const TRAFFIC = [
-  { route: "bay", lasts: 26, from: 0, paint: (g, p, back) => boat(g, p.x, p.y, back, "#ffffff") },
-  { route: "warm-sea", lasts: 24, from: 0.4, paint: (g, p, back) => boat(g, p.x, p.y, back, "#ffb54d") },
-  { route: "highway", lasts: 13, from: 0.2, paint: (g, p, back) => (g.rect(p.x - 3, p.y - 3, 7, 4, OUTLINE), g.rect(p.x - 2, p.y - 2, 5, 2, "#e2443f"), g.rect(p.x + (back ? -1 : 0), p.y - 2, 2, 1, "#bfe6f5")) },
-  { route: "desert-road", lasts: 11, from: 0.7, paint: (g, p) => (g.rect(p.x - 2, p.y - 3, 5, 5, OUTLINE), g.rect(p.x - 1, p.y - 2, 3, 3, "#f0a03c"), g.px(p.x, p.y - 2, "#fff1d8")) },
+  { route: "bay", lasts: 26, from: 0, place: "harbor", lamp: [0, -9], paint: (g, p, back) => boat(g, p.x, p.y, back, "#ffffff") },
+  { route: "warm-sea", lasts: 24, from: 0.4, place: "harbor", lamp: [0, -9], paint: (g, p, back) => boat(g, p.x, p.y, back, "#ffb54d") },
+  { route: "highway", lasts: 13, from: 0.2, place: "meadow", lamp: [4, -2], ahead: true, paint: (g, p, back) => (g.rect(p.x - 3, p.y - 3, 7, 4, OUTLINE), g.rect(p.x - 2, p.y - 2, 5, 2, "#e2443f"), g.rect(p.x + (back ? -1 : 0), p.y - 2, 2, 1, "#bfe6f5")) },
+  { route: "desert-road", lasts: 11, from: 0.7, place: "sand", lamp: [2, -2], ahead: true, paint: (g, p) => (g.rect(p.x - 2, p.y - 3, 5, 5, OUTLINE), g.rect(p.x - 1, p.y - 2, 3, 3, "#f0a03c"), g.px(p.x, p.y - 2, "#fff1d8")) },
 ];
+// Lamps beside the ways and in the tunnels, for the night: [route, how far apart, colour, r, dx, dy].
+const LAMPS = [["highway", 17, "#ffcf6b", 6, 0, -4], ["desert-road", 21, "#ffb45a", 6, -3, -3], ["mountain-path", 19, "#ff9a40", 5, -2, -3], ["night-train", 23, "#8fe3ff", 4, 0, -4], ["ice-cave", 9, "#8affff", 5, 0, -2], ["old-mine", 9, "#ffcf6b", 5, 0, -2]];
+const besides = new Map();
+function lampsBeside(routes, w, h) {
+  const key = `${routes.map((one) => one.id).join()}:${w}x${h}`;
+  if (!besides.has(key)) {
+    if (besides.size > 60) besides.clear();
+    besides.set(key, LAMPS.filter(([id]) => routes.some((one) => one.id === id)).flatMap(([id, apart, color, r, dx, dy]) => {
+      const [line, place] = [outside(id, w, h), Object.keys(routeOf(id).ends)[0]];
+      return line.filter((_, i) => i % apart === (apart === 9 ? 4 : apart >> 1)).map((p) => ({ x: Math.round(p.x) + dx, y: Math.round(p.y) + dy, r, color, place }));
+    }));
+  }
+  return besides.get(key);
+}
+const spotsOf = (w, h) => Object.fromEntries(Object.keys(PLACES).map((place) => [place, spotOf(place, w, h)]));
+// The same few colours are asked for at every picture, so a light is made once.
+const inks = new Map();
+function inkIn(place, hour) {
+  const { grade, dark, key } = lightIn(place, hour);
+  if (!inks.has(key)) {
+    if (inks.size > 60) inks.clear();
+    inks.set(key, lightOn(grade, dark));
+  }
+  return inks.get(key);
+}
 
 /**
  * The whole map on `g` (its size: g.w × g.h).
- * land: atlasLand() with the ways on it · t: s, still: nothing moves
+ * land: atlasLand() or atlasWays() · t: s, still: nothing moves · hour, day: what the clock says; without an hour it's
+ * the map as it's painted
  * towns: the places that are painted already, back to front · known: the places that aren't a question mark
  * builds: Map place → { picture (atlasBuild), own } · here, selected: places · legs: [{ route, from, to }] to the selected one
  */
-export function paintAtlas(g, { land, t = 0, still = false, towns: ready = Object.keys(PLACES), known = new Set(Object.keys(PLACES)), builds = new Map(), here = null, selected = null, legs = [], routes = ROUTES }) {
+export function paintAtlas(g, { land, t = 0, still = false, hour = null, day = 1, towns: ready = Object.keys(PLACES), known = new Set(Object.keys(PLACES)), builds = new Map(), here = null, selected = null, legs = [], routes = ROUTES }) {
   const { w, h } = g;
-  g.data.set(land.data);
+  const clocked = Number.isFinite(hour) && Boolean(land.air);
+  const dark = (place) => (clocked ? darkAt(place, hour) : 0);
+  // paints something that moves in the light of a place
+  const inLight = (place, paint) => (clocked ? inkIn(place, hour).paint({ paint }).paint(g) : paint(g));
+  g.data.set((clocked ? litLand(land, hour, { spots: spotsOf(w, h), lamps: lampsBeside(routes, w, h) }) : land).data);
   const big = isWide(w, h);
   const { rx, ry } = plateOf(w, h);
   const time = still ? 0 : t;
+  if (clocked) {
+    paintHeavens(g, land, { hour, day, t: time, still });
+    nightOutside(g, land, dark, time, still);
+  }
   if (!still) {
     // light on the water, a star here and there
     for (let i = 0; i < w / 11; i += 1) {
@@ -526,17 +655,28 @@ export function paintAtlas(g, { land, t = 0, still = false, towns: ready = Objec
       const turn = Math.floor(time * 0.35 + noise(i, 1, 61));
       const [x, y] = [Math.floor(noise(i, turn, 62) * w), Math.floor(h * (0.6 + noise(i, turn, 63) * 0.4))];
       const under3 = land.data[y * w + x];
-      if (life < 0.4 && ((under3 >>> 16) & 255) > (under3 & 255) + 30) g.rect(x, y, life < 0.1 || life > 0.3 ? 2 : 4, 1, "#ffffff");
+      if (life < 0.4 && ((under3 >>> 16) & 255) > (under3 & 255) + 30) g.rect(x, y, life < 0.1 || life > 0.3 || dark("harbor") > 0.5 ? 2 : 4, 1, dark("harbor") ? mix("#ffffff", "#7fa6d8", dark("harbor")) : "#ffffff");
     }
     for (let i = 0; i < 12; i += 1) if (Math.sin(time * 2.4 + i * 1.9) > 0.86) {
       const [x, y] = [Math.floor((i & 1 ? 0.76 + noise(i, 1, 64) * 0.23 : noise(i, 1, 64) * 0.17) * w), Math.floor(noise(i, 2, 64) * h * 0.2)];
       g.rect(x - 1, y, 3, 1, "#ffffff"), g.rect(x, y - 1, 1, 3, "#ffffff");
     }
-    for (const { route, lasts, from, paint } of TRAFFIC) {
+    for (const { route, lasts, from, place, lamp, ahead, paint } of TRAFFIC) {
       const line = outside(route, w, h);
       const k = (time / lasts + from) % 2;
       const at = line[Math.min(line.length - 1, Math.floor((k < 1 ? k : 2 - k) * line.length))];
-      paint(g, { x: Math.round(at.x), y: Math.round(at.y) }, k >= 1);
+      const [x, y] = [Math.round(at.x), Math.round(at.y)];
+      const lit = dark(place);
+      if (lit > 0.2 && ahead) { // what its lamps throw on the road
+        const to = line[clamp(Math.floor((k < 1 ? k : 2 - k) * line.length) + (k < 1 ? 9 : -9), 0, line.length - 1)];
+        halo(g, Math.round(to.x), Math.round(to.y), 6, "#fff1c0", 0.6 * lit);
+      }
+      inLight(place, (s) => paint(s, { x, y }, k >= 1));
+      if (lit > 0.2) {
+        const lampX = x + (ahead && line[0].x > line.at(-1).x === k < 1 ? -lamp[0] : lamp[0]);
+        if (!ahead) halo(g, lampX, y + lamp[1], 7, "#ffcf6b", 0.6 * lit), g.rect(lampX - 1, y + 3, 3, 1, withAlpha("#ffcf6b", 0.6 * lit)), g.px(lampX, y + 5, withAlpha("#ffcf6b", 0.5 * lit));
+        g.px(lampX, y + lamp[1], "#fff6d0");
+      }
     }
     // the night train is long enough to be seen in the bend
     const line = outside("night-train", w, h);
@@ -544,13 +684,14 @@ export function paintAtlas(g, { land, t = 0, still = false, towns: ready = Objec
     const nose = (k < 1 ? k : 2 - k) * (line.length + 24) - 12;
     for (let q = 2; q >= -2; q -= 1) {
       const p = line[Math.round(nose + q * 6)];
-      if (p) g.rect(Math.round(p.x) - 3, Math.round(p.y) - 4, 7, 5, OUTLINE), g.rect(Math.round(p.x) - 2, Math.round(p.y) - 3, 5, 3, "#f2f3f8"), g.rect(Math.round(p.x) - 2, Math.round(p.y) - 2, 5, 1, Math.floor(p.x) % 2 ? "#ffe07a" : "#ff5fa2");
+      if (p) inLight("rust", (s) => (s.rect(Math.round(p.x) - 3, Math.round(p.y) - 4, 7, 5, OUTLINE), s.rect(Math.round(p.x) - 2, Math.round(p.y) - 3, 5, 3, "#f2f3f8"), s.rect(Math.round(p.x) - 2, Math.round(p.y) - 2, 5, 1, Math.floor(p.x) % 2 ? "#ffe07a" : "#ff5fa2")));
     }
     const arc = outside("rocket", w, h);
     const up = (time / 9) % 1.6;
     if (up < 1) {
       const p = arc[Math.floor(up * (arc.length - 1))];
       const [x, y] = [Math.round(p.x), Math.round(p.y)];
+      if (dark("neon")) halo(g, x, y + 4, 9, "#ffb54d", 0.6 * dark("neon"));
       g.rect(x - 1, y - 4, 3, 7, OUTLINE), g.rect(x, y - 5, 1, 1, OUTLINE), g.rect(x, y - 4, 1, 5, "#ffffff"), g.px(x, y - 1, "#ff5fa2"), g.rect(x, y + 3, 1, 2 + (Math.floor(time * 10) & 1), "#ffb54d");
     }
   }
@@ -582,16 +723,20 @@ export function paintAtlas(g, { land, t = 0, still = false, towns: ready = Objec
     }
     const town = atlasTown(place, w, h);
     if (place === selected) glowRing(g, x, y + lift, rx, ry, time, still);
-    lay(g, town.g, x - town.x, y - town.y + lift);
+    if (clocked) layLit(g, townBy(hour, place, w, h), x - town.x, y - town.y + lift);
+    else lay(g, town.g, x - town.x, y - town.y + lift);
     const build = builds.get(place);
     if (build?.picture) {
-      const p = build.picture;
+      const p = clocked ? buildBy(hour, place, build.picture) : build.picture;
       const [bx, by] = [x + town.plot.x, y + town.plot.y + lift];
       if (build.own) halo(g, bx, by - p.h / 2, Math.max(p.w, p.h) * 0.75, "#ffcf4d", 0.3 + (still ? 0 : Math.sin(time * 2) * 0.06));
       g.rect(bx - (p.w >> 1) - 1, by - 1, p.w + 2, 4, OUTLINE), g.rect(bx - (p.w >> 1), by, p.w, 2, build.own ? "#ffcf4d" : "#c9c2d8");
       lay(g, p, bx - (p.w >> 1), by - p.h + 1);
     }
-    smokeOf(g, place, x, y + lift, big, time, still);
+    if (clocked) inLight(place, (s) => smokeOf(s, place, x, y + lift, big, time, still));
+    else smokeOf(g, place, x, y + lift, big, time, still);
+    if (place === "harbor" && !still && (!clocked || dark(place) > 0)) beamOf(g, x, y, big, time, clocked ? dark(place) : 1);
+    if (dark(place) > 0) nightIn(g, place, x, y + lift, { rx, ry, big, k: dark(place), t: time, still });
     if (place === here) youAreHere(g, x - Math.round(rx * 0.62), y - (big ? 26 : 20) + lift, time, still);
   }
   return g;
@@ -614,9 +759,96 @@ function smokeOf(g, place, x, y, big, t, still) {
     const r = 1 + Math.round(life * 2);
     g.rect(Math.round(x + dx * rx + life * 9 + Math.sin(life * 7 + i) * 1.2) - r, Math.round(y + dy * (big ? 1 : 0.75) - life * 13) - r, r * 2, r * 2 - (life > 0.5 ? 1 : 0), withAlpha(color, 0.75 * (1 - life)));
   }
-  if (place === "harbor" && !still && t % 5 < 1.6) { // the lamp of the lighthouse
-    const side = t % 10 < 5 ? -1 : 1;
-    for (let q = 0; q < 26; q += 1) g.rect(Math.round(x - 0.7 * rx + side * (4 + q)), Math.round(y - (big ? 40 : 30) - q * 0.16), 1, 2 + Math.round(q * 0.32), withAlpha("#fff6c0", 0.42 * (1 - q / 26)));
+}
+// The lamp of the lighthouse: it turns, so one sees it on one side and then on the other.
+function beamOf(g, x, y, big, t, k) {
+  if (t % 5 >= 1.6) return;
+  const side = t % 10 < 5 ? -1 : 1;
+  for (let q = 0; q < 26; q += 1) g.rect(Math.round(x - 0.7 * (big ? 45 : 33) + side * (4 + q)), Math.round(y - (big ? 40 : 30) - q * 0.16), 1, 2 + Math.round(q * 0.32), withAlpha("#fff6c0", 0.42 * (1 - q / 26) * k));
+}
+
+const buildsLit = new WeakMap();
+function buildBy(hour, place, p) {
+  const light = lightIn(place, hour);
+  const last = buildsLit.get(p);
+  if (last?.key === light.key) return last.lit;
+  const lit = litPicture(p, { ...light, grade: softer(light.grade, 0.4 * light.dark) }); // there's a lamp in front of it
+  buildsLit.set(p, { key: light.key, lit });
+  return lit;
+}
+
+// ---------------------------------------------------------------- what's only there at night
+
+const isWater = (value) => ((value >>> 16) & 255) > (value & 255) + 30;
+const isGrass = (value) => ((value >>> 8) & 255) > ((value >>> 16) & 255) + 60 && ((value >>> 8) & 255) > (value & 255) + 30;
+// Between the towns: fireflies over the meadows, fires in the desert, lamps of the fishers, light in the waves, torches
+// that come down the mountain path.
+function nightOutside(g, land, dark, t, still) {
+  const { w, h } = g;
+  const [meadow, sea, sand, snow] = ["meadow", "harbor", "sand", "snow"].map(dark);
+  if (meadow > 0.4) for (let i = 0; i < 26; i += 1) {
+    const [a, b] = [noise(i, 1, 91), noise(i, 2, 91)];
+    const [x, y] = [Math.round((0.04 + a * 0.36) * w + Math.sin(t * 0.5 + i) * 3), Math.round((0.34 + b * 0.36) * h + Math.sin(t * 0.7 + i * 2.1) * 2)];
+    const on = still ? (i % 3 ? 1 : 0) : clamp(Math.sin(t * (0.9 + a) + i * 1.7) * 1.6);
+    if (on > 0 && isGrass(land.data[y * w + x])) g.rect(x - 1, y, 3, 1, withAlpha("#c8ff6a", 0.3 * on * meadow)), g.rect(x, y - 1, 1, 3, withAlpha("#c8ff6a", 0.3 * on * meadow)), g.px(x, y, withAlpha("#f2ffb0", on * meadow));
+  }
+  if (sea > 0.4) {
+    for (let i = 0; i < 40; i += 1) {
+      const [x, y] = [Math.round((0.29 + noise(i, 1, 92) * 0.32) * w), Math.round((0.68 + noise(i, 2, 92) * 0.31) * h)];
+      const on = still ? 0.6 : clamp(Math.sin(t * 0.8 + i * 2.3) * 1.4);
+      if (on > 0 && isWater(land.data[y * w + x])) g.rect(x, y, 2 + (i & 1), 1, withAlpha(i % 3 ? "#3fd8d0" : "#8affea", 0.75 * on * sea));
+    }
+    for (const [a, b, turn] of [[0.075, 0.8, 0], [0.17, 0.9, 2], [0.245, 0.79, 4]]) {
+      const [x, y] = [Math.round(a * w), Math.round(b * h + (still ? 0 : Math.sin(t * 1.2 + turn) * 0.8))];
+      halo(g, x, y - 5, 8, "#ffcf6b", 0.55 * sea);
+      g.rect(x - 4, y - 1, 8, 1, withAlpha(OUTLINE, sea)), g.rect(x - 3, y, 6, 1, withAlpha("#1c2440", sea)), g.rect(x, y - 5, 1, 4, withAlpha(OUTLINE, sea)), g.px(x, y - 5, withAlpha("#fff6d0", sea));
+      for (let q = 0; q < 3; q += 1) g.rect(x - 1 + (still ? 0 : Math.round(Math.sin(t * 2 + q * 2 + turn))), y + 2 + q * 2, 3 - q, 1, withAlpha("#ffcf6b", (0.6 - q * 0.17) * sea));
+    }
+  }
+  if (sand > 0.4) for (const [a, b] of [[0.685, 0.885], [0.915, 0.745]]) fire(g, Math.round(a * w), Math.round(b * h), t + a * 9, still, sand);
+  if (snow > 0.5) {
+    const path = lineOf("mountain-path", w, h); // from the valley up
+    for (let i = 0; i < 3; i += 1) {
+      const p = path[Math.floor((1 - (still ? 0.3 : (t / 22) % 1)) * (path.length - 1)) - i * 6];
+      if (!p) continue;
+      const [x, y] = [Math.round(p.x), Math.round(p.y) - 3];
+      halo(g, x, y, 6, "#ff9a40", 0.6 * snow), g.rect(x, y + 1, 1, 3, withAlpha(OUTLINE, snow)), g.px(x, y, withAlpha("#ffe39a", snow));
+    }
+  }
+}
+function fire(g, x, y, t, still, k) {
+  const high = still ? 3 : 3 + (Math.floor(t * 7) % 2);
+  halo(g, x, y - 1, 11 + (high - 3), "#ff9a40", 0.6 * k);
+  g.rect(x - 2, y + 1, 5, 1, withAlpha("#4a2c1c", k)), g.rect(x - 1, y - 1, 3, 2, withAlpha("#ff8a3c", k)), g.rect(x, y - high, 1, high, withAlpha("#ffcf4d", k)), g.px(x, y, withAlpha("#fff6d0", k));
+}
+// Over a town: taxis and searchlights in the city, sparks over the furnace, a lamp on the big dish, stars that rise from
+// the other side's rock.
+function nightIn(g, place, x, y, { rx, ry, big, k, t, still }) {
+  const s = big ? 1 : 0.74;
+  if (place === "neon") {
+    for (const [dx, dy, turn, color] of [[-0.35, -34, 0, "#ff8ad8"], [0.02, -30, 2, "#8affea"]]) {
+      const lean = still ? 0.4 - turn * 0.4 : Math.sin(t * 0.5 + turn) * 0.7;
+      for (let q = 0; q < 22; q += 1) g.rect(Math.round(x + dx * rx + lean * q - q * 0.1), Math.round(y + dy * s - q), 1 + Math.round(q * 0.24), 1, withAlpha(color, 0.3 * (1 - q / 22) * k));
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const a = (still ? 0 : t * (0.34 + i * 0.07)) * (i & 1 ? -1 : 1) + i * 1.6;
+      const [cx, cy] = [Math.round(x + Math.cos(a) * rx * (0.75 + i * 0.12)), Math.round(y - (17 + i * 4) * s + Math.sin(a) * 5)];
+      if (Math.sin(a) > -0.75) g.rect(cx - 1, cy, 3, 1, withAlpha(["#ffcf4d", "#6ff0dc", "#ff5fa2", "#fff1a8"][i], k)), g.px(cx + (Math.sin(a) * (i & 1 ? -1 : 1) > 0 ? 2 : -2), cy, withAlpha("#ff5a6a", 0.7 * k));
+    }
+  } else if (place === "rust") {
+    const beat = still ? 0.8 : 0.7 + 0.3 * Math.sin(t * 2.6) * Math.sin(t * 1.1);
+    halo(g, Math.round(x - 0.28 * rx), Math.round(y - 14 * s), Math.round(15 * s), "#ff7a2e", 0.55 * beat * k);
+    if (!still) for (let i = 0; i < 7; i += 1) {
+      const life = (t * 0.55 + i / 7) % 1;
+      g.px(Math.round(x - 0.28 * rx + (noise(i, Math.floor(t * 0.55 + i / 7), 93) - 0.5) * 16 * life), Math.round(y - 27 * s - life * 15), withAlpha(life < 0.5 ? "#ffcf4d" : "#ff7a2e", (1 - life) * k));
+    }
+  } else if (place === "orbit") {
+    if (still || t % 2 < 0.35) halo(g, Math.round(x + 0.02 * rx), Math.round(y - 33 * s), 5, "#ff4b3a", 0.7 * k), g.px(Math.round(x + 0.02 * rx), Math.round(y - 33 * s), withAlpha("#ff8a7a", k));
+  } else if (place === "rift") for (let i = 0; i < 14; i += 1) {
+    const life = still ? noise(i, 4, 94) : (t * 0.13 + noise(i, 4, 94)) % 1;
+    const [cx, cy] = [Math.round(x + (noise(i, 5, 94) * 2 - 1) * rx * 0.95), Math.round(y + ry * 0.6 - life * 34 * s)];
+    g.px(cx, cy, withAlpha(i % 3 ? "#8affea" : "#ffd8f4", Math.sin(life * Math.PI) * 0.95 * k));
+    if (i % 5 === 0) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.px(cx + dx, cy + dy, withAlpha("#c9b4ff", Math.sin(life * Math.PI) * 0.5 * k));
   }
 }
 

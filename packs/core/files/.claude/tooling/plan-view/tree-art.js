@@ -4,7 +4,8 @@
 //   WOOD_ART.tree · bigtree · rock = { looks, frames, draw(g, b, look, frame) }     city-props.js makes the drawables
 
 import { mix, OUTLINE, withAlpha } from "./world-art.js";
-import { DARKWOOD, SNOW, ball, block, groundShadow, halo, hash8, poly, ramp, ring, stroke, tube } from "./pixel-kit.js";
+import { halo } from "./city-lights.js";
+import { DARKWOOD, SNOW, ball, block, groundShadow, hash8, poly, ramp, ring, stroke, tube } from "./pixel-kit.js";
 import { CAVE, HUES, area, cog, crow, shard, shroom } from "./sight-art.js";
 
 const PALE = ["#8f7cc4", "#d8ccf4", "#ffffff"];

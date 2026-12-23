@@ -2,7 +2,7 @@
 // painted by code and set in place by the crane; its lamps, and what moves on it once it's finished. Also what is
 // carried to it, the scaffolding, the crane and its crew. The rules of building: monument.js. Pure: no DOM.
 
-import { mix, OUTLINE, withAlpha } from "./world-art.js";
+import { gridSurface, mix, OUTLINE, withAlpha } from "./world-art.js";
 import { BAYER, blit, hash8, P, picture, ramp, stroke } from "./pixel-kit.js";
 
 // A monument's own sheet: its middle is x 108, the front edge of its foot stands on y 350.
@@ -668,6 +668,28 @@ export function paintMonument(s, design, placed, lit = SHEET.h) {
   }
 }
 
+// The same in floodlight, for the dark: its lamps in full, the rest as far as the light reaches. from: "foot" (the finished
+// one, lit from below) or "top" (the lamps on the scaffolding).
+export function paintFlooded(s, design, placed, lit, from) {
+  const g = gridSurface(SHEET.w, SHEET.h);
+  paintMonument(g, design, placed, lit);
+  const lamps = new Set(design.lights.map((light) => P(light.color)));
+  const out = new Uint32Array(SHEET.w * SHEET.h);
+  const top = topOf(design, placed);
+  for (let y = top; y < SHEET.h; y += 1) {
+    const k = (y - top) / Math.max(1, SHEET.ground - top);
+    const reach = from === "foot" ? 0.34 + 0.5 * Math.min(1, k) : 0.5 - 0.28 * Math.min(1, k);
+    for (let x = 0; x < SHEET.w; x += 1) {
+      const value = g.data[y * SHEET.w + x];
+      if (!(value >>> 24)) continue;
+      // four steps, dithered into each other
+      const step = lit <= y && lamps.has(value) ? 4 : Math.floor(reach * 4 + BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.06);
+      if (step > 0) out[y * SHEET.w + x] = ((Math.min(255, step * 64) << 24) | (value & 0xffffff)) >>> 0;
+    }
+  }
+  blit(s, out, SHEET.w, SHEET.h, 0, 0);
+}
+
 // The highest line of what stands so far, on the sheet.
 const heights = new Map();
 export function topOf(design, placed) {
@@ -778,6 +800,35 @@ export function paintTower(s, floors, right) {
   blit(s, g.data, g.w, g.h, 0, 0);
 }
 
+// What shines of a tower at night: a lamp on every floor.
+export function paintTowerLamps(s, floors, right) {
+  const h = floors * FLOOR + 4;
+  for (let k = 0; k < floors; k += 1) s.rect(right ? 23 : 1, h + 8 - k * FLOOR - FLOOR + 5, 4, 4, k % 2 ? "#ffd27a" : "#ff8a5a");
+}
+// A floodlight on top of a tower, and its beam across the work: 120 × 130, the lamp at the top left, shining down to the right.
+export const FLOOD = { w: 120, h: 130 };
+export function paintFloodlight(s) {
+  const g = picture(FLOOD.w, 20);
+  g.part((l) => {
+    l.rect(6, 8, 2, 10, IRONWORK[1]);
+    mass(l, [[3, 2], [13, 5], [11, 12], [1, 9]], five("#6a7288"), { lean: 0.5 });
+  });
+  g.part((l) => mass(l, [[12, 4], [15, 6], [13, 13], [10, 11]], five("#ffe9b0"), { lift: 0.6 }));
+  blit(s, g.data, g.w, g.h, 0, 0);
+}
+export function paintBeam(s) {
+  for (let y = 6; y < FLOOD.h; y += 1) for (let x = 12; x < FLOOD.w; x += 1) {
+    const [dx, dy] = [x - 12, y - 8];
+    const far = Math.hypot(dx, dy) / 126;
+    const off = Math.abs(Math.atan2(dy, dx) - 0.86) / 0.36;
+    if (far >= 1 || off >= 1) continue;
+    const step = Math.floor((1 - far) * (1 - off * 0.6) * 4 + BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.35);
+    if (step > 0) s.rect(x, y, 1, 1, withAlpha("#fff1c8", step * 0.1));
+  }
+  s.rect(10, 6, 4, 6, "#fff8e0");
+}
+const IRONWORK = ramp("#4a5064");
+
 // The crane: a mast of `high` px, and an arm that reaches over the pad to the left (the picture is flipped for the right).
 export const CRANE = { arm: 206, back: 46, tall: 34 };
 export function paintMast(s, high) {
@@ -815,6 +866,23 @@ export function paintArm(s) {
   });
   blit(s, g.data, g.w, g.h, 0, 0);
 }
+// What shines of it at night: the cab, and a string of small lamps along the arm.
+export function paintArmLamps(s) {
+  const { arm } = CRANE;
+  s.rect(arm - 9, 22, 6, 5, "#ffe9b0");
+  for (let x = 12; x < arm - 12; x += 24) {
+    s.rect(x - 1, 18, 4, 4, withAlpha("#ffd27a", 0.35));
+    s.rect(x, 19, 2, 2, "#fff0c0");
+  }
+}
+// The welding light: a white middle and rays, frame 0-2.
+export function paintArc(s, frame) {
+  paintGlow(s, 24, frame ? "#9fd8ff" : "#d8f2ff");
+  const far = [14, 9, 11][frame];
+  s.rect(24 - far, 23, far * 2, 1, withAlpha("#e8f8ff", 0.7));
+  s.rect(23, 24 - far, 1, far * 2, withAlpha("#e8f8ff", 0.7));
+  s.rect(21, 21, 5, 5, "#ffffff");
+}
 export function paintHook(s) {
   s.rect(2, 0, 5, 4, OUTLINE);
   s.rect(3, 0, 3, 3, YELLOW[1]);
@@ -824,15 +892,19 @@ export function paintHook(s) {
   s.rect(4, 7, 1, 1, OUTLINE);
 }
 
-// One of the crew, 16 × 20, feet at the bottom. pose: stand walk hammer weld carry wave cheer; frame 0-1.
-const JACKETS = ["#e8743a", "#3f9cc8", "#c85a9a"];
+// One of the crew, 16 × 20, feet at the bottom. pose: stand walk hammer weld carry wave cheer sit; frame 0-1. who: three to a
+// shift, so 0-2 work by day, 3-5 in the evening, 6-8 at night; those have a lamp on the helmet.
+const JACKETS = ["#e8743a", "#3f9cc8", "#c85a9a", "#7fb24a", "#d9a531", "#8a6ad0", "#c8d23a", "#e05a4a", "#4ab8a8"];
+const HELMETS = [["#ffcf3f", "#ffe07a"], ["#e6ebf4", "#ffffff"], ["#ff8a3c", "#ffb36a"]];
 export function paintBuilder(s, who, pose, frame, flip = false) {
   const g = picture(18, 24);
   const jacket = ramp(JACKETS[who % JACKETS.length]);
   const lift = pose === "walk" || pose === "carry" ? frame : 0;
+  const [brim, crown] = HELMETS[Math.floor(who / 3) % HELMETS.length];
   g.part((l) => { // legs
+    if (pose === "sit") return l.rect(6, 19, 10, 3, DEEPLEG);
     l.rect(6, 18, 2, 5 - lift, DEEPLEG);
-    l.rect(10, 18, 2, 4 + lift, DEEPLEG);
+    return l.rect(10, 18, 2, 4 + lift, DEEPLEG);
   });
   g.part((l) => { // body with a bright band
     l.rect(4, 12, 10, 7, jacket[1]);
@@ -843,8 +915,9 @@ export function paintBuilder(s, who, pose, frame, flip = false) {
   g.part((l) => { // head, visor, hard hat
     l.rect(5, 6, 8, 6, "#c9cfdb");
     l.rect(6, 8, 7, 2, pose === "weld" ? "#1c2436" : "#6ff4ea");
-    l.rect(4, 4, 11, 2, "#ffcf3f");
-    l.rect(6, 2, 7, 2, "#ffe07a");
+    l.rect(4, 4, 11, 2, brim);
+    l.rect(6, 2, 7, 2, crown);
+    if (who > 5) l.rect(12, 3, 2, 2, "#ffffff");
   });
   g.part((l) => { // arms
     const c = jacket[0];

@@ -7,7 +7,9 @@ import { BIOMES, BIOME_NAMES } from "./city-kit.js";
 import { gridSurface } from "./world-art.js";
 import { finishedPicture } from "./build-blueprint.js";
 import { P, blend } from "./pixel-kit.js";
-import { ICON, atlasBuild, atlasLand, atlasTown, atlasUnknown, boxOf, nextPlace, paintAtlas, paintWay, spotOf, wayIcon } from "./atlas-art.js";
+import { ICON, atlasBuild, atlasLamps, atlasLand, atlasTown, atlasUnknown, atlasWays, boxOf, nextPlace, paintAtlas, spotOf, wayIcon } from "./atlas-art.js";
+import { lightIn } from "./atlas-light.js";
+import { HOUR, nextChange, phaseAt, timeOf } from "./world-day.js";
 import { ROUTES, otherEnd, pathBetween, routeOf, routesFrom, verbOf } from "./world-map.js";
 import { paintSmall } from "./world-collection.js";
 import { vehicleSkin } from "./vehicles.js";
@@ -19,7 +21,7 @@ const ABOUT = {
   meadow: "Green meadows, a mill and orchards. Everyone knows everyone.",
   sand: "Dunes, domes and market stalls. People wear long robes and look for shade.",
   snow: "Deep snow and warm windows. People wear thick coats and fur hats.",
-  neon: "Always night, always lit. Nobody goes to bed.",
+  neon: "Towers, trains and signs in every colour. Nobody goes to bed.",
   rust: "Steam, pipes and old iron. Nothing is ever thrown away.",
   harbor: "Boats, gulls and a lighthouse. The sea decides what kind of day it is.",
   orbit: "A base on the moon, with the Earth in the sky. Nobody goes out without a suit.",
@@ -42,6 +44,62 @@ export const anotherPlace = (place) => ANOTHER[place] ?? `another ${lower(BIOMES
 export function placeWords(place) {
   const hauler = vehicleSkin(place, "hauler");
   return { about: ABOUT[place], ride: `Yours to ride: ${lower(vehicleSkin(place, "bike").name)}, and ${lower(hauler.name)} with ${lower(hauler.trailer)}.` };
+}
+
+// What goes on in a place, from which hour on: the same day as in folk-day.js and traffic-day.js.
+const NOW = {
+  meadow: [
+    [1, "Only the night watch is still out, with a lantern."], [4, "The baker is up. Everyone else sleeps."], [6.5, "People get up, and the first carts roll."], [8, "Everyone's at work, in the fields and at the market."],
+    [12.2, "Lunch, in the shade of the orchards."], [13.2, "The market is open, and the children are out."], [17.3, "Work is done. People meet in the square."], [20, "The windows are lit, and the pub is open until one."],
+  ],
+  sand: [
+    [0.5, "Fires burn at the caravans, and people count the stars."], [4, "The baker is up. Everyone else sleeps."], [5.6, "It's still cool, so everyone hurries."], [8, "The market is loud and full."],
+    [12.7, "Too hot to work. Everyone rests until four."], [16.1, "The shops open again."], [18.5, "The bazaar is open until eleven."], [22.8, "The bazaar has closed. The caravans light their fires."],
+  ],
+  snow: [
+    [4.4, "The baker is up. Everyone else sleeps until seven."], [7.2, "The stoves are lit. There's smoke over every roof."], [8.1, "The days are short here, so everyone's at work."], [12.1, "Lunch, close to the stove."],
+    [12.9, "A few more hours of work before it's dark."], [16.2, "Work is done, and the lamps are lit."], [17.2, "Skiers come down the mountain with torches."], [19.8, "The pub is open until half past eleven."], [23.5, "Everyone's asleep. An owl calls in the wood."],
+  ],
+  neon: [
+    [4, "The quietest hours. Robots sweep the streets."], [6.5, "The signs go off, and the first trains fill up."], [7.5, "Rush hour. Nobody has time."], [9.5, "Everyone's in an office. The signs are off."], [12.5, "Lunch at the noodle stalls."],
+    [13.3, "The streets belong to the delivery vans."], [16.5, "Rush hour. Nobody has time."], [18.5, "The signs come on, and the night market opens."], [21, "The busiest hours. The clubs and the night market are full."],
+  ],
+  rust: [
+    [5.5, "The shift changes at six, and the buses are full."], [6.5, "The morning shift works until two."], [13.5, "The shift changes at two, and the buses are full."], [14.5, "The late shift works until ten."],
+    [21.5, "The shift changes at ten, and the buses are full."], [22.5, "The furnaces glow. The night shift works until six."],
+  ],
+  harbor: [
+    [2.2, "The lighthouse turns, and everyone sleeps."], [4, "The fishers leave, with a lamp on every boat."], [5, "The fish market is open."], [9, "Ships are loaded and unloaded."], [12.2, "Lunch on the quay. The gulls want some too."],
+    [13.2, "The boats are in, and the nets are mended."], [17.4, "Work is done. People walk along the water."], [19, "The sailors' pub is open until two."],
+  ],
+  orbit: [
+    [0, "The night gardeners look after the domes."], [5.4, "Everyone's still asleep."], [6.6, "Breakfast, and the plan for the day."], [7.5, "Everyone's at work, inside and out."], [12.2, "Lunch, with a view of the Earth."],
+    [13.1, "The rovers are out on the grey ground."], [17.8, "The rovers come home, and the lamps go on."], [19.8, "People sit in the domes and watch the stars."],
+  ],
+  cave: [
+    [5.6, "The night miners come home."], [6.4, "The bell has rung, and the lamps go up."], [7, "The lamps are up, and everyone's at work."], [12.2, "Lunch. It's mushroom soup."], [13, "The lamps are up, and everyone's at work."],
+    [18.4, "Work is done. People meet at the market."], [20.4, "The bell has rung, and the lamps go down."], [21.5, "Mushrooms and crystals light the way. The night miners dig."],
+  ],
+  rift: [
+    [6.4, "The shadows go home, and the people come out."], [7.4, "The people are out. Their shadows follow them, mostly."], [12.4, "It should be noon. The clocks don't agree."], [13.2, "Somebody waters the doors. One of them has opened."],
+    [16.6, "People hurry home, ahead of their shadows."], [18.4, "The ground fills with stars. The shadows are out."],
+  ],
+};
+const SUN = {
+  orbit: { dark: "The sun goes behind the Earth", light: "The sun comes back" },
+  cave: { dark: "The lamps go down", light: "The lamps go up" },
+};
+/**
+ * What time it is there and what goes on: { part: "Night.", words: "The bazaar is open until eleven.", next: "It gets light
+ * at 05:45." }
+ */
+export function nowWords(place, hour) {
+  const phase = phaseAt(place, hour);
+  const part = phase === "day" ? (hour < 11.5 ? "Morning" : hour < 14 ? "Noon" : "Afternoon") : { night: "Night", dawn: "Dawn", dusk: "Dusk" }[phase];
+  const words = (NOW[place].findLast(([from]) => from <= hour) ?? NOW[place].at(-1))[1]; // the last one goes on after midnight
+  const { to, hours } = nextChange(place, hour);
+  const at = timeOf((Math.round((hour + hours) * 4) / 4) * HOUR).text;
+  return { part: `${part}.`, words, next: `${SUN[place]?.[to] ?? `It gets ${to}`} at ${at}.` };
 }
 
 /** What the button says to somebody who stands at a way: "Sail to the port", "Climb to the mountain village". */
@@ -137,7 +195,8 @@ export function fitMap(wide, high, ratio = 1) {
  * hooks: here() · home() · found() → Set of the hidden ways they know · taken() → Map place → another project's build
  * ({ id, name, project, placed, total, finishedAt }) · drawing(build) → a promise of what's drawn of it (drawingOf in
  * world-collection.js), or null; without it the map shows only their names · preview(place) → the blueprint that stands or
- * would stand there, or null · locked() → why nothing can be kept, or null · note() → what's said beside the buttons, or
+ * would stand there, or null · time(place) → what's the time there (momentOf in world-day.js): the map is in the light of
+ * that hour, and the place says what goes on there now; without it the map is as it's painted · locked() → why nothing can be kept, or null · note() → what's said beside the buttons, or
  * "" · go(place, { route }) · stay(place) → a promise · sound(name) · onClose()
  */
 export function createPlaces(root, hooks) {
@@ -221,6 +280,7 @@ export function createPlaces(root, hooks) {
     const what = choicesFor({ ...now, selected, first, free: mayBuild(selected, now), known: now.known.includes(selected) });
     return byRoute() && what.go ? { ...what, go: wayLabel(route, now.here) } : what;
   };
+  const moment = () => hooks.time?.(selected) ?? null;
   const byRoute = () => Boolean(route && selected === otherEnd(route, hooks.here()));
   // What they'd travel: the way they stand at, or the shortest one they know.
   const legs = () => {
@@ -296,13 +356,12 @@ export function createPlaces(root, hooks) {
       if (!map.bare) map.bare = atlasLand(map.w, map.h);
       if (map.ways !== key) {
         map.ways = key;
-        map.land = gridSurface(map.w, map.h);
-        map.land.data.set(map.bare.data);
-        for (const one of routes) paintWay(map.land, one.id, map.w, map.h);
+        map.land = atlasWays(map.bare, routes);
       }
+      const clock = moment();
       const next = [selected, ...BIOME_NAMES].find((place) => !map.ready.includes(place));
       if (next) {
-        if (known.includes(next)) atlasTown(next, map.w, map.h);
+        if (known.includes(next)) clock ? atlasLamps(next, map.w, map.h) : atlasTown(next, map.w, map.h);
         map.ready.push(next);
       }
       if (seen !== taken()) {
@@ -318,8 +377,9 @@ export function createPlaces(root, hooks) {
         if (!small.has(name)) small.set(name, atlasBuild(stands.picture, map.w, map.h));
         builds.set(place, { picture: small.get(name), own: stands.own });
       }
-      paintAtlas(map.frame, { land: map.land, t: time / 1000, still, towns: map.ready, known: new Set(known), builds, here: first ? null : hooks.here(), selected, legs: legs(), routes });
+      paintAtlas(map.frame, { land: map.land, t: time / 1000, still, hour: clock?.hour, day: clock?.day, towns: map.ready, known: new Set(known), builds, here: first ? null : hooks.here(), selected, legs: legs(), routes });
       put(canvas, map.frame);
+      if (clock) sayNow(), paintScene(); // it gets late while they choose
     }
     requestAnimationFrame((next) => frame(now, next, time));
   }
@@ -329,10 +389,13 @@ export function createPlaces(root, hooks) {
   function paintScene() {
     const known = facts().known.includes(selected);
     const stands = known ? standsIn(selected) : null;
-    const name = `${selected}:${known}:${stands?.id ?? ""}`;
+    const clock = known ? moment() : null;
+    const light = clock && lightIn(selected, clock.hour);
+    const name = `${selected}:${known}:${stands?.id ?? ""}:${light?.key ?? ""}`;
     if (painted?.name === name && painted.picture === stands?.picture) return;
     painted = { name, picture: stands?.picture };
-    put(scene, known ? paintSmall({ finished: true, place: selected, picture: stands?.picture ?? null }, PICTURE.w, PICTURE.h, 9) : atlasUnknown(PICTURE.w, PICTURE.h));
+    const g = known ? paintSmall({ finished: true, place: selected, picture: stands?.picture ?? null }, PICTURE.w, PICTURE.h, 9, clock?.hour ?? null) : atlasUnknown(PICTURE.w, PICTURE.h);
+    put(scene, g);
   }
 
   // ---------------------------------------------------------------- what is said
@@ -344,6 +407,17 @@ export function createPlaces(root, hooks) {
     if (!first && place === home) return { label: "You build here", own: true };
     if (others.has(place)) return { label: short(others.get(place).project, 20), own: false };
     return !first && place === here ? { label: "You are here", own: true } : null;
+  }
+
+  const nowLine = h("p", { class: "lx-place-now" });
+  function sayNow() {
+    const clock = moment();
+    const said = clock && facts().known.includes(selected) ? nowWords(selected, clock.hour) : null;
+    const all = said ? `${said.part} ${said.words} ${said.next}` : "";
+    nowLine.hidden = !said;
+    if (nowLine.dataset.said === all) return;
+    nowLine.dataset.said = all;
+    fill(nowLine, said ? [h("b", { text: said.part }), ` ${said.words}`, h("span", { class: "lx-place-next", text: ` ${said.next}` })] : "");
   }
 
   function render() {
@@ -373,10 +447,13 @@ export function createPlaces(root, hooks) {
     fill(
       about,
       h("strong", { class: "lx-place-title" }, known2 ? placeTitle(selected) : UNKNOWN.title),
-      h("p", { text: known2 ? ABOUT[selected] : UNKNOWN.about }),
+      h("p", { class: known2 ? "lx-place-like" : null, text: known2 ? ABOUT[selected] : UNKNOWN.about }),
+      nowLine,
       other ? h("p", {}, h("b", { text: other.project }), takenWords(other)) : null,
       blueprint && (first || selected === home || free) ? h("p", { text: `${first ? "You'd build" : selected === home ? "What stands there:" : "Build here, and it's"} ${blueprint.name}, ${blueprint.what}.` }) : null,
     );
+
+    sayNow();
 
     const trip = legs();
     const icons = trip.flatMap((leg, i) => [i ? h("span", { class: "lx-way-then", "aria-hidden": "true" }, pixelIcon("right")) : null, iconOf(leg.route.kind)]);

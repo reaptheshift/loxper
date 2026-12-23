@@ -6,7 +6,7 @@
 import { TILE } from "./city-kit.js";
 import { createRandom, hashString, OUTLINE, withAlpha } from "./world-art.js";
 import { blit } from "./pixel-kit.js";
-import { CRANE, designsOf, FLOOR, glowsOf, LOADS, paintArm, paintBuilder, paintGlow, paintHook, paintMast, paintMonument, paintPlanks, paintTower, partPicture, partReady, SHEET, topOf } from "./monument-art.js";
+import { CRANE, designsOf, FLOOD, FLOOR, glowsOf, LOADS, paintArc, paintArm, paintArmLamps, paintBeam, paintBuilder, paintFlooded, paintFloodlight, paintGlow, paintHook, paintMast, paintMonument, paintPlanks, paintTower, paintTowerLamps, partPicture, partReady, SHEET, topOf } from "./monument-art.js";
 
 export const TRAILER = 8; // loads that go on a trailer
 const REACH = 36; // px: how near one has to be to the stack or the front of the pad
@@ -17,10 +17,24 @@ const FIRST = [14, 7, 20]; // how far the three are when one comes there for the
 const LIGHTS = 7; // seconds until all lamps are on
 const ENJOY = 300; // seconds a finished one is looked at before the next one may begin (on the next visit)
 const CELL = 4;
+// The crew works in three shifts, three to each. Hours of the clock: when a shift starts, and its break. The old ones climb
+// down and go in the last SWAP hours, the new ones come in the first.
+const SHIFTS = [{ from: 6, rest: 10 }, { from: 14, rest: 18 }, { from: 22, rest: 2 }];
+const SWAP = 0.35;
+const REST = 0.5;
 
 const clamp = (value, least, most) => Math.max(least, Math.min(most, value));
 const ease = (k) => k * k * (3 - 2 * k);
 const part = (k, from, to) => ease(clamp((k - from) / (to - from), 0, 1));
+
+/** Who works at that hour: { shift 0-2, k: 0 (not there yet, or gone) to 1 (at work), rest }. No hour: the first, at work. */
+export function shiftAt(hour) {
+  if (!Number.isFinite(hour)) return { shift: 0, k: 1, rest: false };
+  const shift = hour < SHIFTS[0].from || hour >= SHIFTS[2].from ? 2 : hour < SHIFTS[1].from ? 0 : 1;
+  const since = (hour - SHIFTS[shift].from + 24) % 24;
+  const resting = (hour - SHIFTS[shift].rest + 24) % 24 < REST;
+  return { shift, k: clamp(Math.min(since, 8 - since) / SWAP, 0, 1), rest: resting };
+}
 
 /**
  * createMonuments(world, kept, { still, designs }) → { sites, carrying, near, take, build, load, unload, step, drawables, progress, watch, keep }.
@@ -31,6 +45,11 @@ export function createMonuments(world, kept = null, { still = false, designs = d
   const random = createRandom(hashString(`${world.seed}|monuments`));
   const built = (Array.isArray(kept?.built) ? kept.built : []).filter((id) => designs.some((d) => d.id === id)).slice(-60);
   const time = { t: 0 };
+  const dark = () => world.time?.dark ?? 0; // 0 without a clock: an ordinary day
+  const crewNow = () => {
+    const now = shiftAt(world.time?.hour);
+    return still ? { ...now, k: 1 } : now;
+  };
   let player = null;
   let hand = null; // what the owner carries: { site, kind }
   let hinted = false;
@@ -179,7 +198,9 @@ export function createMonuments(world, kept = null, { still = false, designs = d
     }
     site.weldIn -= dt;
     if (site.weldIn < 0) {
+      const crew = crewNow();
       Object.assign(site, { weldIn: 6 + random() * 12, spark: Math.max(site.spark, 1.2 + random() * 1.4) });
+      if (crew.k < 1 || crew.rest) return void (site.spark = 0); // nobody there to weld
       const seam = seamOf(site);
       if (player && Math.hypot(player.x - site.pad.x - site.pad.w / 2, player.y - site.foot) < 300) events.push({ type: "weld", x: Math.round(site.x + seam.x), y: Math.round(site.foot) });
     }
@@ -226,13 +247,18 @@ export function createMonuments(world, kept = null, { still = false, designs = d
     const add = (key, dx, dy, w, h, sortY, paint, more = {}) => out.push({ key, x: Math.round(x + dx), y: Math.round(y + dy), w, h, sortY, layer: 1, paint, ...more });
     const top = topOf(design, placed);
     const all = finished(site);
+    const night = dark();
+    const shine = (key, paint) => (night > 0 ? { glow: { key, paint } } : {});
     const left = clamp(1 - (done - LIGHTS) / 5, 0, 1); // how much of the scaffolding and the crane is still there
 
     if (!all || left > 0) drawPad(out, site, t);
     if (all && done > 1) {
       const strength = clamp(done / LIGHTS, 0, 1);
-      add(`monument-pool:${design.id}`, -20, SHEET.ground - 42, 256, 84, foot, (s) => paintPool(s, design.accent), { layer: 0.46, alpha: Math.round(strength * (0.82 + (still ? 0 : Math.sin(t * 0.8) * 0.12)) * 20) / 20 });
+      add(`monument-pool:${design.id}`, -20, SHEET.ground - 42, 256, 84, foot, (s) => paintPool(s, design.accent), { layer: 0.46, ...shine(`monument-pool:${design.id}`, (s) => paintPool(s, design.accent)), alpha: Math.round(strength * (0.82 + (still ? 0 : Math.sin(t * 0.8) * 0.12)) * 20) / 20 });
     }
+
+    // what the floodlights throw on the square: nothing by day, and it comes with the dark
+    if (!all && night > 0) add("monument-work", -20, SHEET.ground - 42, 256, 84, foot, () => {}, { layer: 0.46, alpha: Math.ceil(night * 4) / 4, ...shine("monument-work", (s) => paintPool(s, "#ffe2b0")) });
 
     // behind it: the crane, and the planks across
     const floors = Math.max(1, Math.ceil((SHEET.ground - top + 14) / FLOOR));
@@ -243,30 +269,60 @@ export function createMonuments(world, kept = null, { still = false, designs = d
 
     // the monument, lit from its foot up once it's finished
     const lit = all ? Math.max(0, SHEET.h - Math.round((clamp(done / LIGHTS, 0, 1) * SHEET.h) / 8) * 8) : SHEET.h;
-    if (placed) add(`monument:${design.id}:${placed}:${lit}`, 0, 0, SHEET.w, SHEET.h, foot, (s) => paintMonument(s, design, placed, lit), seen);
+    const pools = night > 0 ? poolsOf(site, { all, stand, top }) : [];
+    const from = all && left <= 0 ? "foot" : "top";
+    const on = Math.ceil(lit / 24) * 24; // coarser than the lamps themselves: a floodlit picture is a big one
+    if (placed) add(`monument:${design.id}:${placed}:${lit}`, 0, 0, SHEET.w, SHEET.h, foot, (s) => paintMonument(s, design, placed, lit), { ...seen, ...shine(`monument-flooded:${design.id}:${placed}:${on}:${from}`, (s) => paintFlooded(s, design, placed, on, from)), ...(pools.length ? { light: pools } : {}) });
     if (all) {
       for (const glow of glowsOf(design)) {
         if (glow.y < lit) continue;
         // a slow wave of light goes up through it
         const beat = still ? 0.8 : 0.72 + 0.28 * Math.sin(t * 1.5 + glow.y * 0.024);
         const r = Math.round(glow.glow);
-        add(`monument-glow:${r}:${glow.color}`, glow.x + glow.w / 2 - r, glow.y + glow.h / 2 - r, r * 2, r * 2, foot + 0.5, (s) => paintGlow(s, r, glow.color), { alpha: Math.round(beat * alpha * 20) / 20 });
+        add(`monument-glow:${r}:${glow.color}`, glow.x + glow.w / 2 - r, glow.y + glow.h / 2 - r, r * 2, r * 2, foot + 0.5, (s) => paintGlow(s, r, glow.color), { ...shine(`monument-glow:${r}:${glow.color}`, (s) => paintGlow(s, r, glow.color)), alpha: Math.round(beat * alpha * 20) / 20 });
       }
       if (!lit && !still) out.push({ key: null, x: x - 30, y: y - 10, w: SHEET.w + 60, h: SHEET.h + 20, sortY: foot + 0.6, layer: 1, paint: (s) => design.live?.(s, Math.round(x), Math.round(y), t) });
       if (done > LIGHTS - 1 && done < LIGHTS + 14 && !still) out.push({ key: null, x: x - 60, y: y - 80, w: SHEET.w + 120, h: 220, sortY: foot + 0.7, layer: 2, paint: (s) => fireworks(s, x + SHEET.middle, y + 40, done - LIGHTS + 1) });
     }
 
     // in front: the towers of the scaffolding, the crew, and what hangs on the hook
-    if (stand) for (const side of [0, 1]) add(`monument-tower:${stand}:${side}`, side ? 200 : -12, SHEET.ground - stand * FLOOR - 10, 28, stand * FLOOR + 18, foot + 1, (s) => paintTower(s, stand, side === 1), seen);
+    if (stand) for (const side of [0, 1]) add(`monument-tower:${stand}:${side}`, side ? 200 : -12, SHEET.ground - stand * FLOOR - 10, 28, stand * FLOOR + 18, foot + 1, (s) => paintTower(s, stand, side === 1), { ...seen, ...shine(`monument-tower:${stand}:${side}`, (s) => paintTowerLamps(s, stand, side === 1)) });
+    if (stand && world.time) for (const side of [0, 1]) {
+      const turned = (paint) => (side ? (s) => paintFlipped(s, FLOOD.w, FLOOD.h, paint) : paint);
+      add(`monument-flood:${side}`, side ? 224 - FLOOD.w : -8, SHEET.ground - stand * FLOOR - 26, FLOOD.w, FLOOD.h, foot + 1.1, turned(paintFloodlight), { ...seen, ...shine(`monument-beam:${side}`, turned(paintBeam)) });
+    }
     drawCrew(out, site, { add, stand, all, t });
     if (!still && site.spark > 0) {
       const seam = seamOf(site);
+      if (night > 0) {
+        const frame = Math.floor((Math.sin(time.t * 31) + Math.sin(time.t * 47) + 2) * 0.74) % 3;
+        const at = { x: x + seam.x, y: y + seam.y };
+        add(`monument-arc:${frame}`, seam.x - 24, seam.y - 24, 48, 48, foot + 1.35, () => {}, { ...shine(`monument-arc:${frame}`, (s) => paintArc(s, frame)), light: [{ ...at, r: 84, color: "#a8dcff", power: [0.95, 0.5, 0.75][frame] }] });
+      }
       out.push({ key: null, x: x + seam.x - 24, y: y + seam.y - 24, w: 48, h: 60, sortY: foot + 1.4, layer: 1, paint: (s) => sparks(s, x + seam.x, y + seam.y, time.t) });
     }
     if (!still && site.clicked && time.t - site.clicked.t < 0.6) {
       const { clicked } = site;
       out.push({ key: null, x: x + clicked.x - clicked.w, y: y + clicked.y - 20, w: clicked.w * 2, h: 30, sortY: foot + 1.5, layer: 1, paint: (s) => dust(s, x + clicked.x, y + clicked.y, clicked.w, (time.t - clicked.t) / 0.6) });
     }
+  }
+
+  // The pools of light on it and around it: the floodlights and the marked spot; the finished one throws its own.
+  function poolsOf(site, { all, stand, top }) {
+    const { x, y, foot, pad, design, done } = site;
+    const middle = x + SHEET.middle;
+    if (all && done > 1) {
+      const power = Math.round(clamp(done / LIGHTS, 0, 1) * 10) / 10;
+      return [{ x: middle, y: foot + 6, r: 110, color: design.accent, power: power * 0.7 }, { x: middle, y: y + (top + SHEET.ground) / 2, r: 100, color: design.accent, power: power * 0.4 }];
+    }
+    if (!stand) return [];
+    const warm = "#ffe2b0";
+    return [
+      { x: middle, y: foot, r: 110, color: warm, power: 0.8 },
+      { x: middle, y: y + SHEET.ground - Math.max(0, stand - 1) * FLOOR - 10, r: 90, color: warm, power: 0.5 },
+      { x: pad.drop.x, y: pad.drop.y, r: 44, color: warm, power: 0.6 },
+      { x: pad.stack.x, y: pad.stack.y - 8, r: 48, color: warm, power: 0.55 },
+    ];
   }
 
   // What lies on the ground: the shade of it all, the marked spot, and what waits there for the crane.
@@ -276,7 +332,9 @@ export function createMonuments(world, kept = null, { still = false, designs = d
     out.push({ key: "monument-shade", x: pad.x + 8, y: Math.round(foot) - 34, w: 212, h: 44, sortY: foot - 40, layer: 0.44, paint: paintShade });
     const here = hand?.site === site.id;
     const on = here && Math.floor(t * 3) % 2 ? 1 : 0;
-    out.push({ key: `monument-spot:${here ? 1 : 0}:${on}`, x: Math.round(drop.x) - 26, y: Math.round(drop.y) - 13, w: 52, h: 24, sortY: drop.y - 20, layer: 0.45, paint: (s) => paintSpot(s, here ? (on ? "#fff2b0" : "#ffcf3f") : "#a98a3a") });
+    const spot = (s) => paintSpot(s, here ? (on ? "#fff2b0" : "#ffcf3f") : "#a98a3a");
+    const key = `monument-spot:${here ? 1 : 0}:${on}`;
+    out.push({ key, x: Math.round(drop.x) - 26, y: Math.round(drop.y) - 13, w: 52, h: 24, sortY: drop.y - 20, layer: 0.45, paint: spot, ...(dark() > 0 && here ? { glow: { key, paint: spot } } : {}) });
     site.queue.slice(0, 6).forEach(({ kind }, i) => out.push({ key: `monument-load:${kind}`, x: Math.round(drop.x) - 34 + (i % 3) * 22, y: Math.round(drop.y) - 16 - (i > 2 ? 9 : 0), w: 24, h: 18, sortY: drop.y - 1 + i * 0.01, layer: 1, paint: LOADS[kind].paint }));
   }
 
@@ -308,14 +366,14 @@ export function createMonuments(world, kept = null, { still = false, designs = d
     const push = (key, dx, dy, w, h, sortY, paint, more) => out.push({ key, x: Math.round(x + dx), y: Math.round(y + dy), w, h, sortY, layer: 1, paint, ...more });
     push(`monument-mast:${mast}`, mastX, SHEET.ground - 40 - mast, 18, mast, foot - 6, (s) => paintMast(s, mast), dusk);
     const wide = CRANE.arm + CRANE.back;
-    push(`monument-arm:${right ? 0 : 1}`, right ? mastX + 9 - CRANE.arm : mastX + 9 - CRANE.back, jib - 20, wide, CRANE.tall, foot - 5, (s) => (right ? paintArm(s) : paintFlipped(s, wide, CRANE.tall, paintArm)), dusk);
+    push(`monument-arm:${right ? 0 : 1}`, right ? mastX + 9 - CRANE.arm : mastX + 9 - CRANE.back, jib - 20, wide, CRANE.tall, foot - 5, (s) => (right ? paintArm(s) : paintFlipped(s, wide, CRANE.tall, paintArm)), { ...dusk, ...(dark() > 0 ? { glow: { key: `monument-arm:${right ? 0 : 1}`, paint: (s) => (right ? paintArmLamps(s) : paintFlipped(s, wide, CRANE.tall, paintArmLamps)) } } : {}) });
     if (left < 1) return;
     const hook = hookOf(site, jib);
     const [hx, hy] = [Math.round(x + hook.x), Math.round(y + hook.y)];
     if (hook.load) {
       const p = hook.load;
       const swing = still ? 0 : Math.round(Math.sin(time.t * 2.2) * (hook.held ? 1 : 0));
-      out.push({ key: `monument-part:${design.id}:${site.placed}`, x: hx - Math.floor(p.w / 2) + swing, y: hook.held ? hy : Math.round(y + hook.ground), w: p.w, h: p.h, sortY: foot + 2, layer: 1, paint: (s) => blit(s, p.data, p.w, p.h, 0, 0) });
+      out.push({ key: `monument-part:${design.id}:${site.placed}`, x: hx - Math.floor(p.w / 2) + swing, y: hook.held ? hy : Math.round(y + hook.ground), w: p.w, h: p.h, sortY: foot + 2, layer: 1, paint: (s) => blit(s, p.data, p.w, p.h, 0, 0), ...(dark() > 0 ? { light: [{ x: hx, y: (hook.held ? hy : y + hook.ground) + p.h / 2, r: clamp(p.w * 0.8, 40, 90), color: "#ffe9b0", power: 0.6 }] } : {}) }); // the crane's lamp follows it
     }
     const from = Math.round(y + jib + 3);
     out.push({ key: null, x: hx - 6, y: Math.min(from, hy) - 8, w: 12, h: Math.abs(hy - from) + 20, sortY: foot + 2.1, layer: 1, ...seen, paint(s) {
@@ -323,32 +381,60 @@ export function createMonuments(world, kept = null, { still = false, designs = d
       s.rect(hx, from, 1, Math.max(0, hy - from - 8), "#c9cfdb");
     } });
     out.push({ key: "monument-hook", x: hx - 4, y: hy - 8, w: 9, h: 8, sortY: foot + 2.2, layer: 1, paint: paintHook });
-    if (Math.floor(t * 1.2) % 2 === 0) push("monument-beacon", (right ? mastX + 9 - CRANE.arm : mastX + 7 + CRANE.arm) - 7, jib - 9, 18, 18, foot - 4, (s) => {
+    const beacon = (s) => {
       paintGlow(s, 9, "#ff5a5a");
       s.rect(8, 8, 2, 2, "#ff9a8a");
-    }, seen);
+    };
+    if (Math.floor(t * 1.2) % 2 === 0) push("monument-beacon", (right ? mastX + 9 - CRANE.arm : mastX + 7 + CRANE.arm) - 7, jib - 9, 18, 18, foot - 4, beacon, { ...seen, ...(dark() > 0 ? { glow: { key: "monument-beacon", paint: beacon } } : {}) });
   }
 
-  // Three of them: one welds, one is up on the planks with the hammer, one brings and waves the crane in.
+  // Three of them: one welds, one is up on the planks with the hammer, one brings and waves the crane in. By the clock they
+  // come and go in shifts, sit down for a break, and nobody hammers at night.
   function drawCrew(out, site, { add, stand, all, t }) {
     const { foot, pad, done, index } = site;
+    const { stack, drop } = pad;
+    const { shift, k: there, rest } = crewNow();
     const own = (k) => t + k * 3.1 + index * 1.7;
-    const show = (who, pose, frame, wx, wy, sortY, flip = false) => out.push({ key: `monument-crew:${who}:${pose}:${frame}:${flip ? 1 : 0}`, x: Math.round(wx) - 9, y: Math.round(wy) - 22, w: 18, h: 24, sortY, layer: 1, paint: (s) => paintBuilder(s, who, pose, frame, flip) });
+    const show = (who, pose, frame, wx, wy, sortY, flip = false, more = {}) => {
+      const id = who + shift * 3;
+      out.push({ key: `monument-crew:${id}:${pose}:${frame}:${flip ? 1 : 0}`, x: Math.round(wx) - 9, y: Math.round(wy) - 22, w: 18, h: 24, sortY, layer: 1, paint: (s) => paintBuilder(s, id, pose, frame, flip), ...more });
+    };
     if (all) {
       if (done > LIGHTS + 25) return;
       for (let k = 0; k < 3; k += 1) show(k, done > LIGHTS - 1 && !still ? "cheer" : "stand", Math.floor(own(k) * 4) % 2, pad.x + 40 + k * 66, foot + 13, foot + 13);
       return;
     }
     const level = site.y + SHEET.ground - Math.max(1, stand - (index % 2)) * FLOOR + 1;
-    const lamp = (wx, wy) => add("monument-lamp", wx - site.x - 12, wy - site.y - 28, 24, 24, foot + 1.3, (s) => paintGlow(s, 12, "#ffe9b0"));
-    show(0, site.spark > 0 ? "weld" : "stand", 0, site.x + 6, level, foot + 1.2);
-    lamp(site.x + 6, level);
-    const beat = own(1) % 11;
-    const walks = beat > 7;
-    const away = walks ? Math.sin(((beat - 7) / 4) * Math.PI) * 9 : 0;
-    show(1, walks ? "walk" : "hammer", Math.floor(own(1) * (walks ? 6 : 3)) % 2, site.x + 209 - away, level, foot + 1.2, beat < 9);
-    lamp(site.x + 209 - away, level);
-    const { stack, drop } = pad;
+    const lampPaint = (s) => paintGlow(s, 12, "#ffe9b0");
+    const lamp = (wx, wy, more = {}) => add("monument-lamp", wx - site.x - 12, wy - site.y - 28, 24, 24, foot + 1.3, lampPaint, { ...(dark() > 0 ? { glow: { key: "monument-lamp", paint: lampPaint } } : {}), ...more });
+    // From behind the stack along the foot to the tower, and up: k 0 to 1. Going home is the same way back.
+    const comes = (who, tower, k) => {
+      const [sx, sy] = [stack.x, stack.y - 4];
+      const [walk, climb] = [clamp(k * 2, 0, 1), clamp(k * 2 - 1, 0, 1)];
+      const wx = sx + (tower - sx) * walk;
+      const wy = climb ? foot + 4 + (level - foot - 4) * climb : sy + (foot + 13 - sy) * Math.min(1, walk * 4);
+      const more = { alpha: Math.round(clamp(k * 12, 0, 1) * 4) / 4 };
+      if (!more.alpha) return;
+      show(who, "walk", Math.floor(own(who) * 6) % 2, wx, wy, climb ? foot + 1.2 : wy, tower < sx, more);
+      if (dark() > 0) lamp(wx, wy, { ...more, sortY: (climb ? foot + 1.2 : wy) + 0.1 });
+    };
+    const spread = (who) => clamp(there * 1.5 - who * 0.25, 0, 1); // not all three on the same rung
+    if (there < 1 && spread(0) < 1) comes(0, site.x + 6, spread(0));
+    else {
+      show(0, site.spark > 0 ? "weld" : rest ? "sit" : "stand", 0, site.x + 6, level, foot + 1.2);
+      lamp(site.x + 6, level);
+    }
+    if (there < 1 && spread(1) < 1) comes(1, site.x + 209, spread(1));
+    else if (rest) {
+      show(1, "sit", 0, site.x + 209, level, foot + 1.2, true);
+      lamp(site.x + 209, level);
+    } else {
+      const beat = own(1) % 11;
+      const walks = beat > 7;
+      const away = walks ? Math.sin(((beat - 7) / 4) * Math.PI) * 9 : 0;
+      show(1, walks ? "walk" : shift === 2 ? "stand" : "hammer", shift === 2 && !walks ? 0 : Math.floor(own(1) * (walks ? 6 : 3)) % 2, site.x + 209 - away, level, foot + 1.2, beat < 9);
+      lamp(site.x + 209 - away, level);
+    }
     if (site.bringing !== null) {
       const k = clamp(site.bringing, 0, 1);
       const [wx, wy] = [stack.x + (drop.x - stack.x) * k, stack.y + 10 + (drop.y + 6 - stack.y - 10) * Math.min(1, k * 1.8)];
@@ -357,7 +443,13 @@ export function createMonuments(world, kept = null, { still = false, designs = d
       out.push({ key: `monument-load:${kind}`, x: Math.round(wx) - 12, y: Math.round(wy) - 37, w: 24, h: 18, sortY: wy + 0.5, layer: 1, paint: LOADS[kind].paint });
     } else {
       const side = drop.x < stack.x ? 1 : -1;
-      show(2, site.lift ? "wave" : "stand", Math.floor(t * 4) % 2, drop.x + side * 74, foot + 12, foot + 12, side > 0);
+      const post = drop.x + side * 74;
+      if (there < 1) {
+        const k = spread(2);
+        const alpha = Math.round(clamp(k * 12, 0, 1) * 4) / 4;
+        const wy = stack.y - 4 + (foot + 16 - stack.y) * Math.min(1, k * 4);
+        if (alpha) show(2, k < 1 ? "walk" : "stand", k < 1 ? Math.floor(own(2) * 6) % 2 : 0, stack.x + (post - stack.x) * k, wy, wy, post < stack.x, { alpha });
+      } else show(2, site.lift ? "wave" : "stand", Math.floor(t * 4) % 2, post, foot + 12, foot + 12, side > 0);
     }
   }
 

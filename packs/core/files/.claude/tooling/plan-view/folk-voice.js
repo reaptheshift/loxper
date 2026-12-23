@@ -3,10 +3,12 @@
 // was finished, who works on what, and which way the boat leaves in this very world. A small model on this computer can
 // take over the talking when the owner wants that (game-folk.mjs); these lines are always there. Pure: no DOM.
 
-import { ARE_YOU_PEOPLE, CALLED, CALLS, CHILDREN, CHILD_CALLS, CHILD_LIFE, CHILD_NATURE, CHILD_OPINION, ELDERS, JOBS, KIDS, LIFE, LOCAL, LOCAL_CALLS, NATURES, OPINIONS, RIFT_NATURE, ROLES, RUMOURS, RUMOUR_HERE, SMALL_AND_BIG, SPOT_SAY, SPOT_SAY_ELSE, TALK, TOWN_NAMES, WAY, WHEN, WHERE } from "./folk-lines.js";
+import { ARE_YOU_PEOPLE, ASLEEP, AT_THE_DOOR, CALLED, CALLS, CALLS_BY_HOUR, CHILDREN, CHILD_CALLS, CHILD_LIFE, CHILD_NATURE, CHILD_OPINION, ELDERS, GOOD_NIGHT, HELLO_BY_HOUR, JOBS, KIDS, LIFE, LOCAL, LOCAL_BY_HOUR, LOCAL_CALLS, NATURES, NIGHT_HERE, ONLY_AT, OPINIONS, RIFT_NATURE, ROLES, RUMOURS, RUMOUR_HERE, SHADOWS, SMALL_AND_BIG, SPOT_SAY, SPOT_SAY_ELSE, TALK, TALK_BY_HOUR, TOWN_NAMES, WAY, WHEN, WHERE } from "./folk-lines.js";
+import { between } from "./folk-day.js";
 import { namesInTurn } from "./folk-names.js";
 import { DYED } from "./folk-wear.js";
 import { createRandom, hashString } from "./world-art.js";
+import { nextChange } from "./world-day.js";
 import { routeOf } from "./world-map.js";
 
 const { atHome, building, guestDone, guestGrows, heardOf } = WHEN;
@@ -121,7 +123,7 @@ function towards(person, spot) {
 // title } | null, doing: { robot, id, title } | null, waiting: how many things wait for the owner, biome, away, guest,
 // monument, land }. away: { build, where ("in the desert bazaar") }, only on a visit: the build, the crew and the work are
 // somewhere else. guest: { name, placed, total, finished }, another project that is built here. monument: { share: 0–1 },
-// in the night city. land: landOf(world).
+// in the night city. land: landOf(world). time: as world.time, or missing: then nobody says a word about the hour.
 const SKY = { meadow: "clouds", sand: "dunes", snow: "snowflakes", neon: "signs", rust: "smoke rings", harbor: "gulls", orbit: "Earth", cave: "crystals", rift: "stairs" };
 const fillIn = (text, words) => text.replace(/\{(\w+)\}/g, (_, key) => String(words[key] ?? ""));
 const short = (title, most = 34) => {
@@ -138,13 +140,26 @@ function wordsOf(facts, turn = 0) {
   const spot = facts.land?.spots?.[turn % Math.max(1, facts.land.spots.length)];
   const door = facts.land?.door;
   return {
+    clock: facts.time?.text?.replace(/^0/, "") ?? "", day: facts.time?.day ?? 1,
     owner: facts.owner || "friend", build: facts.build ?? "", what: facts.what ?? "", placed: facts.placed ?? 0, total: facts.total ?? 0, left, parts: left === 1 ? "part" : "parts",
-    far: facts.away?.build ?? "", where: facts.away?.where ?? "", done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "", sky: SKY[facts.biome] ?? SKY.meadow,
+    far: facts.away?.build ?? "", where: facts.away?.where ?? "", done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "", sky: facts.time?.phase === "night" && !["cave", "neon", "orbit"].includes(facts.biome) ? "stars" : SKY[facts.biome] ?? SKY.meadow,
     guest: facts.guest?.name ?? "", gplaced: facts.guest?.placed ?? 0, gtotal: facts.guest?.total ?? 0, share: percent(facts),
     way: way?.text ?? "", Way: capital(way?.text ?? ""), to: way?.to ?? "", spot: spot?.name ?? "",
     doorwhere: door?.where ?? "", Doorwhere: capital(door?.where ?? ""), past: door?.past ? `, past ${door.past}` : "",
   };
 }
+
+/** "morning" | "day" | "evening" | "night" | "city" (the night city, when it's awake) | null without a clock. */
+export function partOf({ time, biome }) {
+  if (!time) return null;
+  const { hour } = time;
+  if (between(hour, [5, 10.5])) return "morning";
+  if (hour < 17 && hour >= 10.5) return "day";
+  return biome === "neon" && between(hour, [19, 4]) ? "city" : hour >= 17 && hour < 21.5 ? "evening" : "night";
+}
+// Does this fit the hour? "It's three in the morning" isn't said at noon.
+const fitsHour = (text, { time }) => !time || ONLY_AT.every(([what, ...hours]) => !what.test(text) || between(time.hour, hours));
+const isNow = ({ h, day = 0 }, { time }) => Boolean(time) && between(time.hour, h) && time.day >= day;
 
 // ---------------------------------------------------------------- between themselves
 
@@ -152,6 +167,10 @@ const wears = ({ character: c }, what) => Boolean(c) && (what === "dyed hair" ? 
 
 // What these two could talk about now: [{ lines, weight, turn: who begins }].
 function talkOf(a, b, facts) {
+  if (a.what === "shade" && b.what === "shade") return SHADOWS.talk.map((lines) => ({ lines, weight: 1, turn: 0 }));
+  return anyTalk(a, b, facts).filter(({ lines }) => lines.every((text) => fitsHour(text, facts)));
+}
+function anyTalk(a, b, facts) {
   const when = (test) => !test || test(facts, a, b);
   const [small, big] = [a.age === "child", b.age === "child"];
   if (small && big) return KIDS.filter(([test]) => when(test)).map(([test, ...lines]) => ({ lines, weight: test ? 1.5 : 1, turn: 0 }));
@@ -161,7 +180,8 @@ function talkOf(a, b, facts) {
     if (only && ((only.a && !wears(a, only.a)) || (only.b && !wears(b, only.b)) || (only.has && !facts.land?.has.has(only.has)))) return [];
     return [{ lines: only ? entry.slice(1) : entry, weight: facts.biome === "rift" ? 5 : 2.5, turn: 0 }];
   });
-  return [...TALK.filter(([test]) => when(test)).map(([test, ...lines]) => ({ lines, weight: test && test !== atHome ? 2 : 1, turn: 0 })), ...local];
+  const hour = [...TALK_BY_HOUR, ...(LOCAL_BY_HOUR[facts.biome] ?? [])].filter(([now]) => isNow(now, facts)).map(([, ...lines]) => ({ lines, weight: 4, turn: 0 }));
+  return [...TALK.filter(([test]) => when(test)).map(([test, ...lines]) => ({ lines, weight: test && test !== atHome ? 2 : 1, turn: 0 })), ...local, ...hour];
 }
 
 // A little conversation: [{ who: 0 | 1, text }]. pick: 0–1, so a test can ask for every one.
@@ -179,7 +199,8 @@ export function exchange(a, b, facts = {}, pick = Math.random()) {
 // What someone calls out: jumping aside, cheering, or just seeing the owner. Half of it only in one place.
 export function callOut(kind, facts = {}, pick = Math.random(), person = null) {
   const local = (LOCAL_CALLS[facts.biome] ?? LOCAL_CALLS.meadow)[kind] ?? [];
-  const all = person?.age === "child" ? CHILD_CALLS[kind] : [...CALLS[kind], ...local, ...local];
+  const now = kind === "hello" ? CALLS_BY_HOUR[partOf(facts)] ?? [] : [];
+  const all = (person?.age === "child" ? CHILD_CALLS[kind] : [...CALLS[kind], ...local, ...local, ...now, ...now]).filter((text) => fitsHour(text, facts));
   return fillIn(all[Math.min(all.length - 1, Math.floor(pick * all.length))], wordsOf(facts));
 }
 
@@ -187,7 +208,7 @@ export function callOut(kind, facts = {}, pick = Math.random(), person = null) {
 
 // What can be asked, in an order of each person's own after the work: three at a time are shown.
 function topicsOf(person, facts) {
-  const more = ["build", "news", "place", ...(facts.land?.ways.some((way) => !way.hidden) ? ["ways"] : []), ...(facts.land?.spots.length ? ["around"] : []), ...(facts.land && (RUMOURS[facts.biome] || (RUMOUR_HERE[facts.biome] && facts.land.door)) ? ["rumour"] : []), ...(facts.biome === "rift" ? ["people"] : []), "crew"];
+  const more = ["build", "news", "place", ...(facts.land?.ways.some((way) => !way.hidden) ? ["ways"] : []), ...(facts.land?.spots.length ? ["around"] : []), ...(facts.land && (RUMOURS[facts.biome] || (RUMOUR_HERE[facts.biome] && facts.land.door)) ? ["rumour"] : []), ...(facts.biome === "rift" ? ["people"] : []), ...(facts.time ? ["night"] : []), "crew"];
   const first = facts.land ? hashString(`${person.id ?? person.name}:topics`) % more.length : 0;
   return ["job", ...more.slice(first), ...more.slice(0, first)];
 }
@@ -202,7 +223,8 @@ function plotLines(facts, words) {
 
 /**
  * What someone answers. topic: null (hello) | "job" | "build" | "news" | "place" | "crew" | "ways" | "around" | "rumour" |
- * "people". → { lines, topics: what can be asked next }
+ * "people" | "night". person.woken: they came to the door (behindDoor in folk-day.js); person.what: "asleep" and "shade"
+ * have words of their own. → { lines, topics: what can be asked next }
  */
 export function answer(person, topic, facts = {}) {
   const words = { ...wordsOf(facts, hashString(`${person.id ?? person.name}:turn`)), ...selfWords(person) };
@@ -210,7 +232,10 @@ export function answer(person, topic, facts = {}) {
   const nature = child ? CHILD_NATURE : facts.biome === "rift" ? RIFT_NATURE : NATURES[person.nature] ?? NATURES.cheerful;
   const pick = (list, salt) => list[hashString(`${person.id ?? person.name}:${salt}`) % list.length];
   const lines = [];
-  if (topic === "job") lines.push(person.about);
+  if (person.what === "asleep") return { lines: [ASLEEP[hashString(`${person.id}:${topic}`) % ASLEEP.length]], topics: [] };
+  const shade = person.what === "shade";
+  if (shade) words.me = person.name;
+  if (topic === "job") lines.push(shade ? SHADOWS.about : person.about);
   else if (topic === "build") {
     const plot = facts.away ? plotLines(facts, words) : null;
     if (heardOf(facts)) lines.push(`${words.far}? That's ${words.where}. I've only heard of it.`, ...(plot ?? ["Here there's just the free plot. The children play football on it."]));
@@ -244,12 +269,33 @@ export function answer(person, topic, facts = {}) {
     if (!lines.length) lines.push("What you see is what there is. I like it that way.");
   } else if (topic === "rumour") lines.push(RUMOUR_HERE[facts.biome] && facts.land?.door ? pick(RUMOUR_HERE[facts.biome], "rumour") : RUMOURS[facts.biome] ? pick(RUMOURS[facts.biome], "rumour") : "Nothing strange ever happens here. That's a bit strange, now that I say it.");
   else if (topic === "people") lines.push(pick(ARE_YOU_PEOPLE, "people"));
-  else lines.push(pick(nature.hello, "hello"));
+  else if (topic === "night") lines.push(NIGHT_HERE[facts.biome] ?? NIGHT_HERE.meadow, ...whenDark(facts));
+  else if (shade) lines.push(pick(SHADOWS.hello, "hello"));
+  else if (person.woken) lines.push(pick((child ? AT_THE_DOOR.child : AT_THE_DOOR[person.woken]).hello, `door:${words.day}`));
+  else {
+    // half of them say something about the hour, today these, tomorrow others
+    const part = partOf(facts);
+    const now = child ? (part === "evening" ? HELLO_BY_HOUR.child : null) : HELLO_BY_HOUR[part];
+    const usual = nature.hello.filter((text) => fitsHour(text, facts));
+    lines.push(now && hashString(`${person.id ?? person.name}:${words.day}:${part}`) % 5 < 3 ? pick(now, `${part}:${words.day}`) : pick(usual.length ? usual : nature.hello, "hello"));
+  }
   return { lines: lines.map((text) => fillIn(text, words)), topics: topicsOf(person, facts).filter((t) => t !== topic) };
 }
-export const TOPIC_LABEL = { job: "What do you do here?", build: "What do you think of it?", news: "Anything new?", place: "What's it like to live here?", crew: "And the robots?", ways: "Which ways lead out of here?", around: "What's there to see?", rumour: "Heard anything strange?", people: "Are you people?" };
+export const TOPIC_LABEL = { job: "What do you do here?", build: "What do you think of it?", news: "Anything new?", place: "What's it like to live here?", crew: "And the robots?", ways: "Which ways lead out of here?", around: "What's there to see?", rumour: "Heard anything strange?", people: "Are you people?", night: "What happens here at night?" };
+// "It gets dark in about two hours."
+function whenDark({ time, biome }) {
+  if (!time) return [];
+  const { to, hours } = nextChange(biome, time.hour);
+  const about = hours < 0.75 ? "any minute now" : hours < 1.5 ? "in about an hour" : `in about ${Math.round(hours)} hours`;
+  return [biome === "cave" ? (to === "dark" ? `The lamps go down ${about}.` : `The lamps come up again ${about}.`) : `It gets ${to} ${about}.`];
+}
 export const topicLabel = (topic, facts = {}) => (topic === "build" ? (heardOf(facts) ? `Have you heard of ${short(facts.away.build, 24)}?` : building(facts) ? `What about ${short(facts.build, 24)}?` : facts.guest?.name ? "What are they building here?" : "What's going on here?") : TOPIC_LABEL[topic]);
 export function farewell(person, facts = {}) {
+  const door = person.woken && AT_THE_DOOR[person.age === "child" ? "child" : person.woken];
+  const part = partOf(facts);
+  if (person.what === "asleep") return ASLEEP[hashString(person.name) % 2];
+  if (person.what === "shade" || door) return fillIn((door || SHADOWS).bye[hashString(person.name) % 2], { ...wordsOf(facts), me: person.name });
+  if (part === "night" && person.age !== "child") return fillIn(GOOD_NIGHT[hashString(person.name) % GOOD_NIGHT.length], wordsOf(facts));
   const { bye } = person.age === "child" ? CHILD_NATURE : facts.biome === "rift" ? RIFT_NATURE : NATURES[person.nature] ?? NATURES.cheerful;
   return fillIn(bye[hashString(person.name) % 2], wordsOf(facts));
 }
@@ -257,7 +303,7 @@ export function farewell(person, facts = {}) {
 // The truth in plain sentences, for a small model: it may know this about the project and nothing else.
 export function factLines(facts = {}) {
   const words = wordsOf(facts);
-  const lines = [WHERE[facts.biome], `The person who plans everything is called ${words.owner}.`].filter(Boolean);
+  const lines = [WHERE[facts.biome], facts.time ? `It's ${words.clock} on day ${words.day}, ${{ morning: "in the morning", day: "in the daytime", evening: "in the evening", night: "at night: nearly everybody is asleep", city: "at night, when the city is busiest" }[partOf(facts)]}.` : null, `The person who plans everything is called ${words.owner}.`].filter(Boolean);
   if (building(facts)) lines.push(`The town is building ${words.what ? `${words.what} called ${words.build}` : words.build}. ${words.placed} of ${words.total} parts are in place.`);
   else if (facts.away) lines.push(`${words.owner} is only visiting${facts.guest?.name ? "" : ", and nothing is being built here"}.${words.far ? ` What ${words.owner} builds is called ${words.far}. It stands far away, ${words.where}.` : ""}`);
   else lines.push("Nothing is being built yet: the plan comes first.");

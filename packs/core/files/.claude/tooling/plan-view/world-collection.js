@@ -5,6 +5,8 @@
 import { VIEW, OUTLINE, INK, BIOMES, ROBOTS, box, gridSurface, hashString, mix, noise, outlinedText, paintRobot, sprite, text, textWidth, withAlpha, wrapText } from "./world-art.js";
 import { buildPicture, cutPieces, finishedPicture, fitPicture, paintPicture, paintBuildOverlay, validateBlueprint } from "./build-blueprint.js";
 import { paintPaper, paintPlinth, paintScene } from "./build-scenes.js";
+import { lightIn, litPicture, sceneByHour } from "./atlas-light.js";
+import { softer } from "./journey-light.js";
 import { modelOf } from "./model-badges.js";
 import { idleStep, paintCharacter } from "./player-art.js";
 import { dressFor } from "./folk-wear.js";
@@ -76,23 +78,31 @@ export function drawingOf(record) {
 }
 
 // A frame's inside: the build in its place (or the place alone, without a picture), or its blueprint. floor: how much
-// ground is seen.
-export function paintSmall(drawing, w, h, floor = 6) {
+// ground is seen; hour: in the light of that hour there, else as by day.
+export function paintSmall(drawing, w, h, floor = 6, hour = null) {
   const g = gridSurface(w, h);
   const ground = h - floor;
   if (!drawing) {
     paintPaper(g);
     return g;
   }
+  const scene = () => (hour === null ? paintScene(g, drawing.place, ground) : sceneByHour(g, drawing.place, hour, (s) => paintScene(s, drawing.place, ground)));
   if (!drawing.picture) {
-    paintScene(g, drawing.place, ground);
+    scene();
     return g;
   }
-  const picture = fitPicture(drawing.picture, w - 6, ground);
+  let picture = fitPicture(drawing.picture, w - 6, ground);
   const x = Math.round((w - picture.w) / 2);
   if (drawing.finished) {
-    paintScene(g, drawing.place, ground);
-    paintPlinth(g, drawing.place, w / 2, ground, Math.min(w - 4, picture.w + 10), 3);
+    scene();
+    const stone = hour === null ? g : gridSurface(w, h);
+    paintPlinth(stone, drawing.place, w / 2, ground, Math.min(w - 4, picture.w + 10), 3);
+    if (stone !== g) {
+      const light = lightIn(drawing.place, hour);
+      light.grade = softer(light.grade, 0.4 * light.dark); // somebody has put a lamp in front of it
+      litPicture(stone, light).data.forEach((value, i) => value && (g.data[i] = value));
+      picture = litPicture(picture, light);
+    }
     paintPicture(g, picture, x, ground - picture.h);
   } else {
     paintPaper(g);

@@ -225,6 +225,8 @@ const POOLS = {
   cave: { reach: 62, lamp: "#ffa84a", stall: "#ffb45a", fountain: "#5fe0d0", landmark: "#ffb45a", glowshroom: "#5fe0d0", giantshroom: "#5fe0d0", bigcrystal: "#7fd8ff", idol: "#ffb45a", wallgraves: "#ffb45a" },
   rift: { reach: 40, lamp: "#a8fff0", bigcrystal: "#ff9ad8", glowshroom: "#8affea", fountain: "#ffb0e0", eye: "#ffcf4d", monolith: "#8a62ff" },
 };
+/** How much of the lamps' light lies on the ground there, 0 to 1. In the caves the lamps go down at night; elsewhere they come on. */
+export const lampsAt = (name, dark) => (POOLS[name] ? (name === "cave" ? 1 - dark : dark) : 1);
 // The light that falls out of a door: [colour, how far, how strong].
 const DOORS = { orbit: ["#bfe6ff", 15, 0.16], cave: ["#ffb45a", 24, 0.34], rift: ["#c8fff4", 16, 0.2] };
 
@@ -243,7 +245,7 @@ function lightsOf(world, name) {
   return list;
 }
 
-export function paintShadowsAndLight(pen) {
+export function paintShadowsAndLight(pen, lamps = true) {
   const { facts, world } = pen;
   const name = facts.biome.name;
   const night = name === "neon";
@@ -265,7 +267,7 @@ export function paintShadowsAndLight(pen) {
     // the sun stands at the top left: the shadow falls to the right and a little towards us
     for (let k = 0; k < long; k += 1) for (let yy = foot - tall + k * 2; yy < foot + 2 - (k > long - 3 ? 1 : 0); yy += 1) shade(right + k, yy, 1);
     for (let xx = Math.round(x) + 2; xx < right; xx += 1) { shade(xx, foot, 1.3); shade(xx, foot + 1, 0.8); }
-    if (!night && !door) continue;
+    if (!lamps || (!night && !door)) continue;
     // light falls out of the door and the shop windows onto the street
     const color = P(night ? signColor(b, facts.biome) : door[0]);
     const reach = night ? 28 : door[1];
@@ -281,7 +283,7 @@ export function paintShadowsAndLight(pen) {
     }
     if (night) reflect(pen, middle, foot, w * 0.36, high ? 84 : 58, color, high ? 0.8 : 0.62);
   }
-  for (const { x, y, reach, color, wide } of lightsOf(world, name)) {
+  for (const { x, y, reach, color, wide } of lamps ? lightsOf(world, name) : []) {
     if (night && pen.near(x - 14, y, 28, 60)) reflect(pen, x, y + 4, wide * 0.4 + 2, 46, color, 0.6);
     const rx = reach;
     const ry = rx * 0.6;

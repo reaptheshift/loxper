@@ -5,10 +5,12 @@
 import { BIOMES, PROPS, SURFACE, TILE } from "./city-kit.js";
 import { box, gridSurface, mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
 import { BEYOND } from "./beyond-art.js";
+import { DRESS, FLAMES } from "./night-dress.js";
 import { SIGHT_ART, backWord } from "./sight-art.js";
 import { WOOD_ART } from "./tree-art.js";
 import { YARD_ART, joinsOf, shapeOf } from "./yard-art.js";
-import { DARKWOOD, ICE, IRON, NEIGHBOURS, SNOW, STEEL, WOODEN, ball, blit, block, groundShadow, halo, hash8, picture, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
+import { byHour, halo, listen } from "./city-lights.js";
+import { DARKWOOD, ICE, IRON, NEIGHBOURS, SNOW, STEEL, WOODEN, ball, blit, block, groundShadow, hash8, picture, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
 
 const { ROAD } = SURFACE;
 const biomeOf = (world) => BIOMES[world?.biome] ?? BIOMES.meadow;
@@ -1432,6 +1434,10 @@ const ART = {
   boat: { looks: 3, frames: { snow: 1 }, moving: 2, slow: 2, flips: 1, layer: 0.5 },
   parked: { looks: 3, flips: 1, words: 1 },
 };
+// What a kind says better itself about the light it throws (city-lights.js, poolsOf).
+const LIGHTS = {
+  lamp: { reach: 1.2, power: 1.7 },
+};
 const per = (value, biome, other, look) => (typeof value === "number" || Array.isArray(value) ? value : typeof value === "function" ? value(biome, look) : value?.[biome] ?? other);
 export const FRAME_RATE = 4;
 const frameAt = (t, frames, slow = 1) => (frames > 1 && Number.isFinite(t) ? Math.floor((Math.max(0, t) * FRAME_RATE) / slow) % frames : 0);
@@ -1458,12 +1464,14 @@ export function kept(key, paint) {
   return g;
 }
 /** shape: how a piece of hedge or fence meets its neighbours (yard-art.js); nothing: a length of it on its own. */
-export function propPicture(kind, biome, look, frame, shape = artOf(kind, biome.name).joins ? shapeOf(kind) : "") {
-  return kept(`${kind}:${biome.name}:${look}:${frame}:${shape}`, () => {
+export function propPicture(kind, biome, look, frame, shape = artOf(kind, biome.name).joins ? shapeOf(kind) : "", how = "") {
+  return kept(`${kind}:${biome.name}:${look}:${frame}:${shape}${how && `:${how}`}`, () => {
     const { w, h } = PROPS[kind];
-    const g = picture(w, h);
-    (artOf(kind, biome.name).draw ?? SMALL[kind] ?? BIG[kind])(g, biome, look, frame, shape);
-    return g;
+    const draw = artOf(kind, biome.name).draw ?? SMALL[kind] ?? BIG[kind];
+    return listen(picture(w, h), (g) => {
+      draw(g, biome, look, frame, shape);
+      DRESS[kind]?.(g, { b: biome, place: biome.name, look, frame, night: how.startsWith("night"), beat: Number(how.slice(5)) || 0 });
+    }, { dull: how === "dull" });
   });
 }
 
@@ -1482,7 +1490,7 @@ export function propDrawable(prop, world, t = 0) {
   const frames = Array.isArray(order) ? order.length : order;
   const step = frameAt(frames > 1 ? t + (Math.abs(Math.trunc(Number(prop.seed) || 0)) % 7) / 4 : 0, frames, art.slow);
   const frame = Array.isArray(order) ? order[step] : step;
-  return {
+  const d = {
     ...base,
     layer: art.layer ?? 1, // flowers, boats and what lies flat never cover anybody
     key: `prop:${biome.name}:${kind}:${look}:${flip ? 1 : 0}:${frame}${shape && `:${shape}`}`,
@@ -1491,4 +1499,8 @@ export function propDrawable(prop, world, t = 0) {
       blit(s, g.data, g.w, g.h, 0, 0, { flip });
     },
   };
+  if (!world?.time) return d;
+  // lit for the night: a flame moves, also on a thing that stands still by day
+  const beat = DRESS[kind] && (frames > 1 || !FLAMES.has(kind) ? "0" : String(frameAt(t + (prop.seed % 7) / 4 || 0, 4)));
+  return byHour(d, world, { dress: beat, picture: (how) => propPicture(kind, biome, look, frame, shape, how === "night" ? `night${beat}` : how), ground: size.solid ? size.solid.y + size.solid.h : size.h - 2, n: x * 7 + y * 13, look: LIGHTS[kind], flip });
 }

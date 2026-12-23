@@ -9,6 +9,8 @@ const { ROUTES, pathBetween, routeOf } = await import(join(PV, "world-map.js"));
 const { createJourney } = await import(join(PV, "journey.js"));
 const { SCENERY, wipeOf } = await import(join(PV, "journey-art.js"));
 const { RIDES } = await import(join(PV, "city-kit.js"));
+const { SUNS, gradeAt, momentOf } = await import(join(PV, "world-day.js"));
+const { framesAt, skiesAt, strengths } = await import(join(PV, "journey-light.js"));
 const { goesOn } = await import(join(PV, "world-ways.js"));
 const { normalizeCharacter } = await import(join(PV, "player-art.js"));
 
@@ -174,6 +176,7 @@ test("everything one can ride is seen on the ways it can take", () => {
     const water = goesOn(kind) === "water";
     for (const id of water ? ["bay"] : ["highway", "mountain-path"]) {
       const leg = bothWays.find((one) => one.route.id === id);
+      run(trip(leg, { vehicle: kind, load: [], time: clockAt(22) }), { most: 1.2, each: (j, t) => assert.ok(j.drawables(t).every((d) => [d.x, d.y, d.w, d.h].every(Number.isFinite)), `${kind} on ${id} at night`) });
       const journey = trip(leg, { vehicle: kind, load: [] });
       run(journey, { most: 1.2 });
       assert.ok(journey.drawables(1).length > 3, `${kind} on ${id}`);
@@ -197,4 +200,132 @@ test("a whole crossing says which keys there are, a glimpse and a still picture 
   assert.equal(title, "The highway");
   assert.ok(age === 0 && life <= 3.2);
   assert.ok(wipeOf("highway", 180));
+});
+
+// ---------------------------------------------------------------- by the hour
+
+// A clock that shows `hour` on the third day and goes on by `pace` minutes a second, like the page's.
+function clockAt(hour, pace = 0) {
+  const clock = (place) => momentOf(2 * 1440 + hour * 60 + clock.t * pace, place);
+  return Object.assign(clock, { t: 0 });
+}
+// What one sees of the scenery `moment` s into a crossing, as [r, g, b] of its middle; a hole is an error.
+const kept = new Map();
+function lookAt(leg, { w = 320, h = 180, hour = null, moment = 1.2, ...options } = {}) {
+  const journey = trip(leg, { w, h, full: true, ...options, ...(hour !== null && { time: clockAt(hour) }) });
+  run(journey, { dt: 0.05, most: moment });
+  const g = gridSurface(w, h);
+  for (const d of journey.layers()) {
+    const [x0, y0, alpha] = [Math.round(d.x), Math.round(d.y), d.alpha ?? 1];
+    if (!alpha || x0 >= w || x0 + d.w <= 0) continue;
+    const key = `${leg.route.id}:${leg.from}:${w}:${d.key}`;
+    let p = kept.get(key);
+    if (!p) {
+      d.paint((p = gridSurface(d.w, d.h)));
+      if (kept.size > 400) kept.clear();
+      kept.set(key, p);
+    }
+    for (let y = Math.max(0, -y0); y < p.h && y + y0 < h; y += 1) for (let x = Math.max(0, -x0); x < p.w && x + x0 < w; x += 1) {
+      const [value, i] = [p.data[y * p.w + x], (y + y0) * w + x + x0];
+      const k = ((value >>> 24) / 255) * alpha;
+      if (!k) continue;
+      const mix = (c) => Math.round(((g.data[i] >>> c) & 255) * (1 - k) + ((value >>> c) & 255) * k);
+      g.data[i] = ((Math.max(g.data[i] >>> 24, Math.round(k * 255)) << 24) | (mix(16) << 16) | (mix(8) << 8) | mix(0)) >>> 0;
+    }
+  }
+  assert.ok(g.data.every((value) => value >>> 24 === 255), `${nameOf(leg)} at ${hour}: a hole`);
+  return [0, 8, 16].map((c) => g.data.reduce((sum, value) => sum + ((value >>> c) & 255), 0) / g.data.length);
+}
+const bright = (color) => color.reduce((sum, v) => sum + v, 0) / 3;
+
+test("without a clock a crossing is as it's painted", () => {
+  for (const leg of bothWays) {
+    const seen = (options) => { const out = []; run(trip(leg, options), { dt: 0.2, each: (j, t) => out.push([...j.layers(), ...j.drawables(t)].map((d) => `${d.key}@${d.x},${d.y},${d.alpha}`).join()) }); return out; };
+    assert.deepEqual(seen({ time: () => undefined }), seen({}), nameOf(leg));
+  }
+});
+
+test("at any hour: every way both ways round, nothing without a place or a size", () => {
+  for (const hour of [2, 6.3, 12, 19.6]) for (const leg of bothWays) for (const options of [{ full: true }, {}, { still: true }]) {
+    const time = clockAt(hour, 2);
+    const { t } = run(trip(leg, { ...options, time }), { dt: 0.1, each(j, at) {
+      time.t = at;
+      for (const d of [...j.layers(), ...j.drawables(at)]) assert.ok([d.x, d.y, d.w, d.h, d.sortY ?? 0, d.layer ?? 0].every(Number.isFinite) && (d.alpha ?? 1) >= 0 && (d.alpha ?? 1) <= 1 && !/NaN|undefined/.test(d.key), `${nameOf(leg)} at ${hour}: ${d.key} ${d.x} ${d.y} ${d.alpha}`);
+    } });
+    assert.ok(t < 22.5, nameOf(leg));
+  }
+});
+
+test("outside a night is darker than a day, and nowhere is it black", () => {
+  for (const leg of bothWays.filter((_, i) => i % 2 === 0)) {
+    const [noon, night] = [lookAt(leg, { hour: 12.5 }), lookAt(leg, { hour: 1 })].map(bright);
+    if (["road", "climb", "sea", "rail"].includes(leg.route.kind)) assert.ok(night < noon * 0.72, `${nameOf(leg)}: ${night.toFixed()} of ${noon.toFixed()}`);
+    assert.ok(night > 9, `${nameOf(leg)}: one still sees where one goes (${night.toFixed()})`);
+  }
+  for (const [w, h] of [[640, 360], [350, 500]]) for (const id of ["bay", "mountain-path", "night-train"]) lookAt({ route: routeOf(id), from: Object.keys(routeOf(id).ends)[0], to: Object.keys(routeOf(id).ends)[1] }, { w, h, hour: 19.7, moment: 2 });
+});
+
+test("the light in between is the light of the hour, whatever pictures it's made of", () => {
+  for (const place of Object.keys(SUNS)) for (let hour = 0; hour < 24; hour += 0.37) {
+    const suns = [[0, place]];
+    const frames = framesAt(suns, hour);
+    assert.ok(frames.length < 3 && Math.abs(frames.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9);
+    const { multiply } = gradeAt(place, hour);
+    multiply.forEach((v, c) => {
+      const made = frames.reduce((sum, [frame, share]) => sum + gradeAt(place, frame.hour).multiply[c] * share, 0);
+      assert.ok(Math.abs(made - v) < 31, `${place} at ${hour.toFixed(2)}: ${made.toFixed()} for ${v}`);
+    });
+    assert.ok(Math.abs(skiesAt(suns, hour).reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9);
+  }
+  assert.deepEqual(strengths([0.25, 0.75]), [1, 0.75], "the lower one lies there whole, the upper one lets it through");
+  assert.deepEqual(strengths([0, 0]), [0, 0]);
+});
+
+test("while it gets dark the page keeps most of its pictures", () => {
+  for (const id of ["highway", "bay", "mountain-path", "night-train"]) {
+    const [from, to] = Object.keys(routeOf(id).ends);
+    const count = (time) => {
+      const keys = new Set();
+      let [most, before] = [0, null];
+      run(trip({ route: routeOf(id), from, to }, { full: true, time }), { dt: 1 / 15, each(j, t) {
+        if (time) time.t = t;
+        const now = new Set(j.layers().filter((d) => d.alpha !== 0).map((d) => d.key));
+        if (before) most = Math.max(most, [...now].filter((key) => !keys.has(key)).length);
+        for (const key of now) keys.add(key);
+        before = now;
+      } });
+      return { all: keys.size, most };
+    };
+    const [plain, dusk] = [count(null), count(clockAt(18.8, 6))];
+    assert.ok(dusk.all < plain.all * 6 + 60, `${id}: ${dusk.all} pictures, ${plain.all} without a clock`);
+    assert.ok(dusk.most < 40, `${id}: ${dusk.most} new ones at once`);
+  }
+});
+
+test("at night others are on their way, and they have lamps", () => {
+  const seen = (id, hour) => {
+    const [from, to] = Object.keys(routeOf(id).ends);
+    const keys = new Set();
+    for (const seed of [1, 2, 3]) run(trip({ route: routeOf(id), from, to }, { full: true, seed, time: clockAt(hour) }), { dt: 0.2, each: (j, t) => j.drawables(t).forEach((d) => d.key && keys.add(d.key.split("@")[0])) });
+    return keys;
+  };
+  for (const id of ["highway", "desert-road", "bay", "mountain-path", "rocket", "mountain-portal"]) {
+    const [day, night] = [seen(id, 12), seen(id, 23.5)];
+    assert.ok([...night].filter((key) => !day.has(key)).length >= 3, `${id}: something only the night has`);
+  }
+  const lamps = [...seen("highway", 23.5)].filter((key) => /beam|pool/.test(key));
+  assert.ok(lamps.length > 1, "headlights");
+  assert.equal([...seen("highway", 12)].filter((key) => /beam/.test(key)).length, 0, "nobody needs them at noon");
+});
+
+test("the clock runs on during a trip, and a still picture stays still", () => {
+  const [from, to] = Object.keys(routeOf("bay").ends);
+  const leg = { route: routeOf("bay"), from, to };
+  const time = clockAt(18.9, 8);
+  const lights = [];
+  run(trip(leg, { full: true, time }), { dt: 0.1, each(j, t) { time.t = t; lights.push(j.layers().map((d) => `${d.key}:${(d.alpha ?? 1).toFixed(2)}`).filter((words) => /sky|heaven/.test(words)).join()); } });
+  assert.ok(new Set(lights).size > 8, "the sun goes down on the way");
+  const still = [];
+  run(trip(leg, { still: true, time: clockAt(23) }), { dt: 0.1, each: (j) => still.push(j.layers().map((d) => `${d.key}@${d.x},${d.y}`).join()) });
+  assert.equal(new Set(still).size, 1, "no twinkle for who wants none");
 });

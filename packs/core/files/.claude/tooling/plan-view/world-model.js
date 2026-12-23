@@ -5,6 +5,7 @@ import { TILE, LOT, SITE, THING_SIZES, BIOME_NAMES } from "./city-kit.js";
 import { planCity, planClearing } from "./city-plan.js";
 import { THING_OF_ROUTE, routeOf, verbOf } from "./world-map.js";
 import { hashString } from "./world-art.js";
+import { landmarks } from "./folk-day.js";
 
 export { TILE, LOT };
 
@@ -269,7 +270,7 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
   const dock = visit ? {} : { mira: stand };
   if (place("dock")) ["bram", "toma", "nixie", "mendel"].forEach((robot, index) => (dock[robot] = { x: place("dock").x + 14 + index * 20, y: place("dock").y + 41 }));
 
-  return {
+  const world = {
     seed: worldSeed,
     biome: biomeName,
     empty,
@@ -306,6 +307,18 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     roads: [city.strip],
     signature: worldSignature(state, model),
   };
+  nameTheirPubs(world);
+  return world;
+}
+
+// Where the lights are on late and people go in the evening, it says so over the door; and the light at four is the baker's.
+const PUBS = { meadow: ["INN", "PUB", "WINE"], sand: ["TEA"], snow: ["INN", "SOUP", "COCOA"], rust: ["PUB", "BAR"], harbor: ["RUM", "PUB", "CAFE"], orbit: ["CAFE", "BAR"], cave: ["SOUP", "PUB"] };
+const BAKERS = { meadow: "BAKERY", snow: "BREAD", harbor: "BAKERY", rust: "BREAD" };
+function nameTheirPubs(world) {
+  const { pubs, bakery } = landmarks(world);
+  const signs = PUBS[world.biome];
+  if (signs) pubs.forEach((pub, k) => (pub.sign = signs[k % signs.length]));
+  if (bakery && BAKERS[world.biome]) bakery.sign = BAKERS[world.biome];
 }
 
 // Whether a round body can't stand here. The mask has cells of 4 px, so a wall stops whoever walks where it is seen to

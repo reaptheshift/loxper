@@ -8,7 +8,7 @@ import { OUTLINE, gridSurface, noise, withAlpha } from "./world-art.js";
 import { RIDE_SEAT, ramp } from "./player-art.js";
 import { paintPiece } from "./build-blueprint.js";
 import { GAITS, RIDE_ART, legPicture, rideModel } from "./ride-art.js";
-import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, UP, VIEWS, above, ball, beam, blinkOf, box, compose, drum, flat, front, glow, hazard, lamp, mirrored, pictureBook, plane, riderItem, rusty, seenAngle, side, striped, track, unviewOf, viewOf, wheel } from "./vehicle-solids.js";
+import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, UP, VIEWS, above, ball, beam, blinkOf, box, compose, composeGlow, drum, flat, front, glow, hazard, lamp, lanternItem, mirrored, pictureBook, plane, riderItem, rusty, seenAngle, side, striped, track, unviewOf, viewOf, wheel } from "./vehicle-solids.js";
 
 export { GAITS };
 
@@ -361,7 +361,7 @@ const HAULERS = {
   },
   orbit: {
     name: "Six-wheel rover",
-    puff: "dust",
+    puff: "ash",
     seat: { x: -2, z: 12.4 },
     exhaust: { x: -16, y: 0, z: 2 },
     hitch: 18,
@@ -765,8 +765,8 @@ const TRAILS = {
   hovercar: { look: "light", every: 6, life: 0.42, wide: 3, back: 20, always: true, colors: ["#6ff0dc", "#ff5fa2"] },
   hoverboard: { look: "light", every: 5, life: 0.5, wide: 0, back: 11, always: true, colors: ["#6ff0dc", "#ff5fa2"] },
   loop: { look: "light", every: 5, life: 1.2, wide: 7, back: 0, always: true, colors: ["#ffcf4d", "#ff7ac0"] },
-  jetski: { look: "wake", every: 7, life: 1.5, wide: 3, back: 12, always: true },
-  boat: { look: "wake", every: 7, life: 2.2, wide: 5, back: 14, always: true },
+  jetski: { look: "wake", every: 6, life: 1.7, wide: 3.4, back: 10, always: true },
+  boat: { look: "wake", every: 6, life: 2.4, wide: 5.6, back: 12, always: true },
 };
 function leaveTrail(v, before, gone) {
   const trail = TRAILS[v.kind];
@@ -1000,6 +1000,9 @@ const FOOT = { bike: { x: 13, y: 3 }, hauler: { x: 17, y: 9 }, trailer: { x: 15,
 // How far in front of its middle its feet stand on the picture, for sorting. Other kinds (traffic-art.js) bring their own size.
 export const footOf = (kind, angle, foot = FOOT[kind] ?? RIDE_ART[kind]?.foot ?? FOOT.hauler) => (Math.abs(Math.sin(angle)) * foot.x + Math.abs(Math.cos(angle)) * foot.y) * GROUND;
 
+// Where there's never any sun the lamps burn all day; elsewhere, once the hour is known, only when it's dark.
+export const alwaysLit = (biome, time) => Boolean(BIOMES[biome]?.night) && (!time || biome === "cave");
+
 const lookOf = (vehicle, biome) => `${BIOMES[biome] ? biome : "meadow"}:${vehicle.paint ?? 0}`;
 // What a model's tilt goes by, in steps, so that one bend doesn't need a hundred pictures.
 const leaning = (v) => ({ turn: Math.round(finite(v.turn) * 3) / 3, push: Math.round(finite(v.push)), fast: Math.round(Math.min(1, finite(v.speed) / (DRIVE[v.kind]?.top ?? 200)) * 2) / 2 });
@@ -1029,9 +1032,61 @@ function groundShadow(kind, { x, y }, view, foot, glowing = null) {
   };
 }
 
+// ---- in the dark
+
+// Its lamps are on: from dusk to dawn, each a little earlier or later than the others.
+export const lampsOn = (time, id = 0) => Boolean(time) && time.dark > 0.06 + 0.22 * noise(Math.floor(finite(id)), 5, 23);
+const BEAM = { neon: "#d8f2ff", orbit: "#e4f4ff", cave: "#ffdca0", rift: "#e6dcff" }; // the colour of its light on the road
+const beamOf = (biome) => BEAM[biome] ?? "#ffedb8";
+const darkOnly = (d) => ({ ...d, key: "dark-only", paint: () => {}, glow: { key: d.key, paint: d.paint } }); // there's nothing of it by day
+
+// What of a vehicle's body shines, in the body's own box, and the light it throws on the ground: two pools at most.
+// parked: nobody is on it; then it only shows where it stands.
+function shining(body, v, { kind, look, biome, model, view, angle, picture, blink, tilt, lift, items, rider, nose, parked }) {
+  const brakes = !parked && Boolean(v.brakes);
+  body.glow = {
+    key: `${kind}:${look}:${view}:${model.blinks || model.cycle ? blink : ""}:${tilt}:${lift}:${brakes ? 1 : 0}${rider ? JSON.stringify(rider) : ""}`,
+    paint: (s) => composeGlow(s, picture(), items(), { place: biome, model, lift, brakes }),
+  };
+  const at = (x, r, color, power) => ({ x: Math.round(v.x + x * Math.cos(angle)), y: Math.round(v.y + x * Math.sin(angle) * GROUND), r, color, power });
+  if (parked) return void (body.light = [at(0, 20, beamOf(biome), 0.3)]);
+  const pools = [];
+  // driving away from us, the road right in front of it is hidden behind its own roof: the pool lies further on
+  const away = Math.max(0, -Math.sin(angle));
+  if (model.lamp !== false) pools.push(at(nose + 20 + away * 26, (nose > 24 ? 36 : nose > 15 ? 32 : 26) - Math.round(away * 4), beamOf(biome), 0.85));
+  else if (model.lantern) pools.push(at(model.lantern.x, 34, "#ffc878", 0.75));
+  else if (model.halo ?? model.under) pools.push(at(0, Math.round(nose * 1.6) + (model.halo ? 8 : 0), model.halo ?? model.under, 0.55));
+  if (model.cosy) pools.push(at(0, Math.round(nose * 1.7), biome === "orbit" ? "#cfeaff" : "#ffd08a", 0.5));
+  else if (brakes && model.lamp !== false) pools.push(at(-nose - 5, 14, "#ff5a3a", 0.5));
+  if (pools.length) body.light = pools;
+}
+// A lamp in the water under a boat: a streak that never lies still.
+function glintDrawable(v, { x: ax, y: ay = 0, z }, color, wide, t) {
+  const angle = seenAngle(viewNow(v));
+  const phase = Math.floor(t * 3 + finite(v.id) * 1.3) % 4;
+  const [w, h] = [wide + 8, 30];
+  const x = v.x + ax * Math.cos(angle) - ay * Math.sin(angle);
+  const y = v.y + (ax * Math.sin(angle) + ay * Math.cos(angle)) * GROUND + Math.min(14, z * 0.5);
+  return darkOnly({
+    key: `glint:${color}:${wide}:${phase}`, x: Math.round(x - w / 2), y: Math.round(y), w, h, sortY: v.y - 40, layer: 0,
+    paint: (s) => {
+      for (let row = 0; row < h; row += 2) {
+        const old = row / h;
+        const far = Math.sin(row * 0.9 + phase * 1.57) * (1 + old * 3);
+        const long = Math.max(1, wide * (1 - old * 0.6) * (0.55 + 0.45 * noise(row, phase, 7)));
+        s.rect(Math.round(w / 2 + far - long / 2), row, Math.round(long), 1, withAlpha(color, 0.75 * (1 - old)));
+      }
+    },
+  });
+}
+
 // A ride of RIDES, or one of the traffic's own models: the same picture either way. it: { kind, look, model, book }.
-export function bodyDrawables(v, it, { t = 0, rider = null, step = 0, night = false, reducedMotion = false } = {}) {
+// night: a place whose lamps always burn · time: the moment (world.time), from which it knows whether they do · parked: nobody
+// drives it.
+export function bodyDrawables(v, it, { t = 0, rider = null, step = 0, night = false, time = null, parked = false, reducedMotion = false } = {}) {
   const { kind, look, model, book } = it;
+  const biome = it.biome ?? look.split(":")[0];
+  const on = lampsOn(time, v.id);
   const out = [];
   const view = viewNow(v);
   const angle = seenAngle(view);
@@ -1051,24 +1106,27 @@ export function bodyDrawables(v, it, { t = 0, rider = null, step = 0, night = fa
   const bounce = rider && moving && !reducedMotion && !model.flies && !model.cycle && !model.floats && blinkOf(finite(v.wheel)) === 1 ? 1 : 0;
   const riderStep = rider && ((step % 4) + 4) % 4 === 3 ? 3 : 0;
   const own = z <= 0;
-  if (night && model.lamp !== false) out.push(lightDrawable(v, model, angle));
+  if (night && model.lamp !== false && !parked) out.push(lightDrawable(v, model, angle));
+  if (on && model.lamp !== false && !parked) out.push(darkOnly(lightDrawable(v, model, angle, beamOf(biome))));
   if (!own) out.push(groundShadow(model.shadow ?? kind, v, view, foot, night ? model.under : null));
+  if (!own && on && model.under) out.push(darkOnly(groundShadow(model.shadow ?? kind, v, view, foot, model.under)));
+  if (on && model.floats && !parked) out.push(glintDrawable(v, model.lantern ?? { x: 0, z: 14 }, "#ffd08a", model.cosy ? 44 : 5, reducedMotion ? 0 : t));
   if (!reducedMotion && v.trail?.length) out.push(trailDrawable(v));
   const [x, y] = [Math.round(v.x), Math.round(v.y)];
-  out.push({
-    key: `body:${kind}:${look}:${view}:${frame}:${tilt}:${bump}:${bounce}:${own ? "" : "-"}${rider ? `${riderStep}:${JSON.stringify(rider)}` : ""}`,
+  const hung = on && model.lantern && model.lantern.hung !== false && !parked ? [lanternItem(model.lantern)] : [];
+  const riding = () => (rider ? [riderItem(rider, model.bob ? { ...model, seat: { ...model.seat, z: model.seat.z + model.bob(picture) } } : model, view, { step: riderStep, bounce })] : []);
+  const body = {
+    key: `body:${kind}:${look}:${view}:${frame}:${tilt}:${bump}:${bounce}:${own ? "" : "-"}${hung.length ? "l" : ""}${rider ? `${riderStep}:${JSON.stringify(rider)}` : ""}`,
     x: x - room.ox,
     y: y - room.oy - Math.round(z) - sway + swell,
     w: room.w,
     h: room.h,
     sortY: v.y + footOf(kind, angle, foot),
     layer: 1,
-    paint: (s) => {
-      const items = [];
-      if (rider) items.push(riderItem(rider, model.bob ? { ...model, seat: { ...model.seat, z: model.seat.z + model.bob(picture) } } : model, view, { step: riderStep, bounce }));
-      compose(s, book.castOf(kind, look, view, frame, tilt), angle, items, { lift: bump, shadow: own ? { x0: -foot.x, x1: foot.x, y: foot.y } : null });
-    },
-  });
+    paint: (s) => compose(s, book.castOf(kind, look, view, frame, tilt), angle, [...riding(), ...hung], { lift: bump, shadow: own ? { x0: -foot.x, x1: foot.x, y: foot.y } : null }),
+  };
+  if (on) shining(body, v, { kind, look, biome, model, view, angle, picture: () => book.castOf(kind, look, view, frame, tilt), blink: frame, tilt, lift: bump, items: () => [...riding(), ...hung], rider, nose: foot.x, parked });
+  out.push(body);
   if (reducedMotion) return out;
   if (model.puff && (model.puff !== "turf" || v.gait === "gallop") && !(v.z > 0)) out.push(...puffs(v, model, moving, t, Boolean(rider) || model.puff === "smoke"));
   if (model.breath && moving) for (const at of model.breath) out.push(...puffs(v, { puff: "breath", exhaust: at }, true, t + at.y * 0.21, false));
@@ -1120,38 +1178,64 @@ function trailDrawable(v) {
         const off = side * (wide + spread * (age - m.born) * (1 - 0.18 * (age - m.born)));
         return [m.x - Math.sin(m.view) * off, m.y + Math.cos(m.view) * off * GROUND];
       };
-      const every = look === "wake" || look === "track" ? 2 : 1;
+      const every = look === "track" ? 2 : 1;
       for (let i = 1; i < trail.length; i += 1) {
         const [a, b] = [trail[i - 1], trail[i]];
         if (!a.strength || !b.strength || Math.hypot(b.x - a.x, b.y - a.y) > 22) continue;
         const old = (age - b.born) / life;
         if (old >= 1) continue;
         const strong = b.strength > 1;
-        for (const side of wide || look === "wake" ? [-1, 1] : [0]) {
+        if (look === "wake") {
+          foam(s, a, b, i, old, place, wide);
+          continue;
+        }
+        for (const side of wide ? [-1, 1] : [0]) {
           const [ax, ay] = place(a, side);
           const [bx, by] = place(b, side);
-          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (every + (look === "wake" ? 1 : 0))));
-          const color = look === "wake" ? withAlpha(old < 0.35 ? "#ffffff" : "#cfe9f2", 0.72 * (1 - old)) : look === "light" ? withAlpha(colors[(i + (side > 0 ? 1 : 0)) % 2 && old > 0.4 ? 1 : 0], 0.8 * (1 - old)) : withAlpha(OUTLINE, (strong ? 0.34 : 0.13) * (1 - old));
+          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / every));
+          const color = look === "light" ? withAlpha(colors[(i + (side > 0 ? 1 : 0)) % 2 && old > 0.4 ? 1 : 0], 0.8 * (1 - old)) : withAlpha(OUTLINE, (strong ? 0.34 : 0.13) * (1 - old));
           for (let k = 0; k < steps; k += 1) s.rect(Math.round(ax + ((bx - ax) * k) / steps), Math.round(ay + ((by - ay) * k) / steps), look === "track" && !strong ? 1 : 2, 1, color);
-        }
-        // churned water right behind the stern
-        if (look === "wake" && old < 0.6) for (let k = 0; k < 2; k += 1) {
-          const [nx, ny] = [noise(i, k, 5) - 0.5, noise(k, Math.round(b.born * 60), 9) - 0.5];
-          s.rect(Math.round(b.x + nx * wide * 2.4), Math.round(b.y + ny * wide * 1.6), old < 0.25 ? 2 : 1, 1, withAlpha("#ffffff", 0.6 * (1 - old / 0.6)));
         }
       }
     },
   };
 }
 
+// One piece of a wake: a crest on either side that breaks up as it runs out, a lighter band inside it, and churned water in
+// the middle, thick right behind the stern.
+function foam(s, a, b, i, old, place, wide) {
+  const seed = Math.round(b.born * 60);
+  for (const side of [-1, 1]) {
+    const [ax, ay] = place(a, side);
+    const [bx, by] = place(b, side);
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 2));
+    for (let k = 0; k < steps; k += 1) {
+      if (noise(seed, k + side * 9, 4) < old * 0.95 - 0.12) continue;
+      const [x, y] = [Math.round(ax + ((bx - ax) * k) / steps), Math.round(ay + ((by - ay) * k) / steps)];
+      s.rect(x, y, old < 0.5 ? 3 : 2, 1, withAlpha(old < 0.4 ? "#ffffff" : "#cfe9f2", 0.85 * (1 - old)));
+      if (old < 0.55) s.rect(x, y + 1, 2, 1, withAlpha("#9fd6ea", 0.5 * (1 - old)));
+    }
+    const [mx, my] = place(b, side * 0.55);
+    if (old < 0.7 && noise(seed, side + 3, 8) > 0.35) s.rect(Math.round(mx) - 1, Math.round(my), 3, 1, withAlpha("#cfe9f2", 0.5 * (1 - old / 0.7)));
+  }
+  const count = old < 0.25 ? 6 : old < 0.6 ? 3 : 1;
+  for (let k = 0; k < count; k += 1) {
+    const [nx, ny] = [noise(i + seed, k, 5) - 0.5, noise(k, seed, 9) - 0.5];
+    const long = old < 0.2 ? 3 : old < 0.5 ? 2 : 1;
+    s.rect(Math.round(b.x + nx * wide * 2.2), Math.round(b.y + ny * wide * 1.7), long, old < 0.12 ? 2 : 1, withAlpha(k % 3 === 2 ? "#cfe9f2" : "#ffffff", 0.75 * (1 - old * 0.85)));
+  }
+}
+
 // What to draw for a vehicle. rider: a character or null · load: the trailer's pieces · piece: the one on the bike's rack ·
-// step: the rider's step (3 blinks) · night: the lamp lights the road · reducedMotion: no puffs, no bounce.
-export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = null, load = [], piece = null, step = 0, night = Boolean(BIOMES[biome]?.night), reducedMotion = false } = {}) {
+// step: the rider's step (3 blinks) · night: the lamp lights the road · time: the moment, for its lamps after dark · reducedMotion: no puffs, no bounce.
+export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = null, load = [], piece = null, step = 0, night = null, time = null, reducedMotion = false } = {}) {
   const out = [];
   const { kind } = vehicle;
+  night ??= alwaysLit(biome, time);
+  const parked = Boolean(time) && !rider;
   if (RIDE_ART[kind]) {
     const look = lookOf(vehicle, biome);
-    return bodyDrawables(vehicle, { kind, look, model: rideModel(kind, look), book: rides }, { t, rider, step, night, reducedMotion });
+    return bodyDrawables(vehicle, { kind, look, model: rideModel(kind, look), book: rides, biome }, { t, rider, step, night, time, parked, reducedMotion });
   }
   const view = viewNow(vehicle);
   const place = MODELS[kind][biome] ? biome : "meadow";
@@ -1168,10 +1252,18 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
   const riderStep = rider && ((step % 4) + 4) % 4 === 3 ? 3 : 0; // the other steps of a rider look the same
   const carried = kind === "bike" ? piece : null;
 
-  if (night) out.push(lightDrawable(vehicle, model, angle));
+  const on = lampsOn(time, vehicle.id);
+  if (night && !parked) out.push(lightDrawable(vehicle, model, angle));
+  if (on && !parked) out.push(darkOnly(lightDrawable(vehicle, model, angle, beamOf(biome))));
   if (!reducedMotion && vehicle.trail?.length && !model.hover) out.push(trailDrawable(vehicle));
 
-  out.push({
+  const items = () => {
+    const list = [];
+    if (rider) list.push(riderItem(rider, model, view, { step: riderStep, bounce }));
+    if (carried) list.push(pieceItem(carried, 14, { x: model.rack.x, y: 0, z: model.rack.z, bias: 2 }));
+    return list;
+  };
+  const body = {
     key: `vehicle:${kind}:${place}:${view}:${frame}:${lean}:${hover}:${bounce}:${rider ? `${riderStep}:${JSON.stringify(rider)}` : "-"}:${carried ? pieceKey(carried) : "-"}`,
     x,
     y,
@@ -1179,13 +1271,10 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
     h: box.h,
     sortY: vehicle.y + footOf(kind, angle),
     layer: 1,
-    paint: (s) => {
-      const items = [];
-      if (rider) items.push(riderItem(rider, model, view, { step: riderStep, bounce }));
-      if (carried) items.push(pieceItem(carried, 14, { x: model.rack.x, y: 0, z: model.rack.z, bias: 2 }));
-      compose(s, castOf(kind, place, view, frame, lean), angle, items, { lift: hover, shadow: { x0: -FOOT[kind].x, x1: FOOT[kind].x, y: FOOT[kind].y } });
-    },
-  });
+    paint: (s) => compose(s, castOf(kind, place, view, frame, lean), angle, items(), { lift: hover, shadow: { x0: -FOOT[kind].x, x1: FOOT[kind].x, y: FOOT[kind].y } }),
+  };
+  if (on) shining(body, vehicle, { kind: `own-${kind}`, look: place, biome, model, view, angle, picture: () => castOf(kind, place, view, frame, lean), blink: "", tilt: lean, lift: hover, items, rider: rider && { rider, carried: carried && pieceKey(carried) }, nose: FOOT[kind].x, parked });
+  out.push(body);
 
   if (vehicle.trailer) {
     const { trailer } = vehicle;
@@ -1221,10 +1310,10 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
 }
 
 // At night the lamp throws a cone on the road, under everything that stands.
-export function lightDrawable(vehicle, model, angle) {
+export function lightDrawable(vehicle, model, angle, color = "#fff1a8") {
   const size = 128;
   return {
-    key: `vehicle-light:${vehicle.kind === "bike" ? "bike" : (model?.foot?.x ?? 18)}:${viewNow(vehicle)}`,
+    key: `vehicle-light:${vehicle.kind === "bike" ? "bike" : (model?.foot?.x ?? 18)}:${color}:${viewNow(vehicle)}`,
     x: Math.round(vehicle.x) - size / 2,
     y: Math.round(vehicle.y) - size / 2,
     w: size,
@@ -1246,7 +1335,7 @@ export function lightDrawable(vehicle, model, angle) {
           // three soft steps, the borders between them broken up
           const strength = (1 - far / 42) * Math.min(1, (edge - across) / 4 + 0.35) + ((px + py) % 2 ? 0.06 : -0.06);
           const step = strength > 0.6 ? 0.22 : strength > 0.32 ? 0.13 : strength > 0.08 ? 0.06 : 0;
-          if (step) s.px(px, py, withAlpha("#fff1a8", step));
+          if (step) s.px(px, py, withAlpha(color, step));
         }
     },
   };
@@ -1254,7 +1343,8 @@ export function lightDrawable(vehicle, model, angle) {
 
 const PUFF = {
   smoke: { colors: ["#8d8a98", "#b9b6c2", "#d9d6de"], rise: 10, count: 3 },
-  dust: { colors: ["#e6cd9a", "#d8b98a", "#c9a878"], rise: 3, count: 4 },
+  dust: { colors: ["#fff3d2", "#f3dfb0", "#e0c48c"], rise: 8, count: 9, cloud: "#a87c48" },
+  ash: { colors: ["#e4e2ea", "#c6c3d0", "#a9a6b6"], rise: 5, count: 6, cloud: "#565266" }, // the moon's dust, and stone dust
   snow: { colors: ["#ffffff", "#e7edf5", "#c9dcee"], rise: 4, count: 5 },
   spark: { colors: ["#6ff0dc", "#ff5fa2", "#fff1a8"], rise: 1, count: 4 },
   ion: { colors: ["#c8f4ff", "#8fe3ff", "#5fc0ee"], rise: 1, count: 4 },
@@ -1287,9 +1377,17 @@ export function puffs(vehicle, model, moving, t, running) {
         const clock = t * (moving ? 2.2 : 0.9) + i / count;
         const age = clock - Math.floor(clock);
         const wob = noise(i, Math.floor(clock), 7) - 0.5;
-        const back = moving ? age * Math.min(20, vehicle.speed * 0.09) : 0;
+        const back = moving ? age * Math.min(kind.cloud ? 25 : 20, vehicle.speed * (kind.cloud ? 0.13 : 0.09)) : 0;
         const px = Math.round(wx - cos * back + wob * 6 * age * (model.puff === "smoke" ? 0.6 : 1.4));
         const py = Math.round(wy - ez * UP - sin * back * GROUND - age * kind.rise);
+        if (kind.cloud) {
+          // whole clouds, thrown up on both sides, darker underneath
+          const size = age < 0.15 ? 2 : age < 0.7 ? 4 : 3;
+          const [cx, cy] = [Math.round(px + wob * 7 * sin), Math.round(py + 4 + (i % 3) * 2 - 2)];
+          s.rect(cx - (size >> 1), cy + (size >> 1), size, 1, withAlpha(kind.cloud, 0.55 * (1 - age)));
+          s.rect(cx - (size >> 1), cy - (size >> 1), size, size, withAlpha(colors[(i + Math.floor(clock)) % colors.length], 0.8 * (1 - age * 0.85)));
+          continue;
+        }
         const size = model.puff === "spark" || model.puff === "ion" ? 1 : age < 0.3 ? 1 : age < 0.75 ? 2 : 3;
         s.rect(px - (size >> 1), py - (size >> 1), size, size, withAlpha(colors[(i + Math.floor(clock)) % colors.length], 0.85 * (1 - age * 0.8)));
       }
