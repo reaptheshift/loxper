@@ -29,7 +29,7 @@ function chip(s, x, y, label, { fill = GLASS, ink = INK, dot = null, border = nu
 export function paintHud(s, hud) {
   const t = hud.t ?? 0;
   const title = hud.title ?? "";
-  const views = [["1 MAP", 1], ["2 YARD", 2], ["3 WALK", 3], ["B BLUEPRINT", 4]].map(([label, view]) => [VIEW.w < 400 ? label.slice(0, 1) : label, view]);
+  const views = [["1 MAP", 1], ["2 YARD", 2], ["3 WALK", 3], ["B BLUEPRINT", 4], ["C COLLECTION", 5]].map(([label, view]) => [VIEW.w < 400 ? label.slice(0, 1) : label, view]);
   const viewsWidth = views.reduce((sum, [label]) => sum + textWidth(label, "3x5") + 8, 4);
   const buildLabel = hud.build?.total ? `${shortName(hud.build.name, VIEW.w < 400 ? 18 : 34).toUpperCase()} ${hud.build.placed}/${hud.build.total}` : "";
   const buildWidth = buildLabel ? Math.max(70, textWidth(buildLabel, "3x5") + 8) : 0;

@@ -32,6 +32,9 @@ export const EFFECTS = {
     hiss("highpass", 4200, 8000, 1.3, 1.5, 0.09),
   ],
 
+  // a finished build goes into the collection: a flourish down onto the wall, then a shimmer
+  collect: [...run("triangle", [1568, 1319, 1047, 784], 0.08, 0.16, 0.16), tone("sine", 110, 48, 0.42, 0.22, 0.6), hiss("lowpass", 1300, 300, 0.42, 0.1, 0.4), ...run("triangle", [1047, 1319, 1568, 2093], 0.07, 0.5, 0.1).map((p) => ({ ...p, at: p.at + 0.56 })), hiss("highpass", 5200, 8200, 0.56, 0.9, 0.06)],
+
   // vehicles
   "start-petrol": [0, 0.1, 0.2].flatMap((at) => [tone("sawtooth", 172, 138, at, 0.085, 0.16, { lp: 900, a: 0.012 }), hiss("bandpass", 950, 700, at, 0.08, 0.3, { q: 1.6, a: 0.012 })]), // the starter; the engine itself follows (sound-synth.js)
   "start-electric": [tone("sine", 180, 520, 0, 0.4, 0.22, { a: 0.03 }), tone("triangle", 360, 1040, 0.06, 0.36, 0.07, { a: 0.04 }), tone("square", 1320, 1320, 0.4, 0.05, 0.06)],

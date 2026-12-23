@@ -377,7 +377,7 @@ test("the server plays the folder's songs, whole and in parts, and nothing else"
   } catch {
     linked = false; // Windows without the right to make links
   }
-  const child = spawn(process.execPath, [join(PV, "server.mjs"), "--example", "--port", String(20000 + Math.floor(Math.random() * 30000))], { env: { ...process.env, LOXPER_MUSIC: folder }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [join(PV, "server.mjs"), "--example", "--port", String(20000 + Math.floor(Math.random() * 30000))], { env: { ...process.env, LOXPER_MUSIC: folder, LOXPER_BUILDS: join(scratch, "builds") }, stdio: ["ignore", "pipe", "pipe"] });
   started.add(child);
   const port = await new Promise((resolve, reject) => {
     let out = "";

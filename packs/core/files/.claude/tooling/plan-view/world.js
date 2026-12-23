@@ -19,6 +19,7 @@ import { DRIVE } from "./vehicles.js";
 import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { createFolk } from "./world-folk.js";
+import { createCollection } from "./world-collection.js";
 import { createSound } from "./world-sound.js";
 import { engineOf, footing } from "./sound-recipes.js";
 import { paintYardView } from "./world-yard.js";
@@ -210,6 +211,7 @@ const play = createPlay({
   sound(name) {
     sound.play(["start", "stop"].includes(name) ? `${name}-${engineOf(app.world?.biome)}` : name);
     if (name === "complete") sound.music.finale();
+    if (name === "complete" && app.mode === "demo") setTimeout(() => toast("That was the Demo, so it isn't kept. Your own build goes into your collection (C) when its last piece is in.", "tip"), 5000);
     if (["place", "part", "assembly", "complete"].includes(name) && app.world?.site) folk.cheer({ x: app.world.site.x + SITE.w / 2, y: app.world.site.y + SITE.h });
   },
   changed: saveSoon,
@@ -227,6 +229,47 @@ const folk = createFolk({
   still: () => app.title || Boolean(app.dialogue) || windowOpen(),
   demo: () => app.mode === "demo",
 }, { on: readLocal(FOLK_KEY) === "on" });
+
+const collection = createCollection({
+  api,
+  biome: () => app.world?.biome,
+  time: () => app.t,
+  reduced: () => app.reduced,
+  sound: (name) => sound.play(name),
+  say: (text) => (el.live.textContent = text),
+  saveFile: savePicture,
+});
+
+// A picture made of the game's pixels, as a PNG file in the downloads, every pixel `scale` big.
+async function savePicture(surface, scale, name) {
+  const big = document.createElement("canvas");
+  Object.assign(big, { width: surface.w * scale, height: surface.h * scale });
+  const g = big.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.drawImage(toCanvas(surface), 0, 0, big.width, big.height);
+  const blob = await new Promise((resolve) => big.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("no picture");
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+// Tells the server how far this project's build is, once for each change; it keeps the collection (game-builds.mjs).
+// Only the real game counts, and only after the save it's based on has arrived.
+async function noteBuild() {
+  if (app.mode !== "live" || !app.session || app.session.example || !app.blueprint || !play.cut?.taskIds.length || app.saveTimer || app.sending) return;
+  const about = JSON.stringify([app.blueprint.name, buildKey(play.cut, { status: play.status() }), app.world.biome, app.name, app.character, (app.real.inFlight ?? []).map((e) => [e.role, e.provider, e.model])]);
+  if (about === app.noted) return;
+  app.noted = about;
+  try {
+    const answer = await api.recordBuild({ blueprint: app.blueprint, biome: app.world.biome });
+    if (answer?.why) toast(answer.why, "warn");
+    if (answer?.fresh) void collection.arrive(answer.id);
+  } catch (error) {
+    if (error?.kind === "network") app.noted = null; // the server is away: the next look tries again
+    else console.warn("collection:", error);
+  }
+}
 
 // What the townspeople may know: only what is true right now.
 function folkFacts() {
@@ -397,6 +440,7 @@ async function pollState() {
     if (app.mode === "live") {
       play.sync(state);
       if (previous && !first) diffLive(previous, state);
+      if (!first) void noteBuild();
     }
     if (first) afterFirstLoad();
     renderPanel();
@@ -504,12 +548,14 @@ async function send(save, leaving = false) {
     return;
   }
   app.sending = true;
+  let noteSoon = false;
   const content = contentOf(save);
   try {
     const answer = await api.saveGame(save, { leaving });
     app.savedContent = content;
     if (Number.isInteger(answer?.rev)) save.rev = answer.rev;
     app.saveFailed = false;
+    noteSoon = true;
   } catch (error) {
     if (error?.data?.newer) {
       app.sendNext = null;
@@ -523,6 +569,7 @@ async function send(save, leaving = false) {
   const next = app.sendNext;
   app.sendNext = null;
   if (next) void send(next);
+  else if (noteSoon) void noteBuild();
 }
 function startFrom(save) {
   play.useSave(save);
@@ -1288,6 +1335,7 @@ function modelFor(actor) {
 
 function setView(view) {
   if (view !== app.view) sound.play(view === 4 ? "paper" : view === 3 ? "back" : "map");
+  if (view === 5 && app.view !== 5) collection.open();
   app.view = view;
   if (view === 2) {
     const index = yardIndexAt(app.player);
@@ -1385,11 +1433,13 @@ window.addEventListener("keydown", (event) => {
   if (code === "Digit3") return setView(3);
   if (code === "KeyB") return setView(app.view === 4 ? 3 : 4);
   if (code === "KeyM") return setView(app.view === 1 ? 3 : 1);
+  if (code === "KeyC") return setView(app.view === 5 ? 3 : 5);
   if (code === "KeyG") {
     app.follow = !app.follow;
     return;
   }
   if (app.view !== 3 && code.startsWith("Arrow")) sound.play("tick");
+  if (app.view === 5) return void collection.key(code);
   if (app.view === 4) {
     const n = play.cut?.zones.length ?? 0;
     if (n && ["ArrowRight", "ArrowDown"].includes(code)) app.sheetCursor = (app.sheetCursor + 1) % n;
@@ -1456,6 +1506,7 @@ function closeTop() {
   else if (card.isOpen()) card.close();
   else if (app.dialogue) closeTalk();
   else if (!el.panel.hidden) el.panel.hidden = true;
+  else if (app.view === 5 && collection.back()) return true;
   else if (app.view !== 3) setView(3);
   else return false;
   return true;
@@ -1761,6 +1812,9 @@ function render(target) {
     const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under);
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
+    collection.paintArrival(ui, app.t, !app.banner && !app.dialogue && !windowOpen());
+  } else if (app.view === 5) {
+    collection.paint(ui, app.t);
   } else if (app.view === 1) {
     const dots = [...app.actors.values()].filter((a) => a.alpha > 0).map((a) => ({ x: a.x, y: a.y - 8, color: art.ROBOT_COLOR[a.robot] }));
     const pings = scene.alerts.map((a) => ({ x: a.x, y: a.y + 14 }));
@@ -2033,7 +2087,7 @@ function showLevels() {
 
 // For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
 // ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay), ?placed= puts that
-// many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view=, ?ff= seconds
+// many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view= (1 map, 2 district, 3 walk, 4 blueprint, 5 collection), ?ff= seconds
 // of the Demo ahead, ?folk= (how many townspeople; 0 for none; ?talk=folk speaks to one), ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
 function placeAt(ref) {
   const world = app.world;
@@ -2195,6 +2249,7 @@ window.loxperWorld = {
   fullScreen,
   sound,
   folk,
+  collection,
   setView,
   setMode,
   talkTo,

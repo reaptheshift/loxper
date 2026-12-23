@@ -667,6 +667,11 @@ export function createApi({ base = "", fetch: fetchFn = (...args) => globalThis.
     saveCharacter: (character) => json("PUT", "/api/character", { json: character }),
     // leaving: the page is going away, and the browser finishes the request without it
     saveGame: (save, { leaving = false } = {}) => json("PUT", "/api/save", { json: save, keepalive: leaving }),
+    // The collection, across projects: → { builds: [summary], folder } · one whole record · { kept, id, finished, fresh }
+    builds: () => json("GET", "/api/builds"),
+    build: (id) => json("GET", `/api/builds/${encodeURIComponent(id)}`),
+    recordBuild: ({ blueprint, biome }) => json("PUT", "/api/builds", { json: { blueprint, biome } }),
+    removeBuild: (id) => json("DELETE", `/api/builds/${encodeURIComponent(id)}`),
     // The townspeople's small model: → { model: { name, gb } | null, reason } and { line | null, why, reason }
     folk: () => json("GET", "/api/folk"),
     folkTalk: (question) => json("POST", "/api/folk/talk", { json: question }),

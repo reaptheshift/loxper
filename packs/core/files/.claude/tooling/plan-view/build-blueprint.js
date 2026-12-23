@@ -2018,6 +2018,31 @@ export function paintBuild(s, cut, look = {}) {
   paintBuildOverlay(s, cut, look);
 }
 
+// The build, the finished one or the still one of buildPicture, small enough for a card: whole pixels are left out, two or
+// three to one, and the blueprint's thin lines stay.
+export function fitPicture(picture, wide, high) {
+  const k = Math.ceil(Math.max(picture.w / wide, picture.h / high));
+  if (k <= 1) return picture;
+  const w = Math.ceil(picture.w / k);
+  const h = Math.ceil(picture.h / k);
+  const data = new Uint32Array(w * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const votes = new Map();
+    let line = 0;
+    let there = 0;
+    for (let dy = 0; dy < k; dy += 1) for (let dx = 0; dx < k; dx += 1) {
+      const color = x * k + dx < picture.w ? picture.data[(y * k + dy) * picture.w + x * k + dx] : 0;
+      if (!color) continue;
+      there += 1;
+      if (color === GHOST_LINE || color === GHOST_OVER) line = color;
+      votes.set(color, (votes.get(color) ?? 0) + (color === INK_LINE ? 0.9 : 1));
+    }
+    if (line) data[y * w + x] = line;
+    else if (there * 2 >= k * k) data[y * w + x] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+  return { w, h, data };
+}
+
 // ---------------------------------------------------------------- a loose piece
 
 // A picture with a line all round and a little thickness under it, so a cut-out reads as a thing you can hold.

@@ -32,6 +32,7 @@ import {
   turnMessage,
 } from "./game-agents.mjs";
 import { FolkError, createFolk } from "./game-folk.mjs";
+import { createBuilds } from "./game-builds.mjs";
 
 const MB = 1024 * 1024;
 const LIMITS = { save: MB, character: 64 * 1024, crew: 16 * 1024, chat: 256 * 1024, small: 16 * 1024, upload: 20 * MB, blueprint: 2 * MB, stored: 8 * MB };
@@ -351,8 +352,8 @@ function createLoader(toolDirectory) {
 // ---------------------------------------------------------------- the game
 
 // root: the project · agentsDirectory: its .claude/agents · toolDirectory: this folder · port(): the one we listen on
-// readState(): the state of /state.json
-export function createGame({ root, example, agentsDirectory, toolDirectory, port, readState }) {
+// readState(): the state of /state.json · firstCommit(): the repository's first commit, or null
+export function createGame({ root, example, agentsDirectory, toolDirectory, port, readState, firstCommit }) {
   const token = randomBytes(32).toString("base64url");
   const warnings = new Set();
   const warn = (message) => {
@@ -824,13 +825,76 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     await store.writeAtomic(filePath, `${asText(blueprint).trimEnd()}\n`);
   }
 
+  // ------------------------------------------------ the collection
+
+  const builds = createBuilds({
+    root,
+    firstCommit,
+    writeAtomic: store.writeAtomic,
+    readId: async () => (await store.read("build.json").catch(() => null))?.id ?? null,
+    writeId: (id) => store.write("build.json", { id }),
+  });
+  const nameOf = (state) => (state?.plan?.title && state.plan.title !== "Plan" ? label(state.plan.title, 80) : "") || path.basename(root);
+
+  // How far this project's build is. The page only says which build it draws; what is placed and what is planned is read
+  // here. The example adds nothing: it isn't anybody's project.
+  async function recordBuild(given) {
+    if (example) return { ok: true, kept: false };
+    const [builder, rules, art] = await Promise.all(["build-blueprint.js", "game-state.js", "player-art.js"].map(loadModule));
+    if (!builder || !rules) throw new Refusal(503, "The drawing part of the game (build-blueprint.js) is missing.");
+    const { blueprint, errors } = builder.validateBlueprint(given.blueprint ?? null);
+    if (!blueprint || errors.length) throw new Refusal(400, "That isn't a blueprint.");
+    const [state, stored, character] = await Promise.all([readState(), store.read("save.json"), store.read("character.json")]);
+    const plan = builder.planOf(state);
+    const save = rules.readSave(stored);
+    const progress = rules.progressOfBuild(save, state, builder.cutPieces(blueprint, plan));
+    if (!progress.total) return { ok: true, kept: false }; // no tasks yet: nothing to be far with
+    const status = rules.buildStatus(save, state);
+    const ids = plan.flatMap((m) => m.taskIds);
+    const dates = (list) => list.map((id) => save.placed[id]).filter(Boolean).sort();
+    const crew = Object.fromEntries(CREW_KEYS.map((who) => {
+      const { provider = null, model = null } = state.crew?.[who] ?? {};
+      return [who, { seen: [], set: provider ? { provider, model } : null }];
+    }));
+    for (const one of state.inFlight) {
+      const who = { implementer: "bram", verifier: "toma", reworker: "mendel" }[one.role];
+      if (who && one.provider) crew[who].seen.push({ provider: one.provider, model: one.model ?? null });
+    }
+    const facts = {
+      project: nameOf(state),
+      owner: character ? { name: label(character.name, 40) || null, character: art ? art.normalizeCharacter(character) : null } : null,
+      crew,
+      complete: progress.complete,
+      snapshot: {
+        blueprint,
+        biome: label(given.biome, 20),
+        plan,
+        pieces: Object.fromEntries(ids.filter((id) => status(id) !== "missing").map((id) => [id, status(id) === "done" ? "d" : "p"])),
+        placed: progress.placed,
+        total: progress.total,
+        since: dates(ids)[0] ?? null,
+        milestones: plan.map((m) => {
+          const { placed = 0, total = 0, complete = false } = progress.milestones.get(m.id) ?? {};
+          return { id: m.id, title: m.title, placed, total, at: complete ? dates(m.taskIds).at(-1) ?? null : null };
+        }),
+      },
+    };
+    try {
+      return { ok: true, kept: true, ...(await builds.record(facts, () => builder.finishedPicture(blueprint))) };
+    } catch (error) {
+      if (!["EACCES", "EPERM", "EROFS", "ENOSPC", "ENOTDIR", "EEXIST"].includes(error.code)) throw error;
+      warn(`the collection can't be written (${error.message})`);
+      return { ok: true, kept: false, why: `I can't write to ${builds.folder}, so this build isn't in your collection.` };
+    }
+  }
+
   // ------------------------------------------------ the routes
 
   async function showSession() {
     const [place, providers, crew, character, save, state] = await Promise.all([store.open(), detector.list(), resolveCrew(), store.read("character.json"), store.read("save.json"), readState().catch(() => null)]);
     return {
       token,
-      project: state?.plan?.title && state.plan.title !== "Plan" ? state.plan.title : path.basename(root),
+      project: nameOf(state),
       example,
       providers,
       crew,
@@ -874,6 +938,8 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
       sendJson(response, 200, { ok: true, rev: saved.rev });
     },
     "PUT /api/character": async (request, response) => sendJson(response, 200, { ok: true, character: await saveCharacter(await readJsonBody(request, LIMITS.character)) }),
+    "GET /api/builds": async (request, response) => sendJson(response, 200, await builds.list(nameOf(await readState().catch(() => null)))),
+    "PUT /api/builds": async (request, response) => sendJson(response, 200, await recordBuild(await readJsonBody(request, LIMITS.blueprint))),
     "PUT /api/crew": async (request, response) => sendJson(response, 200, { ok: true, crew: await saveCrew(await readJsonBody(request, LIMITS.crew)) }),
     "POST /api/uploads": async (request, response, url) => sendJson(response, 200, await uploads.add(url.searchParams.get("name"), await readBody(request, LIMITS.upload))),
     "POST /api/chat": async (request, response) => follow(await chat(await readChatRequest(await readJsonBody(request, LIMITS.chat))), response),
@@ -894,6 +960,19 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
         const upload = await uploads.find(id);
         if (!upload) throw new Refusal(404, "That file isn't here.");
         await sendUpload(response, upload);
+      },
+    }],
+    [/^\/api\/builds\/([a-z0-9][a-z0-9-]{0,63})$/, {
+      GET: async (response, id) => {
+        const build = await builds.get(id);
+        if (!build) throw new Refusal(404, "That build isn't here any more.");
+        sendJson(response, 200, build);
+      },
+      DELETE: async (response, id) => {
+        const how = await builds.remove(id);
+        if (how === "here") throw new Refusal(409, "That's the project you're in: it would come back at once.");
+        if (how === "unknown") throw new Refusal(404, "That build isn't here any more.");
+        sendJson(response, 200, { ok: true });
       },
     }],
     [new RegExp(`^/api/chat/(${CREW_KEYS.join("|")})$`), {

@@ -785,6 +785,7 @@ export async function startServer({ root, example = false, port: firstPort = 417
     toolDirectory: TOOL_DIR,
     port: () => server.address()?.port,
     readState: () => buildState(folder, { example }),
+    firstCommit: async () => (example ? null : (await runGit(folder, ["rev-list", "--max-parents=0", "HEAD"])).trim().split("\n").at(-1) || null),
   });
   const server = http.createServer(createRequestHandler(folder, example, game));
   const port = await listenOnFreePort(server, firstPort);

@@ -154,7 +154,7 @@ async function startServer({ name, args, tools = ["claude", "codex"], env = {}, 
   const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(path|claude|anthropic|openai|codex)/i.test(key)));
   // As if Claude Code had started it, which is how /autopilot does.
   const child = spawn(process.execPath, [join(PV, "server.mjs"), "--port", String(20000 + Math.floor(Math.random() * 30000)), ...(args ?? ["--root", root])], {
-    env: { ...base, PATH: bin, FAKE_HOME: home, CODEX_HOME: join(home, "codex"), CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "outer", ...env },
+    env: { ...base, PATH: bin, FAKE_HOME: home, CODEX_HOME: join(home, "codex"), LOXPER_BUILDS: join(home, "builds"), CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "outer", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
