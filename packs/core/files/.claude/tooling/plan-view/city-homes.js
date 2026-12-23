@@ -25,19 +25,19 @@ const { ROAD, WALK, PLAZA, PARK, ALLEY, BRIDGE, CLIFF, RAIL, GARDEN, PATH, FIELD
 // as their plot is deep, wall to wall · court: what lies behind them is a paved yard, not a garden.
 export const HOMES = {
   meadow: {
-    kinds: { house: 9, hut: 0.7, shop: 0.4, hall: 0.2 }, row: [0.06, 2, 2], front: [1, 2, 2], back: [3, 5], side: [1, 3], deep: 11,
+    kinds: { house: 9, hut: 0.7, shop: 0.4, hall: 0.2, farm: 0.9 }, row: [0.06, 2, 2], front: [1, 2, 2], back: [3, 5], side: [1, 3], deep: 11,
     border: { hedge: 5, fence: 5, none: 0.6 }, ground: GARDEN, way: PATH, many: 2.4,
     things: { bed: 5, shed: 3, line: 2.4, kennel: 1.2, tree: 4, table: 1.4, play: 1, well: 0.5, pile: 1, flowers: 4, bush: 1 }, once: ["shed", "kennel", "well", "play", "table", "line"],
     before: { flowers: 5, bush: 2, pot: 2 }, gap: 0.07, green: { tree: 5, bigtree: 2, flowers: 3, bench: 1, bush: 2 },
   },
   sand: {
-    kinds: { house: 8, hut: 2, shop: 0.7, hall: 0.2 }, row: [0.5, 2, 4], front: [0, 0, 0, 1], back: [3, 4], side: [1, 2], deep: 9,
+    kinds: { house: 8, hut: 2, shop: 0.7, hall: 0.2, farm: 0.7, block: 0.3 }, row: [0.5, 2, 4], front: [0, 0, 0, 1], back: [3, 4], side: [1, 2], deep: 9,
     border: { hedge: 1 }, ground: GARDEN, way: PATH, many: 2,
     things: { pot: 6, tree: 3, bed: 1.4, table: 2.4, line: 3, pile: 1, shed: 0.8, well: 0.8, kennel: 0.2, barrel: 1.4 }, once: ["shed", "kennel", "well", "table"],
     before: { pot: 4, bush: 1 }, gap: 0.05, green: { tree: 4, rock: 1, pot: 2, bush: 2 },
   },
   snow: {
-    kinds: { house: 8, hut: 2, hall: 0.25, shop: 0.2 }, row: [0, 1, 1], front: [1, 2, 2, 3], back: [3, 6], side: [2, 4], deep: 12,
+    kinds: { house: 8, hut: 2, hall: 0.25, shop: 0.2, farm: 1.4, block: 0.2 }, row: [0, 1, 1], front: [1, 2, 2, 3], back: [3, 6], side: [2, 4], deep: 12,
     border: { fence: 4, none: 5, hedge: 0.6 }, ground: GARDEN, way: PATH, many: 2,
     things: { pile: 6, shed: 4, tree: 5, bigtree: 1.4, kennel: 2, table: 0.6, line: 0.8, snowman: 1, bush: 1, barrel: 1 }, once: ["shed", "kennel", "table", "line", "snowman"],
     before: { bush: 3, pile: 1.4, snowman: 0.6 }, gap: 0.2, green: { tree: 6, bigtree: 4, rock: 1 },
@@ -49,31 +49,31 @@ export const HOMES = {
     before: { bin: 2, planter: 1 }, gap: 0.03, green: { vending: 2, planter: 3, bench: 2, tree: 3, lamp: 1, bin: 1 }, court: true,
   },
   rust: {
-    kinds: { house: 9, hut: 0.8, shop: 0.8, hall: 0.7 }, row: [0.86, 3, 6], front: [0, 0, 1], back: [3, 4], side: [1, 2], deep: 9,
+    kinds: { house: 9, hut: 0.8, shop: 0.8, hall: 0.6, block: 0.9, farm: 0.3 }, row: [0.86, 3, 6], front: [0, 0, 1], back: [3, 4], side: [1, 2], deep: 9,
     border: { fence: 1 }, ground: GARDEN, way: PATH, many: 2.6,
     things: { shed: 5, pile: 4, line: 4, barrel: 3, crate: 2, kennel: 1, bed: 2, tree: 0.6, crates: 1 }, once: ["shed", "kennel", "line"],
     before: { barrel: 1, pot: 2, bin: 2 }, gap: 0.05, green: { pile: 2, barrel: 3, tree: 2, rock: 2, crates: 2 },
   },
   harbor: {
-    kinds: { house: 8, shop: 1, hut: 1.2, hall: 0.6 }, row: [0.5, 2, 4], front: [0, 1, 1], back: [3, 4], side: [1, 2], deep: 10,
+    kinds: { house: 8, shop: 1, hut: 1.2, hall: 0.5, block: 0.5, farm: 0.7 }, row: [0.5, 2, 4], front: [0, 1, 1], back: [3, 4], side: [1, 2], deep: 10,
     border: { fence: 5, hedge: 1.4 }, ground: GARDEN, way: PATH, many: 2.2,
     things: { line: 3, crates: 2, barrel: 3, pot: 2, shed: 2.4, bed: 1.6, pile: 1, table: 2, tree: 1.4, kennel: 0.8, crate: 2 }, once: ["shed", "kennel", "table", "line"],
     before: { pot: 3, flowers: 2, barrel: 1 }, gap: 0.05, green: { tree: 3, bench: 2, crates: 1, flowers: 2, bollard: 1 },
   },
   orbit: {
-    kinds: { house: 7, hut: 3, hall: 0.8, shop: 0.3 }, row: [0.2, 2, 3], front: [1, 1, 2], back: [2, 4], side: [1, 2], deep: 9,
+    kinds: { house: 7, hut: 3, hall: 0.8, shop: 0.3, farm: 1.3, block: 0.4, tower: 0.2 }, row: [0.2, 2, 3], front: [1, 1, 2], back: [2, 4], side: [1, 2], deep: 9,
     border: { hedge: 2, none: 3 }, ground: GARDEN, way: WALK, many: 2.2,
     things: { bed: 6, pot: 3, shed: 2.4, tree: 2, table: 1, barrel: 2, crate: 2, solar: 0.5 }, once: ["shed", "table", "solar"],
     before: { pot: 2, crate: 1 }, gap: 0.12, green: { rock: 4, crates: 1, crate: 1, solar: 1 },
   },
   cave: {
-    kinds: { house: 6, hut: 6, hall: 0.2, shop: 0.3 }, row: [0.4, 2, 3], front: [1, 1, 2], back: [0, 0], side: [1, 2], deep: 8, cliff: 2,
+    kinds: { house: 6, hut: 5, hall: 0.2, shop: 0.3, farm: 0.8, block: 0.5 }, row: [0.4, 2, 3], front: [1, 1, 2], back: [0, 0], side: [1, 2], deep: 8, cliff: 2,
     border: { fence: 2, none: 3 }, ground: GARDEN, way: PATH, many: 3,
     things: { pot: 4, bed: 5, pile: 3, barrel: 2, table: 1.6, line: 2, glowshroom: 1.4, kennel: 0.4 }, once: ["table", "line", "kennel", "glowshroom"],
     before: { pot: 5, barrel: 1, pile: 1, bed: 1 }, gap: 0.1, green: { glowshroom: 4, rock: 2, stalagmite: 2 },
   },
   rift: {
-    kinds: { house: 7, hut: 3, shop: 0.3, tower: 0.5 }, row: [0.08, 2, 2], front: [1, 2, 3], back: [2, 5], side: [1, 4], deep: 10,
+    kinds: { house: 7, hut: 3, shop: 0.3, tower: 0.5, farm: 0.9, hall: 0.3 }, row: [0.08, 2, 2], front: [1, 2, 3], back: [2, 5], side: [1, 4], deep: 10,
     border: { hedge: 3, none: 2 }, ground: GARDEN, way: PATH, many: 2.2,
     things: { pot: 3, bed: 3, tree: 3, table: 2, flowers: 4, kennel: 0.8, line: 1, glowshroom: 1.6, mirror: 0.4, bush: 2 }, once: ["table", "line", "kennel", "mirror"],
     before: { flowers: 4, pot: 2 }, gap: 0.22, green: { tree: 3, glowshroom: 2, floater: 1, rock: 2, flowers: 2 },
@@ -283,7 +283,7 @@ class Plots {
   // Which houses stand here: shops along the main streets and in the centre.
   kindsAt(x, y, main, d) {
     if (this.centre(x, y)) return this.style.centre;
-    if (main === 1 && d.chance(0.55)) return { shop: 5, house: 2, ...(this.home.fill ? { tower: 5, block: 6, mega: 3 } : {}) };
+    if (main === 1 && d.chance(0.55)) return this.home.fill ? { shop: 5, house: 2, tower: 5, block: 6, mega: 3 } : { shop: 5, house: 2, hall: 0.4, block: this.style.centre.block * 0.35 };
     return this.home.kinds;
   }
 
@@ -640,12 +640,13 @@ export function closeGaps(board, style) {
       if (gap < 1 || gap > 13 || top(next) >= b.y + b.h || top(b) >= next.y + next.h) continue;
       // one of the two takes it, over its whole height: whichever has nobody else there
       const strip = { x: b.x + b.w, w: gap };
+      const [x0, x1] = [strip.x, strip.x + gap - 1].map((px) => Math.floor(px / TILE));
       const house = [b, next].find((one) => {
+        for (let y = Math.floor(one.y / TILE); y <= Math.floor((one.y + one.h - 1) / TILE); y += 1) for (let x = x0; x <= x1; x += 1) if (board.occAt(x, y) === BUILT && !board.home[board.at(x, y)]) return false; // a workshop
         for (let y = Math.floor(one.y / 64); y <= Math.floor((one.y + one.h) / 64); y += 1) if (rows.get(y).some((c) => c !== b && c !== next && c.x < strip.x + strip.w && strip.x < c.x + c.w && c.y < one.y + one.h && one.y < c.y + c.h)) return false;
         return true;
       });
       if (!house) continue;
-      const [x0, x1] = [strip.x, strip.x + gap - 1].map((px) => Math.floor(px / TILE));
       const [y0, y1] = [house.y, house.y + house.h - 1].map((px) => Math.floor(px / TILE));
       // what stood in the gap goes, and nobody misses it there
       let stands = false;

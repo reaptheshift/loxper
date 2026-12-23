@@ -622,12 +622,18 @@ export function scatter(board, d, count, kinds, { apart = 2 } = {}) {
     if (board.occ[i] === FLOOR) spots.push([x, y]);
   });
   let left = count;
+  // as many of each as the list says: never a park full of lamps
+  const deck = Array.from({ length: Math.ceil(count / kinds.length) }, () => kinds).flat();
   for (const [x, y] of d.shuffle(spots)) {
-    if (!left) return;
-    const kind = d.pick(kinds);
+    if (!left || !deck.length) return;
+    const card = d.int(0, deck.length - 1);
+    const kind = deck[card];
     const foot = footOf(kind);
     if (!board.every(x - apart, y - apart, foot.w + apart * 2, foot.h + apart * 2, (occ) => occ !== DRESS && occ !== BUILT) || !covers(board, kind, x, y, HIDES_NOTHING)) continue;
-    if (dress(board, kind, x, y, d, { dx: d.int(-2, 2), dy: d.int(-2, 2) })) left -= 1;
+    if (dress(board, kind, x, y, d, { dx: d.int(-2, 2), dy: d.int(-2, 2) })) {
+      left -= 1;
+      deck.splice(card, 1);
+    }
   }
 }
 

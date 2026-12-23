@@ -678,6 +678,33 @@ export function driveGraph(board, ring) {
     lines[hit.line].cuts.push({ at: hit.k, node: b });
     if (a !== b) lines.push({ points, width: 3, kind: line.kind, soft: true, out: null, cuts: [{ at: 0, node: a }, { at: n, node: b }] });
   }
+  // two streets that found only each other get a way over to the rest, where the ground between is open to cars
+  for (let tries = 0; tries < 12; tries += 1) {
+    const root = lines.map((_, k) => k);
+    const top = (k) => (root[k] === k ? k : (root[k] = top(root[k])));
+    const owner = new Map();
+    lines.forEach((line, k) => line.cuts.forEach(({ node }) => (owner.has(node) ? (root[top(k)] = top(owner.get(node))) : owner.set(node, k))));
+    const size = new Map();
+    lines.forEach((line, k) => size.set(top(k), (size.get(top(k)) ?? 0) + line.points.length));
+    const biggest = [...size].sort((a, b) => b[1] - a[1])[0]?.[0];
+    let best = null;
+    lines.forEach((line, k) => top(k) !== biggest && !line.ring && line.points.forEach(([x, y], at) => {
+      for (let j = -9; j <= 9; j += 1) for (let i = -9; i <= 9; i += 1) {
+        const hit = cells.get((Math.floor(y) + j) * 8192 + Math.floor(x) + i);
+        if (!hit || top(hit[0]) === top(k) || lines[hit[0]].ring) continue;
+        const [px, py] = lines[hit[0]].points[hit[1]];
+        const far = Math.hypot(px - x, py - y);
+        if (far < 9 && (!best || far < best.far) && clear(x, y, px, py)) best = { far, line: k, at, to: hit[0], k: hit[1] };
+      }
+    }));
+    if (!best) break;
+    const [from, to] = [lines[best.line].points[best.at], lines[best.to].points[best.k]];
+    const [a, b] = [nodeAt(...from), nodeAt(...to)];
+    lines[best.line].cuts.push({ at: best.at, node: a });
+    lines[best.to].cuts.push({ at: best.k, node: b });
+    const n = Math.max(1, Math.ceil(best.far));
+    if (a !== b) lines.push({ points: Array.from({ length: n + 1 }, (_, k) => [from[0] + ((to[0] - from[0]) * k) / n, from[1] + ((to[1] - from[1]) * k) / n]), width: 3, kind: lines[best.line].kind, soft: true, out: null, cuts: [{ at: 0, node: a }, { at: n, node: b }] });
+  }
   // cut every line at its nodes
   const edges = [];
   for (const line of lines) {

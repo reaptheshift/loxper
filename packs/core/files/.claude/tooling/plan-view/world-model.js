@@ -188,7 +188,7 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
   const waiting = waitingForYou({ ...state, milestones }, model);
   const live = (state?.inFlight ?? []).length > 0 || milestones.some((m) => m.qa?.state === "working");
   things.push(thing("gate", place("gate"), { title: "The Gate" }), thing("wayout", place("wayout"), { title: "The signpost" }));
-  if (place("busstop")) things.push(thing("busstop", place("busstop"), { title: "The bus stop" }));
+  city.things.filter((t) => t.kind === "busstop").forEach((at, k) => things.push(thing("busstop", at, { id: k ? `busstop:${k + 1}` : "busstop", title: "The bus stop" })));
   const exits = (city.exits ?? []).map((exit) => {
     const route = routeOf(exit.route);
     const { name, kind } = route;

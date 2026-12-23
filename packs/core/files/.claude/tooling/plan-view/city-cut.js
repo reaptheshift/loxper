@@ -204,13 +204,14 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
   };
   let kept = props;
   let { mask, solid, seen } = walk(kept);
-  // whatever stands in front of a door, so that nobody gets to it, isn't there
+  // whatever stands in front of a door or a thing, so that nobody gets to it, isn't there
   const doors = buildings.map((b) => {
     const door = doorOf(b, biome);
     return [b.x + door.x, b.y + door.y + 6];
   });
+  const fronts = things.map((t) => [t.x + THING_SIZES[t.kind].w / 2, t.y + THING_SIZES[t.kind].h + 6]);
   for (let again = 0; again < 3; again += 1) {
-    const shut = doors.filter(([x, y]) => !nearSeen(seen, tilesW, x, y));
+    const shut = [...doors.filter(([x, y]) => !nearSeen(seen, tilesW, x, y)), ...fronts.filter(([x, y]) => !seen[Math.floor(y / TILE) * tilesW + Math.floor(x / TILE)])];
     if (!shut.length) break;
     const bare = walk([]).solid;
     const gone = new Set(shut.flatMap(([x, y]) => wayOut(bare, solid, seen, tilesW, Math.floor(y / TILE) * tilesW + Math.floor(x / TILE), kept)));

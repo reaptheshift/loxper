@@ -39,26 +39,26 @@ export const STYLES = {
   meadow: {
     name: "meadow", size: [182, 118],
     main: 3, side: 2, wander: 13, turn: 10, jog: "soft", lanes: { street: 4, bend: 3, court: 3 }, wide: 0.25, gaps: [1, 3], setback: [0, 0, 1, 1, 2], laneGap: 3,
-    centre: { house: 3, shop: 5, hall: 1, tower: 0.4 }, green: 0.3, court: PLAZA, middle: ["tree", "bigtree", "fountain"], water: "river",
+    centre: { house: 3, shop: 5, hall: 1, block: 2, tower: 0.3 }, green: 0.3, court: PLAZA, middle: ["tree", "bigtree", "fountain"], water: "river",
     grid: { rim: 13, round: 0.72, rough: 15, scale: 34, cols: [34, 46], rows: [28, 36], tee: 0.4, wander: 6, turn: 5, narrow: 0.5, deep: [9, 11], sway: 1.8, across: [16, 27], broad: 0.35, skip: 0.05, up: 14, beyond: 0.36 },
     places: ["market", "sight:chapel", "park", "landmark", "plaza", "allotments", "park", "playground", "field", "allotments", "park", "field"],
   },
   sand: {
     name: "sand", size: [176, 116],
     main: 3, side: 2, wander: 20, turn: 3, jog: "soft", lanes: { court: 5, bend: 3, street: 2 }, wide: 0.1, gaps: [1, 2], setback: [0, 0, 1], laneGap: 3,
-    centre: { house: 4, shop: 5, hall: 1, tower: 0.7 }, green: 0.07, court: PLAZA, middle: ["tree", "fountain", "tree"], water: "oasis",
+    centre: { house: 3.4, shop: 5, hall: 1, block: 2.6, tower: 0.7 }, green: 0.07, court: PLAZA, middle: ["tree", "fountain", "tree"], water: "oasis",
     grid: { rim: 11, round: 0.86, rough: 17, scale: 26, cols: [30, 42], rows: [25, 33], tee: 0.5, wander: 10, turn: 2, narrow: 0.6, walk: 0, deep: [7, 8], sway: 2.6, across: [9, 16], broad: 0.1, skip: 0.02, alley: ALLEY, up: 26, beyond: 0.42 },
     places: ["market", "landmark", "market", "park", "market", "plaza", "sight:idol", "park", "landmark", "market"],
   },
   snow: {
     name: "snow", size: [172, 122],
     main: 3, side: 2, wander: 18, turn: 6, jog: "soft", lanes: { street: 3, bend: 4, court: 3 }, wide: 0.1, gaps: [2, 4], setback: [0, 1, 1, 2], laneGap: 4,
-    centre: { house: 4, shop: 4, hall: 1 }, green: 0.42, court: PLAZA, middle: ["bigtree", "tree", "statue"], water: "lake",
+    centre: { house: 4, shop: 4, hall: 1.2, block: 1.6, tower: 0.4 }, green: 0.42, court: PLAZA, middle: ["bigtree", "tree", "statue"], water: "lake",
     grid: { rim: 14, round: 0.94, rough: 26, scale: 30, cols: [48, 64], rows: [34, 46], tee: 0.6, wander: 12, turn: 3, narrow: 0.6, deep: [10, 13], sway: 3.4, across: [24, 36], broad: 0.1, skip: 0.14, up: 6, beyond: 0.3 },
     places: ["market", "sight:chapel", "landmark", "park", "woods", "playground", "woods", "park", "woods", "woods"],
   },
   neon: {
-    name: "neon", size: [198, 132],
+    name: "neon", size: [218, 144],
     main: 4, side: 3, wander: 3, turn: 34, jog: "hard", lanes: { street: 4, bend: 4, court: 2 }, wide: 0.5, gaps: [1, 2], setback: [0, 0, 0, 1], laneGap: 3,
     centre: { shop: 2, tower: 4, block: 4, mega: 2.4 }, green: 0.05, pavements: true, court: PLAZA, middle: ["statue", "tree", "fountain"], water: "canal",
     grid: { rim: 12, rough: 9, scale: 44, hold: 0.5, cols: [28, 40], rows: [24, 31], tee: 0.4, wander: 0, turn: 60, narrow: 0.12, deep: [9, 12], sway: 0, across: [13, 22], broad: 0.8, skip: 0, up: 10, beyond: 0.62 },
@@ -67,35 +67,35 @@ export const STYLES = {
   rust: {
     name: "rust", size: [180, 124],
     main: 3, side: 2, wander: 5, turn: 26, jog: "hard", lanes: { street: 5, court: 3, bend: 2 }, wide: 0.6, gaps: [1, 3], setback: [0, 1, 1], laneGap: 3,
-    centre: { shop: 4, hall: 4, tower: 0.6 }, green: 0.08, court: ALLEY, middle: ["statue", "crates", "tree"], water: "rail",
+    centre: { shop: 4, hall: 3, block: 4, tower: 0.6 }, green: 0.08, court: ALLEY, middle: ["statue", "crates", "tree"], water: "rail",
     grid: { rim: 12, round: 0.1, rough: 8, scale: 40, hold: 0.6, cols: [38, 52], rows: [26, 34], tee: 0.4, wander: 0, turn: 44, narrow: 0.4, deep: [7, 8], sway: 0, across: [18, 30], broad: 0.5, skip: 0.03, up: 6, beyond: 0.5 },
     places: ["market", "sight:furnace", "store", "landmark", "sight:tanks", "store", "park", "sight:gantry", "playground", "pond", "sight:tanks", "store"],
   },
   harbor: {
     name: "harbor", size: [186, 118],
     main: 4, side: 2, wander: 6, turn: 22, jog: "hard", lanes: { street: 4, bend: 3, court: 3 }, wide: 0.4, gaps: [1, 2], setback: [0, 0, 1], laneGap: 3,
-    centre: { shop: 5, house: 2, hall: 3, tower: 0.5 }, green: 0.1, pavements: true, court: PLAZA, middle: ["fountain", "tree", "statue"], water: "coast",
+    centre: { shop: 5, house: 2, hall: 2, block: 3.4, tower: 0.4 }, green: 0.1, pavements: true, court: PLAZA, middle: ["fountain", "tree", "statue"], water: "coast",
     grid: { rim: 12, round: 0.3, rough: 9, scale: 38, hold: 0.7, cols: [30, 40], rows: [25, 32], tee: 0.45, wander: 0, turn: 32, narrow: 0.4, deep: [8, 9], sway: 0, across: [16, 26], broad: 0.45, skip: 0.02, up: 10, beyond: 0.45 },
     places: ["market", "sight:containers", "store", "plaza", "landmark", "market", "park", "sight:tanks", "store", "sight:containers", "playground", "park"],
   },
   orbit: {
     name: "orbit", size: [180, 118],
     main: 3, side: 2, wander: 1, turn: 44, jog: "hard", lanes: { court: 6, street: 2, bend: 2 }, wide: 0.5, gaps: [2, 3], setback: [0, 0, 1], laneGap: 4,
-    centre: { hall: 3, house: 3, tower: 1.5 }, green: 0.02, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "craters",
+    centre: { hall: 2.4, house: 3, shop: 1, block: 2.4, tower: 1.5 }, green: 0.02, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "craters",
     grid: { pattern: "rings", curved: true, rim: 13, round: 1, rough: 0, wander: 0, turn: 6, narrow: 0.4, rings: 14, deep: [8, 9], sway: 0, across: [18, 28], skip: 0.08, beyond: 0.34 },
     places: ["dome", "sight:greenhouse", "landmark", "dome", "store", "dome", "sight:greenhouse", "dome", "crater", "store", "crater"],
   },
   cave: {
     name: "cave", size: [174, 116],
     main: 3, side: 2, wander: 14, turn: 8, jog: "soft", lanes: { court: 4, bend: 4, street: 3 }, wide: 0.2, gaps: [1, 3], setback: [0, 0, 1], laneGap: 3,
-    centre: { house: 5, shop: 4, hall: 1.4 }, green: 0.12, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "stream",
+    centre: { house: 4, shop: 4, hall: 1.4, block: 2.6, tower: 0.7 }, green: 0.12, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "stream",
     grid: { pattern: "terraces", rim: 12, round: 0.9, rough: 13, scale: 28, wander: 6, turn: 4, narrow: 0.5, deep: [7, 8], sway: 1.4, bow: 9, across: [13, 22], broad: 0.15, skip: 0.04, up: 5, beyond: 0.36 },
     places: ["market", "sight:bigcrystal", "plaza", "sight:giantshroom", "landmark", "park", "market", "sight:giantshroom", "store", "park"],
   },
   rift: {
     name: "rift", size: [180, 120],
     main: 3, side: 2, wander: 10, turn: 6, jog: "soft", lanes: { court: 5, bend: 5, street: 1 }, wide: 0.3, gaps: [1, 4], setback: [0, 1, 1, 2], laneGap: 4,
-    centre: { house: 4, shop: 3, tower: 2, hall: 0.6 }, green: 0.16, court: PLAZA, middle: ["fountain", "statue", "bigtree"], water: "void",
+    centre: { house: 3.4, shop: 3, tower: 1.8, hall: 1, block: 2 }, green: 0.16, court: PLAZA, middle: ["fountain", "statue", "bigtree"], water: "void",
     grid: { pattern: "spiral", rim: 13, round: 1, rough: 9, scale: 40, wander: 6, turn: 4, narrow: 0.5, rings: 12, deep: [9, 12], sway: 3, across: [18, 30], skip: 0.22, beyond: 0.28 },
     places: ["sight:clockface", "market", "sight:eye", "plaza", "sight:stairs", "landmark", "sight:mirror", "park", "sight:arch", "crater", "park", "crater"],
   },
@@ -882,7 +882,18 @@ class Town {
 
   spot(kind, name, { part, x, y }) {
     const b = part.box;
-    this.spots.push({ id: `town:${kind}:${this.spots.length + 1}`, kind, name, x: (b.x + x) * TILE, y: (b.y + y) * TILE, w: b.w * TILE, h: b.h * TILE });
+    const own = { x: (b.x + x) * TILE, y: (b.y + y) * TILE, w: b.w * TILE, h: b.h * TILE };
+    // two pieces may reach into each other's corners; two names on the map don't
+    for (const s of this.spots) {
+      const over = [s.x + s.w - own.x, own.x + own.w - s.x, s.y + s.h - own.y, own.y + own.h - s.y];
+      if (over.some((v) => v <= 0)) continue;
+      const least = Math.min(...over);
+      const side = over.indexOf(least);
+      if (side === 0) own.x += least;
+      if (side === 2) own.y += least;
+      own[side < 2 ? "w" : "h"] = Math.max(TILE * 2, own[side < 2 ? "w" : "h"] - least);
+    }
+    this.spots.push({ id: `town:${kind}:${this.spots.length + 1}`, kind, name, ...own });
   }
 }
 
@@ -1004,8 +1015,9 @@ function busStop(town, way, wide, steps) {
     for (const [rx, ry] of [[dy, -dx], [-dy, dx]]) {
       const pad = rx ? { x: rx > 0 ? x + wide : x - 3, y: y - 1, w: 3, h: 5 } : { x: x - 1, y: ry > 0 ? y + wide : y - 3, w: 5, h: 3 };
       if (!board.every(pad.x, pad.y, pad.w, pad.h, (occ, i) => occ === FREE || (occ === WAY && board.surf[i] === WALK))) continue;
-      board.fill(pad.x, pad.y, pad.w, pad.h, WALK, WAY, true);
       const shelter = { x: pad.x + (rx ? 0 : 1), y: pad.y + (rx ? 1 : 0) };
+      if (!board.every(shelter.x, shelter.y + 3, 3, 1, (occ) => [FREE, WAY, FLOOR, KEEP].includes(occ))) continue; // one gets in from the front
+      board.fill(pad.x, pad.y, pad.w, pad.h, WALK, WAY, true);
       putThing(board, "busstop", shelter.x, shelter.y);
       board.keep(shelter.x - 1, shelter.y, 5, 4);
       const side = wide / 2 - 0.9;
@@ -1119,7 +1131,7 @@ function layPlaces(town, visit) {
     if (sight) town.spot(sight, SIGHTS[sight].name ? e.pick(SIGHTS[sight].name) : sight, spot);
     else if (k < list.length && NAMES[what] && list.indexOf(name) === k) town.spot(SPOT_KINDS[what], NAMES[what][style.name], spot);
     if (what === "market" || what === "plaza") town.habitats.push({ kind: "square", ...boxOf(spot) });
-    if (what === "pond" || what === "park") town.habitats.push({ kind: "pond", ...boxOf(spot) });
+    if (["pond", "park"].includes(what) && spot.part.board.occ.includes(WET)) town.habitats.push({ kind: "pond", ...boxOf(spot) });
   }
 }
 const boxOf = ({ part: { box }, x, y }) => ({ x: (box.x + x) * TILE, y: (box.y + y) * TILE, w: box.w * TILE, h: box.h * TILE });
@@ -1233,11 +1245,12 @@ function growCity({ seed, biome, milestones = [], archive = true, visit = false 
   for (const end of ends) endOf(board, end, seed);
   townStops(town);
   parkRides(town, plazas, door);
+  for (const q of placed) if (q.milestone.staked) dressDistrict(board, seed, q); // its fence, before a garden takes the ground
   layHomes(board, style, seed, { within: { x: area.x + 1, y: area.y + 1, w: area.w - 2, h: area.h - 2 }, centre: (x, y) => Math.hypot(x - 12, (y - 9) * 1.3) < (biome === "neon" ? 46 : 33) });
   openYards(board);
   lightStreets(board, seed);
   dressSquares(board, seed, plazas, { x: door.x, y: door.y, w: door.w, h: door.h }, plot);
-  for (const q of placed) dressDistrict(board, seed, q);
+  for (const q of placed) if (!q.milestone.staked) dressDistrict(board, seed, q);
   plant(board, style, seed, area);
 
   frame.town = { ...area };
@@ -1424,12 +1437,16 @@ function endOf(board, end, seed) {
 function townStops(town) {
   const { board, seed } = town;
   const d = dice(seed, "stops");
+  const apart = ([x, y], far) => town.stops.every((s) => Math.hypot(s.x / TILE - x, s.y / TILE - y) >= far);
   for (const street of d.shuffle(board.streets.filter((s) => s.kind === "main" && s.width >= 4 && s.way.length > 24))) {
     if (town.stops.length >= 5) return;
     const k = d.int(8, street.way.length - 9);
-    const [x, y] = street.way[k];
-    if (town.stops.some((s) => Math.hypot(s.x / TILE - x, s.y / TILE - y) < 34)) continue;
-    busStop(town, street.way, street.width, [k, k + 1, k - 1, k + 2, k - 2, k + 4, k - 4]);
+    if (apart(street.way[k], 34)) busStop(town, street.way, street.width, [k, k + 1, k - 1, k + 2, k - 2, k + 4, k - 4]);
+  }
+  // where the streets wind it takes a longer look
+  for (const street of d.shuffle(board.streets.filter((s) => ["main", "side"].includes(s.kind) && s.width >= 3 && s.way.length > 16))) {
+    if (town.stops.length >= 4) return;
+    busStop(town, street.way, street.width, Array.from({ length: (street.way.length - 8) >> 1 }, (_, k) => 4 + k * 2).filter((k) => apart(street.way[k], 30)));
   }
 }
 
@@ -1492,8 +1509,17 @@ function openYards(board) {
 function lightStreets(board, seed) {
   const d = dice(seed, "furniture");
   const { occ, surf } = board;
-  const lit = new Set(); // squares of 5 × 5 tiles that have one
-  const { style } = board;
+  const lit = new Map(); // squares of 6 × 6 tiles → the lamps in them
+  const light = (x, y) => {
+    const key = Math.floor(y / 6) * 4096 + Math.floor(x / 6);
+    if (!lit.has(key)) lit.set(key, []);
+    lit.get(key).push([x, y]);
+  };
+  const dark = (x, y) => {
+    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (lit.get((Math.floor(y / 6) + b) * 4096 + Math.floor(x / 6) + a)?.some(([px, py]) => Math.hypot(px - x, py - y) < 6)) return false;
+    return true;
+  };
+  for (const p of board.props) if (p.kind === "lamp") light(Math.floor((p.x + p.w / 2) / TILE), Math.floor((p.y + p.h - 1) / TILE));
   for (const street of board.streets) {
     if (street.kind === "rail" || street.kind === "path") continue;
     const own = dice(seed, "lamps", street.way[0][0], street.way[0][1]);
@@ -1510,16 +1536,14 @@ function lightStreets(board, seed) {
         const pavement = occ[i] === WAY && surf[i] === WALK;
         if (occ[i] !== FREE && !pavement) continue;
         if (pavement && !upright && ly === y - 1 && [BUILT, YARD].includes(board.occAt(lx, ly - 1))) continue; // not before a door
-        const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => lit.has((Math.floor(ly / 5) + b) * 4096 + Math.floor(lx / 5) + a));
-        if (near || !covers(board, "lamp", lx, ly, HIDES_NOTHING)) continue;
+        if (!dark(lx, ly) || !covers(board, "lamp", lx, ly, HIDES_NOTHING)) continue;
         occ[i] = DRESS;
         putProp(board, "lamp", lx, ly, d);
-        lit.add(Math.floor(ly / 5) * 4096 + Math.floor(lx / 5));
+        light(lx, ly);
         break;
       }
     }
   }
-  return style;
 }
 
 // The site's square, the ones beside it and the entrance: furniture at the rim, room to walk and drive around each.
