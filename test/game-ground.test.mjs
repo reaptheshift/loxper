@@ -10,7 +10,11 @@ const load = (file) => import(pathToFileURL(join(PV, file)).href);
 const art = await load("world-art.js");
 const kit = await load("city-kit.js");
 const ground = await load("city-ground.js");
+const { buildWorld } = await load("world-model.js");
 const { BIOME_NAMES, BUILDING_KINDS, CHUNK, PROPS, SITE, SURFACE: S, TILE } = kit;
+
+const task = (id, wave) => ({ id, title: id, wave, objective: "O01", status: "TODO" });
+const PLAN = { plan: { title: "Map" }, inFlight: [], milestones: [["M01", ["T001", "T002"]], ["M02", ["T003"]], ["M03", []]].map(([id, ids]) => ({ id, title: id, mode: "light", objectives: [], tasks: ids.map((t, k) => task(t, k + 1)) })) };
 
 // A small city with every surface in it, so these tests don't depend on how the layout is planned.
 function town(biome, seed = 7) {
@@ -174,6 +178,32 @@ test("the map paints every environment, and marks the chosen district", () => {
     assert.deepEqual(paint().data, first.data, "what's kept isn't painted over");
     assert.notDeepEqual(paint({ cursor: 1 }).data, first.data);
     assert.notDeepEqual(paint({ build: { name: "Rocket", placed: 9, total: 9 } }).data, first.data);
+  }
+});
+
+test("the signpost is on every map: it can be chosen and clicked, and so can the districts", () => {
+  for (const biome of BIOME_NAMES) for (const visit of [false, true]) {
+    const world = buildWorld(PLAN, null, { biome, seed: 5, visit });
+    const label = `${biome}${visit ? ", on a visit" : ""}`;
+    const paint = (cursor, more = {}) => {
+      const s = art.gridSurface(480, 270);
+      ground.paintCityMap(s, world, { cursor, t: 0.4, visiting: visit ? { here: "Here", home: "in the night city" } : null, ...more });
+      return s;
+    };
+    const way = world.yards.length; // the cursor counts it after the last district
+    assert.notDeepEqual(paint(way).data, paint(way + 1).data, `${label}: chosen, it lights up`);
+    assert.notDeepEqual(paint(way, { cars: [{ x: world.wayout.arrive.x, y: world.wayout.arrive.y, long: true }] }).data, paint(way).data, `${label}: the traffic is on the map`);
+    const found = new Set();
+    for (let y = 0; y < 270; y += 2) for (let x = 0; x < 480; x += 2) found.add(ground.mapSpot(world, x, y));
+    assert.deepEqual([...found].filter((spot) => spot !== null).sort((a, b) => a - b), Array.from({ length: way + 1 }, (_, k) => k), label);
+    // the owner's pin on the signpost: the label looks for another place, and a click finds it there
+    const { ring } = world.wayout;
+    const spots = (player) => {
+      let n = 0;
+      for (let y = 0; y < 270; y += 1) for (let x = 0; x < 480; x += 1) n += ground.mapSpot(world, x, y, player) === way ? x * 7 + y : 0;
+      return n;
+    };
+    assert.notEqual(spots({ x: ring.x, y: ring.y + 90 }), spots(null), label);
   }
 });
 

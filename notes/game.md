@@ -67,6 +67,7 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `game-builds.mjs` | the server's side of the collection: one record per project in `~/.loxper/builds`, and the PNG |
 | `world-collection.js`, `build-scenes.js` | the collection's screen, its pictures, and the seven places behind a finished build |
 | `world-places.js` | the window with the seven places, their words, and the ride between them |
+| `traffic.js`, `traffic-art.js`, `vehicle-solids.js` | pure: who drives on the road out, what they look like in each place, and the drawing of every vehicle from small solids |
 | `world-howto.js` | Sveta's round: the steps, what to practise with, the card |
 | `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
 | `world-chat.js`, `world-card.js` | DOM: the chat, the character card, the crew's models |
@@ -108,7 +109,7 @@ Rules: every task gets a piece with pixels (even 300 tasks); pieces of a task ha
 
 ### city-plan.js / world-model.js
 
-`buildWorld(state, docsModel, { seed, biome, blueprint }) → world`, same function as today plus:
+`buildWorld(state, docsModel, { seed, biome, blueprint, visit }) → world`, same function as today plus:
 
 ```
 world = { seed, biome, empty, tilesW, tilesH, w, h, spawn, solid: Uint8Array, signature, stand, dock, things, yards,
@@ -116,7 +117,8 @@ world = { seed, biome, empty, tilesW, tilesH, w, h, spawn, solid: Uint8Array, si
   streets: [{ name, points: [[x,y]…], width }],   // for signs and tests
   props: [{ kind, x, y, w, h, variant, seed, flip }], buildings: [{ id, kind, x, y, w, h, floors, variant, seed }],
   site: { x, y, ...SITE places in world px } | null,
-  parking: { bike: {x,y,dir}, hauler: {x,y,dir} } }
+  parking: { bike: {x,y,dir}, hauler: {x,y,dir} },
+  wayout: { ring, out, stop, ask, arrive }, plot (on a visit), planned, visit }
 yard (a district, one per milestone) = { milestoneId, title, status, stage, mode, rect, sign, staked, waves,
   lanes: [{ id, key, title, x, y, w, h, taskIds }], lots: [{ taskId, x, y, wave, lane, laneKey, row, seed }] }
 ```
@@ -225,16 +227,27 @@ Tasks 3 and 4 of `notes/tasks.md`. The songs and their prompts: `notes/music.md`
 - **The saved picture has no project name on it:** it may be a client's.
 - **How to play ends steps by doing.** A new step is one entry in `STEPS`; with `If` for what the city must have. It never touches the save: the practice thing lives in `world-howto.js` only. A new environment needs its own thing in `PRACTICE` (a test fails without one), a scene in `build-scenes.js`, and clothes in `folk-wear.js`.
 - **How far the owner is** is kept by the browser (`loxper.world.howto`), for every project on the same port.
-- **Sveta's stand is Sveta:** walking up to its front used to open the stand, not her.
+- **Sveta's stand is Sveta:** walking up to its front used to open the stand, not him.
 
 ## Places (the owner, 2026-12-23)
 
 - **The owner chooses where the project is built:** `.loxper/world/place.json` = `{ place, build }`. It wins over the blueprint's `scene`; without it nothing changes (`ownPlace` in `world-model.js`). `build` is only there when pieces were in at the move: the kind that moved along.
-- **Every place is another city,** so positions of one mean nothing in another. On a visit the save forgets them (`setAside`) and everything sent to the server has the ones from home (`toKeep`, `bringBack`); pieces, hands and trailer go on. Closing the page on a visit brings you home at the next start.
+- **Every place is another city,** so positions of one mean nothing in another. On a visit the save forgets them (`setAside`) and everything sent to the server has the ones from home (`toKeep`, `bringBack`); what's in the hands and on the trailer comes along and goes back. Closing the page on a visit brings you home at the next start.
 - **A visit is never recorded in the collection.** `?biome=` is a visit too, and going anywhere takes it out of the address.
-- **What stands there:** `kindFor` keeps the project's own kind when the new place suits it. The same seed and kind give the same build to the last pixel in every place, its name included.
+- **What stands at home after a move:** `kindFor` keeps the project's own kind when the new place suits it. The same seed and kind give the same build to the last pixel in every place, its name included.
 - **The ride** (2.4 s, Space skips it) covers the moment the new city is made (about 0.3 s with 130 people). With reduced motion it's a still picture, 1.1 s.
-- **A new environment** also needs a line in `ABOUT` in `world-places.js` (a test fails without one).
+- **A new environment** also needs a line in `ABOUT` in `world-places.js` (a test fails without one), and cars in `traffic-art.js`.
+
+## The road between places (the owner, 2026-12-23)
+
+- **In the owner's words:** a road on every map that leads to a different place; drive there and it asks where to go, with a waypoint you can click; cars, buses and motorbikes on the way ("really, really important"). The ride feels "perfectly good": its length stays.
+- **The build is shown only where it's built** (the owner). A visit (`buildWorld(…, { visit: true })`) has no site, crew, workshops or archive: a free plot with a sign, and the townspeople, who have only heard of the build (`away` in `folk-voice.js`). `planned` in the world says whether a plan exists at all.
+- **Another build in another place** is an idea for later, not a decision: `notes/tasks.md`, task 16.
+- **`layWayOut`** in `city-plan.js` lays the roundabout and the road right after the entrance square, so nothing ever stands in its way. `world.wayout` = `{ ring, out, stop, ask, arrive }`: `ask` is where the game asks, `arrive` where one comes in, always outside `ask`. Tested in every environment with the tractor's real body, all the way round.
+- **`traffic.js`** is pure: `createTraffic(world, { still })` → `{ all, lane, step(dt, others) → events, hits(x, y, radius, from), drawables(t, near) }`. They drive on the right and keep their distance. Whoever stands in the way hears the horn, and they drive round when the other lane is free. The bus stops at its stop. They're solid for the owner, who can always back out.
+- **Each place has its own kinds** (`TRAFFIC_KINDS` in `traffic-art.js`), horns (`hornOf`) and passing sounds (`passing` in `sound-recipes.js`).
+- **`vehicle-solids.js`** draws every vehicle from boxes, wheels and cylinders at 16 angles; a picture is made once per angle and kept.
+- **It asks once** per arrival at the road's end: leave the zone and come back to be asked again. Closing the window leaves you where you are.
 
 ## Joining `main`
 

@@ -5711,7 +5711,7 @@ function paintStillMap(world, facts, { k, X, Y }, ox, oy) {
     if (Number.isFinite(b.x) && Number.isFinite(y)) list.push([y, () => mapHouse(g, facts.biome, X(b.x), y, Math.max(5, Math.round(b.w * k)), Math.max(6, Math.round(Math.min(b.h, 130) * k * 0.95)), hash8(b.seed, b.variant, 7))]);
   }
   for (const thing of world.things ?? []) {
-    if (!thing || ["yardsign", "lanesign", "pad"].includes(thing.kind) || !(thing.w > 0)) continue;
+    if (!thing || ["yardsign", "lanesign", "pad", "wayout", "plotsign"].includes(thing.kind) || !(thing.w > 0)) continue; // the signpost has its own mark
     const y = Y(thing.y + thing.h);
     const built = !["charter", "works", "vault", "cornerstone"].includes(thing.kind) || thing.state === "built";
     list.push([y, () => mapThing(g, X(thing.x), y, Math.max(6, Math.round(thing.w * k)), Math.max(5, Math.round(thing.h * k)), built, ["charter", "works", "vault", "cornerstone"].includes(thing.kind))]);
@@ -5828,6 +5828,53 @@ function mapThing(g, x, foot, w, h, built, big) {
 
 const overlaps = (a, b) => a.x < b.x + b.w + 1 && b.x < a.x + a.w + 1 && a.y < b.y + b.h + 1 && b.y < a.y + a.h + 1;
 
+// The signpost's mark on the map and its label, where the owner's pin (`player`) doesn't hide it: { x, y (its foot), box,
+// plate }. One place for whoever paints or clicks it.
+const WAY_LABEL = "OTHER PLACES";
+function wayMark(world, player = null) {
+  const ring = world.wayout?.ring;
+  if (!ring) return null;
+  const { X, Y } = stillMap(world);
+  const [x, y] = [Math.max(10, Math.min(VIEW.w - 10, X(ring.x))), Math.max(MAP_TOP + 20, Math.min(VIEW.h - MAP_FOOT - 12, Y(ring.y)))];
+  const w = textWidth(WAY_LABEL, "3x5") + 6;
+  const pin = player && { x: X(player.x) - 7, y: Y(player.y) - 19, w: 15, h: 21 };
+  const plates = [[x - (w >> 1), y + 4], [x - (w >> 1), y - 28], [x + 11, y - 11], [x - 11 - w, y - 11]].map(([px, py]) => ({ x: px, y: py, w, h: 9 }));
+  const seen = (p) => p.x >= 2 && p.x + w <= VIEW.w - 2 && p.y > MAP_TOP && p.y + 10 < VIEW.h - MAP_FOOT;
+  const plate = plates.find((p) => seen(p) && !(pin && overlaps(p, pin))) ?? plates.find(seen) ?? plates[0];
+  return { x, y, box: { x: x - 8, y: y - 17, w: 17, h: 19 }, plate };
+}
+
+// What's at a point of the map, as the cursor counts: a district's index, the signpost after the last one, or null.
+export function mapSpot(world, x, y, player = null) {
+  const on = (b) => b && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+  const mark = wayMark(world, player);
+  if (on(mark?.box) || on(mark?.plate)) return world.yards.length;
+  const { k, X, Y } = stillMap(world);
+  const at = world.yards.findIndex(({ rect }) => rect && on({ x: X(rect.x), y: Y(rect.y), w: Math.max(6, Math.round(rect.w * k)), h: Math.max(6, Math.round(rect.h * k)) }));
+  return at < 0 ? null : at;
+}
+
+function paintWayMark(s, { x, y, plate }, chosen, t) {
+  const up = chosen ? Math.floor(t * 3) % 2 : 0;
+  const rim = chosen ? "#ffffff" : OUTLINE;
+  s.rect(x - 4, y, 9, 2, withAlpha(OUTLINE, 0.4));
+  // a post with an arrow to either side
+  box(s, x - 1, y - 16 - up, 3, 17, "#8a5a34", rim);
+  for (const [side, dy, color] of [[1, -14, "#6ff0dc"], [-1, -8, "#ffcf4d"]]) {
+    const at = y + dy - up;
+    for (let i = 0; i < 8; i += 1) {
+      const tall = i < 5 ? 5 : 5 - (i - 4) * 2 + 1;
+      if (tall < 1) continue;
+      const px = side > 0 ? x + i : x - i;
+      s.rect(px, at - 1 + ((5 - tall) >> 1), 1, tall + 2, rim);
+      s.rect(px, at + ((5 - tall) >> 1), 1, tall, color);
+    }
+    s.rect(side > 0 ? x + 8 : x - 8, at + 1, 1, 3, rim);
+  }
+  box(s, plate.x, plate.y, plate.w, plate.h, chosen ? "#fff1a8" : "#16121f", chosen ? OUTLINE : "#6ff0dc");
+  text(s, WAY_LABEL, plate.x + 3, plate.y + 2, chosen ? OUTLINE : "#b8fff2", { font: "3x5" });
+}
+
 export function paintCityMap(s, world, info = {}) {
   const t = Number.isFinite(info?.t) ? info.t : 0;
   const { k, X, Y, picture: still } = stillMap(world);
@@ -5845,6 +5892,8 @@ export function paintCityMap(s, world, info = {}) {
   // the site first: its label has the first choice of place
   const { site } = world;
   if (site) taken.push(...paintSiteOnMap(s, site, info?.build, { k, X, Y }));
+  const mark = wayMark(world, info?.player);
+  if (mark) taken.push(mark.box, mark.plate);
 
   const plates = [];
   yards.forEach((yard) => {
@@ -5881,6 +5930,11 @@ export function paintCityMap(s, world, info = {}) {
   });
 
   for (const ping of info?.pings ?? []) paintFx(s, "ping", X(ping.x), Y(ping.y), t, "#ffcf4d");
+  for (const car of info?.cars ?? []) {
+    const wide = car.long ? 5 : 3;
+    box(s, X(car.x) - (wide >> 1), Y(car.y) - 1, wide, 3, car.long ? "#ffcf4d" : "#ffffff", OUTLINE);
+  }
+  if (mark) paintWayMark(s, mark, info?.cursor === yards.length, t);
   // the chosen one's plate last, so nothing covers it
   for (const plate of plates.sort((a, b) => a.chosen - b.chosen)) paintPlate(s, plate, taken);
   for (const ping of info?.pings ?? []) {
@@ -5965,11 +6019,11 @@ function paintMapFrame(s, world, info, legend, t) {
   const night = "#12162a";
   s.rect(0, 0, VIEW.w, MAP_TOP - 2, withAlpha(night, 0.88));
   s.rect(0, MAP_TOP - 2, VIEW.w, 1, "#3a3266");
-  text(s, "1 MILESTONES", 8, 6, "#fff1a8", { font: "3x5" });
+  text(s, info?.visiting ? "1 MAP" : "1 MILESTONES", 8, 6, "#fff1a8", { font: "3x5" });
   const help = "ARROWS CHOOSE · ENTER GO THERE · 3 WALK";
   const helpX = VIEW.w - 8 - textWidth(help, "3x5");
   text(s, help, helpX, 6, "#93a1b2", { font: "3x5" });
-  if (info?.title) text(s, String(info.title), 62, 5, INK, { maxWidth: helpX - 72, maxLines: 1 });
+  if (info?.title) text(s, String(info?.visiting?.here ?? info.title), 62, 5, INK, { maxWidth: helpX - 72, maxLines: 1 });
   if (info?.demo) {
     const label = "DEMO: SIMULATED RUN";
     const w = textWidth(label, "3x5") + 8;
@@ -5986,9 +6040,13 @@ function paintMapFrame(s, world, info, legend, t) {
   });
   const yard = world.yards?.[info?.cursor];
   const p = (yard && info?.progress?.get?.(yard.milestoneId)) || { done: 0, total: 0 };
-  const line = yard ? `${yard.milestoneId} ${yard.title ?? ""}${p.total ? `: ${p.done} of ${p.total} built and checked` : ": no tasks yet"}` : world.yards?.length ? "" : "No milestones yet. Sveta knows what comes first.";
+  const way = world.wayout && info?.cursor === (world.yards?.length ?? 0);
+  const line = info?.visiting
+    ? `Your build is ${info.visiting.home}. The signpost takes you there, or on.`
+    : yard ? `${yard.milestoneId} ${yard.title ?? ""}${p.total ? `: ${p.done} of ${p.total} built and checked` : ": no tasks yet"}`
+      : world.yards?.length ? (way ? "The road out of town: the signpost asks where you want to go." : "") : "No milestones yet. Sveta knows what comes first.";
   if (line) {
-    if (yard) s.rect(8, y + 4, 3, 9, Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d");
-    text(s, line, yard ? 15 : 8, y + 5, "#fff1a8", { maxWidth: VIEW.w - 24, maxLines: 1 });
+    if (yard || way) s.rect(8, y + 4, 3, 9, Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d");
+    text(s, line, yard || way ? 15 : 8, y + 5, "#fff1a8", { maxWidth: VIEW.w - 24, maxLines: 1 });
   }
 }

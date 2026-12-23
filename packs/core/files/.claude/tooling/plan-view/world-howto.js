@@ -254,7 +254,13 @@ export function createHowTo(hooks, kept = readKept(null)) {
   function update() {
     if (!on()) return;
     const facts = hooks.facts();
-    if (!facts) return;
+    if (!facts) {
+      // not in the city it's about: the card is away, and so is what there was to practise with
+      f = null;
+      own.last = null;
+      Object.assign(thing, { at: null, held: false, placed: false });
+      return;
+    }
     const moved = own.last && !own.last.riding === !facts.riding ? Math.hypot(facts.x - own.last.x, facts.y - own.last.y) : 0;
     if (moved > 0 && moved < 24) own[facts.riding ? "rode" : "walked"] += moved; // more is a jump across the city
     own.last = { x: facts.x, y: facts.y, riding: facts.riding };

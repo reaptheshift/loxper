@@ -2550,6 +2550,177 @@ function laneSign(s, S, extra) {
   text(s, id, 16 - Math.ceil(textWidth(id, "3x5") / 2), S.name === "snow" || S.name === "neon" ? 6 : 5, S.name === "neon" ? "#ffffff" : pen, { font: "3x5" });
 }
 
+// ---------------------------------------------------------------- the way out: the signpost, the bus stop, a free plot
+
+// Where the arms point: the other places, each in its own colour. (The seven names fit an arm; what's painted here is
+// always four of the other six.)
+const PLACE_ARMS = { meadow: ["MEADOW", "#4f8a3c"], snow: ["SNOW", "#5f93c8"], sand: ["DESERT", "#c98a2e"], neon: ["CITY", "#c23f86"], rust: ["WORKS", "#a04e22"], harbor: ["PORT", "#2f5fb3"], orbit: ["MOON", "#6a7192"] };
+
+// One arm. dir: 1 points right, -1 left; it hangs from the post at x.
+function arm(s, S, x, y, dir, [label, color]) {
+  const w = textWidth(label, "3x5") + 9;
+  const [a, b] = dir > 0 ? [x, x + w] : [x - w, x];
+  const h = 9;
+  const tip = dir > 0 ? b + 1 : a - 1;
+  const ink = "#ffffff";
+  const at = dir > 0 ? a + 3 : a + 5;
+  if (S.name === "neon") {
+    const light = shade(color, 0.35);
+    for (let i = 2; i > 0; i -= 1) s.rect(a - i, y - i, w + i * 2, h + i * 2, withAlpha(light, 0.13));
+    box(s, a, y, w, h, "#17132b", light);
+    for (let i = 0; i < 3; i += 1) vline(s, dir > 0 ? b - 2 - i : a + 1 + i, y + 2 + i, h - 4 - i * 2, light);
+    text(s, label, dir > 0 ? a + 2 : a + 6, y + 2, light, { font: "3x5" });
+    return;
+  }
+  if (S.name === "rust") {
+    box(s, a, y, w, h, color);
+    hline(s, a + 1, y + 1, w - 2, shade(color, 0.3));
+    for (const px of [a + 1, b - 2]) for (const py of [y + 1, y + h - 2]) s.px(px, py, S.metal[2]);
+    part(s, (g) => poly(g, dir > 0 ? [[b - 1, y + 1], [b + 4, y + 4.5], [b - 1, y + 8]] : [[a + 1, y + 1], [a - 4, y + 4.5], [a + 1, y + 8]], color));
+  } else if (S.name === "orbit") {
+    part(s, (g) => {
+      g.rect(a + 1, y, w - 2, h, S.b.wall[0]);
+      g.rect(a, y + 1, w, h - 2, S.b.wall[0]);
+      g.rect(a + 2, y + 2, w - 4, h - 4, color);
+    });
+    s.rect(dir > 0 ? b - 2 : a + 1, y + 3, 1, 3, S.b.roof2[0]);
+  } else {
+    part(s, (g) => poly(g, dir > 0 ? [[a, y], [b - 2, y], [tip + 1, y + h / 2], [b - 2, y + h], [a, y + h]] : [[b, y], [a + 2, y], [tip, y + h / 2], [a + 2, y + h], [b, y + h]], (px, py) => (py < y + 1 ? shade(color, 0.35) : py >= y + h - 1 ? shade(color, -0.25) : color)));
+    if (S.name === "snow") {
+      hline(s, dir > 0 ? a : a + 3, y - 1, w - 3, "#ffffff");
+      hline(s, dir > 0 ? a + 2 : a + 5, y - 2, w - 9, "#ffffff");
+    }
+    if (S.name === "sand") for (let px = a + 3; px < b - 4; px += 3) s.px(px, y + h - 1, S.gold[2]);
+  }
+  text(s, label, at, y + 2, ink, { font: "3x5" });
+}
+
+// What grows, lies or shines on the island round its foot.
+function islandOf(s, S, f) {
+  if (S.name === "sand") {
+    for (const [x, y] of [[8, 58], [47, 60], [15, 65], [40, 54]]) part(s, (g) => oval(g, x + 3, y, 4, 2.6, S.stone));
+    for (const x of [22, 44]) for (const [dx, h] of [[-2, 5], [0, 7], [2, 4]]) vline(s, x + dx, 64 - h, h, "#5f8f3a");
+  } else if (S.name === "snow") {
+    for (const [x, y, r] of [[14, 62, 7], [47, 62, 8], [32, 66, 9]]) part(s, (g) => oval(g, x, y, r, 3.4, ["#e7edf5", "#c4d4e4", "#ffffff"], { top: true }), "#8fa6bd");
+  } else if (S.name === "neon") {
+    for (const x of [10, 50]) {
+      box(s, x, 56, 6, 8, S.metal[0]);
+      s.rect(x + 1, 57, 4, 2, (x + f) % 4 < 2 ? S.b.accent : S.b.sign);
+    }
+    hline(s, 18, 67, 28, S.b.accent);
+    hline(s, 18, 68, 28, withAlpha(S.b.accent, 0.4));
+  } else if (S.name === "rust") {
+    part(s, (g) => gear(g, 14, 61, 6, S.metal, 0.2));
+    part(s, (g) => gear(g, 49, 62, 5, ["#a8501e", "#6b3412", "#d97a3a"], 0.5));
+    hline(s, 20, 67, 24, "#6b3412");
+  } else if (S.name === "harbor") {
+    // an anchor on one side, a coil of rope on the other
+    part(s, (g) => {
+      g.rect(13, 52, 2, 12, "#4a5560");
+      g.rect(10, 54, 8, 2, "#4a5560");
+      for (const [x, y] of [[8, 60], [9, 62], [11, 64], [16, 64], [18, 62], [19, 60]]) g.rect(x, y, 2, 2, "#4a5560");
+    });
+    for (const [r, c] of [[6, "#c9a86a"], [4, "#e9dcb4"], [2, "#a8925c"]]) part(s, (g) => oval(g, 48, 62, r, r * 0.6, c), r === 6 ? K : null);
+  } else if (S.name === "orbit") {
+    for (const [x, y, r] of [[12, 62, 4], [50, 63, 5], [42, 58, 3]]) part(s, (g) => oval(g, x, y, r, r * 0.7, ["#8d92a2", "#666b7c", "#b4b9c8"], { top: true }));
+  } else {
+    const petals = ["#ff7fb0", "#ffd84a", "#ffffff", "#e2443f", "#b58cff"];
+    for (let i = 0; i < 13; i += 1) {
+      const x = 7 + ((i * 17) % 50);
+      const y = 55 + ((i * 7) % 12);
+      if (x > 26 && x < 38 && y < 64) continue;
+      vline(s, x, y + 1, 3, "#3a7a34");
+      s.rect(x - 1, y - 1, 3, 2, petals[i % 5]);
+      s.px(x, y - 1, "#fff6c8");
+    }
+  }
+}
+
+function signpost(s, S, f) {
+  shadow(s, 20, 66, 24, 4);
+  islandOf(s, S, f);
+  const all = Object.keys(PLACE_ARMS);
+  const others = all.map((_, i) => all[(all.indexOf(S.name) + 1 + i) % all.length]).filter((name) => name !== S.name).slice(0, 4).map((name) => PLACE_ARMS[name]);
+  if (S.name === "neon") {
+    // a gantry over the roundabout: two legs, four lit boards
+    for (const x of [29, 34]) {
+      pillar(s, x, 6, 2, 60, S.metal);
+      vline(s, x, 8, 56, f % 2 ? S.b.accent : S.b.sign);
+    }
+    box(s, 26, 62, 13, 5, S.metal[1]);
+  } else if (S.name === "rust") {
+    pillar(s, 30, 8, 4, 58, S.metal);
+    for (let y = 12; y < 64; y += 6) s.px(31, y, S.metal[2]);
+    part(s, (g) => { g.rect(25, 61, 14, 6, S.metal[1]); g.rect(27, 58, 10, 3, S.metal[0]); });
+    for (const x of [27, 32, 36]) s.px(x, 64, S.metal[2]);
+  } else if (S.name === "harbor") {
+    pillar(s, 30, 4, 4, 62, ["#f2f7f8", "#b4c0c5", "#ffffff"]);
+    for (let y = 8; y < 64; y += 10) s.rect(30, y, 4, 5, "#2f5fb3");
+    part(s, (g) => g.rect(26, 63, 12, 4, S.stone[0]));
+  } else if (S.name === "orbit") {
+    part(s, (g) => poly(g, [[28, 66], [30, 8], [34, 8], [36, 66]], (x) => (x < 31 ? "#ffffff" : x > 33 ? S.stone[1] : S.stone[0])));
+    part(s, (g) => g.rect(24, 63, 16, 4, S.metal[0]));
+  } else {
+    pillar(s, 30, 8, 4, 58, S.wood);
+    for (let y = 14; y < 62; y += 9) s.px(31 + (y % 2), y, S.wood[1]);
+    if (S.name === "sand") part(s, (g) => oval(g, 32, 65, 8, 2.8, S.stone));
+    if (S.name === "snow") s.rect(27, 64, 10, 3, "#ffffff");
+  }
+  // four arms, two each way; the bright side of the post stays free
+  others.forEach((place, i) => arm(s, S, i % 2 ? 28 : 36, 13 + i * 10, i % 2 ? -1 : 1, place));
+  // its top
+  if (S.name === "meadow") {
+    part(s, (g) => poly(g, [[23, 8], [32, 1], [41, 8]], S.b.roof[0]));
+    s.px(32, 1, S.gold[2]);
+  } else if (S.name === "sand") {
+    part(s, (g) => { g.rect(29, 6, 6, 2, S.gold[0]); oval(g, 32, 4, 2.6, 2.6, S.gold); });
+    sag(33, 8, 52, 10, 3, (x, y, k) => { s.px(x, y, S.wood[1]); if (k % 5 === 2) s.rect(x, y + 1, 2, 3, S.cloth[(k / 5) & 1]); });
+    lamp(s, S, 14, 14);
+    line(s, 14, 10, 30, 8, S.wood[1]);
+  } else if (S.name === "snow") {
+    part(s, (g) => { g.rect(26, 5, 12, 3, "#ffffff"); g.rect(28, 3, 8, 2, "#ffffff"); });
+    line(s, 34, 10, 44, 7, S.wood[1]);
+    lamp(s, S, 45, 11);
+  } else if (S.name === "neon") {
+    box(s, 25, 2, 15, 6, "#17132b", S.b.sign);
+    text(s, "OUT", 27, 3, f % 4 ? "#ffffff" : S.b.sign, { font: "3x5" });
+  } else if (S.name === "rust") {
+    part(s, (g) => gear(g, 32, 6, 5.4, S.gold, (f % 4) * 0.2));
+  } else if (S.name === "harbor") flag(s, S, 32, 0, 6, f);
+  else {
+    pillar(s, 32, 3, 1, 6, S.metal);
+    if (f % 2) glow(s, 32, 2, 5, S.b.accent, 0.5);
+    part(s, (g) => g.rect(31, 1, 3, 3, f % 2 ? "#ff5a4a" : "#7a2a26"));
+  }
+}
+
+// A little roof, a bench under it and a sign with a bus on it.
+function busStop(s, S, f) {
+  shadow(s, 4, 36, 32, 3);
+  for (const x of [5, 33]) post(s, S, x, 13, 24);
+  // the bench
+  const seat = S.name === "neon" || S.name === "orbit" ? S.metal : S.wood;
+  part(s, (g) => { g.rect(9, 27, 22, 3, seat[0]); g.rect(9, 32, 22, 2, seat[1]); g.rect(11, 30, 2, 7, seat[1]); g.rect(27, 30, 2, 7, seat[1]); });
+  hline(s, 9, 27, 22, seat[2]);
+  roof(s, S, 1, 5, 38, 9);
+  // the sign: a bus, in the colours everybody knows
+  const [x, y] = [13, 14];
+  box(s, x, y, 14, 11, S.name === "neon" ? "#17132b" : "#2f5fb3", S.name === "neon" ? S.b.accent : K);
+  const ink = S.name === "neon" ? S.b.accent : "#ffffff";
+  s.rect(x + 3, y + 2, 8, 6, ink);
+  s.rect(x + 4, y + 3, 6, 2, S.name === "neon" ? "#17132b" : "#2f5fb3");
+  for (const dx of [4, 8]) s.rect(x + dx, y + 8, 2, 1, ink);
+  if (S.b.night && f % 2) glow(s, x + 7, y + 5, 7, S.b.glow, 0.25);
+}
+
+function plotSign(s, S) {
+  shadow(s, 7, 37, 36, 2);
+  for (const x of [9, 36]) post(s, S, x, 24, 14);
+  board(s, S, 1, 3, 46, 25, "#d6bf98");
+  signText(s, "FREE", 24, 7, "#ffffff");
+  text(s, "PLOT", 24 - Math.ceil(textWidth("PLOT", "3x5") / 2), 18, S.name === "neon" ? "#ffffff" : K, { font: "3x5" });
+}
+
 // ---------------------------------------------------------------- a hall that isn't written yet
 
 const HALLS = { charter: CHARTER, works: WORKS, vault: VAULT, cornerstone: CORNERSTONE };
@@ -2654,6 +2825,9 @@ const THINGS = {
     return { look: `${look}:${String(extra?.id ?? "").slice(0, 6)}:${String(extra?.label ?? "").slice(0, 10)}`, paint: (s, S) => { shadow(s, 7, 37, 36, 2); yardSign(s, S, look, extra); } };
   },
   lanesign: (state, extra) => ({ look: String(extra?.id ?? "").slice(0, 6), paint: (s, S) => laneSign(s, S, extra) }),
+  wayout: (state, extra, S) => ({ look: "", frames: { neon: 4, rust: 4, harbor: 4, orbit: 2 }[S.name] ?? 1, rate: { orbit: 1, neon: 2 }[S.name], paint: signpost }),
+  busstop: (state, extra, S) => ({ look: "", frames: S.b.night ? 2 : 1, rate: 1, paint: busStop }),
+  plotsign: () => ({ look: "", paint: plotSign }),
 };
 for (const kind of Object.keys(HALLS)) THINGS[kind] = (state, extra, S) => {
   if (state !== "built") return { look: "staked", paint: (s) => staked(s, S, kind) };
@@ -4186,6 +4360,7 @@ const VIEWS = {
   charter: { at: [40, 34], neon: [40, 30], orbit: [40, 46] },
   works: { at: [27, 38], sand: [0, 52], snow: [22, 39], neon: [40, 47], rust: [8, 54], harbor: [19, 31], orbit: [40, 48] },
   vault: { at: [32, 36], neon: [32, 40], rust: [32, 31] }, cornerstone: { at: [16, 20] }, yardsign: { at: [8, 4] }, lanesign: { at: [0, 0] },
+  wayout: { at: [16, 8] }, busstop: { at: [4, 4] }, plotsign: { at: [8, 2] },
 };
 // Paints what somebody talks about: a thing of the city, a workshop ({ kind: "lot", taskId, status, piece, at }) or the site.
 export function paintThingIcon(s, thing, biome, x = 0, y = 0) {

@@ -96,10 +96,10 @@ test("a project has a place by itself, and a chosen one wins", () => {
 test("what can be done with a place", () => {
   const at = (selected, here, home, first) => Object.values(choicesFor({ selected, here, home, first }));
   assert.deepEqual(at("neon", "neon", "neon"), [null, null, null], "already there, and that's home");
-  assert.deepEqual(at("sand", "neon", "neon"), ["Look round", "Build here", "go"]);
+  assert.deepEqual(at("sand", "neon", "neon"), ["Go there", "Build here", "go"]);
   assert.deepEqual(at("sand", "sand", "neon"), [null, "Build here", "stay"], "on a visit");
   assert.deepEqual(at("neon", "sand", "neon"), ["Go home", null, "go"]);
-  assert.deepEqual(at("snow", "sand", "neon"), ["Look round", "Build here", "go"]);
+  assert.deepEqual(at("snow", "sand", "neon"), ["Go there", "Build here", "go"]);
   assert.deepEqual(at("neon", "neon", "neon", true), [null, "Build here", "stay"], "the question before the first walk in");
 });
 
@@ -158,6 +158,24 @@ test("the ride: a whole picture of every place, and it ends", () => {
       if (still) assert.equal(open, 0, "nothing moves");
     }
   }
+});
+
+test("on the ride there's everybody: cars, buses and motorcycles, both ways, whatever the owner drives", () => {
+  for (const place of BIOME_NAMES) for (const vehicle of ["bike", "hauler"]) {
+    const ride = createJourney({ place, w: 480, h: 270, rider: () => normalizeCharacter(null), vehicle, seed: 3 });
+    assert.equal(ride.kind, vehicle);
+    const seen = new Set();
+    const ways = new Set();
+    for (let t = 0; !ride.over() && t < 5; t += 1 / 60) {
+      for (const v of ride.others()) if (v.x > 0 && v.x < 480) (seen.add(v.kind), ways.add(v.angle ? "towards" : "along"));
+      ride.step(1 / 60);
+    }
+    assert.deepEqual([...seen].sort(), ["bike", "bus", "car"], `${place}, on the ${vehicle}`);
+    assert.equal(ways.size, 2, place);
+  }
+  const who = (seed) => createJourney({ place: "sand", w: 480, h: 270, rider: () => normalizeCharacter(null), seed }).others().map((v) => `${v.kind}${v.paint}`).join();
+  assert.equal(who(1), who(1));
+  assert.notEqual(who(1), who(2), "another trip, other people");
 });
 
 test("the ride can be skipped, and its blinds cover the whole width", () => {

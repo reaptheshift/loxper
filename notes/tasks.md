@@ -165,7 +165,11 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] A window with the seven places, each with your build in it, from the menu and with `P`.
 - [x] Visit one: a ride there, the same pieces, and home exactly as you left it.
 - [x] Build there from now on; asked once, before the first walk in.
-- [ ] **The owner tries it:** the ride's length, and whether the build should change with the place.
+- [x] A road out of every place, on the map too, with a signpost that asks where to; cars, buses and motorbikes on it and in the ride, each place its own (the owner, 2026-12-23).
+- [x] The build shows only in the place it's built in; a visited town has a free plot instead.
+- [x] The ride's length: "perfectly good" (the owner, 2026-12-23).
+- [ ] **The owner tries the road,** and says whether the build should change with the place when a project moves.
+- [ ] **Later, only an idea (the owner's):** start another build in another place. To decide first: which project or plan it belongs to, and what the free plot on a visit does until then.
 
 **Done when** the owner has moved a project and gone on building in the new place.
 
@@ -174,6 +178,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [ ] Play one real project from an empty field to the finished build, with a real `/plan-project` that draws the blueprint and a real `/autopilot`.
 - [ ] Chrome, Safari and Firefox on a Mac; Chrome and Edge on Windows.
 - [ ] A plan with more than 120 tasks stays smooth.
+- [ ] The game's tests on Windows: most load files with `import(join(…))`, which needs `pathToFileURL` there.
 - [ ] Codex in Work, Cursor in Talk and Work, attachments of every allowed kind.
 - [ ] Check whether Codex in Talk can read `.env` files and files outside the project; close it or say it clearly in the chat.
 - [ ] The main flows as an automatic browser test in `test/`, so they're checked on every change.

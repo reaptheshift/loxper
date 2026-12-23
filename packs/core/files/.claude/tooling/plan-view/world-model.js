@@ -169,23 +169,28 @@ function siteAt({ x, y }) {
 const STAGE_LABEL = { draft: "DRAFT", approved: "APPROVED", verified: "VERIFIED", done: "DONE" };
 
 // state and docs → the world (the contract is in notes/game.md). blueprint: the project's build; only its scene matters
-// here, it says which environment the city is.
-export function buildWorld(state, docsModel, { seed = null, biome = null, blueprint = null } = {}) {
+// here, it says which environment the city is. visit: the owner only looks round there, so it's a town without the
+// project: no site, no crew, no districts (site and stand are null).
+export function buildWorld(state, docsModel, { seed = null, biome = null, blueprint = null, visit = false } = {}) {
   const plan = state?.plan ?? null;
-  const milestones = (Array.isArray(state?.milestones) ? state.milestones : []).filter((m) => m && m.id != null);
+  const milestones = visit ? [] : (Array.isArray(state?.milestones) ? state.milestones : []).filter((m) => m && m.id != null);
   const model = docsModel ?? {};
   const worldSeed = seed ?? seedOf(state, model);
   const biomeName = BIOME_NAMES.includes(biome) ? biome : ownPlace(state, model, blueprint);
-  const empty = !plan && !milestones.length;
-  const city = empty ? planClearing({ seed: worldSeed, biome: biomeName }) : planCity({ seed: worldSeed, biome: biomeName, milestones: milestones.map(districtOf), archive: Boolean(plan || model.prd || model.tech || model.db || model.foundation) });
+  const planned = Boolean(plan) || (state?.milestones ?? []).length > 0; // there's something to build, here or (on a visit) at home
+  const empty = !visit && !planned;
+  const city = visit ? planCity({ seed: worldSeed, biome: biomeName, visit }) : empty ? planClearing({ seed: worldSeed, biome: biomeName }) : planCity({ seed: worldSeed, biome: biomeName, milestones: milestones.map(districtOf), archive: Boolean(plan || model.prd || model.tech || model.db || model.foundation) });
   const place = (kind) => city.things.find((t) => t.kind === kind);
   const things = [];
 
   // around the entrance: the Gate and Sveta always; the rest once there is a plan
   const waiting = waitingForYou({ ...state, milestones }, model);
   const live = (state?.inFlight ?? []).length > 0 || milestones.some((m) => m.qa?.state === "working");
-  things.push(thing("gate", place("gate"), { title: "The Gate" }), thing("stand", place("stand"), { title: "Sveta's stand", state: live ? "conducting" : "idle" }));
-  if (!empty) {
+  things.push(thing("gate", place("gate"), { title: "The Gate" }), thing("wayout", place("wayout"), { title: "The signpost" }));
+  if (place("busstop")) things.push(thing("busstop", place("busstop"), { title: "The bus stop" }));
+  if (visit) things.push(thing("plotsign", place("plotsign"), { title: "A free plot" }));
+  else things.push(thing("stand", place("stand"), { title: "Sveta's stand", state: live ? "conducting" : "idle" }));
+  if (!empty && !visit) {
     const prerequisites = model.prerequisites;
     const pieces = model.foundation?.pieces?.length || model.tech?.stack?.length || 0;
     things.push(
@@ -251,14 +256,16 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     return yard;
   });
 
-  const stand = { x: place("stand").x + 32, y: place("stand").y + 22 };
-  const dock = { mira: stand };
+  const stand = visit ? null : { x: place("stand").x + 32, y: place("stand").y + 22 };
+  const dock = visit ? {} : { mira: stand };
   if (place("dock")) ["bram", "toma", "nixie", "mendel"].forEach((robot, index) => (dock[robot] = { x: place("dock").x + 14 + index * 20, y: place("dock").y + 41 }));
 
   return {
     seed: worldSeed,
     biome: biomeName,
     empty,
+    planned,
+    visit,
     tilesW: city.tilesW,
     tilesH: city.tilesH,
     w: city.tilesW * TILE,
@@ -271,6 +278,8 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     buildings: city.buildings,
     site: city.site ? siteAt(city.site) : null,
     parking: city.parking,
+    wayout: city.wayout,
+    plot: city.plot,
     things,
     yards,
     dock,

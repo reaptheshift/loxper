@@ -192,11 +192,11 @@ test("the example plan becomes three yards, an archive and the site of the big b
   assert.equal(model.buildWorld(exampleState, docsModel, { blueprint: { scene: "sand" } }).biome, "sand", "the blueprint's scene");
 });
 
-test("no plan is an empty field with the Gate and Sveta, who names /plan-project", () => {
+test("no plan is an empty field with the Gate, the road out and Sveta, who names /plan-project", () => {
   for (const state of [{ plan: null, milestones: [], inFlight: [] }, null, {}]) {
     const world = model.buildWorld(state, null);
     assert.ok(world.empty);
-    assert.deepEqual(world.things.map((t) => t.kind).sort(), ["gate", "stand"]);
+    assert.deepEqual(world.things.map((t) => t.kind).filter((kind) => kind !== "busstop").sort(), ["gate", "stand", "wayout"]);
     assert.equal(world.yards.length, 0);
     assert.equal(world.site, null, "nothing is being built yet");
     assert.equal(world.parking, null);
@@ -365,7 +365,7 @@ test("every robot, building and lot can be talked to, and every talk ends with A
     { type: "robot", robot: "nixie", milestoneId: "M01" },
     { type: "robot", robot: "toma", topic: "who" },
     { type: "lot", taskId: "T005" },
-    ...world.things.map((t) => ({ type: "thing", id: t.id })),
+    ...world.things.filter((t) => t.kind !== "busstop").map((t) => ({ type: "thing", id: t.id })),
   ];
   for (const target of targets) {
     const talk = voice.conversation(target, world, live, docsModel, { name: "Ana" }, { realState: live });
@@ -375,6 +375,13 @@ test("every robot, building and lot can be talked to, and every talk ends with A
     assert.deepEqual(labels.slice(-2), ["Ask in Claude Code", "Bye"]);
     const ask = talk.options.find((o) => o.action === "ask");
     assert.ok(ask.prompt && /can't hear Claude Code/.test(ask.note));
+  }
+  // what belongs to the town and not to the plan only knows the way: the bus stop, and everything on a visit
+  const away = model.buildWorld(live, docsModel, { biome: "sand", visit: true });
+  for (const [there, kind] of [[world, "busstop"], [away, "busstop"], [away, "gate"], [away, "plotsign"]]) {
+    const talk = voice.conversation({ type: "thing", id: there.things.find((t) => t.kind === kind).id }, there, live, docsModel, { name: "Ana" }, { realState: live });
+    assert.deepEqual(talk.options.map((o) => [o.label, o.action]), [["Where to?", "places"], ["Bye", "bye"]], kind);
+    assert.ok(talk.lines.length && talk.lines.every((l) => l.length > 0 && l.length <= 200), kind);
   }
   const blocked = voice.conversation({ type: "lot", taskId: "T005" }, world, live, docsModel, {});
   assert.equal(blocked.options.find((o) => o.action === "ask").prompt, "Explain why T005 is blocked and what I need to do");

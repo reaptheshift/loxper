@@ -53,7 +53,7 @@ export function paintHud(s, hud) {
   else put(down ? "SERVER NOT REACHABLE" : "LIVE", { ink: down ? "#EF4444" : "#4ADE80", dot: down ? "#EF4444" : Math.floor(t * 2) % 2 ? "#4ADE80" : "#2c9a56" });
   if (hud.visiting) {
     put(`VISITING ${hud.visiting.toUpperCase()}`, { fill: "#6ff0dc", ink: OUTLINE, border: OUTLINE });
-    put("P: STAY OR GO HOME", { ink: "#6ff0dc" });
+    put("P: HOME, OR ON", { ink: "#6ff0dc" });
   }
   if (hud.waiting) put(`${hud.waiting} FOR YOU`, { fill: "#ffcf4d", ink: OUTLINE, border: OUTLINE });
   if (hud.ready) put(`${hud.ready} PIECE${hud.ready === 1 ? "" : "S"} READY`, { ink: "#c9b8ff", dot: "#A78BFA" });

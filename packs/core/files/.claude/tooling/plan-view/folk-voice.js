@@ -115,7 +115,8 @@ export function personality(biome, i, seed) {
 // ---------------------------------------------------------------- what's true right now
 
 // facts: { owner, build (the name of what's being built) | null, what ("a brass locomotive"), placed, total, done: { id,
-// title } | null, doing: { robot, id, title } | null, waiting: how many things wait for the owner, biome }.
+// title } | null, doing: { robot, id, title } | null, waiting: how many things wait for the owner, biome, away }.
+// away: { build, where ("in the desert bazaar") }, only on a visit: the build, the crew and the work are somewhere else.
 const SKY = { meadow: "clouds", sand: "dunes", snow: "snowflakes", neon: "signs", rust: "smoke rings", harbor: "gulls", orbit: "Earth" };
 const fillIn = (text, words) => text.replace(/\{(\w+)\}/g, (_, key) => String(words[key] ?? ""));
 const short = (title, most = 34) => {
@@ -128,7 +129,7 @@ function wordsOf(facts) {
   const left = Math.max(0, (facts.total ?? 0) - (facts.placed ?? 0));
   return {
     owner: facts.owner || "friend", build: facts.build ?? "", what: facts.what ?? "", placed: facts.placed ?? 0, total: facts.total ?? 0, left, parts: left === 1 ? "part" : "parts",
-    done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "", sky: SKY[facts.biome] ?? SKY.meadow,
+    far: facts.away?.build ?? "", where: facts.away?.where ?? "", done: short(facts.done?.title), doing: short(facts.doing?.title), robot: facts.doing?.robot ?? "", sky: SKY[facts.biome] ?? SKY.meadow,
   };
 }
 
@@ -136,6 +137,8 @@ function wordsOf(facts) {
 
 // Each: [when it may be said, line, answer, line, …]. {a} and {b} are the two; {ja} and {jb} their jobs.
 const building = (f) => Boolean(f.build && f.total);
+const atHome = (f) => !f.away;
+const heardOf = (f) => Boolean(f.away?.build);
 const started = (f) => building(f) && f.placed > 0 && f.placed < f.total;
 const TALK = [
   [started, "{placed} parts are in now. I counted.", "You count every morning, {a}.", "And every morning I'm right."],
@@ -153,12 +156,18 @@ const TALK = [
   [(f) => f.doing, "I can hear {robot} from my kitchen.", "What's it building?", "\"{doing}\", says the sign."],
   [(f) => f.waiting > 0, "There's something on the board for {owner}.", "Again? Somebody should tell them.", "You tell them, {a}. I'm shy."],
   [(f) => f.waiting > 0, "Why has it gone so quiet over there?", "They're waiting for {owner} to say yes.", "Ah. The most important tool of all."],
-  [null, "Sveta said good morning to me today.", "She says it to everyone, {a}.", "Yes, but she knew my name."],
-  [null, "I asked Rade what he thinks about life.", "And?", "He said: \"Specified. Next.\""],
-  [null, "Toma looked at my fence for ten minutes.", "Is something wrong with it?", "He said: \"Not yet.\""],
-  [null, "Vida rang my doorbell forty times.", "What did she want?", "To see what happens the forty-first time."],
-  [null, "Spasa mended my gate.", "Did you ask?", "No. The gate did, apparently."],
-  [null, "Do robots drink coffee?", "Rade had a can of oil with me once.", "And how was it?", "Quiet."],
+  [(f) => f.away, "That's {owner}, isn't it?", "The one with the robots?", "And without the robots, for once."],
+  [(f) => f.away, "Another visitor on the road today.", "They all ask the way to somewhere else.", "And then they stay for a coffee."],
+  [heardOf, "They're building {far} {where}.", "What for?", "Nobody asks that about a mountain, {a}."],
+  [heardOf, "My aunt has seen {far}.", "Is it big?", "She talked about it for two hours."],
+  [(f) => f.away, "When will somebody build on the free plot?", "They've been saying \"soon\" since I was small.", "You're still small, {a}."],
+  [null, "Did you catch the bus?", "It caught me. I was standing in the road."],
+  [atHome, "Sveta said good morning to me today.", "He says it to everyone, {a}.", "Yes, but he knew my name."],
+  [atHome, "I asked Rade what he thinks about life.", "And?", "He said: \"Specified. Next.\""],
+  [atHome, "Toma looked at my fence for ten minutes.", "Is something wrong with it?", "He said: \"Not yet.\""],
+  [atHome, "Vida rang my doorbell forty times.", "What did she want?", "To see what happens the forty-first time."],
+  [atHome, "Spasa mended my gate.", "Did you ask?", "No. The gate did, apparently."],
+  [atHome, "Do robots drink coffee?", "Rade had a can of oil with me once.", "And how was it?", "Quiet."],
   [null, "How's the work, {b}?", "I'm a {jb}, {a}. It never ends, and I'd be sad if it did."],
   [null, "Being a {ja} isn't what it used to be.", "What did it use to be?", "The same, but I was younger."],
   [null, "I'd never manage to be a {jb}.", "It's easy. You start, and then you don't stop."],
@@ -259,7 +268,7 @@ const wears = ({ character: c }, what) => Boolean(c) && (what === "dyed hair" ? 
 
 // A little conversation: [{ who: 0 | 1, text }]. pick: 0–1, so a test can ask for every one.
 export function exchange(a, b, facts = {}, pick = Math.random()) {
-  const fits = [...TALK.filter(([when]) => !when || when(facts)).map(([when, ...lines]) => ({ lines, weight: when ? 2 : 1 })), ...(LOCAL[facts.biome] ?? LOCAL.meadow).flatMap((entry) => {
+  const fits = [...TALK.filter(([when]) => !when || when(facts)).map(([when, ...lines]) => ({ lines, weight: when && when !== atHome ? 2 : 1 })), ...(LOCAL[facts.biome] ?? LOCAL.meadow).flatMap((entry) => {
     const only = typeof entry[0] === "object" ? entry[0] : null;
     if (only && ((only.a && !wears(a, only.a)) || (only.b && !wears(b, only.b)))) return [];
     return [{ lines: only ? entry.slice(1) : entry, weight: 2.5 }];
@@ -321,7 +330,9 @@ export function answer(person, topic, facts = {}) {
   const lines = [];
   if (topic === "job") lines.push(person.about);
   else if (topic === "build") {
-    if (!building(facts)) lines.push("There's nothing to see yet. First comes the plan, they say, and then the noise.");
+    if (heardOf(facts)) lines.push(`${words.far}? That's ${words.where}. I've only heard of it.`, "Here there's just the free plot. The children play football on it.");
+    else if (facts.away) lines.push("Nothing's being built here. There's only the free plot, and the children play football on it.");
+    else if (!building(facts)) lines.push("There's nothing to see yet. First comes the plan, they say, and then the noise.");
     else {
       if (words.placed >= words.total) lines.push(`${words.build}? All ${words.total} parts are in. I was there for the last one.`);
       else if (words.placed) lines.push(`${words.build}: ${words.placed} of ${words.total} parts are in place, so ${words.left} to go.`);
@@ -332,14 +343,15 @@ export function answer(person, topic, facts = {}) {
     if (facts.waiting > 0) lines.push(facts.waiting === 1 ? "There's something on the board for you. I didn't read it. Well, I read a bit of it." : `There are ${facts.waiting} things on the board for you. Sveta knows about them.`);
     if (facts.doing) lines.push(`${words.robot} is working on "${words.doing}". You can hear it from here.`);
     if (facts.done) lines.push(`They finished "${words.done}", so I hear.`);
-    if (!lines.length) lines.push("It's quiet. The robots are resting. I didn't know they could.");
-  } else if (topic === "crew") lines.push(pick(["Sveta sees everything. I tried to jump the queue at the bakery once, and she knew.", "I like Spasa best. Whatever comes back broken, he's glad to see it.", "Vida pressed every button in the lift. All of them. Twice.", "Toma never says hello. He says \"confirmed\". I take it as a hello.", "Rade builds exactly what's on the paper. So draw carefully."], "crew"));
+    if (!lines.length) lines.push(facts.away ? "You are. We don't get many visitors who drive like that." : "It's quiet. The robots are resting. I didn't know they could.");
+  } else if (topic === "crew" && facts.away) lines.push("Your robots? They've never been here. One of them wrote a letter once. It was a list.");
+  else if (topic === "crew") lines.push(pick(["Sveta sees everything. I tried to jump the queue at the bakery once, and he knew.", "I like Spasa best. Whatever comes back broken, he's glad to see it.", "Vida pressed every button in the lift. All of them. Twice.", "Toma never says hello. He says \"confirmed\". I take it as a hello.", "Rade builds exactly what's on the paper. So draw carefully."], "crew"));
   else if (topic === "place") lines.push(pick(LIFE[facts.biome] ?? LIFE.meadow, "place"));
   else lines.push(pick(nature.hello, "hello"));
   return { lines: lines.map((text) => fillIn(text, words)), topics: ["job", "build", "news", "place", "crew"].filter((t) => t !== topic) };
 }
 export const TOPIC_LABEL = { job: "What do you do here?", build: "What do you think of it?", news: "Anything new?", place: "What's it like to live here?", crew: "And the robots?" };
-export const topicLabel = (topic, facts = {}) => (topic === "build" ? (building(facts) ? `What about ${short(facts.build, 24)}?` : "What's going on here?") : TOPIC_LABEL[topic]);
+export const topicLabel = (topic, facts = {}) => (topic === "build" ? (heardOf(facts) ? `Have you heard of ${short(facts.away.build, 24)}?` : building(facts) ? `What about ${short(facts.build, 24)}?` : "What's going on here?") : TOPIC_LABEL[topic]);
 export const farewell = (person, facts = {}) => fillIn((NATURES[person.nature] ?? NATURES.cheerful).bye[hashString(person.name) % 2], wordsOf(facts));
 
 // The truth in plain sentences, for a small model: it may know this about the project and nothing else.
@@ -356,10 +368,11 @@ export function factLines(facts = {}) {
   const words = wordsOf(facts);
   const lines = [WHERE[facts.biome], `The person who plans everything is called ${words.owner}.`].filter(Boolean);
   if (building(facts)) lines.push(`The town is building ${words.what ? `${words.what} called ${words.build}` : words.build}. ${words.placed} of ${words.total} parts are in place.`);
+  else if (facts.away) lines.push(`${words.owner} is only visiting, and nothing is being built here.${words.far ? ` What ${words.owner} builds is called ${words.far}. It stands far away, ${words.where}.` : ""}`);
   else lines.push("Nothing is being built yet: the plan comes first.");
   if (facts.done) lines.push(`Already finished, among other things: "${words.done}".`);
   if (facts.doing) lines.push(`Right now the robot ${words.robot} works on "${words.doing}".`);
   if (facts.waiting > 0) lines.push(`${facts.waiting} thing${facts.waiting === 1 ? " waits" : "s wait"} for ${words.owner} on the board.`);
-  lines.push("Five robots do the building: Sveta leads, Rade builds, Toma checks, Vida tries everything out, Spasa mends what came back.");
+  if (!facts.away) lines.push("Five robots do the building: Sveta leads, Rade builds, Toma checks, Vida tries everything out, Spasa mends what came back.");
   return lines;
 }

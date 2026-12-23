@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { TILE, SURFACE, THING_SIZES, LOT, SITE, PROPS, BIOME_NAMES, buildingSolid } = await import(join(PV, "city-kit.js"));
+const { TILE, SURFACE, THING_SIZES, LOT, SITE, PROPS, BIOME_NAMES, buildingSolid, VEHICLE_RADIUS } = await import(join(PV, "city-kit.js"));
 const model = await import(join(PV, "world-model.js"));
 const { planCity } = await import(join(PV, "city-plan.js"));
 const { buildState } = await import(join(PV, "server.mjs"));
@@ -101,6 +101,31 @@ function walk(world, x, y, size) {
   return seen;
 }
 
+// Where the hauler gets to from `from` (px), with the round body it has in the game (world-play's vehicleBlocked).
+// → (p) → whether it stands within half a step of p
+function drives(world, from, step = 4) {
+  const { tilesW, tilesH, solid } = world;
+  const radius = VEHICLE_RADIUS.hauler;
+  const wide = Math.ceil(world.w / step);
+  const free = (x, y) => {
+    for (let ty = Math.floor((y - radius) / TILE); ty <= Math.floor((y + radius) / TILE); ty += 1) for (let tx = Math.floor((x - radius) / TILE); tx <= Math.floor((x + radius) / TILE); tx += 1) {
+      if (tx < 0 || ty < 0 || tx >= tilesW || ty >= tilesH) return false;
+      if (solid[ty * tilesW + tx] && Math.hypot(Math.max(tx * TILE, Math.min(x, tx * TILE + TILE)) - x, Math.max(ty * TILE, Math.min(y, ty * TILE + TILE)) - y) < radius) return false;
+    }
+    return true;
+  };
+  const key = (p) => Math.round(p.y / step) * wide + Math.round(p.x / step);
+  const queue = [key(from)];
+  const seen = new Set(free(from.x, from.y) ? queue : []);
+  for (let k = 0; k < queue.length && seen.size; k += 1) for (const by of [1, -1, wide, -wide]) {
+    const to = queue[k] + by;
+    if (seen.has(to) || !free((to % wide) * step, Math.floor(to / wide) * step)) continue;
+    seen.add(to);
+    queue.push(to);
+  }
+  return (p) => seen.has(key(p));
+}
+
 // The sizes the painter draws (city-kit's words): width from, to, height from, to.
 const HOUSE_SIZES = { house: [32, 64, 48, 72], shop: [48, 80, 48, 72], tower: [48, 64, 96, 160], hall: [80, 128, 64, 96] };
 
@@ -161,6 +186,28 @@ function problems(world) {
     out.push(`tile ${i % tilesW},${Math.floor(i / tilesW)} is water or wild land, and open`);
     break;
   }
+  // the road out of town: round the signpost, past the bus stop, to where one is asked where to; and on to the edge
+  const { wayout } = world;
+  const end = { x: wayout.ask.x + wayout.ask.w / 2, y: wayout.ask.y + wayout.ask.h / 2 };
+  reach(wayout.arrive.x, wayout.arrive.y, "the road into town");
+  say(foot.some((there, i) => there && hits({ x: (i % tilesW) * TILE, y: Math.floor(i / tilesW) * TILE, w: TILE, h: TILE }, wayout.ask)), "the end of the road can be walked to");
+  const driven = drives(world, wayout.arrive);
+  say(driven(end), "the hauler gets to the end of the road");
+  for (let k = 0; k < 24; k += 1) {
+    const turn = (k / 24) * Math.PI * 2;
+    const p = { x: wayout.ring.x + Math.cos(turn) * wayout.ring.rx, y: wayout.ring.y + Math.sin(turn) * wayout.ring.ry };
+    if (k % 6 === 0) reach(p.x, p.y, "the way round the signpost");
+    say(driven(p), `the hauler gets all the way round the signpost, also at ${k * 15}°`);
+  }
+  const { x: ax, y: ay } = wayout.arrive;
+  say(!(ax > wayout.ask.x && ax < wayout.ask.x + wayout.ask.w && ay > wayout.ask.y && ay < wayout.ask.y + wayout.ask.h), "nobody arrives where they'd be asked again");
+  const [ex, ey] = wayout.out.at(-1);
+  say(ex < 0 || ey < 0 || ex > world.w || ey > world.h, "the road leaves the picture");
+  for (const [x, y] of wayout.out) if (x > 0 && y > 0 && x < world.w && y < world.h && ![SURFACE.ROAD, SURFACE.BRIDGE, SURFACE.CROSSING].includes(surface[at(x, y)])) {
+    out.push(`the road out has a hole at ${Math.round(x)},${Math.round(y)}`);
+    break;
+  }
+  say(["wayout", ...(wayout.stop ? ["busstop"] : [])].every((kind) => things.filter((t) => t.kind === kind).length === 1), "one signpost, and one bus stop where a bus stops");
   if (!world.site) return out;
 
   const s = world.site;
@@ -210,12 +257,12 @@ const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
 test("the example's city: nothing overlaps, everything can be reached on foot and by the hauler", () => {
   checkAll("example", 6, measure("example"));
   const [w, h] = [0, 1].map((k) => mean(sizes.example.map((size) => size[k])));
-  assert.ok(w <= 2000 && h <= 1400, `about 1900 × 1300, not ${Math.round(w)} × ${Math.round(h)}`);
-  for (const [wide, high] of sizes.example) assert.ok(wide <= 2500 && high <= 1800, `${wide} × ${high}`);
+  assert.ok(w <= 2250 && h <= 1500, `about 2100 × 1370 with the road out of town, not ${Math.round(w)} × ${Math.round(h)}`);
+  for (const [wide, high] of sizes.example) assert.ok(wide <= 2700 && high <= 2000, `${wide} × ${high}`);
 });
 
 test("a plan with one task is a small town", () => {
-  checkAll("one", 4, (world, label) => assert.ok(world.w <= 2000 && world.h <= 1400, `${label}: ${world.w} × ${world.h}`));
+  checkAll("one", 4, (world, label) => assert.ok(world.w <= 2100 && world.h <= 1650, `${label}: ${world.w} × ${world.h}`));
 });
 
 test("seven milestones make a real city that still has a sensible size", () => {
@@ -245,15 +292,37 @@ test("milestones without tasks are quarters waiting to be built: staked, fenced,
   checkAll("mixed", 3);
 });
 
-test("no plan is a small clearing with exactly the Gate and Sveta's stand", () => {
+test("a visit is a town of its own, without the project: no site, no crew, no districts, only a free plot", () => {
+  let stops = 0;
+  let towns = 0;
+  for (const biome of BIOME_NAMES) for (const seed of seeds(6)) {
+    const world = model.buildWorld(PLANS.example, null, { biome, seed, visit: true });
+    const label = `${biome}, seed ${seed}`;
+    assert.deepEqual(problems(world).slice(0, 6), [], label);
+    assert.deepEqual([world.site, world.stand, world.yards, world.dock, world.visit, world.planned, world.empty], [null, null, [], {}, true, true, false], label);
+    assert.deepEqual(world.things.map((t) => t.kind).filter((kind) => kind !== "busstop").sort(), ["gate", "plotsign", "wayout"], label);
+    assert.ok(world.parking.bike && world.parking.hauler, `${label}: there's something to ride`);
+    assert.ok(world.plot.w >= 160 && world.plot.h >= 100, label);
+    for (let y = world.plot.y; y < world.plot.y + world.plot.h; y += TILE) for (let x = world.plot.x; x < world.plot.x + world.plot.w; x += TILE) assert.equal(world.surface[Math.floor(y / TILE) * world.tilesW + Math.floor(x / TILE)], SURFACE.LOT, `${label}: the plot is free ground`);
+    assert.ok(world.buildings.length >= 8, `${label}: people live there`);
+    stops += world.wayout.stop ? 1 : 0;
+    towns += 1;
+    // the project's plan changes nothing there
+    if (seed === 1000) assert.deepEqual(model.buildWorld(PLANS.seven, null, { biome, seed, visit: true }), { ...world, signature: model.worldSignature(PLANS.seven, null) }, label);
+  }
+  assert.ok(stops > towns * 0.85, `${stops} of ${towns} have a bus stop`);
+  assert.equal(model.buildWorld(null, null, { visit: true }).planned, false, "nothing is built at home either");
+});
+
+test("no plan is a small clearing: the Gate, Sveta's stand, and the road to the other places", () => {
   for (const biome of BIOME_NAMES) for (const seed of seeds(4)) {
     const world = model.buildWorld(null, null, { biome, seed });
     assert.deepEqual(problems(world), [], `${biome}, seed ${seed}`);
     assert.ok(world.empty);
-    assert.deepEqual(world.things.map((t) => t.kind).sort(), ["gate", "stand"]);
+    assert.deepEqual(world.things.map((t) => t.kind).filter((kind) => kind !== "busstop").sort(), ["gate", "stand", "wayout"]);
     assert.deepEqual([world.site, world.parking, world.yards], [null, null, []]);
     assert.ok(world.w >= 480 && world.h >= 270, "at least as big as the screen");
-    assert.ok(world.w <= 1200 && world.h <= 900, `small, not ${world.w} × ${world.h}`);
+    assert.ok(world.w <= 1700 && world.h <= 1300, `small, not ${world.w} × ${world.h}`);
   }
 });
 

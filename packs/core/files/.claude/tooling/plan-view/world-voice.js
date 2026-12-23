@@ -310,8 +310,16 @@ function thingTalk(target, world, state, real, docsModel, waiting, next, topic) 
   const model = docsModel ?? {};
   const base = { speaker: thing.title, color: "#f6e6c8", robot: null, portrait: null, thing: thing.kind };
   const say = (lines, prompt, extra = []) => ({ ...base, lines: paginate(lines.filter(Boolean)), options: options({}, extra, prompt) });
+  // what has nothing to do with the plan: only the way to the other places
+  const away = (lines) => ({ ...base, lines: paginate(lines), options: [{ label: "Where to?", action: "places" }, { label: "Bye", action: "bye" }] });
   switch (thing.kind) {
+    case "busstop":
+      return away(["The bus stop. The timetable names all the other places, and under it somebody wrote: it comes when it comes."]);
+    case "plotsign":
+      return away(["A free plot, right in the middle of town.", "What you build stands in one place, and it isn't this one. \"Build here\" moves it."]);
     case "gate":
+      // somebody else's town: nothing here is about the plan
+      if (world?.visit) return away(["The Gate. Everyone who comes to town walks through here once.", "You're only looking round: the crew and what you build are at home."]);
       return say(["The Gate. Everyone arrives here.", "This city is drawn from the plan's files. Playing never changes them. Writing to one of us can, when you switch to Work."], "/plan-status");
     case "stand":
       return say([`Sveta's stand. ${crewCounts(state, waiting)}`], "/plan-status");

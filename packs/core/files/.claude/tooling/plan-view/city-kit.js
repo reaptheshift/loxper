@@ -92,6 +92,9 @@ export const THING_SIZES = {
   cornerstone: { w: 64, h: 80, solids: [{ x: 6, y: 40, w: 52, h: 36 }] },
   yardsign: { w: 48, h: 40, solids: [{ x: 6, y: 30, w: 36, h: 8 }] },
   lanesign: { w: 32, h: 24, solids: [{ x: 13, y: 18, w: 6, h: 5 }] },
+  wayout: { w: 64, h: 72, solids: [{ x: 4, y: 26, w: 56, h: 26 }, { x: 20, y: 10, w: 24, h: 58 }] }, // the signpost to the other places, on its island in the roundabout
+  busstop: { w: 40, h: 40, solids: [{ x: 3, y: 26, w: 34, h: 11 }] },
+  plotsign: { w: 48, h: 40, solids: [{ x: 6, y: 30, w: 36, h: 8 }] }, // the free plot in a place the owner only visits
 };
 
 // ---------------------------------------------------------------- a task's workshop

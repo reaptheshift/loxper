@@ -302,6 +302,21 @@ test("they only say what is true: no finished work, no parts and no robots that 
   assert.ok(voice.factLines({}).join("\n").includes("Nothing is being built yet"));
 });
 
+test("in another town they have only heard of the build, and nobody there knows the crew", () => {
+  for (const biome of BIOME_NAMES) for (const build of ["The Night Courier", null]) {
+    const facts = { owner: "Ana", biome, build: null, away: { build, where: "in the desert bazaar" } };
+    const lines = everyLine(facts);
+    for (const text of lines) assert.ok(text.trim() && text.length <= 190 && !/[{}]|undefined|null|NaN|""/.test(text), text);
+    const all = lines.join("\n");
+    assert.equal(all.includes("The Night Courier"), Boolean(build), biome);
+    assert.ok(!/\b(Sveta|Rade|Toma|Vida|Spasa)\b|parts are in|First comes the plan|on the board/.test(all), biome);
+    const known = voice.factLines(facts).join("\n");
+    assert.ok(known.includes("Ana is only visiting") && !/Five robots|The town is building/.test(known), known);
+    assert.equal(known.includes("The Night Courier. It stands far away, in the desert bazaar"), Boolean(build));
+  }
+  assert.equal(voice.topicLabel("build", { away: { build: "The Night Courier", where: "at the port" } }), "Have you heard of The Night Courier?");
+});
+
 test("neighbours are different people", () => {
   for (const biome of BIOME_NAMES) {
     const people = Array.from({ length: FOLK.most }, (_, i) => voice.personality(biome, i, i));

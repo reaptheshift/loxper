@@ -46,6 +46,20 @@ export const EFFECTS = {
   shift: [hiss("bandpass", 1900, 1300, 0, 0.022, 0.5, { q: 2 }), tone("triangle", 330, 250, 0, 0.035, 0.2)],
   "stop-electric": [tone("sine", 480, 120, 0, 0.36, 0.2), tone("triangle", 900, 240, 0, 0.3, 0.05)],
   whistle: [tone("sine", 1250, 2250, 0, 0.16, 0.2, { a: 0.015 }), tone("sine", 2250, 1500, 0.18, 0.2, 0.2, { a: 0.015 }), hiss("bandpass", 2600, 2200, 0, 0.36, 0.05, { q: 4 })],
+  // the others on the road: horns, a bus at its stop, and somebody driving past
+  "horn-car": [0, 0.17].flatMap((at) => [tone("square", 392, 392, at, 0.11, 0.1, { lp: 1500 }), tone("square", 494, 494, at, 0.11, 0.09, { lp: 1500 })]),
+  "horn-bike": [tone("square", 622, 622, 0, 0.09, 0.09, { lp: 2200 }), tone("square", 622, 622, 0.13, 0.13, 0.09, { lp: 2200 })],
+  "horn-bus": [tone("sawtooth", 233, 233, 0, 0.42, 0.14, { lp: 900, a: 0.02 }), tone("sawtooth", 294, 294, 0, 0.42, 0.12, { lp: 900, a: 0.02 })],
+  "horn-steam": [hiss("bandpass", 1500, 1700, 0, 0.4, 0.2, { q: 7, a: 0.03 }), tone("triangle", 740, 784, 0, 0.36, 0.13, { a: 0.03, vib: [9, 9] }), tone("triangle", 932, 988, 0.02, 0.34, 0.09, { a: 0.03, vib: [9, 11] })],
+  "horn-ship": [tone("sawtooth", 147, 145, 0, 0.6, 0.17, { lp: 520, a: 0.05 }), tone("sawtooth", 185, 183, 0, 0.6, 0.12, { lp: 520, a: 0.05 })],
+  "horn-electric": [tone("sine", 880, 880, 0, 0.09, 0.15), tone("sine", 1175, 1175, 0.1, 0.16, 0.15), tone("triangle", 1760, 1760, 0.1, 0.12, 0.04)],
+  "bus-stops": [hiss("highpass", 3800, 5200, 0.05, 0.4, 0.13, { a: 0.02 }), tone("sine", 92, 60, 0, 0.3, 0.2)],
+  "bus-leaves": [hiss("bandpass", 1700, 900, 0, 0.16, 0.18, { q: 1.4 }), tone("sawtooth", 58, 92, 0.12, 0.8, 0.13, { lp: 420, a: 0.1 })],
+  "pass-petrol": [tone("sawtooth", 104, 84, 0, 1.3, 0.11, { lp: 480, a: 0.5 }), hiss("bandpass", 620, 380, 0, 1.4, 0.13, { q: 0.8, a: 0.55 })],
+  "pass-bus": [tone("sawtooth", 66, 54, 0, 1.5, 0.16, { lp: 340, a: 0.6 }), hiss("lowpass", 520, 300, 0, 1.6, 0.16, { a: 0.65 })],
+  "pass-electric": [tone("sine", 430, 330, 0, 1.2, 0.09, { a: 0.5 }), hiss("bandpass", 1300, 800, 0, 1.3, 0.1, { q: 0.9, a: 0.5 })],
+  "pass-steam": [...[0, 0.16, 0.32, 0.48, 0.64, 0.8].map((at, i) => hiss("bandpass", 900, 500, at, 0.11, [0.1, 0.17, 0.23, 0.21, 0.14, 0.08][i], { q: 1.1, a: 0.015 })), tone("triangle", 74, 68, 0, 1.1, 0.12, { a: 0.4 })],
+
   rattle: [hiss("bandpass", 2100, 1500, 0, 0.035, 0.75, { q: 3 }), tone("triangle", 520, 470, 0, 0.05, 0.24)],
 
   // the city, the windows
@@ -84,6 +98,9 @@ export function footing(biome, surface, { climbing = false } = {}) {
 }
 
 // The engines, by what the environment's vehicles look like: everything on the night city's and the moon's roads is electric.
+// The horn of whoever waits behind you, and the sound of one that drives past: as they build them there.
+export const hornOf = (biome, kind) => (biome === "rust" ? "horn-steam" : engineOf(biome) === "electric" ? "horn-electric" : biome === "harbor" && kind === "bus" ? "horn-ship" : `horn-${kind}`);
+export const passing = (biome, kind) => `pass-${biome === "rust" && kind !== "bike" ? "steam" : engineOf(biome) === "electric" ? "electric" : kind === "bus" ? "bus" : "petrol"}`;
 export const engineOf = (biome) => (biome === "neon" || biome === "orbit" ? "electric" : "petrol");
 
 // ---------------------------------------------------------------- the robots' voices
