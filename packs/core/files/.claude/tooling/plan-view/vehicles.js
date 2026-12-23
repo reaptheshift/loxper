@@ -1,12 +1,16 @@
 // Loxper city: what the owner drives. A bike to get around, a hauler with a trailer (prikolica) to carry many pieces;
-// each looks different in every environment and drives the same everywhere. Pure: no DOM, same input → same pixels.
-// How a model becomes a picture is vehicle-solids.js.
+// each looks different in every environment and drives the same everywhere. And the things to ride that a place has of its
+// own (RIDES in city-kit.js), each with a feel of its own: their models are in ride-art.js. Pure: no DOM, same input → same
+// pixels. How a model becomes a picture is vehicle-solids.js.
 
-import { BIOMES, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
+import { BIOMES, PERSON, RIDES, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
 import { OUTLINE, gridSurface, noise, withAlpha } from "./world-art.js";
 import { RIDE_SEAT, ramp } from "./player-art.js";
 import { paintPiece } from "./build-blueprint.js";
-import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, UP, VIEWS, above, ball, blinkOf, box, compose, drum, flat, front, glow, hazard, lamp, mirrored, pictureBook, plane, riderItem, rusty, seenAngle, side, striped, track, unviewOf, viewOf, wheel } from "./vehicle-solids.js";
+import { GAITS, RIDE_ART, legPicture, rideModel } from "./ride-art.js";
+import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, UP, VIEWS, above, ball, beam, blinkOf, box, compose, drum, flat, front, glow, hazard, lamp, mirrored, pictureBook, plane, riderItem, rusty, seenAngle, side, striped, track, unviewOf, viewOf, wheel } from "./vehicle-solids.js";
+
+export { GAITS };
 
 // ---------------------------------------------------------------- the bikes
 
@@ -151,6 +155,61 @@ const BIKES = {
       box(3.2, 4.4, -5, 5, 14, 15, (tone, x, y) => (Math.abs(y) > 3.2 ? DARK : ramp("#aab0be")[tone])),
       side([[-15, 11.4], [-10, 9.6], [-10, 11], [-15, 12.6]], -4, 4, (tone, x, y, z, n) => (n[0] < -0.5 ? "#ff7a3a" : ramp("#e8ebf2")[tone])),
     ],
+  },
+  cave: {
+    name: "Mine bike",
+    puff: "smoke",
+    seat: { x: -3, z: 10.4 },
+    rack: { x: -10.6, z: 12.2 },
+    exhaust: { x: -12, y: 3, z: 6 },
+    solids: () => [
+      // tyres like a mine cart's: iron hubs, thick rubber, made for steps and rails
+      wheel(9.2, 0, 5.2, 3.8, { tyre: "#2a2430", rim: "#c98a3a", spokes: 4, rimSize: 0.5, lugs: 6 }),
+      wheel(-9, 0, 5.2, 4.2, { tyre: "#2a2430", rim: "#c98a3a", spokes: 4, rimSize: 0.5, lugs: 6 }),
+      ...mirrored((s) => side([[8.4, 5], [10, 5], [7, 13], [5.6, 13]], s > 0 ? 2 : -2.9, s > 0 ? 2.9 : -2, flat("#7a5a3e"))),
+      box(-4.4, 4, -2.8, 2.8, 2.6, 7.6, striped("#6b6276", 2, 2, 1)),
+      drum(1, [-0.2, 0, 4.8], 2.3, -3.6, 3.6, (tone, x, y, z) => ramp(Math.hypot(x + 0.2, z - 4.8) < 1.1 ? "#3d2e28" : "#c98a3a")[tone]),
+      side([[-6.4, 6.4], [5, 7], [5.6, 10.6], [-0.4, 11.4], [-6.6, 9.4]], -2.6, 2.6, (tone, x, y, z, n) => (Math.abs(n[1]) > 0.5 && z > 8.4 && z < 9.4 ? "#ffbf5f" : rusty("#b0622e", "#7a3f1e", 6)(tone, x, y, z))),
+      side([[-9.4, 9.8], [-1, 9.4], [-1, 10.8], [-8.6, 11.6]], -2.4, 2.4, flat("#4a3026")),
+      box(3.4, 4.6, -5.6, 5.6, 13.4, 14.4, (tone, x, y) => (Math.abs(y) > 3.6 ? DARK : ramp("#c98a3a")[tone])),
+      // the lantern swings in front, the way miners carry theirs
+      beam([5, 0, 14], [10.4, 0, 16.8], 0.6, 0.6, flat("#5a4a40")),
+      box(9, 12.4, -1.7, 1.7, 10.6, 15.2, (tone, x, y, z) => (z < 11.4 || z > 14.4 ? ramp("#7a5a3e")[tone] : z > 12 && z < 13.8 ? "#fff1c0" : "#ffbf5f")),
+      // a pick and a coil of rope on the back
+      box(-14, -8, -2.8, 2.8, 11, 11.8, flat("#6b6276")),
+      beam([-14.6, 3.4, 8], [-4, 3.4, 12.6], 0.7, 0.7, flat("#a8703a")),
+      side([[-6.6, 13.6], [-3.4, 9.8], [-2.6, 10.8], [-5.4, 14.4]], 2.8, 4, flat("#b9bdc9")),
+      drum(1, [-12.6, 0, 7.6], 2, -3.4, -1.6, flat("#c4ad94")),
+      box(-14.8, -13.8, -1.2, 1.2, 8.8, 10.4, glow(TAIL)),
+    ],
+  },
+  rift: {
+    name: "Crescent skiff",
+    puff: "ion",
+    hover: 3.2,
+    seat: { x: -2.4, z: 9.8 },
+    rack: { x: -10.4, z: 11.4 },
+    exhaust: { x: -13, y: 0, z: 6 },
+    solids: () => {
+      // a slice of a small moon, lying on its back
+      const shell = (tone, x, y, z, n) => (Math.abs(n[1]) > 0.6 && Math.abs(y) > 1 && (Math.floor(x * 0.9 - z * 0.7 + 40) % 4 === 0) ? "#d8559e" : ramp("#ffa6d8")[tone]);
+      const pearl = flat("#f7f0ff");
+      return [
+        beam([-13.6, 0, 12.6], [-9, 0, 7], 0.7, 2.3, shell),
+        beam([-9.6, 0, 7.4], [-2.6, 0, 4.8], 2.4, 3.1, shell),
+        beam([-3.4, 0, 4.9], [4.4, 0, 5.2], 3.1, 2.9, shell),
+        beam([3.6, 0, 5], [10.6, 0, 9.2], 2.9, 2, shell),
+        beam([10, 0, 8.6], [13.4, 0, 15.6], 2, 0.6, shell),
+        box(-8, 0.6, -2.2, 2.2, 8, 9.4, flat("#5b3a8c")),
+        // two drops of light under it, where wheels would be
+        ...[8.6, -9].map((x) => ball(x, 0, 2.4, 2.6, 2.6, 1.9, (tone, px, py, z, n, frame) => ["#c8fff4", "#8affea", "#3fd6c8"][(Math.floor(px + z + 40) + frame) % 3])),
+        // it's held by a loop, not by handlebars
+        beam([4.6, 0, 8], [5.4, 0, 12], 0.7, 0.6, pearl),
+        beam([5.4, -4.4, 13.2], [5.4, 4.4, 13.2], 0.7, 0.7, (tone, x, y) => (Math.abs(y) > 2.8 ? "#ffcf4d" : ramp("#f7f0ff")[tone])),
+        ball(13.8, 0, 16.4, 1.6, 1.6, 1.6, (tone, x, y, z, n, frame) => (frame === 1 ? "#ffffff" : "#ffcf4d")),
+        ...mirrored((s) => above([[-13, s * 1.2], [-6, s * 1.8], [-10.6, s * 6.2], [-15, s * 5]], 8, 9, (tone) => ramp("#3fd6c8")[tone])),
+      ];
+    },
   },
 };
 
@@ -319,6 +378,68 @@ const HAULERS = {
       box(-18, -16, -1.2, 1.2, 5.4, 7, flat("#5d6170")),
     ],
   },
+  cave: {
+    name: "Ore hauler",
+    puff: "smoke",
+    seat: { x: -4.4, z: 12 },
+    exhaust: { x: 6, y: -6, z: 20 },
+    hitch: 17,
+    solids: () => {
+      const plate = rusty("#8a6f52", "#5f3b2a", 5);
+      return [
+        ...mirrored((s) => wheel(10.6, s * 7.4, 5.2, 4, { tyre: "#2a2430", rim: "#c98a3a", spokes: 4, lugs: 6, rimSize: 0.5 })),
+        ...mirrored((s) => wheel(-9.6, s * 7.8, 6.4, 4.4, { tyre: "#2a2430", rim: "#c98a3a", spokes: 4, lugs: 7, rimSize: 0.5 })),
+        box(-16, 16, -5, 5, 4, 8, flat("#443b50")),
+        // the nose: a sloping plate with rivets, and a drill nobody uses on the road
+        side([[2, 7.6], [16.6, 7.6], [17.4, 9.6], [13, 14.6], [2, 15.6]], -6, 6, (tone, x, y, z, n) => (Math.abs(n[1]) > 0.5 && (z > 13 || z < 9) && Math.floor(x + 40) % 3 === 0 ? "#d9a13a" : n[0] > 0.4 && Math.abs(y) < 3.4 && Math.floor(y + 20) % 2 ? "#443b50" : plate(tone, x, y, z))),
+        drum(0, [0, 0, 7.6], 3.2, 16, 18, flat("#6b6276")),
+        beam([18, 0, 7.6], [23.4, 0, 7.6], 2.6, 0.5, (tone, x, y, z, n, frame) => ramp((Math.floor(x * 0.9 + frame + 40) % 3) ? "#b9bdc9" : "#6b6276")[tone]),
+        ...mirrored((s) => ball(15, s * 4.6, 13.6, 2, 2, 2, (tone, x) => (x > 14.8 ? "#ffe0a0" : ramp("#c98a3a")[tone]))),
+        ...mirrored((s) => drum(1, [-9.6, 0, 6.4], 7.8, s > 0 ? 5 : -10.2, s > 0 ? 10.2 : -5, plate, { cut: [plane(0, 0, -1, -9)] })),
+        ...driverSeat(-4.4, 12, "#4a3026"),
+        box(-15.6, -9.4, -5.6, 5.6, 8, 14, (tone, x, y, z, n) => (Math.abs(n[1]) > 0.5 && z > 9.6 && z < 12.4 ? (Math.floor(x + 40) % 3 ? "#5fe0d0" : "#1d5a6b") : plate(tone, x, y, z))),
+        // a roof against falling stones, on four posts
+        ...[1.6, -9.6].flatMap((x) => mirrored((s) => box(x, x + 1.2, s * 5.4 - 0.6, s * 5.4 + 0.6, 13.6, 32, flat("#443b50")))),
+        box(-11, 3.8, -6.4, 6.4, 32, 33.4, hazard("#443b50", "#d9a13a", 0), { hole: (x, y) => x > -8.4 && x < 1.4 && Math.abs(y) < 4.4 && Math.floor(x + 40) % 3 !== 0 }),
+        ball(4.4, 0, 33.4, 1.7, 1.7, 1.5, (tone, x) => (x > 4.2 ? "#ffe0a0" : ramp("#c98a3a")[tone])),
+        drum(2, [6, -6.4, 0], 1.1, 10, 20, flat("#6b6276")),
+        box(-19, -15, -1.2, 1.2, 5, 6.4, flat("#443b50")),
+      ];
+    },
+  },
+  rift: {
+    name: "Nautilus tug",
+    puff: "ion",
+    hover: 2.4,
+    seat: { x: 1.4, z: 13.4 },
+    exhaust: { x: -16, y: 0, z: 5 },
+    hitch: 18,
+    solids: () => {
+      const pearl = ramp("#f7f0ff");
+      const rose = ramp("#ff7ac0");
+      // the bands of a shell, turned round its middle
+      const banded = (cx, cz) => (tone, x, y, z) => {
+        const turn = Math.atan2(z - cz, x - cx) / TAU + 0.5;
+        const from = Math.hypot(x - cx, z - cz);
+        if (Math.abs(y) > 5.4 && from < 2.2) return "#5b3a8c";
+        return (Math.floor(turn * 12 + from * 0.22) % 3 === 0 ? rose : pearl)[tone];
+      };
+      return [
+        ball(-8, 0, 12.4, 9.4, 7.8, 10, banded(-8, 12.4)),
+        side([[-9, 3.4], [10, 3.4], [17, 7.4], [15, 11.6], [4, 12.6], [-9, 12]], -6.4, 6.4, (tone, x, y, z, n) => (Math.abs(n[1]) > 0.5 && z < 6 ? ramp("#b6a0e4")[tone] : Math.floor((x + z * 0.6) * 0.42 + 40) % 3 === 0 ? rose[tone] : pearl[tone])),
+        // the mouth of the shell: it looks where it goes, and its feelers glow
+        ball(14, 0, 8.6, 5, 5.4, 4.2, flat("#27a89e")),
+        ...mirrored((s) => ball(17.2, s * 2.8, 10.4, 1.7, 1.7, 1.7, (tone, x) => (x > 17.6 ? "#16121f" : "#fff4dc"))),
+        ...[-1, 0, 1].map((k) => beam([17, k * 3, 6.6], [22.6, k * 5, 3.4 + Math.abs(k)], 1.1, 0.5, (tone, x, y, z, n, frame) => (x > 20.8 ? (frame === (k + 1) ? "#ffffff" : "#8affea") : ramp("#3fd6c8")[tone]))),
+        box(-1.4, 4.2, -3.4, 3.4, 12, 13.4, flat("#5b3a8c")),
+        beam([7, 0, 12], [6, 0, 17.6], 0.7, 0.6, flat("#ffcf4d")),
+        ball(6, 0, 18.4, 1.3, 1.9, 1.3, glow("#ffcf4d")),
+        // what carries it: a pool of light
+        drum(2, [-1, 0, 0], 9, 1.2, 3, (tone, x, y, z, n, frame) => ["#8affea", "#c8fff4", "#3fd6c8"][(Math.floor(Math.hypot(x + 1, y)) + frame) % 3], { cut: [plane(0, 1, 0, 6), plane(0, -1, 0, 6)] }),
+        box(-19, -15, -0.9, 0.9, 5.2, 6.2, glow("#ffcf4d")),
+      ];
+    },
+  },
 };
 
 // ---------------------------------------------------------------- the trailers
@@ -413,6 +534,36 @@ const TRAILERS = {
       drawbar("#5d6170"),
     ],
   },
+  cave: {
+    name: "Ore wagon",
+    bed: { x0: -14, x1: 12, y: 6.4, z: 8.6 },
+    solids: () => {
+      const wood = (tone, x, y, z) => ramp(z > 13.2 ? "#c98a3a" : Math.floor(z) % 3 === 0 ? "#5f4330" : "#8a6242")[tone === 4 ? 3 : tone];
+      return [
+        ...[-9, 6].flatMap((x) => mirrored((s) => wheel(x, s * 7.6, 4.4, 3, { tyre: "#6b6276", rim: "#2a2430", spokes: 4, rimSize: 0.7, lugs: 8 }))),
+        box(-16, 14, -6.6, 6.6, 6, 8.6, flat("#5f4330")),
+        ...boards(-16, 14, 8, 8.6, 14.2, wood),
+        // iron bands, and a crystal at each corner so nobody runs into it in the dark
+        ...[-10, 7].flatMap((x) => mirrored((s) => box(x, x + 1.6, s * 8.2 - 0.4, s * 8.2 + 0.4, 6.4, 14.4, flat("#443b50")))),
+        ...[-15.4, 13.4].flatMap((x) => mirrored((s) => beam([x, s * 7.4, 14], [x, s * 7.4, 18.4], 1.4, 0.4, (tone, px, y, z) => (z > 16.4 ? "#c8fff4" : "#5fe0d0")))),
+        drawbar("#443b50"),
+      ];
+    },
+  },
+  rift: {
+    name: "Petal tray",
+    bed: { x0: -14, x1: 11, y: 6.4, z: 6.4 },
+    solids: () => [
+      // one leaf, its edges turned up; it floats behind on a thread of light
+      above([[-17, 0], [-13, 7.6], [2, 8.6], [12, 6], [16, 0], [12, -6], [2, -8.6], [-13, -7.6]], 4.4, 6.4, (tone, x, y, z, n) => (n[2] > 0.7 ? (Math.abs(y) < 0.7 || Math.abs(Math.abs(y) - (x + 18) * 0.24) < 0.6 ? "#8af5ea" : ramp("#27a89e")[tone === 4 ? 3 : tone]) : ramp("#167a7c")[tone])),
+      ...mirrored((s) => beam([-14, s * 7.4, 7], [3, s * 8.6, 7.6], 1.5, 1.5, (tone, x, y, z, n) => (n[2] > 0.6 ? "#8af5ea" : ramp("#3fd6c8")[tone]))),
+      ...mirrored((s) => beam([2.4, s * 8.6, 7.6], [13.4, s * 5, 7.4], 1.5, 1, (tone, x, y, z, n) => (n[2] > 0.6 ? "#8af5ea" : ramp("#3fd6c8")[tone]))),
+      beam([-14, -7.4, 7], [-17.4, 0, 9], 1.5, 1, flat("#ff7ac0")),
+      beam([-14, 7.4, 7], [-17.4, 0, 9], 1.5, 1, flat("#ff7ac0")),
+      ...[-9, 7].map((x) => ball(x, 0, 2.2, 2.6, 4, 1.4, (tone, px, y, z, n, frame) => ["#c8fff4", "#8affea", "#ffcf4d"][(Math.floor(px + 40) + frame) % 3])),
+      drawbar("#ffcf4d", 5.6),
+    ],
+  },
 };
 
 const MODELS = { bike: BIKES, hauler: HAULERS, trailer: TRAILERS };
@@ -424,12 +575,20 @@ export function vehicleSkin(biome, kind = "bike") {
   return { kind, biome: BIOMES[biome] ? biome : "meadow", name: model.name, trailer: kind === "hauler" ? modelOf("trailer", biome).name : null, puff: model.puff };
 }
 
+/** What a ride is called in a place. */
+export function rideSkin(kind, biome = "meadow") {
+  if (!RIDE_ART[kind]) return { name: vehicleSkin(biome, kind).name };
+  const { name, puff } = rideModel(kind, `${biome}:0`);
+  return { name, puff };
+}
+
 // ---------------------------------------------------------------- one picture
 
 // The picture's box and where the ground under the vehicle's middle is in it.
 const FRAME = { bike: { w: 56, h: 58, ox: 28, oy: 42 }, hauler: { w: 60, h: 62, ox: 30, oy: 44 }, trailer: { w: 60, h: 60, ox: 30, oy: 40 } };
 const angleOf = (heading) => (heading * TAU) / 8;
-const { castOf, frameOf } = pictureBook(modelOf, FRAME);
+const { castOf, frameOf, leanOf } = pictureBook(modelOf, FRAME);
+const rides = pictureBook(rideModel, {}, 700);
 
 // A piece as it stands on the bike's rack or in the trailer: painted by build-blueprint's paintPiece, shrunk to `max`,
 // then cut to what was painted, so it stands on its bottom edge whatever margin the painter leaves.
@@ -490,10 +649,33 @@ const LOAD_SLOTS = Array.from({ length: TRAILER_CAPACITY }, (_, i) => {
 
 // px, seconds, radians. accel: how it pulls away (less and less towards its top speed); coast: how it slows when you let
 // go; brake: when you hold the other way. turn: how fast it comes around; grip: how fast it stops sliding sideways (low =
-// drift).
+// drift). The rides' own: ambles (keeps walking for a while when you let go: { speed, for }), lurch (its speed comes and goes
+// with its steps), hops ({ long, high }: it only moves in arcs through the air), beats (its wings, per second: { slow, fast }).
 export const DRIVE = {
   bike: { top: 230, boost: 300, loaded: 0.86, accel: 380, coast: 430, brake: 760, turn: 8, grip: 7.5, hitch: 0 },
   hauler: { top: 140, boost: 170, loaded: 0.72, accel: 210, coast: 250, brake: 460, turn: 4.4, grip: 14, hitch: 17 },
+  // on the ground
+  pickup: { top: 185, boost: 235, accel: 230, coast: 210, brake: 520, turn: 4.6, grip: 8 },
+  horse: { top: 150, boost: 275, accel: 330, coast: 260, brake: 620, turn: 6.6, grip: 15 },
+  buggy: { top: 245, boost: 320, accel: 430, coast: 230, brake: 620, turn: 8.4, grip: 2.5 },
+  camel: { top: 88, boost: 128, accel: 120, coast: 70, brake: 260, turn: 3.4, grip: 14, lurch: 0.2, ambles: { speed: 42, for: 2 } },
+  snowmobile: { top: 240, boost: 315, accel: 350, coast: 170, brake: 480, turn: 6.6, grip: 3.4 },
+  dogsled: { top: 160, boost: 210, accel: 160, coast: 95, brake: 340, turn: 4.4, grip: 4.4 },
+  steamcar: { top: 150, boost: 220, accel: 115, coast: 110, brake: 380, turn: 4.6, grip: 10 },
+  walker: { top: 86, boost: 118, accel: 420, coast: 520, brake: 900, turn: 3.2, grip: 40, lurch: 0.7 },
+  trike: { top: 128, boost: 172, accel: 230, coast: 190, brake: 520, turn: 6.4, grip: 16 },
+  rover: { top: 168, boost: 215, accel: 170, coast: 120, brake: 300, turn: 4.8, grip: 4 },
+  crawler: { top: 108, boost: 138, accel: 260, coast: 320, brake: 620, turn: 3.8, grip: 30 },
+  beetle: { top: 138, boost: 185, accel: 320, coast: 340, brake: 680, turn: 6, grip: 20 },
+  loop: { top: 250, boost: 330, accel: 290, coast: 58, brake: 420, turn: 5, grip: 4.6 },
+  // in the air
+  hovercar: { top: 255, boost: 345, accel: 270, coast: 85, brake: 360, turn: 4.8, grip: 2 },
+  hoverboard: { top: 195, boost: 255, accel: 430, coast: 130, brake: 560, turn: 10.5, grip: 4.6 },
+  hopper: { top: 175, boost: 240, accel: 900, coast: 900, brake: 900, turn: 7, grip: 9, hops: { long: 0.86, high: 30 } },
+  ray: { top: 205, boost: 280, accel: 200, coast: 64, brake: 300, turn: 4, grip: 2.4, beats: { slow: 0.55, fast: 1.5 } },
+  // on the water
+  jetski: { top: 235, boost: 305, accel: 360, coast: 120, brake: 420, turn: 7.4, grip: 2.8 },
+  boat: { top: 205, boost: 270, accel: 150, coast: 62, brake: 260, turn: 3.4, grip: 1.9 },
 };
 const TRAILER_LENGTH = DRAWBAR; // from the hitch to the trailer's middle
 const FOLD = (100 * Math.PI) / 180; // a trailer folds this far against its hauler, no more
@@ -508,10 +690,10 @@ const DIR_ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2
 const behind = (x, y, view, length) => ({ x: x - Math.cos(view) * length, y: y - Math.sin(view) * length * GROUND });
 const hitchAt = (v) => behind(v.x, v.y, viewOf(v.angle), DRIVE.hauler.hitch);
 
-// kind "bike" or "hauler" (which brings its trailer). dir: a heading 0–7, or "right", "down", "left", "up".
+// kind: "bike", "hauler" (which brings its trailer) or one of RIDES. dir: a heading 0–7, or "right", "down", "left", "up".
 export function createVehicle(kind, { x = 0, y = 0, dir = 0 } = {}) {
   const angle = wrap(typeof dir === "string" ? DIR_ANGLE[dir] ?? 0 : angleOf(finite(dir)));
-  const vehicle = { kind: kind === "hauler" ? "hauler" : "bike", x: finite(x), y: finite(y), vx: 0, vy: 0, angle, heading: headingOf(angle), view: nearest(angle, VIEWS), speed: 0, wheel: 0 };
+  const vehicle = { kind: DRIVE[kind] ? kind : "bike", x: finite(x), y: finite(y), vx: 0, vy: 0, angle, heading: headingOf(angle), view: nearest(angle, VIEWS), speed: 0, wheel: 0 };
   if (vehicle.kind === "hauler") {
     const hook = hitchAt(vehicle);
     vehicle.trailer = { ...behind(hook.x, hook.y, viewOf(angle), TRAILER_LENGTH), angle, heading: headingOf(angle), view: nearest(angle, VIEWS), wheel: 0 };
@@ -542,10 +724,72 @@ export function viewNow({ heading = 0, view }) {
   return off <= 1 || off === VIEWS - 1 ? view : heading * 2;
 }
 
+// ---------------------------------------------------------------- legs, wings and what stays behind
+
+/** Moves a vehicle's legs by the ground it covered: gait, leg (0 to 1, the place in one cycle) and steps (feet that came down). */
+export function moveLegs(v, gone, speed) {
+  const gaits = GAITS[v.legs ?? v.kind]; // legs: whose, when the kind's name isn't the animal's (a cart's horse)
+  if (!gaits) return v;
+  v.steps ??= 0;
+  if (speed < 3 || gone <= 0) {
+    if (speed < 3) v.gait = null;
+    return v;
+  }
+  let name = null;
+  // a little faster to change up than to change down, or it would stumble between two
+  for (const [id, gait] of Object.entries(gaits)) if (speed >= gait.from * (id === v.gait ? 0.88 : 1)) name = id;
+  const { stride, lands } = gaits[name];
+  const from = finite(v.leg);
+  const to = from + gone / stride;
+  for (const at of lands) {
+    const feet = Math.floor(to - at) - Math.floor(from - at);
+    if (feet > 0) {
+      v.steps += feet;
+      v.landed = v.age ?? 0;
+    }
+  }
+  return Object.assign(v, { gait: name, leg: to - Math.floor(to) });
+}
+
+// What stays on the ground or the water behind it. every: px between two marks · life: s · wide: half the track · always: also
+// when it doesn't slide · slides: how fast sideways (px/s) before it shows.
+const TRAILS = {
+  bike: { look: "skid", every: 5, life: 2.6, wide: 0, slides: 70, back: 8 },
+  pickup: { look: "skid", every: 6, life: 2.6, wide: 7, slides: 60, back: 12 },
+  buggy: { look: "skid", every: 5, life: 4, wide: 8.6, slides: 46, back: 10 },
+  steamcar: { look: "skid", every: 6, life: 2.4, wide: 7, slides: 60, back: 10 },
+  snowmobile: { look: "track", every: 6, life: 5, wide: 7, slides: 60, back: 4, always: true },
+  dogsled: { look: "track", every: 6, life: 5, wide: 4.6, slides: 40, back: 20, always: true },
+  rover: { look: "track", every: 6, life: 5, wide: 9, slides: 50, back: 10, always: true },
+  crawler: { look: "track", every: 6, life: 3, wide: 8, slides: 60, back: 8, always: true },
+  hovercar: { look: "light", every: 6, life: 0.42, wide: 3, back: 20, always: true, colors: ["#6ff0dc", "#ff5fa2"] },
+  hoverboard: { look: "light", every: 5, life: 0.5, wide: 0, back: 11, always: true, colors: ["#6ff0dc", "#ff5fa2"] },
+  loop: { look: "light", every: 5, life: 1.2, wide: 7, back: 0, always: true, colors: ["#ffcf4d", "#ff7ac0"] },
+  jetski: { look: "wake", every: 7, life: 1.5, wide: 3, back: 12, always: true },
+  boat: { look: "wake", every: 7, life: 2.2, wide: 5, back: 14, always: true },
+};
+function leaveTrail(v, before, gone) {
+  const trail = TRAILS[v.kind];
+  if (!trail) return;
+  const old = before.trail ?? [];
+  const slide = Math.abs(v.vx * Math.sin(v.angle) - v.vy * Math.cos(v.angle));
+  const strength = v.speed < 24 ? 0 : trail.slides && slide > trail.slides ? 2 : trail.always ? 1 : 0;
+  const since = finite(before.sinceMark) + gone;
+  const kept = old.length && old[0].born < v.age - trail.life ? old.filter((mark) => mark.born >= v.age - trail.life) : old;
+  if (since < trail.every || (!strength && !kept.at(-1)?.strength)) {
+    v.trail = kept;
+    v.sinceMark = Math.min(since, trail.every);
+    return;
+  }
+  const at = behind(v.x, v.y, viewOf(v.angle), v.z > 0 ? 0 : trail.back);
+  v.trail = [...kept, { x: at.x, y: at.y, view: viewOf(v.angle), born: v.age, strength }];
+  v.sinceMark = 0;
+}
+
 // One moment of driving. input: { dx, dy, boost }, dx and dy from the arrow keys (any length). blocked(x, y, radius) says
 // where it can't be. load: how many pieces it carries. Returns a new vehicle; the old one stays as it was.
 export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, { load: pieces = input.load ?? 0 } = {}) {
-  const v = { ...vehicle, x: finite(vehicle.x), y: finite(vehicle.y), vx: finite(vehicle.vx), vy: finite(vehicle.vy), angle: finite(vehicle.angle, angleOf(vehicle.heading ?? 0)), wheel: finite(vehicle.wheel) };
+  const v = { ...vehicle, x: finite(vehicle.x), y: finite(vehicle.y), vx: finite(vehicle.vx), vy: finite(vehicle.vy), angle: finite(vehicle.angle, angleOf(vehicle.heading ?? 0)), wheel: finite(vehicle.wheel), age: finite(vehicle.age) };
   const drive = DRIVE[v.kind];
   const radius = VEHICLE_RADIUS[v.kind];
   const time = Math.max(0, Math.min(0.1, finite(dt)));
@@ -557,9 +801,24 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
   // The world may change under a parked vehicle: put it on the nearest free ground.
   if (!free(v.x, v.y)) Object.assign(v, nearestFree(v.x, v.y, free) ?? {});
 
+  v.age += time;
   let speed = Math.hypot(v.vx, v.vy);
-  const top = (input.boost ? drive.boost : drive.top) * (v.kind === "bike" ? (load ? drive.loaded : 1) : 1 - (1 - drive.loaded) * Math.min(1, load / TRAILER_CAPACITY));
-  if (pushing) {
+  const was = { speed, angle: v.angle };
+  const heavy = v.kind === "bike" ? (load ? drive.loaded : 1) : v.kind === "hauler" ? 1 - (1 - drive.loaded) * Math.min(1, load / TRAILER_CAPACITY) : 1;
+  const top = (input.boost ? drive.boost : drive.top) * heavy;
+  if (drive.hops) {
+    hop(v, drive.hops, { pushing, boost: input.boost, time });
+    speed = Math.hypot(v.vx, v.vy);
+  }
+  const flying = drive.hops && v.z > 0;
+  if (flying) {
+    // in the air there's nothing to push against: it only turns a little
+    if (pushing) {
+      const off = wrap(Math.atan2(dy, dx) - v.angle);
+      const rate = drive.turn * 0.34 * time;
+      v.angle = wrap(v.angle + Math.max(-rate, Math.min(rate, off)));
+    }
+  } else if (pushing) {
     const want = Math.atan2(dy, dx);
     const off = wrap(want - v.angle);
     // it comes around quickly, quicker when slow; when it stands still it turns on the spot
@@ -568,7 +827,13 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
     const left = Math.abs(wrap(want - v.angle));
     const goal = top * Math.max(left > 2 ? 0 : 0.3, Math.cos(Math.min(left, Math.PI / 2)));
     speed = speed < goal ? Math.min(goal, speed + drive.accel * (1.2 - 0.85 * Math.min(1, speed / top)) * time) : Math.max(goal, speed - drive.brake * time);
-  } else speed = Math.max(0, speed - drive.coast * time);
+    v.easy = 0;
+  } else {
+    v.easy = finite(v.easy, 99) + time;
+    const least = drive.ambles && v.easy < drive.ambles.for ? Math.min(speed, drive.ambles.speed) : 0;
+    speed = Math.max(least, speed - drive.coast * time);
+  }
+  if (drive.hops && !flying) speed = 0; // on the ground it only stands
   // the motion follows the nose, a moment later: that moment is the drift
   const grip = 1 - Math.exp(-drive.grip * time);
   const moving = Math.hypot(v.vx, v.vy);
@@ -584,10 +849,13 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
   v.vy = uy * speed;
 
   const from = { x: v.x, y: v.y };
-  const steps = Math.max(1, Math.ceil((speed * time) / STEP));
+  // what walks doesn't glide: it's quickest as a foot pushes off
+  const pace = drive.lurch && GAITS[v.kind] ? 1 + drive.lurch * Math.cos((finite(v.leg) - 0.2) * 2 * TAU) : 1;
+  const far = speed * pace * time;
+  const steps = Math.max(1, Math.ceil(far / STEP));
   for (let i = 0; i < steps; i += 1) {
-    const mx = (v.vx * time) / steps;
-    const my = (v.vy * time) / steps;
+    const mx = (v.vx * pace * time) / steps;
+    const my = (v.vy * pace * time) / steps;
     if (free(v.x + mx, v.y + my)) {
       v.x += mx;
       v.y += my;
@@ -617,7 +885,7 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
     v.y = around.y;
   }
   const gone = Math.hypot(v.x - from.x, v.y - from.y);
-  if (time > 0 && gone < speed * time * 0.5) {
+  if (time > 0 && gone < far * 0.5) {
     // held back by a wall: the speed is what it really does
     const real = gone / time;
     const now = Math.hypot(v.vx, v.vy);
@@ -629,10 +897,49 @@ export function stepVehicle(vehicle, input = {}, dt = 0, blocked = () => false, 
   v.speed = Math.hypot(v.vx, v.vy);
   if (v.speed < 1) Object.assign(v, { vx: 0, vy: 0, speed: 0 });
   v.wheel += gone;
+  if (time > 0) {
+    // how it leans, how it pulls, how its wings go: what the pictures need to know
+    const soon = Math.min(1, time * 7);
+    const bend = wrap(v.angle - was.angle) / time / drive.turn;
+    v.turn = finite(v.turn) + (Math.max(-1, Math.min(1, bend * 1.5)) * Math.min(1, v.speed / (drive.top * 0.45)) - finite(v.turn)) * soon;
+    v.push = finite(v.push) + (Math.max(-1, Math.min(1, (v.speed - was.speed) / time / drive.accel)) - finite(v.push)) * soon;
+    if (drive.beats) v.beat = (finite(v.beat) + time * (drive.beats.slow + (drive.beats.fast - drive.beats.slow) * Math.min(1, v.speed / drive.boost))) % 1;
+    moveLegs(v, gone, v.speed);
+    leaveTrail(v, vehicle, gone);
+  }
   v.heading = steady(v.angle, vehicle.heading ?? headingOf(v.angle));
   v.view = steady(v.angle, viewNow(vehicle), VIEWS);
   if (v.trailer) v.trailer = pullTrailer(v, vehicle.trailer);
   return v;
+}
+
+// The jet hopper: it crouches, jumps, and comes down again. v.z is how high it is, in px.
+function hop(v, { long, high }, { pushing, boost, time }) {
+  v.beat = (finite(v.beat) + time) % 1;
+  v.steps ??= 0;
+  if (v.hop) {
+    const at = v.hop.at + time / v.hop.long;
+    v.rises = at < 0.52;
+    v.hop = at < 1 ? { ...v.hop, at } : null;
+    v.z = v.hop ? 4 * v.hop.high * at * (1 - at) : 0;
+    if (!v.hop) Object.assign(v, { landed: v.age, steps: v.steps + 1, crouch: 0.09 });
+    return;
+  }
+  v.z = 0;
+  if (v.crouch > 0) {
+    v.crouch -= time;
+    if (v.crouch > 0) return;
+    v.crouch = 0;
+    if (!pushing) return;
+  } else if (pushing) {
+    v.crouch = 0.07;
+    return;
+  }
+  if (!pushing) return;
+  v.hop = { at: 0.02, long: boost ? long * 1.3 : long, high: boost ? high * 1.6 : high };
+  Object.assign(v, { z: 0.08 * v.hop.high, rises: true });
+  const speed = boost ? DRIVE.hopper.boost : DRIVE.hopper.top;
+  Object.assign(v, { vx: Math.cos(v.angle) * speed, vy: Math.sin(v.angle) * speed });
 }
 
 // A small step sideways when that opens the way: corners never hold you.
@@ -664,41 +971,194 @@ function nearestFree(x, y, free, reach = 160) {
 
 // Where the rider sits: { x, y } on the ground under them, top: the row above their head (name tags, bubbles).
 export function seat(vehicle, biome = "meadow") {
-  const model = modelOf(vehicle.kind, biome);
+  const ride = RIDE_ART[vehicle.kind];
+  const model = ride ? rideModel(vehicle.kind, lookOf(vehicle, biome)) : modelOf(vehicle.kind, biome);
   const at = behind(vehicle.x, vehicle.y, viewOf(vehicle.angle), -model.seat.x);
-  return { ...at, top: at.y - model.seat.z * UP - RIDE_SEAT.y };
+  const high = ride ? (model.flies ?? 0) + finite(vehicle.z) : 0;
+  return { ...at, top: at.y - model.seat.z * UP - high - (model.pose === "stand" ? PERSON.h : RIDE_SEAT.y) };
 }
 export const hitch = (vehicle) => (vehicle.kind === "hauler" ? hitchAt(vehicle) : null);
 export const trailerCentre = (vehicle) => (vehicle.trailer ? { x: vehicle.trailer.x, y: vehicle.trailer.y } : null);
 
-// Where to stand after getting off: beside it, wherever there is room. blocked(x, y) is the walker's own test.
-export function getOffSpot(vehicle, blocked = () => false) {
+// Where to stand after getting off: beside it, wherever there is room, or null when there's none within reach (a boat out at
+// sea). blocked(x, y) is the walker's own test. reach: px from its middle; from a boat one can step further, onto a jetty.
+export function getOffSpot(vehicle, blocked = () => false, { reach = RIDES[vehicle.kind]?.on === "water" ? 40 : 34 } = {}) {
   const r = VEHICLE_RADIUS[vehicle.kind] + 7;
-  for (const reach of [r, r + 6, r + 14, r + 24])
-    for (const turn of [0.5, -0.5, 0.35, -0.35, 0.65, -0.65, 0, 1]) {
+  for (let far = r; far <= Math.max(r, reach); far += far < r + 6 ? 6 : 5)
+    for (const turn of [0.5, -0.5, 0.35, -0.35, 0.65, -0.65, 0.2, -0.2, 0.8, -0.8, 0, 1]) {
       const a = vehicle.angle + turn * Math.PI;
-      const at = { x: Math.round(vehicle.x + Math.cos(a) * reach), y: Math.round(vehicle.y + Math.sin(a) * reach) };
+      const at = { x: Math.round(vehicle.x + Math.cos(a) * far), y: Math.round(vehicle.y + Math.sin(a) * far) };
       if (!blocked(at.x, at.y)) return at;
     }
-  return { x: Math.round(vehicle.x), y: Math.round(vehicle.y) };
+  return null;
 }
 
 // ---------------------------------------------------------------- drawables
 
-const FOOT = { bike: { x: 13, y: 3 }, hauler: { x: 17, y: 9 }, trailer: { x: 15, y: 9 }, car: { x: 17, y: 7 }, bus: { x: 29, y: 8 } }; // a car and a bus: traffic-art.js
-export const footOf = (kind, angle) => (Math.abs(Math.sin(angle)) * FOOT[kind].x + Math.abs(Math.cos(angle)) * FOOT[kind].y) * GROUND;
+const FOOT = { bike: { x: 13, y: 3 }, hauler: { x: 17, y: 9 }, trailer: { x: 15, y: 9 } };
+// How far in front of its middle its feet stand on the picture, for sorting. Other kinds (traffic-art.js) bring their own size.
+export const footOf = (kind, angle, foot = FOOT[kind] ?? RIDE_ART[kind]?.foot ?? FOOT.hauler) => (Math.abs(Math.sin(angle)) * foot.x + Math.abs(Math.cos(angle)) * foot.y) * GROUND;
+
+const lookOf = (vehicle, biome) => `${BIOMES[biome] ? biome : "meadow"}:${vehicle.paint ?? 0}`;
+// What a model's tilt goes by, in steps, so that one bend doesn't need a hundred pictures.
+const leaning = (v) => ({ turn: Math.round(finite(v.turn) * 3) / 3, push: Math.round(finite(v.push)), fast: Math.round(Math.min(1, finite(v.speed) / (DRIVE[v.kind]?.top ?? 200)) * 2) / 2 });
+const bikeLean = (v) => leanOf({ roll: (Math.round(finite(v.turn) * 3) / 3) * 0.2 });
+
+// The shadow of what doesn't touch the ground, and the light under it at night.
+function groundShadow(kind, { x, y }, view, foot, glowing = null) {
+  const [w, h] = [2 * Math.ceil(Math.max(foot.x, foot.y)) + 14, 2 * Math.ceil(Math.max(foot.x, foot.y) * GROUND) + 14];
+  const angle = seenAngle(view);
+  return {
+    key: `shadow:${kind}:${view}:${glowing ?? "-"}`,
+    x: Math.round(x) - (w >> 1),
+    y: Math.round(y) - (h >> 1),
+    w,
+    h,
+    sortY: y - 2,
+    layer: 0,
+    paint: (s) => {
+      for (let py = 1; py < h - 1; py += 1) for (let px = 1; px < w - 1; px += 1) {
+        const [gx, gy] = [px + 0.5 - w / 2, (py + 0.5 - h / 2) / GROUND];
+        const far = Math.hypot((gx * Math.cos(angle) + gy * Math.sin(angle)) / foot.x, (-gx * Math.sin(angle) + gy * Math.cos(angle)) / foot.y);
+        if (far < 0.92) s.px(px, py, glowing ? withAlpha(glowing, far < 0.6 ? 0.5 : 0.34) : withAlpha(OUTLINE, 0.3));
+        else if (far < 1.12 && glowing) s.px(px, py, withAlpha(glowing, 0.16));
+        else if (far < 1.06 && (px + py) % 2) s.px(px, py, withAlpha(OUTLINE, 0.2));
+      }
+    },
+  };
+}
+
+// A ride of RIDES, or one of the traffic's own models: the same picture either way. it: { kind, look, model, book }.
+export function bodyDrawables(v, it, { t = 0, rider = null, step = 0, night = false, reducedMotion = false } = {}) {
+  const { kind, look, model, book } = it;
+  const out = [];
+  const view = viewNow(v);
+  const angle = seenAngle(view);
+  const moving = finite(v.speed) > 8;
+  const lean = model.tilt || model.cycle ? leaning(v) : null;
+  let picture = blinkOf(finite(v.wheel));
+  if (model.picture) picture = model.picture(v);
+  else if (model.cycle) picture = legPicture(model.gaits ?? kind, v.gait, finite(v.leg));
+  const tilt = book.leanOf(model.tilt?.(picture, lean));
+  const frame = book.frameOf(kind, look, view, picture, tilt);
+  const { box: room, foot } = model;
+  // off the ground: always (what flies), for a moment (a hop), or a pixel up and down (waves, bumps)
+  const z = finite(v.z) + (model.flies ?? 0);
+  const sway = reducedMotion ? 0 : model.flies ? Math.round(Math.sin(t * 2.6 + finite(v.id) * 1.7)) : 0;
+  const swell = !reducedMotion && model.floats ? Math.round(0.5 + 0.5 * Math.sin(t * 2 + finite(v.id) * 2.1)) : 0;
+  const bump = !reducedMotion && model.bumps && moving ? Math.round(Math.abs(Math.sin(finite(v.wheel) / 26)) * model.bumps * Math.min(1, v.speed / 160)) : 0;
+  const bounce = rider && moving && !reducedMotion && !model.flies && !model.cycle && !model.floats && blinkOf(finite(v.wheel)) === 1 ? 1 : 0;
+  const riderStep = rider && ((step % 4) + 4) % 4 === 3 ? 3 : 0;
+  const own = z <= 0;
+  if (night && model.lamp !== false) out.push(lightDrawable(v, model, angle));
+  if (!own) out.push(groundShadow(model.shadow ?? kind, v, view, foot, night ? model.under : null));
+  if (!reducedMotion && v.trail?.length) out.push(trailDrawable(v));
+  const [x, y] = [Math.round(v.x), Math.round(v.y)];
+  out.push({
+    key: `body:${kind}:${look}:${view}:${frame}:${tilt}:${bump}:${bounce}:${own ? "" : "-"}${rider ? `${riderStep}:${JSON.stringify(rider)}` : ""}`,
+    x: x - room.ox,
+    y: y - room.oy - Math.round(z) - sway + swell,
+    w: room.w,
+    h: room.h,
+    sortY: v.y + footOf(kind, angle, foot),
+    layer: 1,
+    paint: (s) => {
+      const items = [];
+      if (rider) items.push(riderItem(rider, model.bob ? { ...model, seat: { ...model.seat, z: model.seat.z + model.bob(picture) } } : model, view, { step: riderStep, bounce }));
+      compose(s, book.castOf(kind, look, view, frame, tilt), angle, items, { lift: bump, shadow: own ? { x0: -foot.x, x1: foot.x, y: foot.y } : null });
+    },
+  });
+  if (reducedMotion) return out;
+  if (model.puff && (model.puff !== "turf" || v.gait === "gallop") && !(v.z > 0)) out.push(...puffs(v, model, moving, t, Boolean(rider) || model.puff === "smoke"));
+  if (model.breath && moving) for (const at of model.breath) out.push(...puffs(v, { puff: "breath", exhaust: at }, true, t + at.y * 0.21, false));
+  if (model.stomp && v.landed !== undefined && v.age - v.landed < 0.34 && v.age > 0.4) out.push(dustRing(v, foot));
+  return out;
+}
+
+// A foot came down hard, or the hopper did: a ring of dust.
+function dustRing(v, foot) {
+  const at = (v.age - v.landed) / 0.34;
+  const reach = Math.max(foot.x, foot.y) + 3 + at * 9;
+  return {
+    key: null,
+    x: Math.round(v.x - reach) - 4,
+    y: Math.round(v.y - reach * GROUND) - 8,
+    w: Math.ceil(reach * 2) + 8,
+    h: Math.ceil(reach * 2 * GROUND) + 14,
+    sortY: v.y - 1,
+    layer: 0,
+    paint: (s) => {
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12 + noise(i, v.steps ?? 0, 3) * 0.06) * TAU;
+        const size = at < 0.5 ? 2 : 1;
+        s.rect(Math.round(v.x + Math.cos(a) * reach), Math.round(v.y + Math.sin(a) * reach * GROUND - at * 3), size, size, withAlpha(i % 3 ? "#cbbfae" : "#efe6d4", 0.7 * (1 - at)));
+      }
+    },
+  };
+}
+
+// The marks behind it: tyres and runners in the ground, light in the air, foam on the water.
+function trailDrawable(v) {
+  const { look, life, wide, colors } = TRAILS[v.kind];
+  const { trail } = v;
+  const age = finite(v.age);
+  const spread = look === "wake" ? 16 : 0; // px/s that a wake opens
+  let [x0, y0, x1, y1] = [v.x, v.y, v.x, v.y];
+  for (const m of trail) [x0, y0, x1, y1] = [Math.min(x0, m.x), Math.min(y0, m.y), Math.max(x1, m.x), Math.max(y1, m.y)];
+  const room = wide + spread * life + 4;
+  return {
+    key: null,
+    x: Math.round(x0 - room),
+    y: Math.round(y0 - room),
+    w: Math.ceil(x1 - x0 + room * 2),
+    h: Math.ceil(y1 - y0 + room * 2),
+    sortY: Math.min(y0, v.y) - 4,
+    layer: 0,
+    paint: (s) => {
+      const place = (m, side) => {
+        const off = side * (wide + spread * (age - m.born) * (1 - 0.18 * (age - m.born)));
+        return [m.x - Math.sin(m.view) * off, m.y + Math.cos(m.view) * off * GROUND];
+      };
+      const every = look === "wake" || look === "track" ? 2 : 1;
+      for (let i = 1; i < trail.length; i += 1) {
+        const [a, b] = [trail[i - 1], trail[i]];
+        if (!a.strength || !b.strength || Math.hypot(b.x - a.x, b.y - a.y) > 22) continue;
+        const old = (age - b.born) / life;
+        if (old >= 1) continue;
+        const strong = b.strength > 1;
+        for (const side of wide || look === "wake" ? [-1, 1] : [0]) {
+          const [ax, ay] = place(a, side);
+          const [bx, by] = place(b, side);
+          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (every + (look === "wake" ? 1 : 0))));
+          const color = look === "wake" ? withAlpha(old < 0.35 ? "#ffffff" : "#cfe9f2", 0.72 * (1 - old)) : look === "light" ? withAlpha(colors[(i + (side > 0 ? 1 : 0)) % 2 && old > 0.4 ? 1 : 0], 0.8 * (1 - old)) : withAlpha(OUTLINE, (strong ? 0.34 : 0.13) * (1 - old));
+          for (let k = 0; k < steps; k += 1) s.rect(Math.round(ax + ((bx - ax) * k) / steps), Math.round(ay + ((by - ay) * k) / steps), look === "track" && !strong ? 1 : 2, 1, color);
+        }
+        // churned water right behind the stern
+        if (look === "wake" && old < 0.6) for (let k = 0; k < 2; k += 1) {
+          const [nx, ny] = [noise(i, k, 5) - 0.5, noise(k, Math.round(b.born * 60), 9) - 0.5];
+          s.rect(Math.round(b.x + nx * wide * 2.4), Math.round(b.y + ny * wide * 1.6), old < 0.25 ? 2 : 1, 1, withAlpha("#ffffff", 0.6 * (1 - old / 0.6)));
+        }
+      }
+    },
+  };
+}
 
 // What to draw for a vehicle. rider: a character or null · load: the trailer's pieces · piece: the one on the bike's rack ·
 // step: the rider's step (3 blinks) · night: the lamp lights the road · reducedMotion: no puffs, no bounce.
 export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = null, load = [], piece = null, step = 0, night = Boolean(BIOMES[biome]?.night), reducedMotion = false } = {}) {
   const out = [];
   const { kind } = vehicle;
+  if (RIDE_ART[kind]) {
+    const look = lookOf(vehicle, biome);
+    return bodyDrawables(vehicle, { kind, look, model: rideModel(kind, look), book: rides }, { t, rider, step, night, reducedMotion });
+  }
   const view = viewNow(vehicle);
   const place = MODELS[kind][biome] ? biome : "meadow";
   const model = modelOf(kind, place);
   const moving = vehicle.speed > 8;
   const angle = seenAngle(view);
-  const frame = frameOf(kind, place, view, vehicle.wheel);
+  const lean = kind === "bike" ? bikeLean(vehicle) : 0;
+  const frame = frameOf(kind, place, view, blinkOf(vehicle.wheel), lean);
   const box = FRAME[kind];
   const x = Math.round(vehicle.x) - box.ox;
   const y = Math.round(vehicle.y) - box.oy;
@@ -708,9 +1168,10 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
   const carried = kind === "bike" ? piece : null;
 
   if (night) out.push(lightDrawable(vehicle, model, angle));
+  if (!reducedMotion && vehicle.trail?.length && !model.hover) out.push(trailDrawable(vehicle));
 
   out.push({
-    key: `vehicle:${kind}:${place}:${view}:${frame}:${hover}:${bounce}:${rider ? `${riderStep}:${JSON.stringify(rider)}` : "-"}:${carried ? pieceKey(carried) : "-"}`,
+    key: `vehicle:${kind}:${place}:${view}:${frame}:${lean}:${hover}:${bounce}:${rider ? `${riderStep}:${JSON.stringify(rider)}` : "-"}:${carried ? pieceKey(carried) : "-"}`,
     x,
     y,
     w: box.w,
@@ -721,7 +1182,7 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
       const items = [];
       if (rider) items.push(riderItem(rider, model, view, { step: riderStep, bounce }));
       if (carried) items.push(pieceItem(carried, 14, { x: model.rack.x, y: 0, z: model.rack.z, bias: 2 }));
-      compose(s, castOf(kind, place, view, frame), angle, items, { lift: hover, shadow: { x0: -FOOT[kind].x, x1: FOOT[kind].x, y: FOOT[kind].y } });
+      compose(s, castOf(kind, place, view, frame, lean), angle, items, { lift: hover, shadow: { x0: -FOOT[kind].x, x1: FOOT[kind].x, y: FOOT[kind].y } });
     },
   });
 
@@ -730,7 +1191,7 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
     const cart = modelOf("trailer", place);
     const pieces = load.filter(Boolean).slice(0, TRAILER_CAPACITY);
     const cartView = viewNow(trailer);
-    const turned = frameOf("trailer", place, cartView, trailer.wheel ?? 0);
+    const turned = frameOf("trailer", place, cartView, blinkOf(trailer.wheel ?? 0));
     const cartAngle = seenAngle(cartView);
     // the pictures turn in steps, the trailer doesn't: hang the drawn bar on the drawn hitch, so they never part
     const hook = behind(Math.round(vehicle.x), Math.round(vehicle.y), angle, DRIVE.hauler.hitch);
@@ -762,7 +1223,7 @@ export function vehicleDrawables(vehicle, { biome = "meadow", t = 0, rider = nul
 export function lightDrawable(vehicle, model, angle) {
   const size = 128;
   return {
-    key: `vehicle-light:${vehicle.kind}:${viewNow(vehicle)}`,
+    key: `vehicle-light:${vehicle.kind === "bike" ? "bike" : (model?.foot?.x ?? 18)}:${viewNow(vehicle)}`,
     x: Math.round(vehicle.x) - size / 2,
     y: Math.round(vehicle.y) - size / 2,
     w: size,
@@ -770,7 +1231,7 @@ export function lightDrawable(vehicle, model, angle) {
     sortY: vehicle.y - 1,
     layer: 0,
     paint: (s) => {
-      const nose = { bike: 13, bus: 30 }[vehicle.kind] ?? 18;
+      const nose = vehicle.kind === "bike" ? 13 : (model?.foot?.x ?? 18);
       const wide = vehicle.kind === "bike" ? 3 : 8;
       for (let py = 0; py < size; py += 1)
         for (let px = 0; px < size; px += 1) {
@@ -796,6 +1257,9 @@ const PUFF = {
   snow: { colors: ["#ffffff", "#e7edf5", "#c9dcee"], rise: 4, count: 5 },
   spark: { colors: ["#6ff0dc", "#ff5fa2", "#fff1a8"], rise: 1, count: 4 },
   ion: { colors: ["#c8f4ff", "#8fe3ff", "#5fc0ee"], rise: 1, count: 4 },
+  spray: { colors: ["#ffffff", "#d8f0fa", "#9fd6ea"], rise: 7, count: 7 },
+  turf: { colors: ["#6b8f3a", "#8a6a42", "#a8875a"], rise: 6, count: 3 },
+  breath: { colors: ["#ffffff", "#f4f8fc", "#e7edf5"], rise: 3, count: 1 },
 };
 // What it leaves in the air: drawn straight on the frame, a few squares that grow and fade.
 export function puffs(vehicle, model, moving, t, running) {
@@ -814,7 +1278,7 @@ export function puffs(vehicle, model, moving, t, running) {
     y: Math.round(wy - ez * UP) - 36,
     w: 60,
     h: 60,
-    sortY: vehicle.y + footOf(vehicle.kind, vehicle.angle) + (Math.sin(vehicle.angle) < -0.3 ? 1 : -1),
+    sortY: vehicle.y + footOf(vehicle.kind, vehicle.angle, model.foot) + (Math.sin(vehicle.angle) < -0.3 ? 1 : -1),
     layer: 1,
     paint: (s) => {
       const count = moving ? kind.count : 2;

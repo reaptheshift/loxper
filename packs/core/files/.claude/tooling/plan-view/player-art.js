@@ -33,6 +33,19 @@ export const CHARACTER_OPTIONS = {
     bun: "pulled up into a bun on top",
     braids: "two braids over the shoulders",
     dreads: "dreadlocks to the shoulders",
+    pigtails: "two bunches, one at each side",
+    sidebraid: "one thick braid over the shoulder",
+    crownbraid: "a braid wound around the head like a wreath",
+    chignon: "parted in the middle, a low knot at the neck",
+    buns: "two small buns on top",
+    puffs: "two round curly puffs",
+    curlybob: "chin-length curls",
+    fringe: "long and straight, with a full fringe",
+    mop: "tousled, falling over the forehead and the ears",
+    slick: "combed straight back, shiny",
+    topknot: "shaved sides, the top tied into a small knot",
+    mullet: "short on top, long at the neck",
+    cornrows: "braided in rows close to the head",
   },
   beard: {
     none: "clean shaven",
@@ -68,6 +81,12 @@ export const CHARACTER_OPTIONS = {
     souwester: "rain hat, the brim long at the back",
     goggles: "work goggles pushed up on the forehead",
     bubble: "a spacesuit's glass helmet, the head shows through",
+    kerchief: "flowered kerchief tied under the chin",
+    wreath: "a wreath of fresh flowers",
+    headlamp: "a miner's helmet with a lamp on it",
+    hood: "a deep hood",
+    halo: "a ring of light around the head",
+    antennae: "two feelers, a light at each end",
   },
   top: {
     tee: "T-shirt",
@@ -86,6 +105,10 @@ export const CHARACTER_OPTIONS = {
     raincoat: "oilskin raincoat to the knee (accent: the clasps)",
     glowjacket: "dark jacket with strips of light (accent: the light)",
     spacesuit: "spacesuit with a pack on the back (accent: the stripes)",
+    pinafore: "sleeveless dress over a blouse (accent: the blouse)",
+    longcoat: "long belted winter coat (accent: the fur and the gloves)",
+    cloak: "heavy cloak closed at the neck (accent: the clasp)",
+    lightrobe: "gown made of light, fading at the hem (accent: the glow)",
   },
   bottom: {
     trousers: "long trousers or jeans",
@@ -105,15 +128,19 @@ export const CHARACTER_OPTIONS = {
     backpack: "a backpack",
     earrings: "earrings",
     apron: "a work apron",
+    lashes: "long lashes and red lips",
   },
 };
 
 // What a character made by chance may wear. The rest belongs to a place (folk-wear.js) or is picked by hand. Don't add to
 // these lists: someone who never chose a character gets theirs from their name, and it would become another person.
 const EVERYDAY = {
+  hair: ["bald", "buzz", "short", "sidepart", "quiff", "undercut", "spiky", "curly", "afro", "receding", "balding", "mohawk", "bob", "wavy", "long", "longcurly", "ponytail", "bun", "braids", "dreads"],
+  beard: ["stubble", "moustache", "goatee", "short", "full", "long"],
   glasses: ["round", "square", "sun", "aviator"],
   hat: ["cap", "beanie", "fedora", "sunhat", "hardhat", "helmet", "crown", "headscarf", "turban"],
   top: ["tee", "shirt", "hoodie", "jacket", "suit", "sweater", "tank", "dress", "overalls", "striped", "vest"],
+  extras: ["headphones", "scarf", "tie", "backpack", "earrings", "apron"],
 };
 
 // The colours the card offers first; any #rrggbb is fine.
@@ -137,18 +164,18 @@ const DEFAULTS = {
   build: "regular",
 };
 const COVERINGS = new Set(["headscarf", "turban"]); // worn for more than the weather: they come off for nothing
-const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de" };
+const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de", kerchief: "#c8402e", wreath: "#4aa84e", headlamp: "#e8b04a", hood: "#4a3f5e", halo: "#fff1a8", antennae: "#8affea" };
 
 // What an agent may write instead of our words.
 const SAME = {
-  hair: { none: "bald", shaved: "bald", crewcut: "buzz", crew: "buzz", buzzcut: "buzz", pompadour: "quiff", slicked: "quiff", slickedback: "quiff", combover: "sidepart", parted: "sidepart", fade: "undercut", spikes: "spiky", messy: "spiky", straight: "long", medium: "wavy", shoulder: "wavy", pixie: "short", locs: "dreads", dreadlocks: "dreads", plaits: "braids", pigtails: "braids", topknot: "bun", curls: "curly", coily: "afro", thinning: "receding" },
+  hair: { none: "bald", shaved: "bald", crewcut: "buzz", crew: "buzz", buzzcut: "buzz", pompadour: "quiff", slicked: "quiff", slickedback: "quiff", combover: "sidepart", parted: "sidepart", fade: "undercut", spikes: "spiky", messy: "spiky", straight: "long", medium: "wavy", shoulder: "wavy", pixie: "short", locs: "dreads", dreadlocks: "dreads", plaits: "braids", pigtails: "braids", topknot: "bun", curls: "curly", coily: "afro", thinning: "receding", bangs: "fringe", shaggy: "mop", tousled: "mop", updo: "chignon" },
   beard: { no: "none", clean: "none", shaven: "none", cleanshaven: "none", mustache: "moustache", trimmed: "short", thick: "full", big: "full", shadow: "stubble", light: "stubble", vandyke: "goatee" },
   glasses: { no: "none", sunglasses: "sun", shades: "sun", dark: "sun", thick: "square", rectangular: "square", hornrimmed: "square", thin: "round", wire: "round", oval: "round", yes: "square", true: "square", cyber: "visor", glowing: "visor" },
-  hat: { no: "none", baseball: "cap", baseballcap: "cap", snapback: "cap", knit: "beanie", wool: "beanie", trilby: "fedora", cowboy: "fedora", straw: "sunhat", bucket: "sunhat", helmethard: "hardhat", hard: "hardhat", construction: "hardhat", hijab: "headscarf", scarf: "headscarf", veil: "headscarf", dastar: "turban", motorbike: "helmet", ushanka: "furhat", fur: "furhat", trapper: "furhat", newsboy: "flatcap", tweed: "flatcap", derby: "bowler", rainhat: "souwester", space: "bubble", astronaut: "bubble" },
-  top: { tshirt: "tee", polo: "shirt", blouse: "shirt", buttondown: "shirt", button: "shirt", sweatshirt: "hoodie", coat: "jacket", leather: "jacket", denim: "jacket", blazer: "suit", tuxedo: "suit", jumper: "sweater", pullover: "sweater", turtleneck: "sweater", cardigan: "jacket", sleeveless: "tank", singlet: "tank", gown: "dress", dungarees: "overalls", stripes: "striped", stripy: "striped", hivis: "vest", waistcoat: "vest", puffer: "parka", anorak: "parka", winter: "parka", kaftan: "robe", caftan: "robe", djellaba: "robe", thobe: "robe", oilskin: "raincoat", rain: "raincoat", space: "spacesuit", astronaut: "spacesuit" },
+  hat: { no: "none", baseball: "cap", baseballcap: "cap", snapback: "cap", knit: "beanie", wool: "beanie", trilby: "fedora", cowboy: "fedora", straw: "sunhat", bucket: "sunhat", helmethard: "hardhat", hard: "hardhat", construction: "hardhat", hijab: "headscarf", scarf: "headscarf", veil: "headscarf", dastar: "turban", motorbike: "helmet", ushanka: "furhat", fur: "furhat", trapper: "furhat", newsboy: "flatcap", tweed: "flatcap", derby: "bowler", rainhat: "souwester", space: "bubble", astronaut: "bubble", bandana: "kerchief", babushka: "kerchief", flowers: "wreath", miner: "headlamp", hooded: "hood" },
+  top: { tshirt: "tee", polo: "shirt", blouse: "shirt", buttondown: "shirt", button: "shirt", sweatshirt: "hoodie", coat: "jacket", leather: "jacket", denim: "jacket", blazer: "suit", tuxedo: "suit", jumper: "sweater", pullover: "sweater", turtleneck: "sweater", cardigan: "jacket", sleeveless: "tank", singlet: "tank", gown: "dress", dungarees: "overalls", stripes: "striped", stripy: "striped", hivis: "vest", waistcoat: "vest", puffer: "parka", anorak: "parka", winter: "parka", kaftan: "robe", caftan: "robe", djellaba: "robe", thobe: "robe", oilskin: "raincoat", rain: "raincoat", space: "spacesuit", astronaut: "spacesuit", overcoat: "longcoat", cape: "cloak", poncho: "cloak" },
   bottom: { jeans: "trousers", pants: "trousers", chinos: "trousers", leggings: "trousers", short: "shorts", miniskirt: "skirt", maxi: "longskirt" },
   build: { thin: "slim", skinny: "slim", slender: "slim", petite: "slim", average: "regular", normal: "regular", medium: "regular", athletic: "broad", muscular: "broad", stocky: "broad", heavy: "broad", large: "broad", big: "broad" },
-  extras: { headphone: "headphones", headset: "headphones", necktie: "tie", bag: "backpack", rucksack: "backpack", earring: "earrings", hoops: "earrings", scarves: "scarf" },
+  extras: { headphone: "headphones", headset: "headphones", necktie: "tie", bag: "backpack", rucksack: "backpack", earring: "earrings", hoops: "earrings", scarves: "scarf", eyelashes: "lashes", makeup: "lashes", lipstick: "lashes" },
 };
 const NAMED = { black: "#1f1a22", white: "#f2ede2", grey: "#8d93a3", gray: "#8d93a3", silver: "#b9bec8", brown: "#5e3a20", blond: "#e3bd62", blonde: "#e3bd62", ginger: "#b5482a", red: "#d63f38", orange: "#ff9a1a", yellow: "#f2c53d", gold: "#e0b040", green: "#4aa84e", teal: "#1f8f80", blue: "#3d7bd9", navy: "#2c3e73", purple: "#8b55c9", violet: "#8b55c9", pink: "#e2609a", beige: "#d9c4a0", cream: "#f2ede2", hazel: "#7a5230" };
 
@@ -206,6 +233,8 @@ export function normalizeCharacter(any) {
   const top = { style: cleanStyle("top", topIn.style, DEFAULTS.top.style), color: cleanColor(topIn.color, DEFAULTS.top.color), accent: DEFAULTS.top.accent };
   top.accent = cleanColor(topIn.accent, top.style === "suit" ? "#b5342f" : luminance(top.color) > 190 ? "#3d7bd9" : "#f2ede2");
   const extrasIn = Array.isArray(from.extras) ? from.extras : typeof from.extras === "string" ? from.extras.split(",") : [];
+  // only said when it isn't a grown person: "child" is drawn smaller, "old" bends a little
+  const age = from.age === "child" || from.age === "old" ? { age: from.age } : {};
   const picked = new Set(extrasIn.map((value) => cleanStyle("extras", typeof value === "string" ? value : value?.style, null)).filter(Boolean));
   return {
     version: 1,
@@ -220,6 +249,7 @@ export function normalizeCharacter(any) {
     shoes: cleanColor(from.shoes?.color ?? from.shoes, DEFAULTS.shoes),
     build: cleanStyle("build", from.build, DEFAULTS.build),
     extras: Object.keys(CHARACTER_OPTIONS.extras).filter((name) => picked.has(name)),
+    ...age,
   };
 }
 
@@ -228,7 +258,7 @@ export function randomCharacter(seed = 0) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const often = (chance, list, otherwise) => (random() < chance ? pick(list) : otherwise);
   const C = CHARACTER_COLORS;
-  const hairStyle = pick(Object.keys(CHARACTER_OPTIONS.hair));
+  const hairStyle = pick(EVERYDAY.hair);
   const longHair = ["bob", "wavy", "long", "longcurly", "ponytail", "bun", "braids"].includes(hairStyle);
   const natural = C.hair.slice(0, 9);
   const hairColor = random() < 0.12 ? pick(C.hair.slice(9)) : pick(natural);
@@ -237,14 +267,14 @@ export function randomCharacter(seed = 0) {
     skin: pick(C.skin),
     eyes: pick(C.eyes),
     hair: { style: hairStyle, color: hairColor },
-    beard: { style: longHair ? "none" : often(0.55, Object.keys(CHARACTER_OPTIONS.beard).slice(1), "none"), color: hairColor },
+    beard: { style: longHair ? "none" : often(0.55, EVERYDAY.beard, "none"), color: hairColor },
     glasses: { style: often(0.3, EVERYDAY.glasses, "none"), color: pick(["#2b2a36", "#7a4a26", "#b5342f", "#c9a44a"]) },
     hat: { style: often(0.22, EVERYDAY.hat, "none") },
     top: { style: pick(EVERYDAY.top), color, accent: pick(C.cloth.filter((c) => c !== color)) },
     bottom: { style: longHair ? pick(["trousers", "trousers", "shorts", "skirt", "longskirt"]) : pick(["trousers", "trousers", "trousers", "shorts"]), color: pick(["#3b4468", "#2b2a36", "#5b6478", "#7a5a3c", "#8d8468", "#4a3a5a", "#3f5a48"]) },
     shoes: pick(["#6b4226", "#2b2a36", "#c0392f", "#e8e2d6", "#3d6fb0"]),
     build: pick(["slim", "regular", "regular", "broad"]),
-    extras: Object.keys(CHARACTER_OPTIONS.extras).filter(() => random() < 0.09),
+    extras: EVERYDAY.extras.filter(() => random() < 0.09),
   });
 }
 
@@ -464,6 +494,73 @@ const HAIR = {
     back: ["......H.HH......", "....HH4HH4HH....", "...H42H42H42H...", "..H42H42H42H42..", "..424242424242..", "..424242424242..", ".H424242424242H.", ".42424242424242.", ".42424242424242.", ".H424242424242H.", "..424242424242..", "..42424242424...", "...2.2.2.2.2...."],
     side: ["......H.HH......", "....HH4HH4HH....", "...H42H42H42H...", "..H4H42H42H42H..", "..42H42H42.242..", "..42424242..2...", ".H42424242......", ".4242424........", ".42424242.......", ".H4242424.......", "..424242........", "..42424.........", "...2.2.........."],
   },
+  pigtails: {
+    front: ["", ".....HHHHHH.....", "....HH4H1HHH....", "...HH4431433H...", ".HHBH43..33HBHH.", ".H43........H3H.", ".H43........H32.", ".HH3........H32.", "..H2........32..", "..2..........2.."],
+    back: ["", ".....HHHHHH.....", "....HH4H1HHH....", "...HH4431433H...", ".HHBH4431433BHH.", ".H43H4431433H3H.", ".H43HH431433H32.", ".HH3.HHH1HHH.32.", "..H2..2HH2..32..", "..2..........2.."],
+    side: ["", ".....HHHHHH.....", "....HH4443HH....", "...HH44333333...", "...H444333332...", "...HBHH33..22...", "..HH4H3.........", "..H443H.........", "..H433H.........", "..HH32..........", "...22..........."],
+  },
+  sidebraid: {
+    front: ["", ".....HHHHHH.....", "....HH4443HH....", "...HH4433333H...", "...H443.33333H..", "...H4......33H..", "...HH......33H..", "...2.......33H..", "...........H3H..", "..........HH32..", "..........H4H...", "..........32H...", "..........H4H...", "..........32H...", "..........BBB...", "..........H2...."],
+    back: ["", ".....HHHHHH.....", "....HH444HHH....", "...HH44333HHH...", "...H4433333HH...", "...H4433333HH...", "...HH433333HH...", "...HH43333HH....", "...HH433HHH.....", "...H4HH22.......", "...32H..........", "...H4H.........."],
+    side: ["", ".....HHHHHH.....", "....HH4443HH....", "...HH44333333...", "...H444333332...", "...H4443...22...", "...HH443........", "...HHH433.......", "....HHH4H.......", "......H32.......", "......H4H.......", "......32H.......", "......H4H.......", "......32H.......", "......BBB.......", ".......2........"],
+  },
+  crownbraid: {
+    front: [".....H42H42.....", "...H42H42H42H...", "..H42HHHHHH42H..", "..42H443333H42..", "..H2H4....3H2H..", "...2........2..."],
+    back: [".....H42H42.....", "...H42H42H42H...", "..H42H42H42H42..", "..42HHHHHHHH42..", "..H2H443333H2H..", "...HH433333HH...", "....HHH33HHH....", ".....2HHHH2....."],
+    side: [".....H42H42.....", "...H42H42H42H...", "..H42HHHHHH42H..", "..42H443333342..", "..H2HH433...22..", "...HHHH3........", "....HHH.........", ".....2.........."],
+  },
+  chignon: {
+    front: ["", ".....HHHHHH.....", "....HH41HHHH....", "...HH4314333H...", "...H43....33H...", "...H4......3H...", "...H3......3H...", "...HH......H2...", "....2......2...."],
+    back: ["", ".....HHHHHH.....", "....HH41HHHH....", "...HH4314333H...", "...H443143332...", "...H443143332...", "...HH4313333H...", "....HHHHHHHH....", ".....H4433H.....", ".....H4332H.....", "......2222......"],
+    side: ["", ".....HHHHHH.....", "....HH4443HH....", "...HH44333333...", "...H4443333.2...", "...H44433.......", "..HHH443........", ".H44HHH.........", ".H433H..........", "..HH2..........."],
+  },
+  buns: {
+    front: ["...HH......HH...", "..H44HHHHHH44H..", "..H43HH4HHH43H..", "...BBH4431HBB...", "...HH43..33HH...", "...H3......32...", "...2........2..."],
+    back: ["...HH......HH...", "..H44HHHHHH44H..", "..H43HH4HHH43H..", "...BBH4431HBB...", "...HH4431433H...", "...HH4431433H...", "....HH431HHH....", "....HHHHHHHH....", ".....2H22H2....."],
+    side: [".....HHH........", "....H443HHH.....", "....H433HHHH....", "...HBBH43333H...", "...H4443333.2...", "...HHH43........", "....HHH.........", ".....2.........."],
+  },
+  puffs: {
+    front: ["..HHH......HHH..", ".H443HHHHHH443H.", ".H4343H43HH343H.", ".HH3BH4433HB3HH.", "..HHH43..33HHH..", "...H3......32...", "...2........2..."],
+    back: ["..HHH......HHH..", ".H443HHHHHH443H.", ".H4343H43HH343H.", ".HH3BH4433HB3HH.", "..HHH443333HHH..", "...HH443333HH...", "....HHH33HHH....", "....HHHHHHHH....", ".....2H22H2....."],
+    side: ["...HHHH.........", "..H4434H........", ".H343434HHHH....", ".H434343BH333...", "..H3434BHH33.2..", "...HHHHHH.......", "....HHH.........", ".....2.........."],
+  },
+  curlybob: {
+    front: [".....HH..HH.....", "...HHHHHHHHHH...", "..H44H343H3H3H..", ".HH343343343H3H.", ".H4H33H23H2HH3H.", ".HH4........HH2.", ".H43........34H.", ".HH3........3HH.", ".H43........342.", "..H2........22.."],
+    back: [".....HH..HH.....", "...HHHHHHHHHH...", "..H44H343H3H3H..", ".HH343343343H3H.", ".H43H33H33H3H3H.", ".HH4334334343H2.", ".H43H33H33H334H.", ".HH343343343H3H.", ".H3H33H33H3H342.", "..HH3H33H3H322..", "...2.22.22.2...."],
+    side: [".....HH..HH.....", "...HHHHHHHHHH...", "..H44H343H3H3H..", ".HH343343343H3..", ".H43H33H33H2H2..", ".HH433433..2....", ".H43H33H........", ".HH34334........", ".H43H33H........", "..HH3H32........", "...2.22........."],
+  },
+  fringe: {
+    under: ["", "", "", "", "", "", "", "..222222222222..", "..222222222222..", "..222222222222..", "..222222222222..", "..222222222222..", "..222222222222..", "..222222222222..", "..22.222222.22.."],
+    front: ["", ".....HHHHHH.....", "....HH444HHH....", "...HH443333HH...", "..HH43433433HH..", "..H4H323232H3H..", "..H43......33H..", "..H43......33H..", "..H43......33H..", "..H43......33H..", "..H33......32H..", "..HH2......2HH..", "...2........2..."],
+    back: ["", ".....HHHHHH.....", "....HH444HHH....", "...HH44333HHH...", "..HH4433333HHH..", "..H44333333332..", "..H44333333332..", "..H43333333332..", "..H43333333332..", "..H43333333322..", "..H43333333322..", "..H33333333322..", "..HH222222222H.."],
+    side: ["", ".....HHHHHH.....", "....HH4443HH....", "...HH44333333...", "..HH4433343333..", "..H44333333232..", "..H4433333......", "..H433333.......", "..H433333.......", "..H433333.......", "..H43333........", "..H33332........", "..HH222H........"],
+  },
+  mop: {
+    front: ["......HH.H......", "....HHHHHHHH....", "...HH4H43HHHH...", "..HH443433H3HH..", "..H4343H33H33H..", "..H.3H.2H.32H2..", "..H2........22.."],
+    back: ["......HH.H......", "....HHHHHHHH....", "...HH4H43HHHH...", "..HH443433H3HH..", "..H4343H33H33H..", "..H43433H333H2..", "..HH3343H33HH2..", "...HH3H33H3H2...", "....2H2HH2H2...."],
+    side: ["......HH.H......", "....HHHHHHHH....", "...HH4H43HHHH...", "..HH443433H3HH..", "..H4343H33H33H..", "..H43433H.2H2...", "..HH334H........", "...HH3H.........", "....2H2........."],
+  },
+  slick: {
+    front: ["", "......HHHH......", "....HH5454HH....", "...H44343433H...", "...H3......3H...", "...H........2...", "...2........2..."],
+    back: ["", "......HHHH......", "....HH5454HH....", "...H44343433H...", "...H43434333H...", "...H43434333H...", "....H343433H....", "....HHHHHHHH....", "....HHHHHHHH....", ".....HH22HH....."],
+    side: ["", ".....HHHHHH.....", "...HH45544HHH...", "..HH4434433.....", "..HH44343.......", "..HHH433........", "...HHH33........", "...HHHH.........", "...HH2.........."],
+  },
+  topknot: {
+    front: ["......HHHH......", "......H43H......", ".....HHBBHH.....", "....H444333H....", "....a4....3a....", "....a......a....", "................"],
+    back: ["......HHHH......", "......H43H......", ".....HHBBHH.....", "....H444333H....", "....aa4433aa....", "....aaaaaaaa....", "....aaaaaaaa....", "....aaaaaaaa....", ".....aaaaaa....."],
+    side: ["....HHHH........", "....H43H........", "....HBBHHHH.....", "....H4443333....", "....aa4433......", "....aaaaa.......", "....aaaa........", "....aaa.........", ".....a.........."],
+  },
+  mullet: {
+    under: ["", "", "", "", "", "", "", "", "...2222222222...", "...2222222222...", "...2222222222...", "...22.2222.22..."],
+    front: ["", ".....HHHHHH.....", "....HHHHHHHH....", "...HH4H43HHHH...", "...H43HH3HHHH...", "...H.2H..H..2...", "...H........2...", "...H........2...", "...HH......H2...", "...H3......32...", "...2........2..."],
+    back: ["", ".....HHHHHH.....", "....HHHHHHHH....", "...HH4H43HHHH...", "...HHHHHHHHHH...", "...HHHHHHHHHH...", "...HHHHHHHHHH...", "...H43433433H...", "...H43433433H...", "...H43433433H...", "...H33433432H...", "....2H22H2H2...."],
+    side: ["", ".....HHHHHH.....", "....HHHHHHHH....", "...HH4H43HHHH...", "...HHHHHHHHHH...", "...HHHHHH..32...", "...HHHHH........", "...H433H........", "..H4333.........", "..H4333.........", "..H3332.........", "..2H22.........."],
+  },
+  cornrows: {
+    front: ["", "", "......HaHa......", ".....HaHaHaH....", "....aHaHaHaHa...", "....a......a....", "................"],
+    back: ["", "", "......HaHa......", ".....HaHaHaHa...", "....aHaHaHaHa...", "....aHaHaHaH....", "....aHaHaHaH....", "....aHaHaHaH....", ".....H.H.H.H....", ".....2.2.2.2...."],
+    side: ["", "", "......HHHHH.....", ".....aaaaaaa....", "....HHHHHHHH....", "....aaaaaa......", "...HHHHH........", "....aaa.........", "...HH..........."],
+  },
 };
 
 // Beards, from row 8 (the cheeks).
@@ -572,6 +669,42 @@ const HATS = {
     back: ["", "", "", "", "...3222222222..."],
     side: ["", "", "", ".........3442...", "...222223BAA2...", ".........222...."],
   },
+  kerchief: {
+    cut: 5,
+    front: ["", ".....HHHHHH.....", "....H445333H....", "...H44A333A2H...", "...H4......2H...", "...H3......2H...", "...H........H...", "...H........2...", "...HH......H2...", "....H4....32....", ".....H3HH32.....", "......A33A......", "......2..2......"],
+    back: ["", ".....HHHHHH.....", "....H444333H....", "...H44A433A3H...", "...H443333332...", "...H4A333A332...", "...H433333332...", "....H43A3332....", ".....H43332.....", "......H332......", ".......22......."],
+    side: ["", ".....HHHHHH.....", "....H444333H....", "...H44A4333H....", "...H4443A32.....", "...H44332.......", "...HA4332.......", "...H44332.......", "....H4A332......", ".....H43332.....", "......22H332....", "..........A2...."],
+  },
+  wreath: {
+    cut: 0,
+    front: ["", "....HAHHBHAH....", "...AHBHAHHBHA...", "...HBHHHHAHHB..."],
+    back: ["", "....HAHHBHAH....", "...AHBHAHHBHA...", "...HBHAHHBHAH...", "....H..HH..H...."],
+    side: ["", "....HAHHBHAH....", "...AHBHAHHBHA...", "...HBHHAHBHHH..."],
+  },
+  headlamp: {
+    cut: 6,
+    front: ["......4443......", ".....H4433H.....", "....H4BBBB3H....", "...H44BAAB32H...", "...H43BAAB32H...", "..444433333322.."],
+    back: ["......4443......", ".....H4433H.....", "....H444333H....", "...H44433332H...", "...H43333332H...", "..444433333322.."],
+    side: [".....4443.......", "....H4443HH.....", "...H4443333BB...", "...H4433333BAA..", "...H4333332BAA..", "..4444333333322."],
+  },
+  hood: {
+    cut: 5,
+    front: [".......HH.......", ".....HH44HH.....", "....H444333H....", "...H44433333H...", "...H43222233H...", "..H44......32H..", "..H4........2H..", "..H4........2H..", "..H43......32H..", "..HH4......3HH..", "...HH4....3HH..."],
+    back: [".......HH.......", ".....HH44HH.....", "....H444333H....", "...H44433333H...", "...H44333332H...", "..H4443333332H..", "..H4433333332H..", "..H4433333332H..", "..H4433333322H..", "..HH43333322HH..", "...HHH3322HHH..."],
+    side: [".....HH.........", "....H44HHH......", "...H4444333H....", "..H444443333H...", "..H444433222....", "..H44443........", "..H44433........", "..H44333........", "..H444333.......", "..HH444333......", "...HHH33322....."],
+  },
+  halo: {
+    cut: 0,
+    front: ["....55555555....", "..55........55..", "..5..........5..", "..555......555..", "....55555555...."],
+    back: ["....55555555....", "..55........55..", "..5..........5..", "..555......555..", "....55555555...."],
+    side: ["....55555555....", "..55........55..", "..5..........5..", "..555......555..", "....55555555...."],
+  },
+  antennae: {
+    cut: 0,
+    front: [".AA..........AA.", ".AB..........BA.", "...2........2...", "....2......2...."],
+    back: [".AA..........AA.", ".AB..........BA.", "...2........2...", "....2......2...."],
+    side: ["...........AA...", "........2..AB...", ".........22....."],
+  },
   bubble: { cut: 0, front: [], back: [], side: [] }, // glass: paintGlass
 };
 
@@ -600,14 +733,15 @@ function lookOf(character) {
     bottom: ramp(c.top.style === "overalls" ? c.top.color : c.bottom.color),
     shoes: ramp(c.shoes),
     // mittens and gloves; the pack of a spacesuit, or a backpack
-    hands: c.top.style === "parka" || c.top.style === "spacesuit" ? ramp(c.top.accent) : skin,
+    hands: ["parka", "longcoat", "spacesuit"].includes(c.top.style) ? ramp(c.top.accent) : skin,
     pack: c.top.style === "spacesuit" ? ramp(mix(c.top.color, "#8d95a8", 0.45)) : c.extras.includes("backpack") ? ramp("#8a5a34") : null,
     glass: c.glasses.color,
     helmet: c.hat.style === "bubble" || c.hat.glass === true,
     collar: ramp(c.hat.glass ? HAT_COLOR.bubble : c.hat.color), // of the glass helmet
     has: (extra) => c.extras.includes(extra),
+    stoop: c.age === "old" ? 1 : 0, // px the head hangs lower
   };
-  if (LOOKS.size > 400) LOOKS.clear();
+  if (LOOKS.size > 1200) LOOKS.clear(); // a night city has 380 people
   LOOKS.set(key, look);
   return look;
 }
@@ -635,8 +769,9 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
     const face = newPart();
     const dark = mix(c.eyes, OUTLINE, 0.72);
     const iris = mix(c.eyes, OUTLINE, 0.3);
-    const brow = mix(skin[2], look.hair[1], c.hair.style === "bald" ? 0.35 : 0.6);
-    const lip = mix(skin[1], "#8a2434", 0.35);
+    const lashes = look.has("lashes");
+    const brow = mix(skin[2], look.hair[1], c.hair.style === "bald" ? 0.35 : lashes ? 0.4 : 0.6);
+    const lip = lashes ? mix(skin[2], "#d4213d", 0.62) : mix(skin[1], "#8a2434", 0.35);
     for (const x of side ? [11] : [6, 9]) {
       if (blink) put(face, x, 8 + dy, mix(skin[1], OUTLINE, 0.4));
       else {
@@ -645,6 +780,11 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
         // the white of the eye: a hint on a pale face, needed on a dark one
         const white = mix(skin[3], "#ffffff", 0.35 + 0.35 * (1 - luminance(c.skin) / 255));
         for (const y of [7, 8]) put(face, side ? 10 : x === 6 ? 5 : 10, y + dy, white);
+      }
+      if (lashes && !blink) {
+        // the lid is drawn over the whole eye, with a lash at its outer end
+        put(face, side ? 10 : x === 6 ? 5 : 10, 7 + dy, dark);
+        put(face, side ? 9 : x === 6 ? 4 : 11, (side ? 7 : 6) + dy, mix(skin[2], OUTLINE, 0.62));
       }
     }
     if (side) {
@@ -660,7 +800,7 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
       fill(face, 9, 6 + dy, 2, 1, brow);
       put(face, 4, 9 + dy, mix(skin[3], "#e2564a", 0.24));
       put(face, 11, 9 + dy, mix(skin[2], "#e2564a", 0.24));
-      fill(face, 7, 10 + dy, 2, 1, open ? "#7a1f2a" : lip);
+      fill(face, 7, 10 + dy, 2, 1, open && !lashes ? "#7a1f2a" : lip);
       if (open) fill(face, 7, 9 + dy, 2, 1, "#ffffff");
     }
     lay(pic, face, 0);
@@ -676,8 +816,8 @@ function paintHead(pic, look, view, dy, { blink = false, open = false } = {}) {
   if (hair) lay(pic, hair, 0.5);
   if (view !== "back") paintGlasses(pic, look, side, dy);
   if (hatArt) {
-    const band = { helmet: "#9fd8ea", sunhat: "#c0392f", furhat: "#efe2cc", goggles: "#ffb03a" }[c.hat.style] ?? mix(look.hat[1], OUTLINE, 0.35);
-    lay(pic, drawing(hatArt[view], 0, 1 + dy, look.hat, { A: band, B: c.hat.style === "goggles" ? "#ffe9b0" : mix(band, OUTLINE, 0.25), R: "#e2443f" }), c.hat.style === "headscarf" ? 0.34 : 0.6);
+    const band = { helmet: "#9fd8ea", sunhat: "#c0392f", furhat: "#efe2cc", goggles: "#ffb03a", kerchief: "#fff0cf", wreath: "#f0647a", headlamp: "#fff6c8", antennae: "#fff6c8" }[c.hat.style] ?? mix(look.hat[1], OUTLINE, 0.35);
+    lay(pic, drawing(hatArt[view], 0, 1 + dy, look.hat, { A: band, B: { goggles: "#ffe9b0", wreath: "#ffe07a", headlamp: "#4a4452", antennae: look.hat[4] }[c.hat.style] ?? mix(band, OUTLINE, 0.25), R: "#e2443f" }), { headscarf: 0.34, halo: 0.2, wreath: 0.45 }[c.hat.style] ?? 0.6);
   }
   if (look.helmet) paintGlass(pic, look, dy);
   if (look.has("headphones") && c.hat.style !== "helmet" && !look.helmet) {
@@ -776,7 +916,7 @@ const BUILD = {
   regular: { armL: 2, armW: 2, torso: 4, w: 8, legL: 4, legW: 3, legR: 9, sideX: 5, sideW: 6 },
   broad: { armL: 1, armW: 2, torso: 3, w: 10, legL: 3, legW: 4, legR: 9, sideX: 4, sideW: 8 },
 };
-const SLEEVE = { tee: 2, tank: 0, dress: 2, overalls: 2 }; // rows of cloth on the arm; anything else is a long sleeve
+const SLEEVE = { tee: 2, tank: 0, dress: 2, overalls: 2, pinafore: 3 }; // rows of cloth on the arm; anything else is a long sleeve
 
 // The colour of one torso cell: u across (0…w-1), v down (0…5).
 function torsoCell(look, view, u, v, w) {
@@ -859,6 +999,25 @@ function torsoCell(look, view, u, v, w) {
       if (front && v >= 2 && v <= 3 && near <= 1) return v === 2 ? (u === w / 2 ? "#ff6a5a" : u === w / 2 - 1 ? "#7df0c0" : "#39405a") : near === 1 ? "#39405a" : "#8fd0e6";
       if (v === 1 && near >= w / 2 - 2) return accent[u < w / 2 ? 4 : 3];
       return base;
+    case "pinafore": {
+      const strap = near === w / 2 - 2;
+      if (v >= 2 && near <= w / 2 - 2) return v === 4 ? top[1] : top[u <= 1 ? 4 : v >= 5 ? 2 : 3];
+      return strap ? top[2] : v === 0 && front && near <= 0 ? skin[2] : accent[v === 0 && near === 1 ? 5 : tone];
+    }
+    case "longcoat":
+      if (v === 0) return accent[u % 2 ? 5 : 3];
+      if (v === 1 && front && near <= 1) return accent[near ? 3 : 4];
+      if (v === 4) return front && u === w / 2 ? "#e8c25a" : top[1];
+      return front && u === w / 2 - 1 ? top[1] : base;
+    case "cloak":
+      if (v === 0) return front && near === 0 ? accent[u === w / 2 ? 3 : 5] : top[near <= 1 ? 2 : 4];
+      if (front && near === 0) return top[u === w / 2 ? 1 : 2];
+      return u === 1 || u === w - 3 ? top[v % 2 ? 2 : 4] : base;
+    case "lightrobe":
+      if (front && v === 0 && near === 0) return skin[2];
+      if (front && near === 0) return accent[u === w / 2 ? 4 : 5];
+      if (near === 1 && v < 3) return top[5];
+      return mix(top[tone], accent[5], 0.12 + v * 0.05);
     default:
       return base;
   }
@@ -870,7 +1029,9 @@ function sleeveTone(look, row, near) {
   const rows = SLEEVE[style] ?? 9;
   const n = near ? 3 : 2;
   if (row >= rows) return skin[n];
-  if (style === "overalls" || style === "vest") return accent[n];
+  if (style === "overalls" || style === "vest" || style === "pinafore") return accent[n];
+  if (style === "cloak") return top[near ? 3 : 2]; // the arms are under it: only the hands come out
+  if (style === "lightrobe") return row === 3 ? accent[5] : mix(top[near && row === 0 ? 4 : n], accent[5], 0.15);
   if (style === "striped") return row % 2 ? accent[n] : top[n];
   if (style === "sweater" && row === 2) return accent[n];
   if (style === "suit" && row === 3) return "#e4dfd6";
@@ -885,13 +1046,14 @@ function sleeveTone(look, row, near) {
 function legTone(look, r, dark) {
   const { c, bottom, skin } = look;
   if (c.top.style === "spacesuit") return r === 19 ? look.accent[dark ? 2 : 3] : look.top[dark ? 2 : 3];
-  if (c.top.style === "robe") return look.top[2];
-  const bare = c.top.style === "dress" || c.bottom.style === "skirt" || c.bottom.style === "longskirt" || (c.bottom.style === "shorts" && c.top.style !== "overalls" && r >= 20);
+  if (c.top.style === "robe" || c.top.style === "lightrobe") return look.top[2];
+  const bare = c.top.style === "dress" || c.top.style === "pinafore" || c.bottom.style === "skirt" || c.bottom.style === "longskirt" || (c.bottom.style === "shorts" && c.top.style !== "overalls" && r >= 20);
   return (bare && c.top.style !== "overalls" ? skin : bottom)[dark ? 2 : 3];
 }
 
 // The skirt of a dress or a skirt, front and back: a trapezoid from the waist.
-function skirtPart({ rows, tones }, x, w, y, swing) {
+// trim: the colour of its last row; fade: what it turns into on the way down.
+function skirtPart({ rows, tones, trim = null, fade = null }, x, w, y, swing) {
   const part = newPart();
   for (let r = 0; r < rows; r += 1) {
     const grow = Math.min(1, r);
@@ -899,17 +1061,18 @@ function skirtPart({ rows, tones }, x, w, y, swing) {
     const width = w + grow * 2;
     for (let i = 0; i < width; i += 1) {
       const fold = r > 0 && (i === Math.floor(width / 3) + (swing ? 1 : 0) || i === Math.floor((width * 2) / 3));
-      put(part, from + i, y + r, tones[r === rows - 1 || fold || i === width - 1 ? 2 : i === 0 ? 4 : 3]);
+      const cloth = tones[(r === rows - 1 && !fade) || fold || i === width - 1 ? 2 : i === 0 ? 4 : 3];
+      put(part, from + i, y + r, trim && r === rows - 1 ? trim[i % 2 ? 5 : 3] : fade ? mix(cloth, fade, (r / (rows - 1)) * 0.8) : cloth);
     }
   }
   return part;
 }
 
 // What hangs from the waist: rows of cloth, their colour, and whether the legs under it are bare.
-const HEM = { dress: 3, parka: 2, raincoat: 3, robe: 5 };
+const HEM = { dress: 3, parka: 2, raincoat: 3, robe: 5, pinafore: 4, longcoat: 4, cloak: 4, lightrobe: 5 };
 function skirtOf(look) {
   const { top, bottom } = look.c;
-  if (HEM[top.style]) return { rows: HEM[top.style], tones: look.top, bare: top.style === "dress" };
+  if (HEM[top.style]) return { rows: HEM[top.style], tones: look.top, bare: top.style === "dress" || top.style === "pinafore", trim: top.style === "longcoat" ? look.accent : null, fade: top.style === "lightrobe" ? look.accent[5] : null };
   if (top.style === "overalls" || top.style === "spacesuit" || !bottom.style.endsWith("skirt")) return null;
   return { rows: bottom.style === "longskirt" ? 5 : 3, tones: look.bottom, bare: true };
 }
@@ -934,6 +1097,18 @@ function armUp(pic, look, x, from, top, near) {
   lay(pic, part, 0.85);
 }
 
+// Both hands before the belly: in the lap, over a fire, around a cup. reach: how much further down.
+function armsTogether(look, b, right, dy, [low]) {
+  const part = newPart();
+  for (const [x, into, near] of [[b.armL, 1, true], [right, -1, false]]) {
+    const outer = into > 0 ? x : x + 1;
+    for (let r = 0; r < 3; r += 1) for (const i of [0, 1]) put(part, x + i, 13 + r + dy, sleeveTone(look, r, near && i === 0));
+    const hand = into > 0 ? 6 : 9;
+    for (let cx = outer + into; into > 0 ? cx <= hand : cx >= hand; cx += into) put(part, cx, 15 + low + dy, cx === hand || cx === hand - into ? look.hands[near ? 4 : 3] : sleeveTone(look, 3, near));
+  }
+  return part;
+}
+
 function paintFrontOrBack(pic, look, view, st) {
   const { c } = look;
   const b = BUILD[c.build];
@@ -941,7 +1116,7 @@ function paintFrontOrBack(pic, look, view, st) {
   const dy = st.bob;
   if (front) {
     const under = HAIR[c.hair.style].under;
-    if (under && !look.helmet && !COVERS_HAIR.has(c.hat.style)) lay(pic, drawing(under, 0, 1 + dy, look.hair));
+    if (under && !look.helmet && !COVERS_HAIR.has(c.hat.style)) lay(pic, drawing(under, 0, 1 + dy + look.stoop, look.hair));
     if (look.pack) lay(pic, drawing(["..222222222222..", "..222222222222..", "..222222222222..", "..222222222222.."], 0, 13 + dy, look.pack));
   }
   // legs
@@ -1011,9 +1186,11 @@ function paintFrontOrBack(pic, look, view, st) {
     lay(pic, scarf, 0.6);
   }
   const climbing = st.arms[0] === "climb";
-  paintHead(pic, look, view, dy, st);
-  if (al === "up" || climbing) {
+  if (al === "lap") lay(pic, armsTogether(look, b, right, dy, st.reach), 0.6);
+  paintHead(pic, look, view, dy + look.stoop + st.nod, st);
+  if (al === "up" || ar === "up" || climbing) {
     for (const which of [0, 1]) {
+      if (!climbing && st.arms[which] !== "up") continue;
       const x = which ? 13 : 1;
       const shoulder = newPart();
       fill(shoulder, which ? 15 - b.torso : 2, 12 + dy, b.torso - 1, 2, sleeveTone(look, 0, !which));
@@ -1030,6 +1207,7 @@ const SIDE_LEGS = {
   stride: { far: ["......FFF.......", ".....FFF........", "....FFF.........", "...bbb..........", "...bbb.........."], near: ["......NNNn......", "......NNNNn.....", ".......NNNn.....", "........NNNn....", ".........BBB....", ".........BBBB..."] },
   other: { far: ["......FFFF......", ".......FFFF.....", "........FFF.....", ".........FFF....", ".........bbb....", ".........bbbb..."], near: [".....NNNN.......", ".....NNNn.......", "....NNNn........", "...NNNn.........", "...BBB..........", "...BB..........."] },
   sit: { far: [], near: ["......NNNNNN....", "......NNNNNNn...", ".........NNNn...", ".........NNn....", ".........BBBB...", ".........BBBBB.."] },
+  bench: { far: [], near: ["......NNNNNN....", "......NNNNNNn...", "..........NNn...", "..........BBBB.."] },
   tuck: { far: [".......FFFF.....", ".........FFF....", ".........bbb...."], near: ["......NNNNN.....", ".....NNNNNn.....", "....NNNn........", "....BBB.........", "....BB.........."] },
 };
 
@@ -1052,6 +1230,9 @@ const SIDE_ARM = {
   fwd: [[7, 13], [8, 13], [8, 14], [9, 14], [8, 15], [9, 15], [9, 16], [10, 16], [10, 17, 1], [11, 17, 1], [11, 16, 1]],
   back: [[7, 13], [8, 13], [6, 14], [7, 14], [5, 15], [6, 15], [5, 16], [6, 16], [4, 17, 1], [5, 17, 1], [4, 16, 1]],
   hold: [[7, 13], [8, 13], [8, 14], [9, 14], [9, 15], [10, 15], [11, 15], [10, 14], [12, 15, 1], [13, 15, 1], [12, 14, 1], [13, 14, 1]],
+  // with a tool: raised, before the chest, down at the work
+  raised: [[7, 14], [8, 14], [8, 13], [9, 13], [9, 12], [10, 12], [10, 11], [11, 11], [11, 10, 1], [12, 10, 1], [11, 9, 1], [12, 9, 1]],
+  low: [[7, 13], [8, 13], [8, 14], [9, 14], [9, 15], [10, 15], [10, 16], [11, 16], [11, 17, 1], [12, 17, 1], [12, 16, 1]],
 };
 function sideArm(pic, look, name, dy, near) {
   const part = newPart();
@@ -1063,13 +1244,14 @@ function paintSide(pic, look, st) {
   const { c } = look;
   const b = BUILD[c.build];
   const dy = st.bob;
-  if (st.arms[1] === "up") armUp(pic, look, 10, 13 + dy, st.reach[1], false);
+  const up = st.arms.map((arm) => arm === "up" && !st.sided);
+  if (up[1]) armUp(pic, look, 10, 13 + dy, st.reach[1], false);
   else if (st.sideArms[1]) sideArm(pic, look, st.sideArms[1], dy, false);
   if (look.pack) lay(pic, drawing([".HHH", "H443", "H433", "1111", "H433", ".222"], Math.max(1, b.sideX - 3), 12 + dy, look.pack));
   const legs = SIDE_LEGS[st.sideLegs];
   const skirt = skirtOf(look);
   if (legs.far.length) lay(pic, sideLeg(look, legs.far, 17 + (st.sideLegs === "tuck" ? 0 : 0), true));
-  lay(pic, sideLeg(look, legs.near, 17, false));
+  lay(pic, sideLeg(look, legs.near, st.bench ? 19 : 17, false));
   const torso = newPart();
   for (let v = 0; v < 6; v += 1)
     for (let u = 0; u < b.sideW; u += 1) {
@@ -1077,7 +1259,7 @@ function paintSide(pic, look, st) {
       put(torso, b.sideX + u, 12 + v + dy, sideTorsoCell(look, u, v, b.sideW));
     }
   lay(pic, torso);
-  if (skirt) lay(pic, skirtPart(st.sit ? { ...skirt, rows: Math.min(3, skirt.rows) } : skirt, b.sideX, b.sideW, 17 + dy, st.step === 1 || st.step === 3), 0.6, 18 + dy);
+  if (skirt) lay(pic, skirtPart(st.sit ? { ...skirt, rows: Math.min(st.bench ? 2 : 3, skirt.rows) } : skirt, b.sideX, b.sideW, 17 + dy, st.step === 1 || st.step === 3), 0.6, 18 + dy);
   if (look.has("apron")) {
     const apron = newPart();
     fill(apron, b.sideX + b.sideW - 3, 13 + dy, 3, 6, "#d9b98a");
@@ -1092,9 +1274,9 @@ function paintSide(pic, look, st) {
     fill(scarf, 2, 15 + dy, 2, 1, look.accent[2]);
     lay(pic, scarf, 0.6);
   }
-  if (st.arms[0] !== "up" && st.sideArms[0]) sideArm(pic, look, st.sideArms[0], dy, true);
-  paintHead(pic, look, "side", dy, st);
-  if (st.arms[0] === "up") armUp(pic, look, 6, 13 + dy, st.reach[0], true);
+  if (!up[0] && st.sideArms[0]) sideArm(pic, look, st.sideArms[0], dy, true);
+  paintHead(pic, look, "side", dy + look.stoop + st.nod, st);
+  if (up[0]) armUp(pic, look, 6, 13 + dy, st.reach[0], true);
 }
 
 function sideTorsoCell(look, u, v, w) {
@@ -1131,6 +1313,14 @@ function sideTorsoCell(look, u, v, w) {
       return v === 0 ? top[1] : v === 3 ? accent[5] : top[tone];
     case "spacesuit":
       return v === 5 ? top[1] : u === w - 1 && v >= 2 && v <= 3 ? (v === 2 ? "#7df0c0" : "#39405a") : v === 1 ? accent[tone] : top[tone];
+    case "pinafore":
+      return v >= 2 && u >= 1 ? (v === 4 ? top[1] : top[tone]) : v < 2 && (u === 1 || u === w - 2) ? top[2] : accent[tone];
+    case "longcoat":
+      return v === 0 ? accent[u % 2 ? 5 : 3] : v === 4 ? top[1] : u === w - 1 && v === 1 ? accent[3] : top[tone];
+    case "cloak":
+      return v === 0 ? (u === w - 1 ? accent[4] : top[4]) : u === 1 ? top[4] : u === w - 1 || u === 2 ? top[2] : top[tone];
+    case "lightrobe":
+      return u === w - 1 ? accent[5] : mix(top[tone], accent[5], 0.12 + v * 0.05);
     default:
       return top[tone];
   }
@@ -1141,7 +1331,7 @@ function sideTorsoCell(look, u, v, w) {
 // What each step of each pose does to the body. bob: the upper body one pixel lower. lift: how high each foot is.
 function poseState(pose, step) {
   const s = ((Math.floor(step) % 4) + 4) % 4;
-  const st = { step: s, bob: 0, lift: [0, 0], swing: [0, 0], arms: ["down", "down"], sideArms: ["rest", null], reach: [1, 1], sideLegs: "stand", blink: false, open: false, sit: false };
+  const st = { step: s, bob: 0, lift: [0, 0], swing: [0, 0], arms: ["down", "down"], sideArms: ["rest", null], reach: [1, 1], sideLegs: "stand", blink: false, open: false, sit: false, bench: false, nod: 0, sided: false };
   const walk = pose === "walk" || pose === "carrywalk";
   if (walk) {
     st.bob = s % 2;
@@ -1171,6 +1361,34 @@ function poseState(pose, step) {
     st.blink = s === 3;
     st.lift = [1, 1];
   }
+  // what the townspeople do when they aren't walking. sided: seen from the side, the arms do what sideArms says
+  st.sided = ["work", "sweep", "wave", "dance"].includes(pose);
+  if (pose === "sit") {
+    Object.assign(st, { sit: true, bench: true, bob: 2, lift: [0, 0], sideLegs: "bench", arms: ["lap", "lap"], reach: [1, 1], sideArms: ["fwd", null], blink: s === 3 });
+  }
+  if (pose === "warm") {
+    Object.assign(st, { bob: s % 2, arms: ["lap", "lap"], reach: [0, 0], sideArms: [s === 2 ? "low" : "hold", "hold"], blink: s === 3 });
+  }
+  if (pose === "bow") {
+    Object.assign(st, { arms: ["lap", "lap"], sideArms: ["low", null], blink: true, nod: 1, bob: s === 1 ? 1 : 0 });
+  }
+  if (pose === "work") {
+    // up, forward, down, and back again
+    const arm = ["raised", "hold", "low", "hold"][s];
+    Object.assign(st, { bob: s === 2 ? 1 : 0, arms: s === 0 ? ["up", "up"] : ["lap", "lap"], reach: s === 0 ? [6, 6] : [s === 2 ? 1 : 0, 0], sideArms: [arm, arm] });
+  }
+  if (pose === "sweep") {
+    Object.assign(st, { bob: s % 2, arms: ["lap", "lap"], reach: [s % 2, 0], sideArms: [["low", "hold", "low", "fwd"][s], "hold"] });
+  }
+  if (pose === "wave") {
+    Object.assign(st, { arms: ["down", "up"], reach: [1, s % 2 ? 5 : 4], sideArms: ["rest", s % 2 ? "hold" : "raised"], open: s < 2 });
+  }
+  if (pose === "hang") {
+    Object.assign(st, { arms: ["climb", "climb"], reach: [[3, 5], [4, 4], [5, 3], [4, 4]][s] });
+  }
+  if (pose === "dance") {
+    Object.assign(st, { bob: s % 2 ? 0 : 1, arms: [["up", "down"], ["hold", "hold"], ["down", "up"], ["hold", "hold"]][s], reach: [4, 4], lift: [[0, 0], [0, 2], [0, 0], [2, 0]][s], sideArms: [["fwd", "back"], ["hold", null], ["back", "fwd"], ["hold", null]][s], sideLegs: ["stand", "pass", "stand", "other"][s], open: s % 2 === 1 });
+  }
   if (pose === "cheer") {
     st.arms = ["up", "up"];
     st.open = true;
@@ -1187,10 +1405,23 @@ export function paintCharacter(s, character, { dir = "down", pose = "stand", ste
   const look = lookOf(character);
   const st = poseState(pose, step);
   const pic = new Array(W * H).fill(null);
-  const view = pose === "climb" || dir === "up" ? "back" : dir === "left" || dir === "right" ? "side" : "front";
+  const view = pose === "climb" || pose === "hang" || dir === "up" ? "back" : dir === "left" || dir === "right" ? "side" : "front";
   if (view === "side") paintSide(pic, look, st);
   else paintFrontOrBack(pic, look, view, st);
+  if (look.c.age === "child") shorten(pic);
   blit(s, pic, W, x, y, { flip: view === "side" && dir === "left" });
+}
+
+// A child is a person with a shorter body and shorter legs: these rows are taken out, and what's above them comes down.
+export const CHILD = { rows: [15, 17, 19, 20] };
+function shorten(pic) {
+  let to = H - 1;
+  for (let y = H - 1; y >= 0; y -= 1) {
+    if (CHILD.rows.includes(y)) continue;
+    for (let x = 0; x < W; x += 1) pic[to * W + x] = pic[y * W + x];
+    to -= 1;
+  }
+  for (let at = 0; at < (to + 1) * W; at += 1) pic[at] = null;
 }
 
 // ---------------------------------------------------------------- the portrait: a bust, 32×32
@@ -1266,6 +1497,19 @@ const PORTRAIT_HAIR = {
   bun: { way: "back", tie: [16, 5.4], front: [["e", 16, 3.6, 4.4, 3.4], ["e", 16, 12.4, 8.4, 8], CAP_SIDE, FACE_CUT([9.6, 14, 10.4, 11.4, 13, 9.8, 19, 9.8, 21.6, 11.4, 22.4, 14])] },
   braids: { way: "down", part: [16, 7], braid: true, front: [["e", 16, 12, 9.2, 8.8], ["p", 7, 12, 25, 12, 24.8, 18, 7.2, 18], ["-p", 9.8, 32, 9.8, 15, 11.4, 12, 14, 9.6, 16, 8, 18, 9.6, 20.6, 12, 22.2, 15, 22.2, 32], ...both(["e", 7.4, 19, 2.2, 2.2]), ...both(["e", 6.8, 22.4, 2.2, 2.2]), ...both(["e", 6.8, 25.8, 2.2, 2.2]), ...both(["e", 7, 29.4, 1.8, 2.2])] },
   dreads: { way: "rope", back: [["e", 16, 13, 11, 10.4], ["p", 5, 13, 27, 13, 27.6, 28, 4.4, 28]], front: [["e", 16, 11, 10, 9], ["p", 6, 11, 26, 11, 27, 27, 22.6, 27, 22.4, 15, 9.6, 15, 9.4, 27, 5, 27], ["-p", 9.8, 32, 9.8, 13.6, 22.2, 13.6, 22.2, 32]] },
+  pigtails: { way: "down", part: [16, 7], ties: [[7, 12.6], [25, 12.6]], front: [["e", 16, 12, 8.8, 8.6], CAP_SIDE, ["-p", 9.8, 32, 9.8, 14.4, 11.4, 11.8, 14, 9.6, 16, 8, 18, 9.6, 20.6, 11.8, 22.2, 14.4, 22.2, 32], ...both(["e", 4.6, 15.4, 3.2, 3.4]), ...both(["p", 2, 16, 7.4, 16, 7, 23, 4.4, 26.4, 2.6, 22])] },
+  sidebraid: { way: "right", part: [12, 8], braid: true, back: [["e", 23, 19, 3.4, 5]], front: [["e", 16, 12, 9.2, 8.8], ["p", 7, 12, 25, 12, 25.6, 19, 7.2, 18], ["-p", 9.8, 32, 9.8, 15, 10.6, 11.6, 12.4, 9.4, 17, 10.4, 21, 12.6, 22.2, 16, 22.2, 32], ["e", 24.2, 20, 2.6, 2.4], ["e", 23.4, 23.4, 2.5, 2.4], ["e", 22.6, 26.6, 2.4, 2.4], ["e", 22, 30, 2, 2.4]] },
+  crownbraid: { way: "back", front: [["e", 16, 12.4, 8.4, 8], CAP_SIDE, FACE_CUT([9.6, 14, 10.4, 11.4, 13, 9.8, 19, 9.8, 21.6, 11.4, 22.4, 14]), ...ring(11, 16, 10.4, 8.8, 6.6, 2.1, 0.47, 1.03)] },
+  chignon: { way: "back", part: [16, 8], back: [["e", 16, 24, 7.6, 3.4]], front: [["e", 16, 12.4, 8.5, 8.2], ["p", 7.6, 12, 24.4, 12, 24.4, 19.4, 7.6, 19.4], ["-p", 9.8, 32, 9.8, 17, 10.6, 12.8, 14, 9.6, 16, 7.6, 18, 9.6, 21.4, 12.8, 22.2, 17, 22.2, 32]] },
+  buns: { way: "back", ties: [[9.4, 7.2], [22.6, 7.2]], front: [...both(["e", 8.4, 4.4, 3.8, 3.6]), ["e", 16, 12.4, 8.4, 8], CAP_SIDE, FACE_CUT([9.6, 14, 10.6, 11.2, 12.6, 12.6, 14.4, 10.6, 17.6, 10.6, 19.4, 12.6, 21.4, 11.2, 22.4, 14])] },
+  puffs: { way: "curl", ties: [[9, 8.4], [23, 8.4]], front: [...both(["e", 6.6, 6, 5.4, 5.4]), ["e", 16, 12.4, 8.4, 8], CAP_SIDE, FACE_CUT([9.6, 14, 10.4, 11.4, 13, 9.8, 19, 9.8, 21.6, 11.4, 22.4, 14])] },
+  curlybob: { way: "curl", back: [["e", 16, 13.6, 11.6, 10.4], ...ring(12, 16, 14, 10.4, 9.6, 2.7, 0.36, 1.14)], front: [["e", 16, 10.6, 10.4, 8.4], ["e", 6.6, 16.6, 3.2, 4], ["e", 25.4, 16.6, 3.2, 4], ["e", 6.8, 21.6, 3, 3], ["e", 25.2, 21.6, 3, 3], ["-p", 9.6, 32, 9.6, 14.6, 11, 12.2, 13.4, 11.4, 16, 10.4, 18.6, 12, 21, 12.2, 22.4, 14.6, 22.4, 32]] },
+  fringe: { way: "down", back: [["e", 16, 13, 10.8, 10.4], ["p", 5.2, 13, 26.8, 13, 27.4, 32, 4.6, 32]], front: [["e", 16, 11.6, 9.8, 9.2], ["p", 6.2, 11, 25.8, 11, 26.6, 31, 22.8, 31, 22.4, 17, 9.6, 17, 9.2, 31, 5.4, 31], ["-p", 9.8, 32, 9.8, 12.8, 22.2, 12.8, 22.2, 32]] },
+  mop: { way: "wave", front: [["e", 16, 10.8, 9.6, 8.6], ["p", 6.8, 10, 25.2, 10, 25.4, 18, 23.4, 20, 8.6, 20, 6.6, 18], ["-p", 9.8, 32, 9.8, 15.4, 11, 13, 12.6, 14.6, 14.4, 12.4, 16.2, 14.8, 18, 12.6, 19.8, 14.8, 21, 13, 22.2, 15.4, 22.2, 32]] },
+  slick: { way: "up", front: [["e", 16, 11.6, 8.2, 8], ["p", 8, 11, 24, 11, 23.8, 16, 8.2, 16], FACE_CUT([9.6, 13.4, 10, 10, 12, 8, 16, 7.4, 20, 8, 22, 10, 22.4, 13.4])] },
+  topknot: { way: "up", tie: [16, 5], sides: [["e", 16, 13, 7.8, 7.8], ["p", 8, 12, 24, 12, 23.8, 17, 8.2, 17], FACE_CUT([9.6, 13, 10.4, 10, 21.6, 10, 22.4, 13])], front: [["e", 16, 2.8, 3, 2.6], ["e", 16, 8.6, 7.4, 4], ["-p", 0, 32, 0, 11, 10.6, 11, 13, 9.4, 19, 9.4, 21.4, 11, 32, 11, 32, 32]] },
+  mullet: { way: "down", back: [["p", 7.6, 14, 24.4, 14, 26, 28.6, 22, 30.4, 10, 30.4, 6, 28.6]], front: [CAP, CAP_SIDE, FACE_CUT([9.6, 13, 10.8, 10.8, 12.8, 12.4, 14.6, 10.4, 16.8, 12, 19, 10.4, 21, 12, 22.4, 13.4])] },
+  cornrows: { way: "rope", front: [["e", 16, 12.6, 7.9, 7.9], ["p", 8.4, 12, 23.6, 12, 23.4, 16, 8.6, 16], FACE_CUT([9.6, 13.6, 10.4, 10.6, 13, 9.4, 19, 9.4, 21.6, 10.6, 22.4, 13.6])] },
 };
 
 const CURLS = [["3443", "4322", "3213", "3332"], ["3344", "3432", "4321", "2333"], ["4433", "2343", "1234", "3323"], ["3333", "3443", "4224", "3322"]];
@@ -1318,6 +1562,12 @@ const PORTRAIT_HATS = {
   flatcap: { cut: 10, shapes: [["e", 15.4, 8.6, 10.6, 5.8], ["-p", 0, 10.6, 32, 10.6, 32, 32, 0, 32]], over: [["p", 7, 9.4, 25, 9.4, 27, 12.6, 21, 11.6, 14, 11.6, 6.4, 12.6]] },
   bowler: { cut: 10, shapes: [["e", 16, 8, 8, 7], ["-p", 0, 9.8, 32, 9.8, 32, 32, 0, 32]], over: [["e", 16, 10.4, 11.6, 1.9]] },
   souwester: { cut: 10, shapes: [["e", 16, 9.4, 9.2, 8.4], ["-p", 0, 9.6, 32, 9.6, 32, 32, 0, 32]], over: [["p", 6.6, 8.8, 25.4, 8.8, 29, 14.4, 26, 14.8, 22, 11.8, 10, 11.8, 6, 14.8, 3, 14.4]] },
+  kerchief: { cut: 9, shapes: [["e", 16, 12.6, 10, 11], ["p", 6, 12, 26, 12, 24.6, 21, 18.4, 27, 13.6, 27, 7.4, 21], ["-e", 16, 17, 7, 8.6]], over: [["p", 13.6, 25.6, 18.4, 25.6, 17.6, 28, 21, 31.6, 17.4, 30.6, 16, 28.6, 14.6, 30.6, 11, 31.6, 14.4, 28]] },
+  wreath: { cut: 0, shapes: ring(13, 16, 11, 9.4, 6.4, 2.2, 0.46, 1.04), over: [] },
+  headlamp: { cut: 10, shapes: [["e", 16, 10, 9.6, 8.6], ["-p", 0, 10, 32, 10, 32, 32, 0, 32], ["p", 5.4, 9.2, 26.6, 9.2, 27.6, 12, 4.4, 12]], over: [["e", 16, 6.6, 3.8, 3.6]] },
+  hood: { cut: 9, shapes: [["e", 16, 12.6, 11.4, 11.8], ["p", 16, -2, 20, 3, 12, 3], ["p", 4.8, 13, 27.2, 13, 27, 24, 23, 27.6, 9, 27.6, 5, 24], ["-e", 16, 16.6, 7.6, 8.4], ["-p", 11, 20, 21, 20, 20, 32, 12, 32]], over: [] },
+  halo: { cut: 0, shapes: [["e", 16, 5, 13, 4], ["-e", 16, 5, 10.8, 2.4]], over: [] },
+  antennae: { cut: 0, shapes: [...both(["p", 9.6, 6, 11.2, 5.4, 8, 1.6, 6.4, 2.6])], over: [...both(["e", 6, 2.4, 2.5, 2.4])] },
   goggles: { cut: 0, shapes: [["p", 7.2, 7.8, 24.8, 7.8, 25, 10.2, 7, 10.2]], over: [...both(["e", 11.7, 8.8, 4.2, 3.2])] },
 };
 // The glass helmet: everything of the head is inside it.
@@ -1355,6 +1605,20 @@ function portraitHat(pic, look) {
     goggles: (x, y, edge) => tones[edge.up ? 3 : 2],
     cap: (x, y, edge) => tones[(x === 11 || x === 20) && y > 3 ? 2 : x >= 14 && x <= 17 && y >= 5 && y <= 8 ? 5 : lit(x, y, edge)],
     helmet: (x, y, edge) => tones[(x === 10 || x === 11) && y > 2 && y < 6 ? 5 : lit(x, y, edge)],
+    kerchief: (x, y, edge) => ((x * 2 + y * 3) % 11 === 0 && !edge.down && !edge.right ? "#fff0cf" : (x * 2 + y * 3) % 11 === 5 && y % 2 ? tones[5] : tones[Math.hypot((x - 15.5) / 7, (y - 17) / 8.6) < 1.14 ? (x < 16 ? 3 : 2) : lit(x, Math.min(y, 10), edge)]),
+    wreath: (x, y) => {
+      // a flower every third cell of a ring of leaves
+      const k = (Math.floor(x / 3) * 5 + Math.floor(y / 3) * 3) % 4;
+      const middle = x % 3 === 1 && y % 3 === 1;
+      return k === 0 ? (middle ? "#fff6c8" : "#f0647a") : k === 2 ? (middle ? "#e8932f" : "#ffe07a") : tones[(x + y) % 3 === 0 ? 2 : middle ? 4 : 3];
+    },
+    headlamp: (x, y, edge) => tones[edge.up ? 5 : y >= 9 ? (edge.down || x > 23 ? 2 : 3) : x === 12 || x === 19 ? 2 : lit(x, y, edge)],
+    hood: (x, y, edge) => {
+      const d = Math.hypot((x - 15.5) / 7.6, (y - 16) / 8.4);
+      return tones[d < 1.16 ? 1 : d < 1.3 && x < 18 ? 4 : (x + y * 2) % 9 === 0 ? 2 : lit(x, y, edge)];
+    },
+    halo: (x, y, edge) => (edge.up ? "#ffffff" : tones[x > 22 ? 3 : 5]),
+    antennae: (x, y, edge) => tones[edge.left ? 4 : 2],
     turban: (x, y, edge) => {
       const fold = (Math.floor(y - Math.abs(x - 15.5) * 0.45 + 40) % 4 + 4) % 4;
       const n = lit(x, y, edge);
@@ -1381,6 +1645,12 @@ function portraitHat(pic, look) {
     bowler: (x, y, edge) => tones[edge.up ? 5 : edge.down || x > 22 ? 2 : 3],
     souwester: (x, y, edge) => tones[edge.up ? 1 : edge.down ? 2 : x < 10 ? 4 : x > 23 ? 2 : 3],
     goggles: (x, y, edge) => (edge.up || edge.left ? tones[5] : edge.down || edge.right ? tones[1] : (x < 16 ? x - 10 : x - 18) + (y - 8) <= 0 ? "#fff0c0" : y > 9 ? "#d9761e" : "#ffb03a"),
+    kerchief: (x, y, edge) => tones[edge.left || edge.up ? 4 : edge.right || edge.down ? 2 : 3],
+    headlamp: (x, y) => {
+      const d = Math.hypot(x - 15.5, y - 6);
+      return d > 3 ? "#4a4452" : d > 2.1 ? "#ffcf6b" : x < 16 && y < 6 ? "#ffffff" : "#fff6c8";
+    },
+    antennae: (x, y, edge) => (edge.up || edge.left ? "#ffffff" : edge.down || edge.right ? tones[3] : "#fff6c8"),
     crown: (x, y, edge) => ((x === 11 || x === 20) && y === 8 ? "#3d7bd9" : (x === 15 || x === 16) && y >= 7 && y <= 8 ? "#e2443f" : tones[edge.up ? 5 : edge.down ? 1 : x > 20 ? 2 : 3]),
   };
   lay(pic, paintArea(area(art.over), overs[style]), 0.62);
@@ -1388,12 +1658,14 @@ function portraitHat(pic, look) {
 
 function portraitBody(pic, look) {
   const { c, top, accent, skin } = look;
-  const wide = { slim: 9.6, regular: 11.6, broad: 13.8 }[c.build];
-  const neck = { slim: 3.2, regular: 3.8, broad: 4.8 }[c.build];
+  const small = c.age === "child";
+  const wide = small ? 8.4 : { slim: 9.6, regular: 11.6, broad: 13.8 }[c.build];
+  const neck = small ? 2.7 : { slim: 3.2, regular: 3.8, broad: 4.8 }[c.build];
   // neck first: the clothes go around it
   lay(pic, paintArea(area([["p", 16 - neck, 20, 16 + neck, 20, 16 + neck, 28, 16 - neck, 28]]), (x, y) => skin[y < 26 ? (x < 14 ? 2 : 1) : x < 15 ? 3 : 2]));
   const style = c.top.style;
   const bare = style === "tank" || style === "dress";
+  const winter = style === "parka" || style === "longcoat";
   const shoulders = [["p", 16 - neck - 1, 25, 16 + neck + 1, 25, 16 + wide - 2, 27, 16 + wide, 29.4, 16 + wide + 0.4, 32, 16 - wide - 0.4, 32, 16 - wide, 29.4, 16 - wide + 2, 27]];
   const cells = area(shoulders);
   const from = Math.round(16 - wide);
@@ -1450,9 +1722,10 @@ function portraitBody(pic, look) {
       if (style === "dress" && y === 31) return accent[x < 16 ? 3 : 2];
       return top[y === 29 ? 4 : n];
     }
-    if (style === "parka") {
+    if (winter) {
       if (y <= 27 && m <= 9 - (y === 25 ? 2 : 0)) return accent[(x * 3 + y * 5) % 4 === 0 ? 2 : (x + y) % 3 ? 4 : 5];
       if (y === 28 && m <= 10) return top[1];
+      if (style === "longcoat") return m <= 2 && y > 28 ? accent[(x * 3 + y) % 3 ? 4 : 2] : m === 3 ? top[1] : top[seam ? 2 : n];
       if (m === 0) return top[x === 15 ? 1 : 4];
       return top[(y === 30 && !edge.up) || seam ? Math.max(1, n - 1) : n];
     }
@@ -1481,7 +1754,24 @@ function portraitBody(pic, look) {
       if (m === 0 && y > 28) return accent[y % 2 ? 3 : 2];
       return top[(x + 40) % 5 === 0 && y > 27 ? 2 : n];
     }
+    if (style === "cloak") {
+      if (m <= 6 && y <= 26) return top[y === 25 ? 5 : m <= 3 ? 1 : 3];
+      if (y >= 27 && y <= 29 && m <= 1.2) return y === 28 && x === 15 ? "#fff6e4" : accent[x < 16 ? 4 : 2];
+      if (m === 0) return top[1];
+      return top[(x * 2 + y) % 7 === 0 ? 2 : n === 2 ? 2 : x < 12 ? 4 : 3];
+    }
+    if (style === "lightrobe") {
+      if (m <= 3 - (y - 25) * 0.8) return skin[x < 16 ? 2 : 1];
+      if (m <= 5 - (y - 25) * 0.8) return "#ffffff";
+      return mix(top[n], accent[5], Math.min(0.8, (m < 3 ? 0.5 : 0.1) + ((x + y) % 5 === 0 ? 0.35 : 0)));
+    }
     if (inNeck) return skin[x < 16 ? (y > 26 ? 3 : 2) : 2];
+    if (style === "pinafore") {
+      if (y <= 26 && m <= 6) return accent[5];
+      if (m >= 4 && m <= 6) return top[x < 16 ? 4 : 2];
+      if (y >= 29 && m < 4) return top[y === 29 ? 4 : 3];
+      return accent[n];
+    }
     if (style === "overalls") {
       if (m >= 5 && m <= 6) return y === 30 ? "#f7cf4a" : top[x < 16 ? 4 : 2];
       if (y >= 30 && m < 5) return top[y === 30 ? 4 : 3];
@@ -1552,12 +1842,16 @@ function portraitFace(pic, look) {
   put(at, 15, 19, skin[1]);
   put(at, 16, 19, skin[1]);
   put(at, 17, 18, skin[2]);
-  const lip = mix(skin[1], "#8a2434", 0.45);
+  const lashes = look.has("lashes");
+  const lip = lashes ? mix(skin[2], "#d4213d", 0.68) : mix(skin[1], "#8a2434", 0.45);
+  if (lashes) for (const [x, y] of [[10, 13], [9, 12], [21, 13], [22, 12]]) put(at, x, y, dark);
+  if (c.age === "old") for (const [x, y] of [[9, 17], [10, 18], [22, 17], [21, 18], [13, 11], [14, 11], [17, 11], [18, 11], [12, 21], [19, 21]]) put(at, x, y, mix(skin[2], skin[1], 0.45));
+  if (c.age === "child") for (const [x, y] of [[10, 19], [11, 19], [10, 20], [20, 19], [21, 19], [21, 20]]) put(at, x, y, mix(skin[3], "#ef6a5e", 0.36));
   for (const x of [14, 15, 16, 17]) put(at, x, 21, lip);
   put(at, 18, 20, mix(skin[2], lip, 0.5));
   put(at, 13, 20, mix(skin[2], lip, 0.35));
-  put(at, 15, 22, mix(skin[3], "#d9605a", 0.4));
-  put(at, 16, 22, mix(skin[2], "#d9605a", 0.35));
+  put(at, 15, 22, lashes ? mix(lip, "#ffffff", 0.25) : mix(skin[3], "#d9605a", 0.4));
+  put(at, 16, 22, lashes ? lip : mix(skin[2], "#d9605a", 0.35));
   lay(pic, at, 0);
 }
 
@@ -1651,7 +1945,7 @@ export function paintCharacterPortrait(s, character, x = 0, y = 0, size = 32) {
       if (art.braid) for (const at of [...part.keys()]) if (Math.floor(at / PW) === 28) part.set(at, look.accent[at % PW > 16 ? 2 : 3]);
       lay(pic, part, art.scalp ? 0.2 : 0.42);
     }
-    if (art.tie && !hat) lay(pic, paintArea(area([["e", art.tie[0], art.tie[1], 2, 1.2]]), () => look.accent[3]), 0.6);
+    for (const [tx, ty] of art.ties ?? (art.tie ? [art.tie] : [])) if (!hat) lay(pic, paintArea(area([["e", tx, ty, 2, 1.2]]), () => look.accent[3]), 0.6);
   }
   if (c.hair.style === "bald" && !hat) lay(pic, paintArea(area([["e", 13, 8.4, 1.8, 1.2]]), () => look.skin[5]), 0);
   portraitGlasses(pic, look);

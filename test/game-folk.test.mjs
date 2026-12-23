@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { FOLK, MANNERS, cheer, createRouter, createTown, findPerson, hold, liftOf, lineSeconds, poseOf, release, stepTown } = await import(join(PV, "townsfolk.js"));
+const { ACTS, CROWD, FOLK, MANNERS, cheer, createRouter, createTown, findPerson, hold, liftOf, lineSeconds, poseOf, release, stepTown } = await import(join(PV, "townsfolk.js"));
 const voice = await import(join(PV, "folk-voice.js"));
 const wear = await import(join(PV, "folk-wear.js"));
+const { MEN, SLAVIC, WOMEN, namesInTurn } = await import(join(PV, "folk-names.js"));
+const { folkVoice } = await import(join(PV, "sound-recipes.js"));
 const { chooseModel, cleanLine, createFolk, ollamaAddress, talkPrompt } = await import(join(PV, "game-folk.mjs"));
 const { buildWorld } = await import(join(PV, "world-model.js"));
 const { BIOME_NAMES, SURFACE, TILE } = await import(join(PV, "city-kit.js"));
@@ -41,7 +43,7 @@ test("a town lives: everyone gets about, on the pavements, never in a wall, and 
     assert.ok(moved.size > town.people.length * 0.85, `${biome}: only ${moved.size} of ${town.people.length} went anywhere`);
     assert.ok(road / seen < 0.06, `${biome}: ${((100 * road) / seen).toFixed(1)}% on the road`);
     assert.ok(walls / seen < 0.0005, `${biome}: ${walls} times in a wall`);
-    assert.ok(said > 30, `${biome}: ${said} lines`);
+    assert.ok(said > 14, `${biome}: ${said} lines`); // in earshot of the owner: nobody else speaks
   }
 });
 
@@ -55,7 +57,7 @@ test("the same city has the same people; an empty project has a handful, and non
 test("two who talk stand still, side by side, and take turns", () => {
   const town = createTown(cities.harbor, { voice: talk });
   let checked = 0;
-  for (let frame = 0; frame < 60 * 60 && checked < 40; frame += 1)
+  for (let frame = 0; frame < 60 * 90 && checked < 40; frame += 1)
     for (const event of stepTown(town, 1 / 60, {})) {
       if (event.type !== "say") continue;
       const { a, b, lines, at } = event.chat;
@@ -63,7 +65,7 @@ test("two who talk stand still, side by side, and take turns", () => {
       assert.equal(event.text, lines[at].text);
       assert.equal(event.person, lines[at].who ? b : a);
       assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 34, `${Math.hypot(a.x - b.x, a.y - b.y)} px apart`);
-      assert.equal(poseOf(town, b).pose, "stand");
+      assert.ok(["sit", "fish", "warm"].includes(b.act) || poseOf(town, b).pose === "stand", `${poseOf(town, b).pose}: they stand still, or stay seated`);
     }
   assert.ok(checked >= 40);
   for (const chat of town.chats) for (const p of [chat.a, chat.b]) assert.equal(p.chat, chat);
@@ -91,8 +93,12 @@ test("someone spoken to stays until it's over; whoever sees a piece go in cheers
   for (let i = 0; i < 1200; i += 1) stepTown(town, 1 / 60, {});
   assert.deepEqual({ x: person.x, y: person.y }, at);
   release(town, id);
-  for (let i = 0; i < 1800; i += 1) stepTown(town, 1 / 60, {});
-  assert.notDeepEqual({ x: person.x, y: person.y }, at);
+  let went = false;
+  for (let i = 0; i < 60 * 90 && !went; i += 1) {
+    stepTown(town, 1 / 60, {});
+    went = Math.hypot(person.x - at.x, person.y - at.y) > 10;
+  }
+  assert.ok(went, "and then they go on");
   assert.equal(hold(town, "folk:9999"), null);
   assert.equal(findPerson(null, id), null);
   const happy = cheer(town, town.people[5]);
@@ -111,17 +117,43 @@ test("a way leads around houses, and there is none into one", () => {
   const router = createRouter(world);
   const town = createTown(world);
   let found = 0;
+  let asked = 0;
   for (let i = 0; i < 40; i += 1) {
-    const [a, b] = [town.places[i], town.places[town.places.length - 1 - i]];
+    const a = town.places[i * 9];
+    const b = town.places.find((at) => Math.hypot(at.x - a.x, at.y - a.y) > 120 && Math.hypot(at.x - a.x, at.y - a.y) < 420);
+    if (!b) continue;
+    asked += 1;
     const way = router.way(a, b);
     if (!way) continue;
     found += 1;
     assert.deepEqual([way.at(-1).x, way.at(-1).y], [b.x, b.y]);
     for (const p of way) assert.ok(router.free(p.x, p.y - 1));
   }
-  assert.ok(found > 10, `${found} ways`);
+  assert.ok(asked > 25 && found === asked, `${found} ways of ${asked}`);
   const house = world.buildings[0];
   assert.equal(router.way(town.places[0], { x: house.x + house.w / 2, y: house.y + house.h - 10 }), null);
+});
+
+// A pavement, a road three tiles wide and a pavement.
+const crossing = () => {
+  const [tilesW, tilesH] = [40, 12];
+  const surface = Uint8Array.from({ length: tilesW * tilesH }, (_, i) => (Math.floor(i / tilesW) >= 5 && Math.floor(i / tilesW) < 8 ? SURFACE.ROAD : SURFACE.WALK));
+  return { tilesW, tilesH, w: tilesW * TILE, h: tilesH * TILE, solid: new Uint8Array(tilesW * tilesH), surface, buildings: [], props: [], things: [], seed: 1, biome: "meadow", site: null };
+};
+
+test("a way over a road goes across it, never along it", () => {
+  const world = crossing();
+  const router = createRouter(world);
+  for (const far of [3, 8, 14, 20, 27]) {
+    const way = [{ x: 72, y: 60 }, ...router.way({ x: 72, y: 60 }, { x: 72 + far * TILE, y: 150 })];
+    let along = 0;
+    for (let i = 1; i < way.length; i += 1) {
+      const [a, b] = [way[i - 1], way[i]];
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+      for (let k = 0; k < steps; k += 1) if (router.groundAt(a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps) === SURFACE.ROAD) along += Math.hypot(b.x - a.x, b.y - a.y) / steps;
+    }
+    assert.ok(along >= 40 && along < 80, `${far} tiles on: ${along.toFixed(0)} px of road, and it's 48 px wide`);
+  }
 });
 
 test("everyone can be drawn in every pose", () => {
@@ -137,7 +169,7 @@ test("everyone can be drawn in every pose", () => {
 
 const crowds = Object.fromEntries(BIOME_NAMES.map((biome) => [biome, Array.from({ length: 200 }, (_, i) => {
   const who = voice.personality(biome, i, i * 7919);
-  return { ...who, ...wear.dress(biome, who.job, i * 7919) };
+  return { ...who, ...wear.dress(biome, who.job, i * 7919, who) };
 })]));
 const share = (people, fits) => people.filter(fits).length / people.length;
 
@@ -147,17 +179,17 @@ test("people are dressed for where they live", () => {
   const top = (...styles) => ({ character: c }) => styles.includes(c.top.style);
   const hat = (...styles) => ({ character: c }) => styles.includes(c.hat.style);
   // nobody is out in the snow without a coat and something warm on the head, or on the moon without a suit
-  assert.equal(share(crowds.snow, top("parka")), 1);
-  assert.equal(share(crowds.snow, hat("furhat", "beanie", "headscarf", "turban")), 1);
+  assert.equal(share(crowds.snow, top("parka", "longcoat")), 1);
+  assert.equal(share(crowds.snow, hat("furhat", "beanie", "headscarf", "turban", "kerchief")), 1);
   assert.equal(share(crowds.snow, ({ character: c }) => c.bottom.style === "trousers"), 1);
   assert.equal(share(crowds.orbit, (p) => top("spacesuit")(p) && hat("bubble")(p)), 1);
   // and nobody wears those anywhere else
   for (const biome of BIOME_NAMES) {
-    if (biome !== "snow") assert.equal(share(crowds[biome], (p) => top("parka")(p) || hat("furhat")(p)), 0, biome);
+    if (biome !== "snow") assert.equal(share(crowds[biome], (p) => top("parka", "longcoat")(p) || hat("furhat")(p)), 0, biome);
     if (biome !== "orbit") assert.equal(share(crowds[biome], (p) => top("spacesuit")(p) || hat("bubble")(p)), 0, biome);
   }
   // what each of the others is known by
-  const known = { meadow: [top("overalls", "shirt", "dress"), hat("sunhat")], sand: [top("robe"), hat("turban", "headscarf")], neon: [top("glowjacket"), ({ character: c }) => c.glasses.style === "visor"], rust: [top("overalls", "vest"), hat("goggles", "flatcap", "bowler")], harbor: [top("raincoat", "striped", "sweater"), hat("beanie", "souwester", "cap")] };
+  const known = { meadow: [top("overalls", "shirt", "dress"), hat("sunhat")], sand: [top("robe"), hat("turban", "headscarf")], neon: [top("glowjacket"), ({ character: c }) => c.glasses.style === "visor"], rust: [top("overalls", "vest"), hat("goggles", "flatcap", "bowler")], harbor: [top("raincoat", "striped", "sweater"), hat("beanie", "souwester", "cap")], cave: [hat("headlamp")], rift: [top("lightrobe"), hat("halo")] };
   for (const [biome, signs] of Object.entries(known)) for (const sign of signs) {
     const here = share(crowds[biome], sign);
     assert.ok(here > 0.2, `${biome}: only ${here}`);
@@ -197,7 +229,8 @@ test("the owner dresses for the place too, and stays who they are", () => {
 });
 
 test("the trade shows: every job has its clothes, and everything carried is drawn at the hand", () => {
-  const jobs = new Set(BIOME_NAMES.flatMap((biome) => crowds[biome].map((p) => p.job)));
+  // the people of the towns themselves: some trades belong to a place in the land, and a few to the old and the children
+  const jobs = new Set(Object.values(cities).flatMap((world) => createTown(world).people.map((p) => p.job)));
   for (const trade of wear.TRADES) assert.ok(jobs.has(trade), `nobody is a ${trade}`);
   for (const job of jobs) assert.ok(wear.TRADES.includes(job), `${job} has no clothes`);
   for (const p of Object.values(crowds).flat()) assert.ok(p.holds === null || wear.HELD[p.holds], `${p.job} holds ${p.holds}`);
@@ -320,10 +353,217 @@ test("in another town they have only heard of the build, and nobody there knows 
 test("neighbours are different people", () => {
   for (const biome of BIOME_NAMES) {
     const people = Array.from({ length: FOLK.most }, (_, i) => voice.personality(biome, i, i));
-    assert.equal(new Set(people.slice(0, 70).map((p) => p.name)).size, 70, biome);
+    assert.equal(new Set(people.map((p) => p.name)).size, FOLK.most, `${biome}: two with the same name`);
     assert.ok(new Set(people.map((p) => p.job)).size >= 16, biome);
     for (const p of people) assert.ok(p.about && voice.NATURE_NAMES.includes(p.nature));
   }
+});
+
+// ---------------------------------------------------------------- names, and who carries them
+
+const all = (lists) => Object.values(lists).flat();
+const LONG_HAIR = ["bob", "wavy", "long", "longcurly", "curlybob", "fringe", "braids", "sidebraid", "ponytail", "puffs", "bun", "buns", "crownbraid", "chignon", "afro", "pigtails"];
+
+test("a woman has a woman's name and a man a man's, and no name is in both lists", () => {
+  const [women, men] = [new Set(all(WOMEN)), new Set(all(MEN))];
+  assert.equal(women.size, all(WOMEN).length);
+  assert.equal(men.size, all(MEN).length);
+  assert.ok(women.size >= 190 && men.size >= 190, "enough for the fullest town");
+  for (const name of women) assert.ok(!men.has(name), `${name} is in both`);
+  // names used for both, or heard the other way in Serbian, and the crew's own
+  for (const name of ["Vanja", "Saša", "Sasha", "Andrea", "Nikita", "Kim", "Robin", "Alex", "Sam", "Noa", "Mika", "Sveta", "Rade", "Toma", "Vida", "Spasa"]) assert.ok(!women.has(name) && !men.has(name), name);
+  for (const biome of BIOME_NAMES) for (let i = 0; i < 400; i += 1) {
+    const p = voice.personality(biome, i, i * 31, { town: `t${i % 7}` });
+    assert.ok((p.woman ? women : men).has(p.name), `${p.name} is ${p.woman ? "a woman" : "a man"}`);
+  }
+});
+
+test("one look says who it is: hair, beard and clothes go with the name, in all nine places", () => {
+  for (const biome of BIOME_NAMES) {
+    const people = Array.from({ length: 400 }, (_, i) => {
+      const who = voice.personality(biome, i, i * 104729);
+      return { ...who, ...wear.dress(biome, who.job, who.seed, who) };
+    });
+    assert.equal(share(people, (p) => p.woman), 0.5, biome);
+    for (const { name, woman, age, character: c } of people) {
+      if (woman) {
+        assert.equal(c.beard.style, "none", `${name} has a beard`);
+        assert.ok(LONG_HAIR.includes(c.hair.style), `${name}: ${c.hair.style}`);
+        assert.equal(c.extras.includes("lashes"), age !== "child", name);
+      } else {
+        assert.ok(!["dress", "pinafore", "longcoat"].includes(c.top.style) && !["skirt", "longskirt"].includes(c.bottom.style), `${name}: ${c.top.style}, ${c.bottom.style}`);
+        assert.ok(!["headscarf", "wreath"].includes(c.hat.style) && !c.extras.includes("lashes") && !c.extras.includes("earrings"), `${name}: ${c.hat.style}, ${c.extras}`);
+        if (age !== "child" && ["ponytail", "dreads", "topknot", "mullet", "afro"].includes(c.hair.style)) assert.notEqual(c.beard.style, "none", `${name}: long hair and nothing that says it's a man`);
+      }
+      if (age === "child") assert.equal(c.beard.style, "none", `${name} is a child`);
+    }
+    assert.ok(share(people.filter((p) => !p.woman && p.age !== "child"), (p) => p.character.beard.style !== "none") > 0.5, biome);
+    assert.ok(share(people, (p) => p.age === "child") > 0.07 && share(people, (p) => p.age === "old") > 0.09, biome);
+  }
+  // without being told, the seed decides, and still nothing is mixed up
+  for (let i = 0; i < 500; i += 1) {
+    const { character: c } = wear.dress("harbor", "neighbour", i);
+    assert.ok(!(c.beard.style !== "none" && c.extras.includes("lashes")));
+  }
+});
+
+test("the names are a mixture, whichever town it is", () => {
+  for (const town of ["a", "b", "c"]) for (const woman of [true, false]) for (const many of [20, 60, 190]) {
+    const names = namesInTurn(woman, town).slice(0, many);
+    const part = (fits) => names.filter((n) => fits(n.origin)).length / many;
+    const [slavic, german] = [part((o) => SLAVIC.includes(o)), part((o) => o === "german")];
+    assert.ok(slavic > 0.33 && slavic < 0.48, `${town}: Slavic ${slavic}`);
+    assert.ok(german > 0.08 && german < 0.22, `${town}: German ${german}`);
+    assert.ok(new Set(names.map((n) => n.origin)).size > 8);
+  }
+});
+
+test("what they say agrees with who they are, and with who they talk to", () => {
+  const people = crowds.meadow.filter((p) => p.age === "grown").slice(0, 40);
+  let checked = 0;
+  for (let i = 0; i < 40; i += 1) for (let k = 0; k < 300; k += 1) {
+    const [a, b] = [people[i], people[(i * 7 + 3) % 40]];
+    if (a === b) continue;
+    for (const { who, text } of voice.exchange(a, b, { biome: "meadow" }, k / 300)) {
+      const [speaker, other] = who ? [b, a] : [a, b];
+      if (/\bmy (wife|husband)\b/i.test(text)) assert.ok(new RegExp(`my ${speaker.woman ? "husband" : "wife"}`, "i").test(text), `${speaker.name}: ${text}`);
+      if (/\byour (wife|husband)\b/i.test(text)) assert.ok(text.includes(other.woman ? "your husband" : "your wife"), `to ${other.name}: ${text}`);
+      if (/\bAs a (girl|boy)\b/.test(text)) assert.ok(text.includes(speaker.woman ? "As a girl" : "As a boy"), `${speaker.name}: ${text}`);
+      checked += /wife|husband|As a (girl|boy)/.test(text);
+    }
+  }
+  assert.ok(checked > 60, `${checked}`);
+  assert.equal(voice.whoIs({ woman: true, age: "grown", years: 41 }), "a woman of about 41");
+  assert.equal(voice.whoIs({ woman: false, age: "child", years: 8 }), "a boy of 8");
+  assert.ok(talkPrompt({ ...QUESTION, person: { ...PERSON, who: "a woman of about 41" } }).includes("a woman of about 41"), "the small model knows it too");
+  const [small, grown] = [crowds.sand.filter((p) => p.age === "child"), crowds.sand.filter((p) => p.age === "grown")];
+  for (let k = 0; k < 400; k += 1) for (const [a, b] of [[small[k % small.length], small[(k + 1) % small.length]], [small[k % small.length], grown[k % grown.length]]])
+    for (const { who, text } of voice.exchange(a, b, { biome: "sand" }, k / 400)) if (!who || b.age === "child") assert.ok(!/my (wife|husband)/i.test(text), `a child: ${text}`);
+});
+
+test("each has a voice of their own, and it's a woman's or a man's", () => {
+  const people = createTown(cities.neon).people;
+  const voices = people.map((p) => folkVoice({ seed: p.seed, woman: p.woman, age: p.years, biome: p.biome, job: p.job, nature: p.nature }));
+  const middle = (woman) => voices.filter((_, i) => people[i].age === "grown" && people[i].woman === woman).map((v) => v.hz).sort((a, b) => a - b).at(40);
+  assert.ok(middle(true) > middle(false) * 1.3, `${middle(true)} and ${middle(false)} Hz`);
+  assert.ok(new Set(voices.map((v) => `${v.hz.toFixed(1)}:${v.tract.toFixed(3)}`)).size > people.length * 0.97, "nobody sounds like somebody else");
+});
+
+// ---------------------------------------------------------------- where they are, and what they do
+
+test("they are spread as in life: a crowd at the market, one at the lighthouse, and the streets aren't empty", () => {
+  for (const [biome, world] of Object.entries(cities)) {
+    const town = createTown(world);
+    assert.ok(town.people.length <= CROWD[biome], biome);
+    const kinds = new Set(world.spots.map((s) => s.kind));
+    const at = (kind) => town.people.filter((p) => p.spot?.kind === kind).length;
+    if (kinds.has("market")) assert.ok(at("market") >= 5, `${biome}: ${at("market")} at the market`);
+    if (kinds.has("lighthouse")) assert.equal(at("lighthouse"), 1, biome);
+    const visited = world.spots.filter((s) => town.people.some((p) => p.spot === s)).length;
+    assert.ok(visited > world.spots.length * 0.6, `${biome}: only ${visited} of ${world.spots.length} spots have somebody`);
+    assert.ok(share(town.people, (p) => !p.spot) > 0.25, `${biome}: nobody left in the streets`);
+    assert.equal(new Set(town.people.map((p) => p.name)).size, town.people.length, `${biome}: two with the same name`);
+    assert.equal(new Set(town.people.map((p) => p.place)).size, town.people.length, `${biome}: two in one place`);
+    const doing = new Set();
+    for (let i = 0; i < 60 * 30; i += 1) {
+      stepTown(town, 1 / 60, { player: world.spawn });
+      if (i % 60 === 0) for (const p of town.people) if (p.act) doing.add(p.act);
+    }
+    assert.ok(doing.size >= 4 && [...doing].every((act) => ACTS[act]), `${biome}: only ${[...doing]}`);
+  }
+  assert.ok(createTown(cities.neon).people.length > 1.8 * createTown(cities.meadow).people.length, "the night city is the full one");
+});
+
+test("where the owner goes there are people, and nobody appears before their eyes", () => {
+  const town = createTown(cities.neon);
+  const door = town.places.find((at) => at.kind === "door" && !at.spot);
+  const player = { x: door.x, y: door.y, moving: false };
+  const near = (p) => Math.abs(p.x - player.x) < 420 && Math.abs(p.y - player.y) < 290;
+  stepTown(town, 1 / 60, { player }); // as they come into the world, everyone is already there
+  for (let i = 0; i < 60 * 40; i += 1) {
+    const before = town.people.map((p) => [p, p.x, p.y]);
+    player.x += Math.sin(i / 700) * 0.9;
+    stepTown(town, 1 / 60, { player });
+    for (const [p, x, y] of before) if (Math.hypot(p.x - x, p.y - y) > 60) assert.ok(Math.abs(p.x - player.x) >= 240 || Math.abs(p.y - player.y) >= 135, `${p.name} appeared on the screen`);
+  }
+  assert.ok(town.people.filter(near).length >= Math.min(20, town.places.filter(near).length * 0.25), `${town.people.filter(near).length} people around`);
+});
+
+test("they wait at the kerb while something comes, but not for ever, and step aside for the owner", () => {
+  const town = createTown(crossing(), { count: 1 });
+  const [p] = town.people;
+  const cross = (traffic) => {
+    Object.assign(p, { x: 200, y: 70, state: "walk", act: null, seat: null, held: false, chat: null, waits: 0, path: [{ x: 200, y: 150 }], place: { x: 200, y: 150, dir: "down", taken: p.id } });
+    for (let i = 0; i < 1500; i += 1) {
+      stepTown(town, 1 / 60, { traffic });
+      if (p.y > 140) return i / 60;
+    }
+    return Infinity;
+  };
+  const free = cross([]);
+  assert.ok(free < 10, `${free} s with nothing coming`);
+  const car = { x: 150, y: 100, angle: 0, speed: 60, layer: "road" };
+  const waited = cross([car]) - free;
+  assert.ok(waited > 3 && waited < 8, `they waited ${waited} s`);
+  assert.ok(Math.abs(cross([{ ...car, layer: "air" }]) - free) < 0.3, "nobody waits for what flies");
+  assert.ok(Math.abs(cross([{ ...car, x: 330 }]) - free) < 0.3, "or for what has gone by");
+  Object.assign(p, { x: 200, y: 60, state: "stay", until: Infinity, path: null });
+  for (let i = 0; i < 60; i += 1) stepTown(town, 1 / 60, { player: { x: 186 + i * 0.4, y: 60, moving: true, dir: "right" } });
+  assert.ok(Math.hypot(p.x - 200, p.y - 60) > 6, "a step to the side");
+});
+
+test("three hundred and eighty people cost next to nothing", () => {
+  const town = createTown(cities.neon, { voice: talk });
+  assert.ok(town.people.length > 300, `${town.people.length}`);
+  const car = { x: 0, y: 0, angle: 0, speed: 50, layer: "road" };
+  for (let i = 0; i < 300; i += 1) stepTown(town, 1 / 60, { player: cities.neon.spawn, traffic: [car] });
+  const from = performance.now();
+  for (let i = 0; i < 1800; i += 1) stepTown(town, 1 / 60, { player: cities.neon.spawn, traffic: [car] });
+  const each = (performance.now() - from) / 1800;
+  assert.ok(each < 0.6, `${each.toFixed(3)} ms a frame`);
+});
+
+// ---------------------------------------------------------------- what they know about the world
+
+test("they send people the right way, and a hidden one is only a rumour", () => {
+  for (const [biome, world] of Object.entries(cities)) {
+    const land = voice.landOf(world);
+    const facts = { owner: "Ana", biome, land };
+    const person = createTown(world).people[0];
+    const ways = voice.answer(person, "ways", facts).lines;
+    for (const exit of world.exits.filter((e) => !["mountain-portal", "black-stone"].includes(e.route))) {
+      const way = land.ways.find((w) => w.route === exit.route);
+      assert.ok(way && ways.some((line) => line.toLowerCase().includes(way.text.toLowerCase())), `${biome}: nobody mentions ${exit.route}`);
+      assert.ok(way.text.includes(["east", "south", "west", "north"][exit.side]), `${exit.route}: ${way.text}`);
+    }
+    const around = voice.answer(person, "around", facts).lines;
+    for (const line of [...ways, ...around, ...voice.answer(person, "rumour", facts).lines]) assert.ok(line.length <= 190 && !/[{}]|undefined|null/.test(line), line);
+    if (land.spots.length) assert.ok(land.spots.some((spot) => around.some((line) => line.toLowerCase().includes(spot.name.toLowerCase()))), around.join(" "));
+    if (biome !== "rift") for (const line of [...ways, ...voice.factLines(facts)]) assert.ok(!/the other side/i.test(line), line);
+    assert.ok(voice.factLines(facts).length <= 12);
+    const seen = new Set();
+    for (let k = 0; k < 500; k += 1) for (const { text } of voice.exchange(crowds[biome][k % 200], crowds[biome][(k + 77) % 200], facts, k / 500)) {
+      assert.ok(text.trim() && text.length <= 190 && !/[{}]|undefined|null/.test(text), text);
+      seen.add(text);
+    }
+    assert.ok(seen.size > 90, `${biome}: ${seen.size}`);
+  }
+  // without a land they don't invent one
+  assert.deepEqual(voice.landOf(null).ways, []);
+  assert.ok(!voice.answer(crowds.meadow[0], null, {}).topics.includes("ways"));
+});
+
+test("on a visit they talk about the build that stands there, and in the night city about the monument", () => {
+  const facts = { owner: "Ana", biome: "harbor", build: null, away: { build: "The Night Courier", where: "in the night city" }, guest: { name: "The Lighthouse", project: "lamp", placed: 30, total: 34, finished: false } };
+  const text = everyLine(facts).join("\n");
+  assert.ok(text.includes("The Lighthouse") && text.includes("30 of 34"), text);
+  assert.ok(!/\b(Sveta|Rade|Toma|Vida|Spasa)\b/.test(text), "nobody here knows the crew");
+  assert.ok(!text.includes("The Lighthouse is finished"));
+  assert.ok(everyLine({ ...facts, guest: { ...facts.guest, placed: 34, finished: true } }).join("\n").includes("The Lighthouse is finished"));
+  assert.ok(voice.factLines(facts).join("\n").includes("30 of 34"));
+  const monument = (biome, share) => everyLine({ ...FACTS, biome, monument: { share } }).join("\n");
+  assert.ok(monument("neon", 0.4).includes("40 percent"));
+  assert.ok(!monument("harbor", 0.4).includes("40 percent"), "it stands in the night city");
 });
 
 // ---------------------------------------------------------------- the small model

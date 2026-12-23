@@ -152,7 +152,7 @@ function pointer(s, x, y, angle, color) {
 }
 
 // Short notes, under the title: there they never cover the owner, the road ahead or the build.
-// notes: [{ text, tone, age, life }], the newest at the top
+// notes: [{ text, tone, age, life }], the newest at the top. Answers where they end.
 export function paintNotes(s, notes, top = 21) {
   const max = 176;
   let y = top;
@@ -170,6 +170,7 @@ export function paintNotes(s, notes, top = 21) {
     lines.forEach((line, i) => text(s, line, x + 8, y + 4 + i * 10, note.tone === "tip" ? "#c8f4ee" : INK));
     y += h + 2;
   }
+  return y;
 }
 
 // A part, a milestone or the whole build is finished.
@@ -192,6 +193,19 @@ export function paintBanner(s, banner, t) {
     s.rect(px, y + 3 + ((i * 7) % 5), 2, 1, withAlpha(["#ffcf4d", "#ff5fa2", "#6ff0dc", "#4ADE80"][i % 4], 0.8));
     s.rect(VIEW.w - px, y + h - 5 - ((i * 5) % 4), 2, 1, withAlpha(["#6ff0dc", "#ffcf4d", "#A78BFA"][i % 3], 0.8));
   }
+}
+
+// The name of a place one comes into (a graveyard, the old pyramids), or of the way there: over the picture, there and gone.
+export function paintPlace(s, title, age, life, y = 46) {
+  const show = Math.min(1, age * 2.5, (life - age) * 2);
+  if (show <= 0) return;
+  const label = title.toUpperCase();
+  const w = textWidth(label);
+  const x = Math.round((VIEW.w - w) / 2);
+  const line = Math.round((w / 2 + 14) * show);
+  const ink = withAlpha("#fff1a8", show);
+  outlinedText(s, label, x, y, ink);
+  hline(s, Math.round(VIEW.w / 2) - line, y + 12, line * 2, withAlpha("#ffcf4d", 0.8 * show));
 }
 
 function bigText(s, label, y) {

@@ -17,6 +17,10 @@ export const WET = 4;
 export const KEEP = 5;
 // The foot of a tree, a lamp or a bench: solid too, but its picture may hang over other furniture.
 export const DRESS = 6;
+// The ground around somebody's house: walked on, but no street goes through it.
+export const YARD = 7;
+// The works' line: streets cross it, straight over, and it stays a line.
+export const LINE = 8;
 
 // The four ways to go: east, south, west, north.
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -81,6 +85,9 @@ export class Board {
     this.zone = new Uint8Array(n); // whose district (index + 1)
     this.through = new Uint8Array(n); // runs on out of the city: the quay, the works' line
     this.dry = new Uint8Array(n); // the town's own ground, however far from its streets
+    this.home = new Uint8Array(n); // a house stands here (its neighbour may touch it)
+    this.main = new Uint8Array(n); // 1: a main street, shops along it · 2: a street up and down with its houses beside it
+    this.ford = new Uint8Array(n); // how a street gets over water: 0 straight over, 1 only up or down, 2 only across, 3 never
     this.things = [];
     this.props = [];
     this.buildings = [];
@@ -203,9 +210,11 @@ export class Board {
 
 // The cheapest way for a street `width` tiles wide from any of `starts` ({ x, y, dir? }, its top left tile) to the
 // goal, as the list of its tiles. It strays a little, dislikes corners, gladly joins a street that's there, doesn't run
-// right beside one, goes over water only straight (a bridge), and never through a building.
-export function findWay(board, starts, width, style, seed, { goal = null, limit = 4000 } = {}) {
-  const { w: W, h: H, occ, net } = board;
+// right beside one, goes over water only straight (a bridge), and never through a building or a yard. within: it stays in
+// this box · floor: what a tile of a square costs it, where it may cross one at all · guide: for every tile what it costs
+// more to be there (255: out of the question), for a street that follows a line.
+export function findWay(board, starts, width, style, seed, { goal = null, limit = 4000, within = null, floor = 6, guide = null } = {}) {
+  const { w: W, h: H, occ, net, ford } = board;
   const size = W * H * 4;
   board.cost ??= new Int32Array(size).fill(FAR);
   board.from ??= new Int32Array(size);
@@ -222,14 +231,23 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
     (buckets[value] ??= []).push(state);
     waiting += 1;
   };
+  const left = within ? Math.max(1, within.x - board.x0) : 1;
+  const top = within ? Math.max(1, within.y - board.y0) : 1;
+  const right = (within ? Math.min(W - 1, within.x + within.w - board.x0) : W - 1) - width;
+  const bottom = (within ? Math.min(H - 1, within.y + within.h - board.y0) : H - 1) - width;
   const open = (x, y) => {
-    if (x < 1 || y < 1 || x + width > W - 1 || y + width > H - 1) return false;
-    for (let yy = y; yy < y + width; yy += 1) for (let xx = x; xx < x + width; xx += 1) if (occ[yy * W + xx] === BUILT || occ[yy * W + xx] === DRESS) return false;
+    if (x < left || y < top || x > right || y > bottom) return false;
+    for (let yy = y; yy < y + width; yy += 1) for (let i = yy * W + x; i < yy * W + x + width; i += 1) if (occ[i] === BUILT || occ[i] === DRESS || occ[i] === YARD) return false;
     return true;
   };
+  // 0: dry · 1: over water, up or down only · 2: across only · 3: not here · 4: either way
   const wet = (x, y) => {
-    for (let yy = y; yy < y + width; yy += 1) for (let xx = x; xx < x + width; xx += 1) if (occ[yy * W + xx] === WET) return true;
-    return false;
+    let way = 0;
+    for (let yy = y; yy < y + width; yy += 1) for (let i = yy * W + x; i < yy * W + x + width; i += 1) if (occ[i] === WET || occ[i] === LINE) {
+      if (ford[i]) way = way === 0 || way === 4 || way === ford[i] ? ford[i] : 3;
+      else way ||= 4;
+    }
+    return way;
   };
   // joined when a whole 2 × 2 patch of the network lies under it, so a tractor gets through
   const joined = (x, y) => {
@@ -252,7 +270,7 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
   for (const start of starts) {
     const x = start.x - board.x0;
     const y = start.y - board.y0;
-    if (!open(x, y)) continue;
+    if (!open(x, y) || (guide && guide[y * W + x] === 255)) continue;
     for (const dir of start.dir === undefined ? [0, 1, 2, 3] : [start.dir]) push((y * W + x) * 4 + dir, start.cost ?? 0, -1);
   }
   let found = -1;
@@ -280,12 +298,17 @@ export function findWay(board, starts, width, style, seed, { goal = null, limit 
         const ny = y + DIRS[nd][1];
         if (!open(nx, ny)) continue;
         const at = ny * W + nx;
+        if (guide && guide[at] === 255) continue;
+        const water = wet(nx, ny);
+        if (water === 3 || water === (nd % 2 ? 2 : 1)) continue;
         if (!stray[at]) stray[at] = 1 + Math.floor(smooth(nx + board.x0, ny + board.y0, 5, seed) * 200);
         let step = 10 + Math.floor((stray[at] * style.wander) / 200);
-        if (occ[at] === WAY || (occ[at] === FLOOR && net[at])) step = 6;
+        if (occ[at] === WAY) step = 6;
+        else if (occ[at] === FLOOR && net[at]) step = floor;
         else if (occ[at] === FLOOR) step = 24; // through a park or a market only when there's no other way
-        else if (wet(nx, ny)) step = 24;
+        else if (water) step = 24;
         else step += beside(nx, ny, nd) * 9;
+        if (guide) step += guide[at];
         push(at * 4 + nd, value + step + (turn ? style.turn : 0), state);
       }
     }
@@ -306,10 +329,11 @@ export function pave(board, way, width, surf, { walk = 0, zone = 0, kind = "side
     const occ = board.occ[i];
     if (occ === FREE || (occ === KEEP && board.surf[i] === GROUND)) board.surf[i] = surf;
     else if (occ === WET) board.surf[i] = BRIDGE;
-    else if (occ === WAY && board.surf[i] === WALK) board.surf[i] = surf;
+    else if (occ === WAY && (board.surf[i] === WALK || (width > 2 && board.surf[i] === ALLEY))) board.surf[i] = surf;
     if (occ !== FLOOR) board.occ[i] = WAY;
     board.net[i] = 1;
     board.through[i] = 0;
+    if (kind === "main") board.main[i] = 1;
     if (zone && !board.zone[i]) board.zone[i] = zone;
   });
   if (walk) for (const [x, y] of way) board.each(x - walk, y - walk, width + walk * 2, width + walk * 2, (i) => {
@@ -318,6 +342,90 @@ export function pave(board, way, width, surf, { walk = 0, zone = 0, kind = "side
     board.occ[i] = WAY;
   });
   if (way.length > 1) board.streets.push({ kind, width, way });
+}
+
+// Every tile whose middle is at most `r` tiles from a line.
+export function along(line, r, fn) {
+  const reach = Math.ceil(r + 0.5);
+  for (let k = 0; k < line.length; k += 1) {
+    const [ax, ay] = line[Math.max(0, k - 1)];
+    const [bx, by] = line[k];
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 2));
+    for (let j = k ? 1 : 0; j <= steps; j += 1) {
+      const px = ax + ((bx - ax) * j) / steps;
+      const py = ay + ((by - ay) * j) / steps;
+      for (let y = Math.floor(py) - reach; y <= Math.floor(py) + reach; y += 1) for (let x = Math.floor(px) - reach; x <= Math.floor(px) + reach; x += 1) if ((x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2 <= r * r) fn(x, y);
+    }
+  }
+}
+
+// A line's tiles (the street's top left one), one step at a time.
+export function tilesAlong(line, width) {
+  const way = [];
+  for (let k = 0; k < line.length; k += 1) {
+    const [ax, ay] = line[Math.max(0, k - 1)];
+    const [bx, by] = line[k];
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 2));
+    for (let j = 0; j <= steps; j += 1) {
+      const x = Math.round(ax + ((bx - ax) * j) / steps - width / 2);
+      const y = Math.round(ay + ((by - ay) * j) / steps - width / 2);
+      const last = way.at(-1);
+      if (last && last[0] === x && last[1] === y) continue;
+      if (last && last[0] !== x && last[1] !== y) way.push([x, last[1]]);
+      way.push([x, y]);
+    }
+  }
+  return way;
+}
+
+// Corners of a line become curves: every point moves to the middle of those around it, but for the ends and those that
+// `hold` (a bridge stays straight).
+export function soften(points, reach, { closed = false, hold = () => false } = {}) {
+  const n = points.length;
+  const room = new Int32Array(n).fill(reach);
+  const near = (k) => (closed ? ((k % n) + n) % n : k);
+  points.forEach((p, k) => {
+    if (!closed) room[k] = Math.min(room[k], k, n - 1 - k);
+    if (hold(p)) for (let j = -reach; j <= reach; j += 1) if (near(k + j) >= 0 && near(k + j) < n) room[near(k + j)] = Math.min(room[near(k + j)], Math.abs(j));
+  });
+  return points.map((_, k) => {
+    let x = 0;
+    let y = 0;
+    for (let j = k - room[k]; j <= k + room[k]; j += 1) {
+      x += points[near(j)][0];
+      y += points[near(j)][1];
+    }
+    return [x / (2 * room[k] + 1), y / (2 * room[k] + 1)];
+  });
+}
+
+// The same as `pave`, for a street that curves. → false when something stands in its way (then nothing is built)
+export function paveLine(board, line, width, surf, { walk = 0, kind = "side", mark = null } = {}) {
+  let clear = true;
+  along(line, width / 2 + 0.12, (x, y) => {
+    const occ = board.occAt(x, y);
+    if (occ === BUILT || occ === DRESS || occ === YARD) clear = false;
+  });
+  if (!clear) return false;
+  along(line, width / 2 + 0.12, (x, y) => {
+    const i = board.at(x, y);
+    const occ = board.occ[i];
+    if (occ === FREE || (occ === KEEP && board.surf[i] === GROUND)) board.surf[i] = surf;
+    else if (occ === WET) board.surf[i] = BRIDGE;
+    else if (occ === WAY && (board.surf[i] === WALK || (width > 2 && board.surf[i] === ALLEY))) board.surf[i] = surf;
+    if (occ !== FLOOR) board.occ[i] = WAY;
+    board.net[i] = 1;
+    board.through[i] = 0;
+    if (kind === "main") board.main[i] = 1;
+    mark?.(i);
+  });
+  if (walk) along(line, width / 2 + walk + 0.12, (x, y) => {
+    if (board.occAt(x, y) !== FREE) return;
+    board.surf[board.at(x, y)] = WALK;
+    board.occ[board.at(x, y)] = WAY;
+  });
+  board.streets.push({ kind, width, way: tilesAlong(line, width), line });
+  return true;
 }
 
 // ---------------------------------------------------------------- pieces of town, drawn on their own and then set down
@@ -363,12 +471,14 @@ export function setDown(board, part, ox, oy, zone = 0) {
     const j = board.at(x + ox, y + oy);
     board.surf[j] = from.surf[i];
     board.occ[j] = from.occ[i];
+    board.home[j] = from.home[i];
+    board.ford[j] = from.ford[i];
     if (zone) board.zone[j] = zone;
   }
   const px = ox * TILE;
   const py = oy * TILE;
   for (const list of ["things", "props", "buildings"]) for (const item of from[list]) board[list].push({ ...item, x: item.x + px, y: item.y + py });
-  for (const street of from.streets) board.streets.push({ ...street, way: street.way.map(([x, y]) => [x + ox, y + oy]) });
+  for (const street of from.streets) board.streets.push({ ...street, way: street.way.map(([x, y]) => [x + ox, y + oy]), ...(street.line && { line: street.line.map(([x, y]) => [x + ox, y + oy]) }) });
 }
 
 // The streets of a piece that just joined the city lead to the site from now on.
@@ -516,9 +626,14 @@ export const SIZES = {
   shop: (d) => [d.pick([48, 52, 56, 60, 64, 70, 76, 80]), d.int(24, 36) * 2],
   tower: (d) => [d.pick([48, 52, 56, 60, 64]), d.int(48, 80) * 2],
   hall: (d) => [d.int(40, 64) * 2, d.int(32, 48) * 2],
+  hut: (d) => [d.pick([28, 30, 32, 34, 36, 38, 40]), d.int(18, 24) * 2],
+  farm: (d) => [d.int(32, 48) * 2, d.int(28, 36) * 2],
+  block: (d) => [d.int(32, 48) * 2, d.int(48, 72) * 2],
+  mega: (d) => [d.int(48, 64) * 2, d.int(88, 120) * 2],
 };
+const TALL = new Set(["tower", "block", "mega"]);
 
-export const building = (kind, x, y, w, h, d) => ({ kind, x, y, w, h, floors: kind === "tower" ? Math.max(3, Math.round((h - 20) / 22)) : h >= 62 ? 2 : 1, variant: d.int(0, 3), seed: d.int(0, 1e6) });
+export const building = (kind, x, y, w, h, d) => ({ kind, x, y, w, h, floors: TALL.has(kind) ? Math.max(3, Math.round((h - 20) / 22)) : h >= 62 && kind !== "farm" ? 2 : 1, variant: d.int(0, 3), seed: d.int(0, 1e6) });
 
 // How far every tile is from what people use (streets, squares, houses, workshops).
 export function nearness(board) {

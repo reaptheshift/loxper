@@ -548,6 +548,18 @@ export function paintFx(s, kind, x, y, t, color = "#fff1a8") {
       for (let a = 0; a < 24; a += 1) s.px(x + Math.round(Math.cos((a / 24) * Math.PI * 2) * r), y + Math.round(Math.sin((a / 24) * Math.PI * 2) * r), withAlpha(color, 1 - (t % 1)));
       break;
     }
+    case "heart": {
+      // t from 0 (just now) to 1 (gone)
+      const top = y - Math.round(t * 12);
+      const c = withAlpha("#ff5f8a", Math.min(1, (1 - t) * 2));
+      s.rect(x - 3, top, 2, 2, c);
+      s.rect(x + 1, top, 2, 2, c);
+      s.rect(x - 3, top + 1, 6, 2, c);
+      s.rect(x - 2, top + 3, 4, 1, c);
+      s.rect(x - 1, top + 4, 2, 1, c);
+      s.px(x - 2, top + 1, withAlpha("#ffffff", Math.min(1, (1 - t) * 2)));
+      break;
+    }
     case "dust":
       for (let i = 0; i < 4; i += 1) s.px(x - 6 + i * 4, y - Math.floor((t * 8) % 3), withAlpha("#d6bf98", 0.6));
       break;

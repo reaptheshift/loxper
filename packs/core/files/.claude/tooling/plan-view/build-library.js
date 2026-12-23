@@ -2235,39 +2235,291 @@ function beast(r) {
   return { size: [W, H], what: "a clockwork dragon", paint: { main, second, accent }, parts, name: ["Ember the Punctual", "Sir Smokes-a-Lot", "The Copper Wyrm", "Old Rattlewing", "The Gentle Furnace", "Clockwork Karl"] };
 }
 
+// ---------------------------------------------------------------- what only grows under the mountain, or on the other side
+
+// Light that has a colour: crystal, the spots of a mushroom, a gate's inside. base, bright, deep.
+const GLOWS = [["#4fd8c8", "#d4fff6", "#1f7f86"], ["#a77bff", "#ecdcff", "#5a35a8"], ["#ff8ad8", "#ffe2f4", "#a83a86"], ["#ffbf5a", "#fff2c4", "#b0651c"], ["#7fd05a", "#ecffc8", "#3a7f3a"], ["#6fb4ff", "#e2f2ff", "#2f5fb3"]];
+const cavern = { rock: "#7d6e6a", rock2: "#5d504f", moss: "#5f9a5a", beam: "#8a5c38", pearl: "#e6dcfb", bone: "#ecdcc0" };
+// A crystal standing on (x, y), leaning by `lean` px at its tip: a lit side, a dark side, a bright edge.
+const gemstone = (x, y, wide, high, color, lean = 0) => {
+  const half = wide / 2;
+  const [tx, ty] = [x + lean, y - high];
+  const neck = Math.min(high * 0.4, wide * 0.9);
+  const [lx, rx, my] = [x - half + lean * 0.75, x + half + lean * 0.75, ty + neck];
+  return [
+    P([[x - half, y], [lx, my], [tx, ty], [rx, my], [x + half, y]], color, { light: true }),
+    P([[x + half * 0.2, y], [tx + half * 0.24, my + 1], [tx + 1, ty + 2], [rx - 1, my], [x + half - 1, y]], undefined, { tone: -1.4, clip: true }),
+    L([[x - half * 0.36, y - 2], [lx + half * 0.5, my + 1], [tx, ty + 3]], 1, "shine", { ...B, clip: true }),
+  ];
+};
+
+function drill(r) {
+  const [main, second, accent] = r.pick(PAINT);
+  const [glowing, shine] = r.pick(GLOWS);
+  const W = 224;
+  const H = r.int(126, 132);
+  const drive = r.pick(["tracks", "tracks", "wheels"]);
+  const bit = r.pick(["cone", "cone", "steps", "trio"]);
+  const back = r.pick(["hopper", "boiler", "boiler"]);
+  const floor = H - 2;
+  const cy = floor - r.int(50, 53);
+  const nose = 150;
+  const fat = r.int(30, 33);
+  const parts = [];
+  const track = drive === "tracks";
+  parts.push(part("far-side", track ? "Far track" : "Far wheels", track ? [R(40, floor - 34, 128, 31, "dark", { ...lit, r: 15 }), R(52, floor - 28, 108, 19, "iron-1", { outline: "soft", r: 9 }), E(154, floor - 18, 7, 7, "steel-1", metal), R(48, floor - 34, 4, 4, "iron", { outline: "soft", repeat: { dx: 9, dy: 0, count: 13 } })] : [62, 108, 153].map((x) => wheel(x, floor - 18, 16, { spokes: 5 }))));
+  if (back === "hopper") parts.push(part("hopper", "Ore bin", P([[4, cy - 26], [58, cy - 26], [52, cy + 16], [16, cy + 16]], "second", { ...lit, texture: "plates", grain: 12 }), R(2, cy - 30, 60, 6, "steel", metal)));
+  else parts.push(part("hopper", "Boiler", R(6, cy - 24, 58, 42, "copper", { ...metal, axis: "x", r: 14 }), [18, 34, 50].map((x) => R(x, cy - 24, 3, 42, "brass", { shade: "metal", axis: "x" })), gauge(27, cy - 3, 7, 20)));
+  parts.push(part("load", back === "hopper" ? "First crystals" : "Steam dome", back === "hopper" ? [gemstone(16, cy - 28, 9, 17, "glowing", -3), gemstone(28, cy - 28, 12, 25, "glowing", 0), gemstone(41, cy - 28, 10, 19, "glowing", 3), gemstone(51, cy - 28, 7, 12, "glowing", 4), E(22, cy - 29, 6, 5, "rock", round), E(46, cy - 29, 7, 5, "rock2", round)] : [D(26, cy - 21, 10, 13, "brass", round), R(41, cy - 40, 9, 20, "iron", { ...metal, axis: "y" }), R(38, cy - 44, 15, 6, "brass", metal)]));
+  parts.push(part("hull", "Hull", S([[44, cy - 24, 1], [60, cy - 32], [112, cy - fat - 2], [nose + 2, cy - fat + 4, 1], [nose + 2, cy + 24, 1], [104, cy + 28], [44, cy + 26, 1]], "main", { ...round, axis: "x", texture: "plates", grain: 22 })));
+  parts.push(part("stripe", "Stripe and rivets", S([[46, cy + 6, 1], [100, cy + 9], [nose, cy + 5, 1], [nose, cy + 13, 1], [100, cy + 17], [46, cy + 14, 1]], "second", { ...B, clip: true }), dots(50, cy - 20, 8, -0.7, 12, "main-2"), dots(50, cy + 21, 8, 0, 12, "main-3")));
+  const cab = r.int(88, 100);
+  parts.push(part("cabin", "Driver's cabin", S([[cab - 20, cy - fat + 6, 1], [cab - 17, cy - fat - 20], [cab - 6, cy - fat - 26], [cab + 14, cy - fat - 25], [cab + 24, cy - fat - 10], [cab + 27, cy - fat + 6, 1]], "main", { ...lit }), R(cab - 22, cy - fat + 1, 52, 5, "accent", { shade: "metal", axis: "x" })));
+  parts.push(part("windows", "Cabin windows", S([[cab + 3, cy - fat - 3, 1], [cab + 3, cy - fat - 20, 1], [cab + 12, cy - fat - 20], [cab + 20, cy - fat - 9], [cab + 22, cy - fat - 3, 1]], "lamp", { light: true }), R(cab - 13, cy - fat - 19, 12, 16, "lamp", { light: true, r: 3 }), E(cab - 7, cy - fat - 10, 3, 3, "dark", B), R(cab - 11, cy - fat - 7, 8, 4, "dark", B)));
+  parts.push(part("portholes", "Portholes", [62, 124].map((x) => porthole(x, cy - 9, 8, "brass")), r.chance(0.5) ? TXT(80, cy - 13, r.pick(["NO.7", "DIG!", "MOLE", "ORE", "13"]), "cream", { font: "5x7" }) : [E(94, cy - 9, 8, 8, "second", lit), P(starPoints(94, cy - 9, 6, 3), "gold", B)]));
+  parts.push(part("collar", "Drill collar", R(nose - 2, cy - 31, 9, 58, "iron", { ...metal, axis: "x" }), R(nose + 7, cy - 27, 8, 50, "brass", { ...metal, axis: "x" }), dots(nose + 1, cy - 24, 0, 8, 7, "steel+2")));
+  const tip = W - 3;
+  const from = nose + 14;
+  const screw = (x0, x1, y, half, n) => Array.from({ length: n }, (_, k) => {
+    const u = (k + 0.35) / n;
+    const x = x0 + (x1 - x0) * u;
+    const h = half * (1 - u);
+    return L([[x, y - h], [x + (x1 - x0) * 0.16, y + half * (1 - Math.min(1, u + 0.16))]], 3, k % 2 ? "steel+2" : "steel-3", { ...B, clip: true });
+  });
+  if (bit === "trio") parts.push(part("bit", "Three drills", [[-15, 15], [16, 14], [0, 18]].map(([dy, half]) => [P([[from, cy - 2 + dy - half], [from + 8, cy - 2 + dy - half], [tip - Math.abs(dy) * 0.5, cy - 2 + dy], [from + 8, cy - 2 + dy + half], [from, cy - 2 + dy + half]], "steel", { ...metal, axis: "x" }), screw(from, tip - 4, cy - 2 + dy, half, 5)])));
+  else if (bit === "steps") parts.push(part("bit", "Stepped drill", [[0, 24], [14, 18], [28, 12], [41, 6]].map(([dx, half], k) => [R(from + dx, cy - 2 - half, 16, half * 2, k % 2 ? "brass" : "steel", { ...metal, axis: "x" }), P([[from + dx + 11, cy - 2 - half - 3], [from + dx + 16, cy - 2 - half], [from + dx + 16, cy - 2 + half], [from + dx + 11, cy - 2 + half + 3]], "steel-1", { ...metal, axis: "x" })]), P([[from + 53, cy - 8], [tip, cy - 2], [from + 53, cy + 4]], "steel+1", lit)));
+  else parts.push(part("bit", "Great drill", P([[from, cy - 29], [from + 9, cy - 27], [tip, cy - 2], [from + 9, cy + 23], [from, cy + 25]], "steel", { ...metal, axis: "x" }), screw(from + 4, tip, cy - 2, 26, 7)));
+  parts.push(part("near-side", track ? "Near track" : "Near wheels", track ? [R(20, floor - 31, 130, 31, "rubber", { ...lit, r: 15 }), R(27, floor - 25, 116, 19, "iron", { ...lit, r: 9 }), R(30, floor - 31, 4, 4, "steel", { outline: "soft", repeat: { dx: 9, dy: 0, count: 13 } }), R(30, floor - 4, 4, 4, "steel", { outline: "soft", repeat: { dx: 9, dy: 0, count: 13 } })] : [36, 84, 130].map((x) => wheel(x, floor - 20, 20, { band: "accent", spokes: 6 }))));
+  if (track) parts.push(part("rollers", "Track rollers", [38, 63, 85, 107, 132].map((x, k) => (k % 4 === 0 ? gear(x, floor - 16, 11, 10, "brass", { spokes: 4 }) : [E(x, floor - 15, 8, 8, "steel", metal), E(x, floor - 15, 3, 3, "dark", { outline: "soft" })]))));
+  else parts.push(part("rollers", "Mudguards", [36, 84, 130].map((x) => A(x, floor - 20, 24, 24, 200, 340, 5, "accent", metal))));
+  parts.push(part("pipes", "Exhausts", [0, 1].map((k) => [L([[70 - k * 11, cy - 26], [70 - k * 11, cy - 52 - k * 7]], 7, "copper", { ...metal, cap: "flat" }), R(65 - k * 11, cy - 57 - k * 7, 10, 5, "brass", metal)])));
+  parts.push(part("lamps", "Head lamps", [[nose - 12, cy - fat - 4], [cab + 2, cy - fat - 30]].map(([x, y]) => [R(x - 3, y, 7, 8, "iron", metal), E(x + 2, y - 3, 8, 7, "brass", metal), E(x + 5, y - 3, 4, 5, "lamp", { light: true })])));
+  parts.push(part("tools", "Pick, rope and rail", L([[64, cy + 23], [104, cy + 19]], 3, "pine"), S([[100, cy + 9, 1], [106, cy + 17], [106, cy + 28, 1], [102, cy + 20]], "steel", lit), O(126, cy + 17, 9, 4, "rope", { ...round }), R(cab + 32, cy - fat - 6, 2, 9, "steel", { repeat: { dx: 7, dy: 0.5, count: 3 } }), R(cab + 30, cy - fat - 8, 20, 3, "steel", metal)));
+  return { size: [W, H], what: "a drilling machine", paint: { main, second, accent, glowing, shine, ...cavern }, parts, name: ["The Polite Mole", "Straight Down", "Grandpa Digger", "The Deep End", "Knock Knock", "Bottoms Up", "The Humming Tunnel"] };
+}
+
+function mushroom(r) {
+  const [cap, shine, deep] = r.pick([...GLOWS, ["#d8463c", "#fff0dc", "#8c2430"], ["#c87a3a", "#ffe6b8", "#7a4220"]]);
+  const [main, second, accent] = r.pick(PAINT);
+  const W = 208;
+  const H = 144;
+  const form = r.pick(["bell", "wide", "twin", "hat"]);
+  const way = r.pick([-1, 1]);
+  const cx = 104 - way * 18;
+  const floor = H - 7;
+  const rx = form === "hat" ? 60 : r.int(66, 74);
+  const eave = r.int(66, 72);
+  const top = form === "twin" ? 26 : 4;
+  const parts = [];
+  parts.push(part("mound", "Mossy mound", S([[4, H, 1], [14, floor - 1], [60, floor - 7], [150, floor - 7], [196, floor - 1], [204, H, 1]], "moss", { ...lit, texture: "leaves", grain: 5 }), [[24, 8], [178, 9], [160, 6]].map(([x, rr]) => E(x, floor - 1, rr, rr * 0.6, "rock", round))));
+  // the small one beside it, with a room for guests
+  const sx = cx + way * 72;
+  parts.push(part("little-stem", "Little stem", S([[sx - 9, floor - 1, 1], [sx - 7, floor - 26], [sx - 8, floor - 46, 1], [sx + 8, floor - 46, 1], [sx + 7, floor - 26], [sx + 10, floor - 1, 1]], "bone", { shade: "round", axis: "y" }), P(archPoints(sx - 5, floor - 22, 10, 20), "second", { ...lit, texture: "boards" })));
+  parts.push(part("little-cap", "Little cap", D(sx, floor - 43, 25, r.int(20, 26), "cap2", round), R(sx - 25, floor - 44, 50, 4, "deep2", { ...round, r: 2 }), E(sx - 9, floor - 54, 5, 3.5, "shine", { light: true, outline: "soft" }), E(sx + 9, floor - 51, 4, 3, "shine", { light: true, outline: "soft" }), E(sx + 1, floor - 61, 3, 2, "shine", { light: true, outline: "soft" })));
+  parts.push(part("stem", "The house", S([[cx - 37, floor - 2, 1], [cx - 31, floor - 24], [cx - 28, eave + 2, 1], [cx + 28, eave + 2, 1], [cx + 31, floor - 24], [cx + 38, floor - 2, 1]], "bone", { shade: "round", axis: "y" }), [-17, 0, 16].map((d) => L([[cx + d * 1.2, floor - 8], [cx + d, eave + 8]], 1, undefined, { tone: -0.7, outline: false }))));
+  parts.push(part("roots", "Roots", [-1, 1].map((k) => [S([[cx + k * 28, floor - 18], [cx + k * 42, floor - 9], [cx + k * 56, floor - 1, 1], [cx + k * 30, floor, 1]], "bone", round)])));
+  parts.push(part("gills", "Gills", { type: "ellipse", cx, cy: eave, rx: rx - 4, ry: 9, color: "deep", shade: "round" }, Array.from({ length: 11 }, (_, k) => L([[cx + (k - 5) * 5, eave + 1], [cx + (k - 5) * 12, eave - 1 + (5 - Math.abs(k - 5)) * 0.4]], 1, "shine", { ...B, clip: true }))));
+  const shape = {
+    bell: [[cx - rx, eave + 1, 1], [cx - rx + 5, eave - 22], [cx - 36, top + 12], [cx - 4, top], [cx + 32, top + 11], [cx + rx - 5, eave - 22], [cx + rx, eave + 1, 1]],
+    wide: [[cx - rx, eave + 1, 1], [cx - rx + 2, eave - 16], [cx - 48, eave - 42], [cx, eave - 52], [cx + 48, eave - 42], [cx + rx - 2, eave - 16], [cx + rx, eave + 1, 1]],
+    twin: [[cx - rx, eave + 1, 1], [cx - rx + 6, eave - 18], [cx - 30, eave - 34], [cx, eave - 37], [cx + 30, eave - 34], [cx + rx - 6, eave - 18], [cx + rx, eave + 1, 1]],
+    hat: [[cx - rx, eave + 1, 1], [cx - rx + 8, eave - 10], [cx - 30, eave - 26], [cx - 12, top + 14], [cx + way * 12, top, 1], [cx + 20, top + 30], [cx + 36, eave - 24], [cx + rx - 8, eave - 10], [cx + rx, eave + 1, 1]],
+  }[form];
+  parts.push(part("cap", "Great cap", S(shape, "cap", { ...round, axis: "ball" }), R(cx - rx + 1, eave - 3, rx * 2 - 2, 4, "deep", { ...B, clip: true })));
+  const high = form === "wide" ? 48 : form === "twin" ? 33 : 52;
+  const spots = [[-0.62, 0.3, 7], [-0.3, 0.62, 9], [0.1, 0.36, 10], [0.5, 0.56, 7], [0.72, 0.24, 6], [-0.1, 0.84, 5], [-0.36, 0.2, 5], [0.34, 0.16, 4]];
+  const fits = (dx, up) => form !== "hat" || Math.abs(dx) < 0.86 - up * 0.72;
+  parts.push(part("spots", "Glowing spots", spots.filter(([dx, up]) => fits(dx, up)).map(([dx, up, size]) => E(Math.round(cx + dx * rx * (1 - up * 0.32)), Math.round(eave - 4 - up * high), size + (r.chance(0.4) ? 1 : 0), Math.round(size * 0.72), "shine", { light: true, outline: "soft" }))));
+  if (form === "twin") parts.push(part("upper", "Upper cap", R(cx - 9, eave - 46, 18, 15, "bone", { shade: "round", axis: "y" }), S([[cx - 34, eave - 42, 1], [cx - 27, eave - 56], [cx, eave - 66], [cx + 27, eave - 56], [cx + 34, eave - 42, 1]], "cap", { ...round, axis: "ball" }), [[-15, 50, 5], [3, 57, 5], [17, 49, 4]].map(([dx, up, size]) => E(cx + dx, eave - up, size, size * 0.7, "shine", { light: true, outline: "soft" }))));
+  const cxs = cx - way * 30;
+  parts.push(part("chimney", "Crooked chimney", L([[cxs, eave - 26], [cxs - way * 2, eave - 44], [cxs - way * 8, eave - 54]], 9, "stone", { ...lit, texture: "bricks", cap: "flat" }), L([[cxs - way * 4, eave - 55], [cxs - way * 13, eave - 53]], 6, "stone-1", { ...lit })));
+  parts.push(part("door", "Round door", E(cx - way * 8, floor - 17, 15, 16, "stone", { ...lit, texture: "stones", grain: 5 }), E(cx - way * 8, floor - 16, 11, 13, "main", { ...lit, texture: "boards" }), E(cx - way * 8, floor - 20, 4, 4, "lamp", { light: true, outline: "soft" }), E(cx - way * 8 + 7, floor - 14, 1.5, 1.5, "gold", B)));
+  parts.push(part("windows", "Windows", [[cx + way * 15, floor - 32, 7], [cx - way * 13, floor - 47, 5], [cx + way * 8, floor - 53, 5]].map(([x, y, rad]) => [E(x, y, rad + 2, rad + 2, "beam", lit), E(x, y, rad, rad, "lamp", { light: true, outline: "soft" }), L([[x, y - rad], [x, y + rad]], 1, "beam", B), L([[x - rad, y], [x + rad, y]], 1, "beam", B)])));
+  const bx = cx + way * 27;
+  parts.push(part("balcony", "Balcony", R(Math.min(bx, bx + way * 26), eave + 23, 26, 4, "beam", { ...lit, texture: "planks" }), L([[bx + way * 4, eave + 38], [bx + way * 20, eave + 26]], 3, "beam"), R(Math.min(bx + way * 2, bx + way * 24), eave + 13, 2, 11, "beam", { outline: "soft", repeat: { dx: 6, dy: 0, count: 4 } }), L([[bx + way, eave + 13], [bx + way * 26, eave + 13]], 3, "beam")));
+  const lx = cx - way * 66;
+  parts.push(part("lantern", "Lantern and steps", L([[lx, floor], [lx, floor - 36], [lx + way * 12, floor - 38]], 3, "beam", { smooth: true }), R(lx + way * 12 - 5, floor - 36, 10, 13, "lamp", { light: true, r: 2 }), R(lx + way * 12 - 6, floor - 38, 12, 4, "iron", metal), [0, 1, 2].map((k) => R(cx - way * 8 - 15 - k * 5, floor - 3 + k * 3, 30 + k * 10, 4, "stone", lit))));
+  parts.push(part("garden", "Garden", [[lx + way * 25, 9], [lx + way * 33, 13], [sx + way * 21, 11]].map(([x, h], k) => [R(x - 1, floor - h, 3, h, "bone", { shade: "round", axis: "y" }), D(x + 0.5, floor - h + 1, 6, 6, k % 2 ? "cap" : "cap2", { light: true })]), S([[14, floor - 1], [20, floor - 14], [26, floor - 1]], "moss", { ...round, texture: "leaves" })));
+  const other = r.pick(GLOWS.filter(([c]) => c !== cap));
+  return { size: [W, H], what: "a glowing mushroom house", paint: { main, second, accent, cap, shine, deep, cap2: other[0], deep2: other[2], ...cavern }, parts, name: ["The Soft Roof", "Number Nine, Spore Lane", "Under the Big Cap", "The Glowing Guesthouse", "Aunt Truffle's", "Damp but Lovely", "The Night Light"] };
+}
+
+function organ(r) {
+  const [main, second, accent] = r.pick(PAINT);
+  const [a, b] = r.some(GLOWS, 2);
+  const W = 208;
+  const H = 144;
+  const cx = 104;
+  const floor = H - 8;
+  const frame = r.pick(["wood", "rock", "pearl"]);
+  const line = r.pick(["peak", "valley", "wave", "stairs"]);
+  const many = r.pick([9, 11, 13]);
+  const parts = [];
+  parts.push(part("stage", "Stone stage", R(6, floor, 196, 8, "rock", { ...lit, texture: "stones", grain: 7 }), R(18, floor - 5, 172, 6, "rock2", lit)));
+  const wide = 150 / many;
+  const high = (k) => { const u = (k / (many - 1)) * 2 - 1; return { peak: 88 - Math.abs(u) * 40, valley: 50 + Math.abs(u) * 38, wave: 68 + Math.sin(u * 5) * 19, stairs: 50 + ((u + 1) / 2) * 40 }[line]; };
+  const pipes = Array.from({ length: many }, (_, k) => ({ x: Math.round(29 + wide * (k + 0.5)), h: Math.round(high(k)), k }));
+  const base = floor - 32;
+  parts.push(part("back", "Carved back", S([[20, base + 10, 1], [22, base - 34], [40, base - 62], [cx, base - 82], [168, base - 62], [186, base - 34], [188, base + 10, 1]], frame, { ...lit, texture: frame === "wood" ? "boards" : undefined, grain: 9, tone: -1 }), S([[30, base + 8, 1], [32, base - 32], [48, base - 54], [cx, base - 71], [160, base - 54], [176, base - 32], [178, base + 8, 1]], "night", { outline: "soft" }), [[60, 40], [146, 34], [cx, 62], [80, 58], [128, 54]].map(([x, up]) => R(x, base - up, 1, 1, "shine", glow))));
+  const row = (list, id, name) => part(id, name, list.map(({ x, h, k }) => gemstone(x, base + 3, Math.max(8, Math.round(wide * (k % 2 ? 0.86 : 0.98))), h, k % 3 === 1 ? "glow2" : "glow1", 0)));
+  parts.push(row(pipes.filter(({ k }) => k % 2 === 1), "far-pipes", "Deep crystals"));
+  parts.push(row(pipes.filter(({ k }) => k % 2 === 0 && k <= many / 2), "left-pipes", "Left crystals"));
+  parts.push(row(pipes.filter(({ k }) => k % 2 === 0 && k > many / 2), "right-pipes", "Right crystals"));
+  parts.push(part("rail", "Golden rail", S([[24, base - 8, 1], [64, base - 14], [cx, base - 16], [144, base - 14], [184, base - 8, 1], [184, base, 1], [144, base - 6], [cx, base - 8], [64, base - 6], [24, base, 1]], "gold", metal), pipes.map(({ x }) => R(x - 1, base - 10 - Math.round(5 * (1 - ((x - cx) / 80) ** 2)), 2, 2, "accent", B))));
+  parts.push(part("chest", "Wind chest", R(24, base - 1, 160, 31, frame, { ...lit, texture: frame === "wood" ? "boards" : frame === "rock" ? "stones" : undefined, grain: 9 }), R(21, base - 4, 166, 6, "second", lit), [32, 52, 144, 164].map((x) => [R(x, base + 7, 13, 18, "dark", { outline: "soft" }), R(x + 2, base + 10, 9, 2, "accent", { ...B, repeat: { dx: 0, dy: 4, count: 4 } })])));
+  parts.push(part("towers", "Side towers", [-1, 1].map((k) => { const x = cx + k * 88; return [R(x - 9, base - 30, 18, floor - base + 26, frame, { shade: "round", axis: "y" }), R(x - 11, base - 34, 22, 6, "gold", metal), D(x, base - 33, 9, 11, "second", round), E(x, base - 45, 2.5, 2.5, "gold", round), E(x, base - 14, 5, 5, "glow2", { light: true })]; })));
+  parts.push(part("desk", "Player's desk", R(cx - 32, base + 4, 64, 34, "main", { ...lit, r: [6, 6, 0, 0] }), R(cx - 36, base + 17, 72, 5, "gold", metal), R(cx - 25, base + 23, 5, 14, "gold", { shade: "metal", axis: "y" }), R(cx + 20, base + 23, 5, 14, "gold", { shade: "metal", axis: "y" })));
+  parts.push(part("keys", "Keys", [0, 1].map((k) => [R(cx - 28 + k * 2, base + 8 + k * 6, 56 - k * 4, 5, "cream", lit), R(cx - 25 + k * 2, base + 8 + k * 6, 1, 3, "dark", { ...B, repeat: { dx: 4, dy: 0, count: 13 - k } })]), R(cx - 12, base - 6, 24, 13, "cream", { ...lit }), [0, 1, 2].map((k) => R(cx - 10, base - 3 + k * 3, 20, 1, "dark+2", B)), [[-7, -2], [-1, 1], [5, -1]].map(([x, y]) => R(cx + x, base + y, 2, 2, "dark", B))));
+  parts.push(part("pedals", "Pedals and stool", R(cx - 17, floor - 3, 5, 3, "brass", { ...metal, repeat: { dx: 7, dy: 0, count: 5 } }), R(cx - 16, floor - 15, 32, 5, "accent", { ...round, axis: "x", r: 2 }), L([[cx - 12, floor - 10], [cx - 14, floor + 4]], 3, "oak"), L([[cx + 12, floor - 10], [cx + 14, floor + 4]], 3, "oak")));
+  const side = r.pick([-1, 1]);
+  parts.push(part("lamps", "Candles", [-1, 1].map((k) => { const x = cx + k * 45; return [L([[x, base + 6], [x, base - 9]], 2, "brass"), [-6, 0, 6].map((d) => [L([[x, base - 4], [x + d, base - 7]], 2, "brass"), R(x + d - 1, base - 15, 3, 8, "cream", { outline: "soft" }), E(x + d + 0.5, base - 18, 1.5, 2.5, "lamp", { light: true, outline: "soft" })])]; })));
+  parts.push(part("crown", "Crown crystal", gemstone(cx, base - 74, 13, 25, "glow2", 0), [-1, 1].map((k) => gemstone(cx + k * 13, base - 70, 9, 15, "glow1", k * 4)), R(cx - 20, base - 78, 40, 7, "gold", metal)));
+  parts.push(part("cluster", "Wild crystals", [[-86, 20, 5], [-76, 12, -3], [-94, 10, -3]].map(([d, h, lean]) => gemstone(cx + side * d, floor + 1, 8, h, d === -86 ? "glow1" : "glow2", side * lean))));
+  return { size: [W, H], what: "a crystal organ", paint: { main, second, accent, glow1: a[0], glow2: b[0], shine: "#ffffff", ...cavern }, parts, name: ["The Mountain Hums", "Eleven Bright Notes", "Echo's Own", "The Long Low Song", "Quartz in C Major", "Sing Softly, Rock"] };
+}
+
+function worldgate(r) {
+  const [main, second, accent] = r.pick(PAINT);
+  const [lightc, shine, deep] = r.pick(GLOWS);
+  const W = 208;
+  const H = 144;
+  const cx = 104;
+  const floor = H - 6;
+  const form = r.pick(["ring", "ring", "arch", "diamond"]);
+  const view = r.pick(["sea", "stars", "hills", "town"]);
+  const body = r.pick(["rock", "pearl", "copper", "iron"]);
+  const cy = 60;
+  const rad = 55;
+  const parts = [];
+  parts.push(part("steps", "Steps", R(18, floor - 4, 172, 10, "rock", { ...lit, texture: "stones", grain: 7 }), R(34, floor - 12, 140, 9, "rock", { ...lit, texture: "stones", grain: 6 }), R(48, floor - 20, 112, 9, "rock2", { ...lit, texture: "stones", grain: 6 })));
+  const hole = (more, k = 0) => (form === "ring" ? E(cx, cy, rad - 11 - k, rad - 11 - k, more.color, more) : form === "arch" ? P(archPoints(cx - 40 + k, cy - 44 + k, 80 - k * 2, 104 - k), more.color, more) : P([[cx, cy - 47 + k], [cx + 47 - k, cy + 5], [cx + 30 - k * 0.6, floor - 18], [cx - 30 + k * 0.6, floor - 18], [cx - 47 + k, cy + 5]], more.color, more));
+  // what one sees through it
+  const inside = { clip: true, outline: false };
+  const far = {
+    sea: [hole({ color: "#8fd8f0", light: true }), E(cx + 14, cy - 12, 9, 9, "#fff6d0", inside), R(cx - 50, cy + 8, 100, 60, "#2f86b0", inside), R(cx - 40, cy + 12, 16, 1, "#c8f4ff", { ...inside, repeat: { dx: 21, dy: 6, count: 4 } }), R(cx - 30, cy + 26, 12, 1, "#c8f4ff", { ...inside, repeat: { dx: 25, dy: 5, count: 3 } }), P([[cx - 14, cy + 10], [cx - 14, cy - 8], [cx - 2, cy + 8]], "#ffffff", inside), P([[cx - 22, cy + 10], [cx + 2, cy + 10], [cx - 3, cy + 16], [cx - 18, cy + 16]], "#8a4a2a", inside)],
+    stars: [hole({ color: "#17123a", light: true }), E(cx + 10, cy - 4, 17, 17, "#e08a5a", inside), R(cx - 10, cy - 8, 40, 3, "#ffc48a", { ...inside, repeat: { dx: 0, dy: 8, count: 2 } }), { type: "ellipse", cx: cx + 10, cy: cy - 3, rx: 29, ry: 5, rotate: -18, color: "#ffe2a8", ...inside }, [[-28, -14], [-20, 12], [-8, 28], [24, 30], [-32, 6], [2, -34], [-14, -30], [30, 18]].map(([x, y], k) => R(cx + x, cy + y, k % 3 ? 1 : 2, k % 3 ? 1 : 2, "#ffffff", inside))],
+    hills: [hole({ color: "#ffd0b0", light: true }), E(cx - 14, cy - 8, 11, 11, "#fff4d0", inside), S([[cx - 60, cy + 14], [cx - 24, cy - 2], [cx + 8, cy + 12], [cx + 34, cy - 6], [cx + 64, cy + 10], [cx + 60, cy + 90], [cx - 60, cy + 90]], "#c88ac0", inside), S([[cx - 60, cy + 30], [cx - 20, cy + 18], [cx + 24, cy + 28], [cx + 64, cy + 16], [cx + 60, cy + 90], [cx - 60, cy + 90]], "#7f9a5a", inside), S([[cx - 6, cy + 24], [cx + 6, cy + 24], [cx - 4, cy + 40], [cx + 18, cy + 70], [cx - 20, cy + 70], [cx - 12, cy + 38]], "#f0dcaa", inside)],
+    town: [hole({ color: "#2b1c58", light: true }), E(cx + 18, cy - 18, 8, 8, "#ffd0e4", inside), [[-46, 20, 16], [-28, 38, 14], [-12, 26, 15], [5, 46, 13], [20, 30, 14], [36, 18, 14]].map(([x, h, w], k) => [R(cx + x, cy + 30 - h, w, h + 50, k % 2 ? "#120e2a" : "#1c1540", inside), R(cx + x + 3, cy + 34 - h, 2, 2, k % 2 ? "#ffd76a" : "#6ff0dc", { ...inside, repeat: { dx: 5, dy: 0, count: 2 } }), R(cx + x + 3, cy + 42 - h, 2, 2, k % 2 ? "#ff7ab2" : "#ffd76a", { ...inside, repeat: { dx: 5, dy: 0, count: 2 } }), R(cx + x + 3, cy + 50 - h, 2, 2, "#ffd76a", { ...inside, repeat: { dx: 5, dy: 0, count: 2 } })])],
+  }[view];
+  parts.push(part("view", "The other place", far, form === "ring" ? O(cx, cy, rad - 11, 3, "lightc", { light: true, outline: false, clip: true }) : [-1, 1].map((k) => L([[cx + k * (form === "arch" ? 39 : 45), cy + 5], [cx + k * (form === "arch" ? 39 : 29), floor - 18]], 3, "lightc", { light: true, outline: false, clip: true }))));
+  const marks = (n, at) => Array.from({ length: n }, (_, k) => at(k));
+  if (form === "ring") {
+    const arcOf = (from, to) => A(cx, cy, rad + 2, rad + 2, from, to, 13, "body", { shade: "round", axis: "ball" });
+    parts.push(part("left-ring", "Left half of the ring", arcOf(90, 270)));
+    parts.push(part("right-ring", "Right half of the ring", arcOf(270, 450)));
+    parts.push(part("signs", "Signs that glow", marks(12, (k) => { const [x, y] = polar(cx, cy, rad - 4, k * 30 + 15); return [E(x, y, 3.5, 3.5, "deep", { outline: "soft" }), E(x, y, 2, 2, "shine", { light: true, outline: false })]; })));
+  } else if (form === "arch") {
+    parts.push(part("left-ring", "Left pillar", R(cx - 54, cy - 4, 16, floor - cy - 14, "body", { shade: "round", axis: "y" }), R(cx - 57, floor - 25, 22, 7, "second", lit), R(cx - 57, cy - 8, 22, 6, "second", lit)));
+    parts.push(part("right-ring", "Right pillar", R(cx + 38, cy - 4, 16, floor - cy - 14, "body", { shade: "round", axis: "y" }), R(cx + 35, floor - 25, 22, 7, "second", lit), R(cx + 35, cy - 8, 22, 6, "second", lit)));
+    parts.push(part("signs", "Arch of signs", A(cx, cy - 6, 54, 52, 180, 360, 15, "body", { shade: "round", axis: "ball" }), marks(7, (k) => { const [x, y] = polar(cx, cy - 6, 46, 180 + 15 + k * 25); return E(x, y, 3, 3, "shine", { light: true, outline: "soft" }); })));
+  } else {
+    parts.push(part("left-ring", "Left blades", L([[cx - 2, cy - 53], [cx - 53, cy + 5], [cx - 34, floor - 16]], 11, "body", { ...metal, cap: "flat" })));
+    parts.push(part("right-ring", "Right blades", L([[cx + 2, cy - 53], [cx + 53, cy + 5], [cx + 34, floor - 16]], 11, "body", { ...metal, cap: "flat" })));
+    parts.push(part("signs", "Signs that glow", [-1, 1].flatMap((k) => [[14, -39], [27, -24], [41, -8], [48, 19], [42, 36]].map(([x, y]) => E(cx + k * x, cy + y, 3, 3, "shine", { light: true, outline: "soft" })))));
+  }
+  parts.push(part("keystone", "Keystone", P([[cx - 9, 13], [cx - 12, 2], [cx + 12, 2], [cx + 9, 13], [cx, 21]], "gold", metal), P([[cx, 5], [cx + 5, 10], [cx, 16], [cx - 5, 10]], "lightc", { light: true })));
+  const kinds = r.pick([["gems", "gems"], ["coil", "gems"], ["coil", "coil"]]);
+  parts.push(part("posts", "Power posts", [-1, 1].map((k, i) => { const x = cx + k * 78; return [R(x - 8, floor - 42, 16, 39, "second", { shade: "round", axis: "y" }), R(x - 11, floor - 8, 22, 6, "main", lit), kinds[i] === "coil" ? [R(x - 4, floor - 72, 8, 32, "iron", { shade: "round", axis: "y" }), R(x - 9, floor - 68, 18, 4, "copper", { shade: "round", axis: "x", repeat: { dx: 0, dy: 6, count: 5 } }), E(x, floor - 76, 6, 6, "lightc", { light: true })] : [R(x - 10, floor - 46, 20, 5, "gold", metal), gemstone(x, floor - 45, 13, 32, "lightc", 0)]]; })));
+  parts.push(part("cables", "Cables", [-1, 1].map((k) => [L([[cx + k * 74, floor - 26], [cx + k * 62, floor - 14], [cx + k * 48, floor - 26]], 4, "accent", { ...round, smooth: true }), R(cx + k * 78 - 3, floor - 32, 6, 9, "dark", { outline: "soft" }), R(cx + k * 78 - 1, floor - 30, 2, 5, "shine", glow)])));
+  const side = r.pick([-1, 1]);
+  parts.push(part("desk", "Control desk", P([[cx + side * 38, floor - 3], [cx + side * 41, floor - 21], [cx + side * 60, floor - 21], [cx + side * 63, floor - 3]], "main", { ...lit }), P([[cx + side * 38, floor - 20], [cx + side * 43, floor - 29], [cx + side * 63, floor - 29], [cx + side * 62, floor - 20]], "steel", metal), [0, 1, 2].map((k) => E(cx + side * (45 + k * 6), floor - 24, 2, 2, ["red", "lamp", "green"][k], { light: true, outline: "soft" })), gauge(cx + side * 51, floor - 12, 5, 30)));
+  parts.push(part("carpet", "Way in", P([[cx - 15, floor - 20], [cx + 15, floor - 20], [cx + 25, H], [cx - 25, H]], "accent", { ...lit }), P([[cx - 11, floor - 20], [cx + 11, floor - 20], [cx + 18, H], [cx - 18, H]], "accent+1", B), [0, 1].map((k) => L([[cx - 15 - k * 4, floor - 12 + k * 8], [cx + 15 + k * 4, floor - 12 + k * 8]], 1, undefined, { tone: -1.4, outline: false }))));
+  parts.push(part("guard", "Sign and lamp", L([[cx - side * 52, floor - 3], [cx - side * 52, floor - 32]], 3, "beam"), R(cx - side * 52 - 15, floor - 39, 30, 13, "beam", { ...lit, texture: "planks" }), TXT(cx - side * 52 - textWide(view), floor - 35, SEES[view], "cream")));
+  return { size: [W, H], what: "a gate between worlds", paint: { main, second, accent, lightc, shine, deep, body: cavern[body] ?? MATERIALS[body], ...cavern }, parts, name: ["Mind the Gap", "Elsewhere, Please", "The Other Door", "Back by Dinner", "The Long Shortcut", "Next Stop: Somewhere"] };
+}
+const SEES = { sea: "SEA", stars: "STARS", hills: "HILLS", town: "TOWN" };
+const textWide = (view) => SEES[view].length * 2;
+
+function impossible(r) {
+  const [main, second, accent] = r.pick(PAINT);
+  const [lightc, shine, deep] = r.pick(GLOWS);
+  const W = 192;
+  const H = 144;
+  const cx = 96;
+  const floor = H - 6;
+  const form = r.pick(["triangle", "triangle", "glass"]);
+  const hours = r.pick([13, 13, 11, 7]);
+  const parts = [];
+  parts.push(part("base", "Checkered base", R(16, floor - 6, 160, 12, "night", { ...lit }), { type: "rect", x: 18, y: floor - 4, w: 156, h: 7, color: "cream", texture: "checks", grain: 7, color2: "main", outline: "soft" }, R(30, floor - 15, 132, 10, "second", { ...lit })));
+  const dial = (x, y, rad, count, turn, big) => [
+    E(x, y, rad, rad, "gold", metal), E(x, y, rad - (big ? 4 : 2), rad - (big ? 4 : 2), "cream", { light: true, outline: "soft" }),
+    Array.from({ length: count }, (_, k) => { const [px, py] = polar(x, y, rad - (big ? 8 : 4), (360 / count) * k - 90 + turn); return big ? R(px - 1, py - 1, 2, 2, k ? "dark" : "red", B) : R(px, py, 1, 1, "dark", B); }),
+  ];
+  const hands = (x, y, a, b, long, short) => [L([[x, y], polar(x, y, long, a)], 2, "dark", B), L([[x, y], polar(x, y, short, b)], 3, "dark", B), E(x, y, 2, 2, "red", { outline: "soft" })];
+  const [cy, rad] = form === "triangle" ? [78, 22] : [40, 27];
+  if (form === "triangle") {
+    // three beams that meet where they can't
+    const T = [[96, 2], [26, 124], [166, 124]];
+    const w = 15;
+    parts.push(part("beam-left", "First beam", P([[T[0][0] - 9, 6], [T[0][0] + 1, 6], [T[0][0] + 9, 20], [50, 110], [32, 110], [24, 124], [18, 113]], "main", { ...lit }), L([[89, 14], [27, 119]], 1, "main+2", B)));
+    parts.push(part("beam-floor", "Second beam", P([[24, 124], [32, 109], [130, 109], [141, 124]], "accent", { ...lit }), P([[24, 124], [168, 124], [174, 113], [165, 109], [140, 109], [134, 116], [30, 116]], "accent", { ...lit, tone: -1 })));
+    parts.push(part("beam-right", "Third beam", P([[T[0][0] - 1, 6], [T[0][0] + 9, 6], [174, 113], [168, 124], [158, 124], [96, 20], [104, 20]], "second", { ...lit }), P([[96, 22], [104, 35], [58, 110], [50, 110]], "main", { ...lit, tone: -1.6 }), L([[105, 10], [171, 113]], 1, "second+2", B)));
+    parts.push(part("ropes", "Chains", [[-14, 56, -9], [14, 56, 9]].map(([d, y, e]) => L([[cx + d * 0.6, 40], [cx + d, y + 5]], 2, "brass")), L([[cx - 21, cy + 7], [cx - 38, 108]], 2, "brass"), L([[cx + 21, cy + 7], [cx + 38, 108]], 2, "brass")));
+  } else {
+    // a glass whose sand goes up
+    parts.push(part("beam-left", "Upper glass", S([[cx - 40, 14, 1], [cx - 37, 44], [cx - 7, 70, 1], [cx + 7, 70, 1], [cx + 37, 44], [cx + 40, 14, 1]], "glass", { ...glass }), S([[cx - 38, 24, 1], [cx - 34, 44], [cx - 6, 68, 1], [cx + 6, 68, 1], [cx + 34, 44], [cx + 38, 24, 1]], "lightc", { light: true, outline: "soft", clip: true })));
+    parts.push(part("beam-floor", "Lower glass", S([[cx - 7, 68, 1], [cx - 37, 96], [cx - 40, floor - 16, 1], [cx + 40, floor - 16, 1], [cx + 37, 96], [cx + 7, 68, 1]], "glass", { ...glass }), S([[cx - 36, floor - 17, 1], [cx - 16, floor - 25], [cx, floor - 36], [cx + 16, floor - 25], [cx + 36, floor - 17, 1]], "lightc", { light: true, outline: "soft" }), R(cx - 1, 70, 2, floor - 104, "shine", glow)));
+    parts.push(part("beam-right", "Frame", R(cx - 50, 6, 100, 9, "main", { ...lit }), [-1, 1].map((k) => [R(cx + k * 45 - 4, 14, 8, floor - 29, "main", { shade: "round", axis: "y" }), E(cx + k * 45, 69, 7, 7, "accent", round)]), R(cx - 12, 65, 24, 8, "gold", metal)));
+    parts.push(part("ropes", "Feet and finials", [-1, 1].map((k) => [E(cx + k * 45, 4, 5, 4, "gold", round), R(cx + k * 45 - 8, floor - 20, 16, 6, "gold", metal)])));
+  }
+  // cogs that turn each other the wrong way
+  parts.push(part("cogs", "Cogs", gear(cx - 62, floor - 30, 15, 12, "brass", { spokes: 5 }), gear(cx - 40, floor - 23, 9, 9, "copper"), gear(cx + 58, floor - 28, 13, 11, "steel", { spokes: 4 })));
+  parts.push(part("dial", `A face with ${hours} hours`, dial(cx, cy, rad, hours, 0, true)));
+  parts.push(part("hands", "Hands", hands(cx, cy, r.int(0, 11) * 30, r.int(0, 11) * 30, rad - 8, rad - 13), r.chance(0.5) ? L([[cx, cy], polar(cx, cy, rad - 7, r.int(0, 11) * 30)], 1, "red", B) : TXT(cx - 5, cy + 5, "XIII".slice(0, 3), "dark+1")));
+  // smaller ones, each with a time of its own
+  const spots = form === "triangle" ? [[cx, 17, 9], [38, 113, 10], [156, 113, 10]] : [[cx - 62, 58, 13], [cx + 63, 44, 14], [cx, 69, 7]];
+  parts.push(part("dials", "Smaller faces", form === "glass" ? [L([[cx - 45, 42], [cx - 62, 58]], 3, "brass", metal), L([[cx + 45, 30], [cx + 63, 44]], 3, "brass", metal)] : [], spots.map(([x, y, s], k) => [dial(x, y, s, 8, k * 20, false), L([[x, y], polar(x, y, s - 4, r.int(0, 11) * 30)], 1, "dark", B), L([[x, y], polar(x, y, s - 6, r.int(0, 11) * 30)], 1, "red", B)])));
+  // a face that got tired
+  const mx = form === "triangle" ? 152 : 158;
+  const my = form === "triangle" ? 60 : 88;
+  parts.push(part("melted", "The melted one", L([[mx + 16, floor - 14], [mx + 16, my + 2], [mx - 14, my]], 4, "beam", { ...round }), S([[mx - 17, my - 5], [mx - 2, my - 9], [mx + 13, my - 5], [mx + 16, my + 6], [mx + 14, my + 21], [mx + 9, my + 23], [mx + 6, my + 8], [mx - 4, my + 5], [mx - 8, my + 13], [mx - 14, my + 11], [mx - 18, my + 3]], "gold", { ...round, axis: "ball" }), S([[mx - 13, my - 3], [mx - 2, my - 6], [mx + 10, my - 3], [mx + 13, my + 6], [mx + 11, my + 15], [mx + 8, my + 4], [mx - 4, my + 2], [mx - 10, my + 7], [mx - 14, my + 2]], "cream", { light: true, outline: "soft" }), L([[mx - 1, my - 2], [mx + 7, my - 2], [mx + 11, my + 7]], 1, "dark", { ...B, smooth: true })));
+  // a stair one can climb for ever
+  const side = 34;
+  parts.push(part("stairs", "Stairs without an end", [0, 1, 2, 3, 4, 5].map((k) => [R(side - 26 + k * 7, floor - 11 - k * 7, 9, 5 + k * 7, "pearl", { ...lit }), R(side - 26 + k * 7, floor - 12 - k * 7, 9, 2, "accent", B)]).slice(0, 4), P(archPoints(side - 3, floor - 57, 14, 20), "beam", lit), P(archPoints(side - 1, floor - 54, 10, 17), "lightc", { light: true, outline: "soft" })));
+  parts.push(part("pendulum", "Pendulum", L([[cx, cy + rad - 2], [cx + 12, floor - 21]], 2, "brass"), E(cx + 12, floor - 19, 8, 8, "gold", metal), E(cx + 12, floor - 19, 4, 4, "lightc", { light: true, outline: "soft" })));
+  parts.push(part("birds", "Cuckoo and keys", R(cx + 34, floor - 26, 20, 17, "beam", { ...lit, texture: "boards" }), P([[cx + 30, floor - 25], [cx + 44, floor - 36], [cx + 58, floor - 25]], "main", lit), E(cx + 44, floor - 18, 5, 5, "dark", { outline: "soft" }), E(cx + 48, floor - 18, 4, 3, "accent", round), P([[cx + 51, floor - 20], [cx + 56, floor - 18], [cx + 51, floor - 16]], "lamp", lit), O(cx - 18, floor - 19, 5, 2, "gold", metal), R(cx - 14, floor - 20, 13, 3, "gold", metal), R(cx - 5, floor - 18, 3, 4, "gold")));
+  return { size: [W, H], what: "an impossible clock", paint: { main, second, accent, lightc, shine, deep, ...cavern }, parts, name: ["Half Past Never", "Yesterday, Sharp", "The Thirteenth Hour", "Later Than It Was", "Time Off", "Any Minute Then"] };
+}
+
 // ---------------------------------------------------------------- the list
 
-const EVERYWHERE = BIOME_NAMES;
+const EVERYWHERE = BIOME_NAMES.filter((name) => name !== "rift"); // the other side has no roads
 const KINDS = {
   car: { label: "Car", scenes: EVERYWHERE, make: car },
   racer: { label: "Racing car", scenes: ["meadow", "sand", "neon", "harbor", "rust", "orbit"], make: racer },
   truck: { label: "Truck", scenes: ["meadow", "sand", "neon", "harbor", "rust", "snow"], make: truck },
   motorbike: { label: "Motorbike", scenes: ["meadow", "sand", "neon", "rust", "harbor"], make: motorbike },
-  locomotive: { label: "Steam locomotive", scenes: ["meadow", "snow", "rust", "sand", "harbor"], make: locomotive },
+  locomotive: { label: "Steam locomotive", scenes: ["meadow", "snow", "rust", "sand", "harbor", "cave"], make: locomotive },
   ship: { label: "Sailing ship", scenes: ["harbor", "sand", "meadow", "snow"], make: ship },
-  submarine: { label: "Submarine", scenes: ["harbor", "neon", "rust", "orbit"], make: submarine },
-  airship: { label: "Airship", scenes: ["meadow", "sand", "snow", "rust", "neon", "harbor"], make: airship },
-  balloon: { label: "Hot-air balloon", scenes: ["meadow", "sand", "snow", "harbor"], make: balloon },
+  submarine: { label: "Submarine", scenes: ["harbor", "neon", "rust", "orbit", "cave"], make: submarine },
+  airship: { label: "Airship", scenes: ["meadow", "sand", "snow", "rust", "neon", "harbor", "rift"], make: airship },
+  balloon: { label: "Hot-air balloon", scenes: ["meadow", "sand", "snow", "harbor", "rift"], make: balloon },
   plane: { label: "Propeller plane", scenes: ["meadow", "sand", "snow", "harbor", "rust"], make: plane },
   helicopter: { label: "Helicopter", scenes: ["meadow", "neon", "harbor", "snow", "sand"], make: helicopter },
-  rocket: { label: "Rocket", scenes: ["orbit", "sand", "neon", "meadow", "rust"], make: rocket },
+  rocket: { label: "Rocket", scenes: ["orbit", "sand", "neon", "meadow", "rust", "rift"], make: rocket },
   rover: { label: "Moon rover", scenes: ["orbit", "sand", "rust", "snow"], make: rover },
-  walker: { label: "Walking house", scenes: ["meadow", "snow", "rust", "sand", "neon", "orbit"], make: walker },
+  walker: { label: "Walking house", scenes: ["meadow", "snow", "rust", "sand", "neon", "orbit", "cave", "rift"], make: walker },
   lighthouse: { label: "Lighthouse", scenes: ["harbor", "snow", "sand", "meadow"], make: lighthouse },
   house: { label: "House", scenes: ["meadow", "snow", "harbor", "sand"], make: house },
-  castle: { label: "Castle", scenes: ["meadow", "snow", "sand", "harbor"], make: castle },
+  castle: { label: "Castle", scenes: ["meadow", "snow", "sand", "harbor", "cave", "rift"], make: castle },
   windmill: { label: "Windmill", scenes: ["meadow", "sand", "harbor", "snow"], make: windmill },
   treehouse: { label: "Tree house", scenes: ["meadow", "snow", "harbor", "neon"], make: treehouse },
-  observatory: { label: "Observatory", scenes: ["snow", "sand", "orbit", "meadow", "neon"], make: observatory },
+  observatory: { label: "Observatory", scenes: ["snow", "sand", "orbit", "meadow", "neon", "rift"], make: observatory },
   clocktower: { label: "Clock tower", scenes: ["meadow", "snow", "neon", "harbor", "rust"], make: clocktower },
   ferriswheel: { label: "Ferris wheel", scenes: ["meadow", "neon", "harbor", "sand"], make: ferriswheel },
-  carousel: { label: "Carousel", scenes: ["meadow", "neon", "harbor", "snow"], make: carousel },
-  engine: { label: "Great engine", scenes: ["rust", "neon", "orbit", "harbor", "snow"], make: engine },
-  robot: { label: "Giant robot", scenes: ["neon", "rust", "orbit", "sand", "meadow"], make: robot },
+  carousel: { label: "Carousel", scenes: ["meadow", "neon", "harbor", "snow", "rift"], make: carousel },
+  engine: { label: "Great engine", scenes: ["rust", "neon", "orbit", "harbor", "snow", "cave"], make: engine },
+  robot: { label: "Giant robot", scenes: ["neon", "rust", "orbit", "sand", "meadow", "cave"], make: robot },
   coffee: { label: "Coffee machine", scenes: ["neon", "harbor", "meadow", "rust", "snow"], make: coffee },
-  telescope: { label: "Telescope", scenes: ["orbit", "snow", "sand", "neon", "meadow"], make: telescope },
-  jukebox: { label: "Music machine", scenes: ["neon", "harbor", "rust", "meadow"], make: jukebox },
-  beast: { label: "Clockwork beast", scenes: ["rust", "sand", "snow", "meadow", "neon", "orbit"], make: beast },
+  telescope: { label: "Telescope", scenes: ["orbit", "snow", "sand", "neon", "meadow", "rift"], make: telescope },
+  jukebox: { label: "Music machine", scenes: ["neon", "harbor", "rust", "meadow", "cave", "rift"], make: jukebox },
+  beast: { label: "Clockwork beast", scenes: ["rust", "sand", "snow", "meadow", "neon", "orbit", "cave", "rift"], make: beast },
+  // these belong to one or both of the last two places only: what the others build stays what it was
+  drill: { label: "Drilling machine", scenes: ["cave"], make: drill },
+  mushroom: { label: "Mushroom house", scenes: ["cave", "rift"], make: mushroom },
+  organ: { label: "Crystal organ", scenes: ["cave", "rift"], make: organ },
+  worldgate: { label: "Gate between worlds", scenes: ["rift", "cave"], make: worldgate },
+  impossible: { label: "Impossible clock", scenes: ["rift"], make: impossible },
 };
 export const BUILD_KINDS = Object.fromEntries(Object.entries(KINDS).map(([id, { label, scenes }]) => [id, { label, scenes }]));
 

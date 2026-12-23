@@ -5,8 +5,8 @@
 
 import { buildOverviewModel } from "./overview-model.js";
 import * as art from "./world-art.js";
-import { LOT, SITE, CHUNK, SURFACE, VEHICLE_RADIUS } from "./city-kit.js";
-import { buildWorld, worldSignature, ownPlace, seedOf, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
+import { LOT, RIDES, SITE, CHUNK, SURFACE, VEHICLE_RADIUS } from "./city-kit.js";
+import { blockedAt, buildWorld, worldSignature, ownPlace, seedOf, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
 import { createSim, withDemoTasks } from "./world-sim.js";
 import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js";
 import { paintCityChunk } from "./city-ground.js";
@@ -16,20 +16,27 @@ import { paintCityMap, mapSpot } from "./city-map.js";
 import { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } from "./city-things.js";
 import { kindFor, randomBlueprint } from "./build-library.js";
 import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlueprintTable, SHEET } from "./build-blueprint.js";
-import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, newGait, standStill, walkOn } from "./player-art.js";
+import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep } from "./player-art.js";
 import { newSave, readSave, setAside, bringBack, buildOrigin, SNAP, placeDistance } from "./game-state.js";
 import { DRIVE, trailerCentre } from "./vehicles.js";
 import { createTraffic } from "./traffic.js";
 import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
+import { movesIn, settle, stepOnFoot } from "./world-walk.js";
+import { asksByItself, comesIn, endsOn, exitAt, foundNear, labelOf, legBy, legsTo, spotAt } from "./world-ways.js";
+import { routeOf } from "./world-map.js";
+import { createAnimals } from "./animals.js";
+import { createMonuments } from "./monument.js";
 import { createFolk } from "./world-folk.js";
-import { createCollection } from "./world-collection.js";
-import { createJourney, createPlaces, inPlace, journeyScene, placeName, placeTitle } from "./world-places.js";
+import { createCollection, drawingOf } from "./world-collection.js";
+import { guestOn, neighboursOf, standsOn } from "./world-guest.js";
+import { createJourney } from "./journey.js";
+import { createPlaces, inPlace, placeName, placeTitle } from "./world-places.js";
 import { createHowTo, readKept } from "./world-howto.js";
 import { createSound } from "./world-sound.js";
-import { engineOf, footing, hornOf, passing } from "./sound-recipes.js";
+import { animalSound, engineOf, footing, hornOf, journeySound, passing } from "./sound-recipes.js";
 import { paintYardView } from "./world-yard.js";
-import { paintHud, paintGuide, paintNotes, paintBanner } from "./world-hud.js";
+import { paintHud, paintGuide, paintNotes, paintBanner, paintPlace } from "./world-hud.js";
 import { fitView, createFullScreen, paintTitle } from "./world-screen.js";
 import { modelOf, paintModelTag } from "./model-badges.js";
 import { createApi, createChat, pixelText } from "./world-chat.js";
@@ -47,12 +54,13 @@ const FOLK_KEY = "loxper.world.folk"; // "on" when the townspeople may use the s
 const DRESS_KEY = "loxper.world.dress"; // "off" when the owner wears the same clothes everywhere
 const HOWTO_KEY = "loxper.world.howto"; // how far the owner is with learning the game, and whether they hid it
 const FULL_KEY = "loxper.world.full"; // "off" when the owner plays in a window
+const FOUND_KEY = "loxper.world.found"; // the hidden ways between places the owner has come upon
+const MONUMENT_KEY = "loxper.world.monument"; // how far the monument in the night city is
 const TALK = { seconds: 2.5, max: 6 };
-const WALK_SPEED = 72;
-const RUN_SPEED = 124;
 const ROBOT_SPEED = 48;
 const BEAM_SECONDS = 1.6;
 const CALL_DISTANCE = 6 * TILE;
+const NAME_AGAIN = 90; // s before a place says its name again
 const CHUNKS_PER_FRAME = 1;
 const CHUNKS_KEPT = 60;
 const WORK_SOUND = { bram: ["hammer", 2.6, 2], toma: ["scan", 0.8, 2], mendel: ["wrench", 3.5, 6], nixie: ["poke", 1.4, 4] }; // sound, pictures a second, every how many
@@ -123,11 +131,19 @@ const app = {
   world: null,
   worldKey: null,
   visit: null, // { place }: looking round somewhere else than where the project is built
-  home: null, // { save, places, riding }: where everything stands at home, while the owner is on a visit
-  journey: null, // the ride between two places
-  trips: 0, // rides so far: every one meets somebody else
-  traffic: null, // who drives on the road out of town
-  asked: false, // at the end of the road, and asked where to already
+  home: null, // { save, places }: where everything stands at home, while the owner is on a visit
+  journey: null, // the way between two places
+  trips: 0, // journeys so far: every one meets somebody else
+  traffic: null, // who drives, sails and flies here
+  animals: null,
+  monument: null, // the one that grows in the night city
+  guest: null, // on a visit: another project's build, on the plot in the middle: { build, picture }
+  neighbours: new Map(), // place → the newest build of another project there
+  found: new Set(readFound()), // the hidden ways they know
+  asked: null, // the way at whose end they have been asked already
+  spot: null, // the place with a name they're in
+  named: new Map(), // when each said its name
+  place: null, // the name that's shown now: { title, born, life }
   session: null,
   liveSave: null,
   mode: "live",
@@ -180,6 +196,15 @@ window.loxperWorld = { app };
 const sound = createSound({ enabled: readLocal(SOUND_KEY) !== "off" && !params.has("nosound"), levels: readLevels(), onSongs: () => showSongs() });
 for (const name of ["keydown", "pointerdown"]) window.addEventListener(name, () => sound.allow(), { capture: true });
 const api = createApi();
+function readFound() {
+  try {
+    const kept = JSON.parse(readLocal(FOUND_KEY) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((id) => routeOf(id)?.hidden) : [];
+  } catch {
+    return [];
+  }
+}
+
 const windowOpen = () => chat.isOpen() || card.isOpen() || places.isOpen();
 
 function readLocal(key) {
@@ -230,7 +255,7 @@ const play = createPlay({
   },
   fx: (f) => app.reduced || app.fx.push({ ...f, born: app.t }),
   sound(name) {
-    sound.play(["start", "stop"].includes(name) ? `${name}-${engineOf(app.world?.biome)}` : name);
+    sound.play(["start", "stop"].includes(name) ? `${name}-${engineOf(app.world?.biome, play.vehicles?.[play.riding]?.kind)}` : name);
     if (name === "complete") sound.music.finale();
     if (name === "complete" && app.mode === "demo") setTimeout(() => toast("That was the Demo, so it isn't kept. Your own build goes into your collection (C) when its last piece is in.", "tip"), 5000);
     if (["place", "part", "assembly", "complete"].includes(name) && app.world?.site) folk.cheer({ x: app.world.site.x + SITE.w / 2, y: app.world.site.y + SITE.h });
@@ -242,6 +267,7 @@ const folk = createFolk({
   player: () => app.player,
   moving: () => app.player?.moving,
   vehicle: () => (play.riding ? play.vehicles?.[play.riding] : null),
+  traffic: () => app.traffic?.all ?? null, // people wait at the kerb while something is coming
   facts: folkFacts,
   sound,
   api,
@@ -291,6 +317,10 @@ function howToFacts() {
     trailer: play.save.trailer.length,
     vehicles: Boolean(play.vehicles),
     riding: play.riding,
+    // the ones of this place one can walk to
+    rides: () => Object.values(play.vehicles ?? {}).filter((v) => RIDES[v.kind] && RIDES[v.kind].on !== "water").map((v) => ({ x: v.x, y: v.y, name: RIDES[v.kind].name })),
+    ways: world.exits.length,
+    map: places.isOpen(),
     x: p.x,
     y: p.y,
     view: app.view,
@@ -343,8 +373,11 @@ function folkFacts() {
   const working = (state?.inFlight ?? []).find((e) => e.taskId && ROBOT_BY_ROLE[e.role]);
   const progress = app.blueprint && play.cut ? play.progress() : null;
   // In another town they have only heard of it.
-  if (app.visit) return { owner: app.name, biome: app.world?.biome, build: null, away: { build: progress ? app.blueprint.name : null, where: inPlace(homePlace()) } };
+  const { guest } = app;
+  const here = { monument: app.monument?.progress() ?? null, guest: guest && { name: guest.build.name, project: guest.build.project, placed: guest.build.placed, total: guest.build.total, finished: Boolean(guest.build.finishedAt) } };
+  if (app.visit) return { ...here, owner: app.name, biome: app.world?.biome, build: null, away: { build: progress ? app.blueprint.name : null, where: inPlace(homePlace()) } };
   return {
+    ...here,
     owner: app.name,
     biome: app.world?.biome,
     build: progress ? app.blueprint.name : null,
@@ -576,7 +609,9 @@ function useHere(save) {
 }
 
 // Off to a place: for a look round, or to build there from now on (kept: what the server saved as the project's place).
-function goTo(place, kept = null) {
+// legs: the ways they take; by default the shortest known way, each leg only a glimpse. full: they went to where a way
+// begins and got in, so it's the whole crossing.
+function goTo(place, kept = null, { legs = null, full = false } = {}) {
   if (app.journey || !app.world) return;
   if (kept) homeAsked = null;
   const address = new URL(location.href);
@@ -606,51 +641,84 @@ function goTo(place, kept = null) {
     return;
   }
   const back = !kept && place === homePlace();
-  const kind = play.riding ?? "bike"; // on foot they take the bike
+  const way = legs ?? legsTo(placeNow(), place, app.found);
+  const riding = play.riding ? play.vehicles[play.riding].kind : null;
   const change = () => {
-    const { riding } = play;
     if (!app.visit) play.remember();
     Object.assign(play, { riding: null, crane: null, flights: [] });
-    let seated = null;
-    if (back) {
-      seated = app.home?.riding ?? null;
-      settleHome();
-    } else {
+    if (back) settleHome();
+    else {
       const here = setAside(play.save);
-      app.home = kept ? null : { save: play.save, places: app.home?.places ?? here, riding: app.home ? app.home.riding : riding };
+      app.home = kept ? null : { save: play.save, places: app.home?.places ?? here };
     }
     if (kept) app.session.place = kept;
     app.visit = back || kept ? null : { place };
     refreshWorld({ moved: true });
-    // Into another town by its road. Home is as it was left, and whoever left by the road comes back by it.
-    const { wayout } = app.world;
-    if (!back) app.greeted && wayout && play.driveIn(kind, wayout.arrive);
-    else if (seated && play.driveIn(seated) && atRoadsEnd()) play.driveIn(seated, wayout.arrive);
+    if (app.greeted && way.length) comeIn(way.at(-1).route.id, endsOn(way, riding));
     saveSoon();
     renderPanel();
   };
   app.keys.clear();
   if (app.dialogue) closeTalk();
+  settle(app.player);
   Object.assign(app, { view: 3, follow: false, banner: null, notes: [], bubbles: [] });
   el.panel.hidden = true;
-  sound.play(`start-${engineOf(place)}`);
-  const words = back ? "home again" : kept ? "you build here from now on" : "just looking round";
-  el.live.textContent = `${placeTitle(place)}: ${words}.`;
+  el.live.textContent = `${placeTitle(place)}: ${back ? "home again" : kept ? "you build here from now on" : "just looking round"}.`;
   app.trips += 1;
   app.journey = {
     ...createJourney({
-      place, w: VIEW.w, h: VIEW.h, rider: () => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(place, app.character)),
-      vehicle: kind, load: kind === "hauler" ? play.save.trailer.map(play.piece).filter(Boolean) : [], seed: app.trips, still: app.reduced,
+      legs: way, w: VIEW.w, h: VIEW.h, rider: () => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(place, app.character)),
+      vehicle: riding, load: riding === "hauler" ? play.save.trailer.map(play.piece).filter(Boolean) : [], seed: app.trips, still: app.reduced, full,
     }),
-    words,
-    picture: null,
+    to: place,
+    pictures: new Map(), // the scenery, by key, until they're there
+    drawn: false,
     change,
     after() {
       if (kept) settled();
-      else if (!back) toast("Look round as long as you like. The signpost on the road takes you home, or on.", "tip");
+      else if (!back && !play.save.seen.visit) {
+        play.save.seen.visit = true;
+        toast("Look round as long as you like. Every place has its own ways on; P shows the map.", "tip");
+      }
       if (!app.greeted) arrive();
     },
   };
+}
+
+// The owner's other projects: which place each is built in. On a visit there it stands on the plot in the middle.
+async function lookNextDoor() {
+  if (!app.session) return;
+  try {
+    app.neighbours = neighboursOf((await api.builds())?.builds);
+  } catch {
+    // the map just shows no names
+  }
+}
+async function bringGuest() {
+  const { world } = app;
+  app.guest = null;
+  const build = world.visit ? app.neighbours.get(world.biome) : null;
+  if (!build) return;
+  try {
+    const drawing = drawingOf(await api.build(build.id));
+    const picture = guestOn(world.plot, drawing, world.biome, `${build.id}:${build.updatedAt}`);
+    if (!picture || app.world !== world) return;
+    app.guest = { build, picture };
+    const sign = world.things.find((t) => t.kind === "plotsign");
+    if (sign) sign.title = build.name;
+    standsOn(world, picture);
+    if (blocked(app.player.x, app.player.y)) [app.player.x, app.player.y] = freeSpot(app.player.x, app.player.y);
+  } catch {
+    // it can't be read right now: the plot stays free
+  }
+}
+
+// Into a place by one of its ways, on what they came with.
+function comeIn(route, on) {
+  const at = comesIn(app.world, route, on);
+  if (!at || (on && play.driveIn(on, at))) return;
+  const [x, y] = freeSpot(at.x, at.y);
+  Object.assign(app.player, { x, y, dir: ["right", "down", "left", "up"][at.dir ?? 1] ?? "down" });
 }
 
 async function buildHere(place) {
@@ -658,17 +726,22 @@ async function buildHere(place) {
   goTo(place, kept);
 }
 
-// One frame of the ride. The new city is made once the picture covers the screen.
+// One frame of a journey. The new place is made once the picture covers the screen.
 function stepJourney(dt) {
   const { journey } = app;
-  if (journey.picture && journey.change) {
+  if (journey.drawn && journey.change) {
     const { change } = journey;
     journey.change = null;
     change();
+    return; // making it took a while: that time isn't travelled
   }
-  journey.step(dt);
+  for (const e of journey.step(dt, readInput()) ?? []) {
+    const heard = journeySound(journey.kind, e.type);
+    if (heard) sound.play(heard, { loud: e.loud ?? 1 });
+  }
   if (!journey.over()) return;
   app.journey = null;
+  app.keys.clear();
   journey.after();
 }
 
@@ -681,7 +754,13 @@ const places = createPlaces(el.windows, {
   preview: (place) => (app.world?.planned ? buildIn(place) : null),
   locked: () => (app.session ? null : "To build somewhere else, open the game with the address in your terminal, the one that ends in #k=…"),
   note: () => (app.drawn ? "What you build stays the same: it has its own drawing." : anyPlaced() ? "What you've built so far moves along." : "") + (app.session?.saving?.kept === false ? " Kept until you stop the game." : ""),
-  go: (place) => goTo(place),
+  found: () => app.found,
+  taken: () => app.neighbours,
+  go: (place, { route = null } = {}) => {
+    const exit = route && app.world.exits.find((one) => one.route === route);
+    if (exit && exit.to === place) leaveBy(exit);
+    else goTo(place);
+  },
   stay: buildHere,
   sound: (name) => sound.play(name),
   onClose() {
@@ -689,37 +768,107 @@ const places = createPlaces(el.windows, {
     if (!app.greeted && !app.journey && app.world) arrive();
   },
 });
-function openPlaces() {
+function openPlaces({ route = null } = {}) {
   if (app.journey || !app.world) return;
   if (app.dialogue) closeTalk();
   app.keys.clear();
   el.panel.hidden = true;
   play.halt();
-  places.open();
+  settle(app.player);
+  void lookNextDoor();
+  places.open({ route });
 }
 
-// The road out of town: a roundabout with the signpost, and further on the end of what can be driven. Whoever gets to
-// the end is asked where to, once each time; at the signpost they ask themselves.
-const within = (at, box) => at.x > box.x && at.x < box.x + box.w && at.y > box.y && at.y < box.y + box.h;
-const atRoadsEnd = () => Boolean(app.world?.wayout && app.player && within(app.player, app.world.wayout.ask));
-function askAtRoadsEnd() {
-  if (!atRoadsEnd()) app.asked = false;
-  else if (!app.asked) {
-    app.asked = true;
-    openPlaces();
+// The ways out. Whoever drives or sails to the end of one is asked whether to go on, once each time; into the train, the
+// rocket or a cave one gets on purpose. The signpost before the Gate shows them all.
+function leaveBy(exit) {
+  if (routeOf(exit.route)?.hidden) find([exit]);
+  goTo(exit.to, null, { legs: legBy(exit, placeNow()), full: true });
+}
+const exitOf = (target) => (target?.type === "thing" && app.world?.exits.find((exit) => exit.thing === target.id)) || null;
+function askAtTheWay() {
+  const exit = exitAt(app.world, app.player);
+  if (!exit) app.asked = null;
+  else if (asksByItself(exit) && app.asked !== exit.route) {
+    app.asked = exit.route;
+    openPlaces({ route: exit.route });
   }
 }
 function wayOut() {
-  const ring = app.world?.wayout?.ring;
   const p = app.player;
-  if (!ring || !p) return null;
-  const round = play.riding && Math.hypot((p.x - ring.x) / (ring.rx + 14), (p.y - ring.y) / (ring.ry + 14)) < 1;
-  return round || atRoadsEnd() ? { label: "where to?", run: openPlaces } : null;
+  if (!p || !app.world) return null;
+  const exit = exitAt(app.world, p);
+  if (exit) return { label: labelOf(exit, app.found), run: () => (asksByItself(exit) ? openPlaces({ route: exit.route }) : leaveBy(exit)) };
+  const ring = app.world.wayout?.ring;
+  return ring && play.riding && Math.hypot((p.x - ring.x) / (ring.rx + 14), (p.y - ring.y) / (ring.ry + 14)) < 1 ? { label: "where to?", run: () => openPlaces() } : null;
 }
-// What Space does here: a piece or a vehicle first, then the road. On a vehicle the road comes before getting off.
+// What Space does here: a piece or a vehicle first, then the monument, then the way out. On a vehicle that one comes
+// before getting off.
 function spaceAction() {
   const action = play.action();
-  return action && action.run !== play.getOff ? action : wayOut() ?? action;
+  if (action && action.run !== play.getOff) return action;
+  return monumentAction() ?? wayOut() ?? action;
+}
+
+// A hidden way that comes into sight is on the map from then on.
+function find(exits) {
+  for (const { route } of exits) app.found.add(route);
+  writeLocal(FOUND_KEY, JSON.stringify([...app.found]));
+}
+function lookAround() {
+  const p = app.player;
+  const doors = foundNear(app.world, p, app.found);
+  if (doors.length) {
+    find(doors);
+    app.banner = { title: routeOf(doors[0].route).name, sub: "you found a way nobody talks about", born: app.t, life: 4 };
+    sound.play("part");
+  }
+  // Coming into a place with a name says its name, once in a while.
+  const spot = spotAt(app.world, p);
+  if (spot?.id === app.spot?.id) return;
+  app.spot = spot;
+  if (!spot?.name || app.t - (app.named.get(spot.id) ?? -Infinity) < NAME_AGAIN) return;
+  app.named.set(spot.id, app.t);
+  app.place = { title: spot.name, born: app.t, life: 2.6 };
+  el.live.textContent = spot.name;
+}
+
+// ---------------------------------------------------------------- the monument in the night city, and the animals
+
+function monumentAction() {
+  const p = app.player;
+  if (!app.monument || play.riding || play.save.hand) return null;
+  const at = app.monument.near(p.x, p.y);
+  return at && { label: at.label, run: () => hearMonument(at.action === "take" ? app.monument.take(at.site) : app.monument.build(at.site)) };
+}
+function hearMonument(events) {
+  for (const e of events ?? []) {
+    sound.play(e.sound ?? `monument-${e.type}`, e.x === undefined ? {} : { at: e });
+    if (e.title) app.banner = { title: e.title, sub: e.sub ?? "", born: app.t, life: 4 };
+    else if (e.text) toast(e.text, e.tone ?? "good");
+    if (e.type === "finished") folk.cheer(e);
+  }
+  if (events?.some((e) => e.keep !== false) && app.mode === "live") writeLocal(MONUMENT_KEY, JSON.stringify(app.monument.keep()));
+}
+function readMonument() {
+  try {
+    return JSON.parse(readLocal(MONUMENT_KEY) ?? "null");
+  } catch {
+    return null; // a broken entry: it's built from the ground again
+  }
+}
+
+function hearAnimals(events) {
+  for (const e of events ?? []) {
+    const heard = animalSound(e.species, e.type); // a butterfly has no voice
+    if (heard) sound.play(heard, { at: e, loud: e.type === "call" ? 0.6 : 0.8 });
+  }
+}
+function pet(target) {
+  const e = app.animals?.pet(target.id);
+  if (!e) return;
+  hearAnimals([e]);
+  app.fx.push({ kind: "heart", x: Math.round(e.x), y: Math.round(e.y) - 14, born: app.t, life: 1.1 });
 }
 
 // Draws the city again only when something that shapes it changed. moved: the owner went somewhere else, so what's
@@ -737,7 +886,10 @@ function refreshWorld({ moved = false } = {}) {
   app.worldKey = key;
   app.world = next;
   app.traffic = createTraffic(next, { still: app.reduced });
-  app.asked = true; // they aren't asked before they have driven off
+  app.animals = createAnimals(next, { still: app.reduced });
+  app.monument = next.worksites.length ? createMonuments(next, readMonument(), { still: app.reduced }) : null;
+  Object.assign(app, { asked: null, spot: null, place: null, named: new Map() });
+  void bringGuest();
   dressUp();
   app.blueprint = next.planned ? buildIn(homePlace()) : null; // also on a visit: it only stands at home
   play.setBuild(app.blueprint, app.plan);
@@ -901,7 +1053,7 @@ el.dress.addEventListener("click", () => {
   dressUp();
 });
 el.howto.addEventListener("click", andPlay(showHowTo));
-el.placeOpen.addEventListener("click", openPlaces);
+el.placeOpen.addEventListener("click", () => openPlaces());
 el.placeHome.addEventListener("click", andPlay(() => goTo(homePlace())));
 canvas.addEventListener("pointermove", (event) => (canvas.style.cursor = clickable(event) ? "pointer" : ""));
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
@@ -925,7 +1077,8 @@ function clickable(event) {
   const at = { x: ((event.clientX - box.left) / box.width) * VIEW.w, y: ((event.clientY - box.top) / box.height) * VIEW.h };
   if (app.view === 3) {
     const sign = app.world.things.find((t) => t.kind === "wayout");
-    return sign && within({ x: at.x + app.cam.x, y: at.y + app.cam.y }, sign) ? openPlaces : null;
+    const on = { x: at.x + app.cam.x, y: at.y + app.cam.y };
+    return sign && on.x > sign.x && on.x < sign.x + sign.w && on.y > sign.y && on.y < sign.y + sign.h ? () => openPlaces() : null;
   }
   const spot = app.view === 1 ? mapSpot(app.world, at.x, at.y, app.player) : null;
   return spot === null ? null : () => chooseOnMap(spot);
@@ -1300,17 +1453,9 @@ const TOOL = { bram: "hammer", toma: "lens", mendel: "wrench", nixie: "staff" };
 
 // ---------------------------------------------------------------- the owner walking
 
-function blocked(x, y) {
-  const world = app.world;
-  if (!world) return true;
-  for (const [px, py] of [[x - 4, y - 3], [x + 3, y - 3], [x - 4, y], [x + 3, y]]) {
-    const tx = Math.floor(px / TILE);
-    const ty = Math.floor(py / TILE);
-    if (tx < 0 || ty < 0 || tx >= world.tilesW || ty >= world.tilesH) return true;
-    if (world.solid[ty * world.tilesW + tx]) return true;
-  }
-  return false;
-}
+// A person's feet: 8 px wide, 4 deep. The points lie closer than the mask's cells (4 px), so nothing slips between them.
+const FEET = [-4, 0, 3].flatMap((dx) => [[dx, -3], [dx, 0]]);
+const blocked = (x, y) => FEET.some(([dx, dy]) => blockedAt(app.world, x + dx, y + dy));
 
 function readInput() {
   const keys = app.script ? app.script.keys : app.keys;
@@ -1318,34 +1463,17 @@ function readInput() {
   return { dx: (held("ArrowRight", "KeyD") ? 1 : 0) - (held("ArrowLeft", "KeyA") ? 1 : 0), dy: (held("ArrowDown", "KeyS") ? 1 : 0) - (held("ArrowUp", "KeyW") ? 1 : 0), boost: held("ShiftLeft", "ShiftRight") };
 }
 
-function movePlayer(dt, { dx, dy, boost }) {
+function movePlayer(dt, input) {
   const p = app.player;
   if (!p) return;
-  p.moving = Boolean(dx || dy);
+  if (app.follow && !app.script && (input.dx || input.dy)) app.follow = false;
   const climbing = play.climbing(p);
-  const carrying = Boolean(play.save.hand) || howto.holding();
-  // every footstep is heard as the foot comes down in the picture
-  const land = (soft) => p.gait.foot !== null && sound.step(footing(app.world.biome, surfaceAt(p), { climbing }), { gait: carrying ? "heavy" : boost ? "run" : "walk", foot: p.gait.foot, soft });
-  if (!p.moving) {
-    p.gait = standStill(p.gait ?? newGait());
-    p.step = 0;
-    if (!climbing) land(0.45);
-    return;
-  }
-  if (app.follow && !app.script) app.follow = false;
-  const speed = (boost ? RUN_SPEED : WALK_SPEED) * dt;
-  const len = Math.hypot(dx, dy);
+  const carrying = Boolean(play.save.hand) || howto.holding() || Boolean(app.monument?.carrying?.());
   const before = { x: p.x, y: p.y };
-  const nx = p.x + (dx / len) * speed;
-  const ny = p.y + (dy / len) * speed;
-  const inTheWay = (x, y) => blocked(x, y) || app.traffic?.hits(x, y, 5, before);
-  if (!inTheWay(nx, p.y)) p.x = nx;
-  if (!inTheWay(p.x, ny)) p.y = ny;
-  p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : dy > 0 ? "down" : p.dir;
-  p.gait = walkOn(p.gait ?? newGait(), Math.hypot(p.x - before.x, p.y - before.y), climbing ? "climb" : boost ? "run" : carrying ? "carry" : "walk");
-  p.step = p.gait.step;
-  land(1);
-  p.stuck = p.x === before.x && p.y === before.y;
+  const step = stepOnFoot(p, input, dt, { place: app.world.biome, climbing, carrying, blocked: (x, y) => blocked(x, y) || app.traffic?.hits(x, y, 5, before) });
+  // every footstep is heard as the foot comes down in the picture
+  if (step.foot !== null) sound.step(footing(app.world.biome, surfaceAt(p), { climbing }), { gait: carrying ? "heavy" : input.boost ? "run" : "walk", foot: step.foot, soft: step.soft ? 0.45 : 1 });
+  if (step.landed && !app.reduced) app.fx.push({ kind: "smoke", x: Math.round(p.x), y: Math.round(p.y) + 1, born: app.t, life: 0.5 });
 }
 
 const surfaceAt = ({ x, y }) => app.world.surface?.[Math.floor((y - 1) / TILE) * app.world.tilesW + Math.floor(x / TILE)];
@@ -1390,6 +1518,8 @@ function nearestTarget() {
     consider({ type: "lot", taskId: lot.taskId }, Math.hypot(lot.x + 32 - px, lot.y + 40 - py) * 0.6 + 4);
   }
   if (!play.riding) folk.near(px, py, consider);
+  const animal = play.riding ? null : app.animals?.near(p.x, p.y, 20);
+  if (animal) consider({ type: "animal", id: animal.id, name: animal.name, species: animal.species }, Math.hypot(animal.x - p.x, animal.y - p.y));
   if (world.site && !play.riding) {
     const plans = { x: world.site.x + SITE.plans.x + SITE.plans.w / 2, y: world.site.y + SITE.plans.y + SITE.plans.h };
     const d = Math.hypot(plans.x - px, plans.y - py);
@@ -1417,6 +1547,7 @@ function targetLabel(target) {
   if (!target) return null;
   if (target.type === "robot") return target.taskId ? `${target.name} · ${target.taskId}` : target.name;
   if (target.type === "folk") return `${target.name}, ${target.job}`;
+  if (target.type === "animal") return target.name;
   if (target.type === "lot") {
     const task = findTask(shown(), target.taskId)?.task;
     return `${target.taskId} ${task?.title ?? ""}`.trim();
@@ -1427,11 +1558,15 @@ function targetLabel(target) {
 
 // ---------------------------------------------------------------- conversations
 
-const isSignpost = (target) => target?.type === "thing" && app.world?.things.find((t) => t.id === target.id)?.kind === "wayout";
+const thingOf = (target) => (target?.type === "thing" ? app.world?.things.find((t) => t.id === target.id) ?? null : null);
+const isSignpost = (target) => thingOf(target)?.kind === "wayout";
 
 function openTalk(target) {
   if (!app.world) return;
   if (isSignpost(target)) return openPlaces(); // it has one thing to say
+  if (target.type === "animal") return pet(target);
+  const exit = exitOf(target);
+  if (exit) return asksByItself(exit) && exit.kind !== "sea" ? openPlaces({ route: exit.route }) : leaveBy(exit); // the ferry goes when you do
   const state = shown();
   let extra = {};
   if (target.type === "robot" && target.taskId && state?.sim?.tasks?.[target.taskId]) {
@@ -1439,6 +1574,8 @@ function openTalk(target) {
     extra = { acCount: s.acCount, failedAc: s.failedAc, fromQa: s.fromQa };
   }
   if (target.id === "site") extra = { build: buildFacts() };
+  if (thingOf(target)?.kind === "plotsign") extra = { guest: app.guest?.build ?? null };
+  if (["worksign", "materials"].includes(thingOf(target)?.kind)) extra = { monument: app.monument?.progress() ?? null };
   const conv = target.type === "folk" ? folk.talk(target) : conversation({ ...target, ...extra }, app.world, state, app.model, { name: app.name }, { realState: app.real, demo: app.mode === "demo" });
   if (!conv) return; // they have just jumped aside
   sound.play("open");
@@ -1900,7 +2037,7 @@ function buildScene(target) {
   const liveYards = new Set((state?.inFlight ?? []).map((e) => e.milestone).filter(Boolean));
   const markers = liveYards.size > 1 ? [...liveYards].map((id) => world.yards.find((y) => y.milestoneId === id)).filter(Boolean) : [];
   const conducting = (state?.inFlight ?? []).length > 0 || (state?.milestones ?? []).some((m) => m.qa?.state === "working");
-  const fx = app.fx.map((f) => ({ ...f, t: f.kind === "beam" ? (app.t - f.born) / f.life : app.t }));
+  const fx = app.fx.map((f) => ({ ...f, t: ["beam", "heart"].includes(f.kind) ? (app.t - f.born) / f.life : app.t }));
   return { reducedMotion: app.reduced, lots, actors, alerts, markers, fx, conducting, highlightTaskId: target?.type === "lot" ? target.taskId : null, waiting };
 }
 
@@ -2041,13 +2178,18 @@ function drawablesOf(scene, target, cx, cy) {
   }
   if (p && !play.riding) {
     const look = pose();
-    out.push({ key: `you:${app.wornKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
-      if (look.pose !== "climb") s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
+    const up = Math.round(p.walk?.z ?? 0); // on the moon and the other side they aren't always on the ground
+    if (up > 0) out.push({ key: `shade:${Math.min(3, up >> 2)}`, x: Math.round(p.x) - 5, y: Math.round(p.y) - 1, w: 10, h: 2, sortY: p.y - 0.1, layer: 1, paint: (s) => s.rect(Math.min(3, up >> 2), 0, 10 - 2 * Math.min(3, up >> 2), 2, art.withAlpha(art.OUTLINE, 0.3)) });
+    out.push({ key: `you:${app.wornKey}:${look.pose}:${look.dir}:${look.step}:${up > 0 ? 1 : 0}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32 - up, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
+      if (look.pose !== "climb" && !up) s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
       paintCharacter(s, app.worn, look, 4, 8);
     } });
   }
-  add(play.drawables(app.t));
+  add(play.drawables(app.t, near));
   add(app.traffic?.drawables(app.t, near));
+  add(app.animals?.drawables(near, app.t));
+  add(app.monument?.drawables(near, app.t));
+  if (app.guest && near(app.guest.picture)) add({ ...app.guest.picture, alpha: p && p.x > app.guest.picture.x && p.x < app.guest.picture.x + app.guest.picture.w && p.y > app.guest.picture.y && p.y < app.guest.picture.base.y ? 0.55 : undefined });
   add(howto.drawables(app.t));
   add(folk.drawables(near));
   for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
@@ -2075,29 +2217,49 @@ function buildDrawables() {
   ];
 }
 
-function drawOne(d, screen, cx = 0, cy = 0) {
-  if (d.alpha) ctx.globalAlpha = d.alpha;
-  if (d.image) ctx.drawImage(d.image, d.x - cx, d.y - cy);
-  else if (d.key) ctx.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
+function drawOne(d, screen, cx = 0, cy = 0, g = ctx) {
+  if (d.alpha === 0) return;
+  g.globalAlpha = d.alpha ?? 1;
+  if (d.image) g.drawImage(d.image, d.x - cx, d.y - cy);
+  else if (d.key) g.drawImage(cached(d.key, d.w, d.h, d.paint), d.x - cx, d.y - cy);
   else {
-    ctx.save();
-    ctx.translate(-cx, -cy);
+    g.save();
+    g.translate(-cx, -cy);
     d.paint(screen);
-    ctx.restore();
+    g.restore();
   }
-  ctx.globalAlpha = 1;
+  g.globalAlpha = 1;
 }
 
-// The road into another place, over the city; open: from 0 (all of the picture) to 1 (all of the city).
+// The way to another place, over the town; open: from 0 (all of the picture) to 1 (all of the town). The scenery is kept
+// as pictures by its keys; what moves is painted new. While it opens, all of it is one picture, cut into slats.
+const stage = document.createElement("canvas");
+const stageCtx = stage.getContext("2d");
 function renderJourney(screen, open) {
   const { journey } = app;
-  if (journey.picture?.width !== VIEW.w || journey.picture.height !== VIEW.h) journey.picture = toCanvas(journeyScene(journey.place, VIEW.w, VIEW.h));
-  if (open > 0) for (const { x, w } of journey.slats(open)) w && ctx.drawImage(journey.picture, x, 0, w, VIEW.h, x, 0, w, VIEW.h);
-  else {
-    ctx.drawImage(journey.picture, 0, 0);
-    for (const d of journey.drawables(app.t).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY)) drawOne(d, screen);
-  }
-  paintBanner(ui, { title: placeTitle(journey.place), sub: journey.words, age: journey.age(), life: journey.lasts }, app.t);
+  const paint = (g, surface) => {
+    for (const layer of journey.layers()) {
+      if (layer.alpha === 0) continue;
+      let picture = journey.pictures.get(layer.key);
+      if (!picture) {
+        const made = art.gridSurface(layer.w, layer.h);
+        layer.paint(made);
+        journey.pictures.set(layer.key, (picture = toCanvas(made)));
+      }
+      g.globalAlpha = layer.alpha ?? 1;
+      g.drawImage(picture, Math.round(layer.x), Math.round(layer.y));
+    }
+    g.globalAlpha = 1;
+    for (const d of journey.drawables(app.t).sort((a, b) => a.layer - b.layer || a.sortY - b.sortY)) drawOne(d, surface, 0, 0, g);
+  };
+  if (open > 0) {
+    if (stage.width !== VIEW.w || stage.height !== VIEW.h) Object.assign(stage, { width: VIEW.w, height: VIEW.h });
+    paint(stageCtx, art.canvasSurface(stageCtx));
+    for (const { x, w } of journey.slats(open)) if (w) ctx.drawImage(stage, x, 0, w, VIEW.h, x, 0, w, VIEW.h);
+  } else paint(ctx, screen);
+  journey.drawn = true;
+  const words = journey.words();
+  if (words) paintPlace(ui, words.title, words.age, words.life, 24);
   show();
 }
 
@@ -2129,8 +2291,12 @@ function render(target) {
     const guide = busy ? null : howto.target() ?? play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
     const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", visiting: app.visit ? placeName(app.visit.place) : null, waiting: scene.waiting.length, ready: app.visit ? 0 : progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
-    if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under);
+    const below = !app.dialogue && !app.banner ? paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under) : 0;
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
+    else if (app.place && !busy) {
+      app.place.y ??= Math.max(46, below + 6); // under the notes that were there first
+      paintPlace(ui, app.place.title, app.t - app.place.born, app.place.life, app.place.y);
+    }
     if (!busy && !app.banner && !collection.arriving()) howto.paint(ui, app.t, { x: cx, y: cy });
     collection.paintArrival(ui, app.t, !app.banner && !busy);
   } else if (app.view === 5) {
@@ -2225,7 +2391,9 @@ function promptFor(target) {
   const keys = [];
   if (action) keys.push(["SPACE", action.label]);
   if (play.riding) return { near: null, keys: action?.label === "get off" ? [["ARROWS", "drive"], ["SPACE", "get off"]] : [...keys, ["R", "get off"]] };
-  if (target) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? "talk" : isSignpost(target) ? "where to?" : target.spot === "plans" ? "read" : "look"]);
+  const exit = exitOf(target);
+  if (exit && !(action && exitAt(app.world, app.player))) keys.push([action ? "E" : "SPACE", labelOf(exit, app.found)]);
+  else if (target && !exit) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? "talk" : target.type === "animal" ? "pet it" : isSignpost(target) ? "where to?" : target.spot === "plans" ? "read" : "look"]);
   if (target?.type === "robot") keys.push(["T", "write"]);
   const holding = play.save.hand || howto.holding();
   if (holding) keys.push(["X", "put down"]);
@@ -2393,13 +2561,17 @@ function listen(dt) {
   const { biome } = app.world;
   const state = shown();
   const busy = (state?.inFlight ?? []).length > 0 || (state?.milestones ?? []).some((m) => m.qa?.state === "working");
-  sound.update(dt, { listener: app.player, biome, moment: app.title ? "title" : `${biome}-${busy ? "work" : "calm"}`, quiet: Boolean(app.dialogue) || windowOpen() });
-  const kind = play.riding;
-  const v = kind ? play.vehicles?.[kind] : null;
-  const road = app.journey?.speed() ?? null;
-  if (road !== null) sound.drive({ kind: app.journey.kind, biome: app.journey.place, ground: footing(app.journey.place, SURFACE.ROAD), pushing: true, boost: false, speed: road, load: app.journey.kind === "hauler" ? play.save.trailer.length / 8 : 0 }, dt);
-  else sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, load: play.save.trailer.length / 8 } : null, dt);
-  if (app.reduced || app.view !== 3 || app.title || app.journey) return;
+  const { journey } = app;
+  const place = journey?.place ?? biome;
+  // a long way there has a song of its own; a short one already belongs to where it leads
+  const moment = app.title ? "title" : journey?.steers ? "journey" : `${place}-${busy ? "work" : "calm"}`;
+  sound.update(dt, { listener: app.player, world: app.world, biome: place, way: journey?.kind ?? null, moment, quiet: Boolean(app.dialogue) || windowOpen() });
+  const v = play.vehicles?.[play.riding] ?? null;
+  const kind = v?.kind;
+  const way = journey?.sound() ?? null;
+  if (journey) sound.drive(way && { kind: way.engine, biome: place, ground: footing(place, SURFACE.ROAD), pushing: true, boost: Boolean(way.boost), speed: way.speed, air: way.air, phase: way.phase, load: way.engine === "hauler" ? play.save.trailer.length / 8 : 0 }, dt);
+  else sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, steps: v.steps, gait: v.gait, load: kind === "hauler" ? play.save.trailer.length / 8 : 0 } : null, dt);
+  if (app.reduced || app.view !== 3 || app.title || journey) return;
   for (const a of app.actors.values()) {
     if (a.mode !== "work" || a.state !== "here" || a.alert) continue;
     const [name, rate, every] = WORK_SOUND[a.robot] ?? [];
@@ -2415,7 +2587,7 @@ function stepTraffic(dt, busy) {
   if (!traffic) return;
   const others = (folk.town()?.people ?? []).map(({ x, y }) => ({ x, y, r: 5 }));
   if (!play.riding) others.push({ x: p.x, y: p.y - 2, r: 6, owner: !busy });
-  for (const [kind, v] of Object.entries(play.vehicles ?? {})) others.push({ x: v.x, y: v.y, r: VEHICLE_RADIUS[kind] + 2, owner: !busy && play.riding === kind });
+  for (const [key, v] of Object.entries(play.vehicles ?? {})) others.push({ x: v.x, y: v.y, r: VEHICLE_RADIUS[v.kind] + 2, owner: !busy && play.riding === key });
   if (play.vehicles) others.push({ ...trailerCentre(play.vehicles.hauler), r: 12 });
   const { biome } = app.world;
   for (const e of traffic.step(dt, others)) {
@@ -2427,6 +2599,14 @@ function stepTraffic(dt, busy) {
     v.heard = app.t;
     sound.play(passing(biome, v.kind), { at: v, loud: 0.6 });
   }
+}
+
+// The animals, and what grows on the monument.
+function stepLife(dt) {
+  const { player: p } = app;
+  const vehicles = Object.values(play.vehicles ?? {}).filter((v) => v.speed > 8);
+  hearAnimals(app.animals?.step(dt, { player: { x: p.x, y: p.y, moving: p.moving, riding: Boolean(play.riding) }, people: folk.town()?.people ?? [], vehicles: [...vehicles, ...(app.traffic?.all ?? [])] }));
+  hearMonument(app.monument?.step(dt, { player: p })?.map((e) => ({ ...e, keep: e.type === "place" || e.type === "finished" })));
 }
 
 async function loadSongs() {
@@ -2449,7 +2629,7 @@ function showLevels() {
 }
 
 // For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
-// ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay, road), ?placed= puts that
+// ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay, a way out such as rocket or bay, a place with a name, a ride), ?go= (a way out) starts that journey, ?placed= puts that
 // many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?howto= (a step of Sveta's round to begin with, or off), ?view= (1 map, 2 district, 3 walk, 4 blueprint, 5 collection), ?ff= seconds
 // of the Demo ahead, ?folk= (how many townspeople; 0 for none; ?talk=folk speaks to one), ?biome= (a visit there), ?home= (as if the project were built there; nothing keeps it), ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
 function placeAt(ref) {
@@ -2461,7 +2641,12 @@ function placeAt(ref) {
   if (ref === "bay" && world.site) return teleport(...freeSpot(world.site.x + SITE.bay.x + 20, world.site.y + SITE.bay.y + 30));
   const yard = world.yards.findIndex((y) => y.milestoneId === ref);
   if (yard >= 0) return goToYard(yard);
-  if (ref === "road" && world.wayout) return teleport(...freeSpot(world.wayout.arrive.x, world.wayout.arrive.y));
+  const exit = world.exits.find((one) => one.route === ref || one.kind === ref);
+  if (exit) return teleport(...freeSpot(exit.arrive.x, exit.arrive.y));
+  const spot = world.spots.find((one) => one.id === ref || one.kind === ref);
+  if (spot) return teleport(...freeSpot(spot.x + spot.w / 2, spot.y + spot.h / 2));
+  const ride = world.rides.find((one) => one.id === ref || one.kind === ref);
+  if (ride) return teleport(...freeSpot(ride.x, ride.y + 14));
   if (ref === "mira" && world.stand) return teleport(...freeSpot(world.stand.x, world.stand.y + 24));
   const dock = world.dock[ref];
   if (dock) return teleport(...freeSpot(dock.x, dock.y + 24));
@@ -2498,9 +2683,10 @@ function tryOut() {
   const loaded = Number(params.get("load")) || 0;
   for (const id of ready().slice(0, loaded)) if (!save.trailer.includes(id)) save.trailer.push(id);
   if (params.has("hold")) save.hand = params.get("hold").replace(/^1$/, "") || ready().find((id) => !save.trailer.includes(id)) || null;
-  const ride = params.get("ride");
-  if (ride && play.vehicles?.[ride]) {
-    Object.assign(play.vehicles[ride], { x: app.player.x, y: app.player.y });
+  const ride = Object.keys(play.vehicles ?? {}).find((key) => key === params.get("ride") || play.vehicles[key].kind === params.get("ride"));
+  if (ride) {
+    if (["bike", "hauler"].includes(ride)) Object.assign(play.vehicles[ride], { x: app.player.x, y: app.player.y });
+    else Object.assign(app.player, { x: play.vehicles[ride].x, y: play.vehicles[ride].y });
     play.ride(ride);
   }
 }
@@ -2525,7 +2711,7 @@ function afterFirstLoad() {
     app.askCard = !readLocal(NO_CARD_KEY) && !params.has("nocard") && !params.has("talk") && !params.has("chat");
   }
   // The title, unless the address asks for something in the game.
-  app.title = params.has("title") || !["talk", "chat", "at", "view", "panel", "player", "nocard", "ride", "hold", "placed", "load", "notitle"].some((name) => params.has(name));
+  app.title = params.has("title") || !["talk", "chat", "at", "view", "panel", "player", "nocard", "ride", "hold", "placed", "load", "go", "notitle"].some((name) => params.has(name));
   if (app.askCard && !app.title) card.open(null);
   if (params.get("view")) setView(Number(params.get("view")) || 3);
   if (params.get("panel")) el.panel.hidden = false;
@@ -2534,6 +2720,8 @@ function afterFirstLoad() {
   const saving = app.session?.saving;
   if (app.mode === "live" && saving && !saving.kept && saving.note) app.notes.push({ text: saving.note, tone: "warn", born: app.t, life: 10 });
   if (app.locked) app.notes.push({ text: "Not saved, and the crew can't be written to: open the world with the address in your terminal, the one that ends in #k=…", tone: "warn", born: app.t, life: 14 });
+  const way = app.world.exits.find((exit) => exit.route === params.get("go"));
+  if (way) setTimeout(() => leaveBy(way), 300);
   if (params.get("talk")) setTimeout(() => talkTo(params.get("talk")), 300);
   if (params.get("chat")) setTimeout(() => openChat(params.get("chat")), 300);
   showFull();
@@ -2586,16 +2774,19 @@ function frame(now) {
   Object.assign(app, { pushing: Boolean(input.dx || input.dy), boosting: input.boost });
   if (riding) app.follow = app.follow && !(input.dx || input.dy);
   else if (!still) movePlayer(dt, input);
-  else app.player.moving = false;
+  else settle(app.player);
   syncActors(dt);
   folk.step(dt);
   if (!app.journey) stepTraffic(dt, still);
-  if (!still) askAtRoadsEnd();
+  if (!app.journey) stepLife(dt);
+  if (!still) lookAround();
+  if (!still) askAtTheWay();
   app.fx = app.fx.filter((f) => app.t - f.born < (f.life ?? 1));
   app.bubbles = app.bubbles.filter((b) => app.t - b.born < TALK.seconds);
   if (app.banner || app.dialogue) for (const n of app.notes) n.born += dt; // they wait until they can be read
   app.notes = app.notes.filter((n) => app.t - n.born < n.life);
   if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
+  if (app.place && app.t - app.place.born >= app.place.life) app.place = null;
   if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
   if (!app.title && !app.journey) checkCalls();
   if (!app.title && !app.journey) howto.update();
@@ -2633,6 +2824,7 @@ window.loxperWorld = {
 
 canvas.focus();
 await loadSession();
+await lookNextDoor();
 await pollDocs();
 await pollState();
 setInterval(pollState, POLL_STATE_MS);

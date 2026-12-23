@@ -62,6 +62,70 @@ export function smoothField(x0, y0, w, h, cell, seed) {
   return out;
 }
 
+// smooth() into a buffer that's already there, for small boxes many times over.
+export function smoothInto(out, x0, y0, w, h, cell, seed) {
+  let gyKnown = null;
+  let gxKnown = null;
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  let d = 0;
+  for (let y = 0; y < h; y += 1) {
+    const gy = Math.floor((y0 + y) / cell);
+    let fy = (y0 + y) / cell - gy;
+    fy = fy * fy * (3 - 2 * fy);
+    for (let x = 0; x < w; x += 1) {
+      const gx = Math.floor((x0 + x) / cell);
+      if (gx !== gxKnown || gy !== gyKnown) {
+        a = hash8(gx, gy, seed);
+        b = hash8(gx + 1, gy, seed);
+        c = hash8(gx, gy + 1, seed);
+        d = hash8(gx + 1, gy + 1, seed);
+        gxKnown = gx;
+        gyKnown = gy;
+      }
+      let fx = (x0 + x) / cell - gx;
+      fx = fx * fx * (3 - 2 * fx);
+      out[y * w + x] = (a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy) / 255;
+    }
+  }
+  return out;
+}
+
+// How far every cell of a grid is from the nearest one that counts (`from` is true there), in cells, rounded corners and
+// all, never more than `limit`. Two sweeps with steps of 1 and 1.4.
+export function reachOf(w, h, from, limit) {
+  const out = new Float32Array(w * h);
+  for (let i = 0; i < out.length; i += 1) out[i] = from(i) ? 0 : limit;
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const i = y * w + x;
+      let best = out[i];
+      if (!best) continue;
+      if (x && out[i - 1] + 1 < best) best = out[i - 1] + 1;
+      if (y) {
+        if (out[i - w] + 1 < best) best = out[i - w] + 1;
+        if (x && out[i - w - 1] + 1.4 < best) best = out[i - w - 1] + 1.4;
+        if (x < w - 1 && out[i - w + 1] + 1.4 < best) best = out[i - w + 1] + 1.4;
+      }
+      out[i] = best;
+    }
+  for (let y = h - 1; y >= 0; y -= 1)
+    for (let x = w - 1; x >= 0; x -= 1) {
+      const i = y * w + x;
+      let best = out[i];
+      if (!best) continue;
+      if (x < w - 1 && out[i + 1] + 1 < best) best = out[i + 1] + 1;
+      if (y < h - 1) {
+        if (out[i + w] + 1 < best) best = out[i + w] + 1;
+        if (x < w - 1 && out[i + w + 1] + 1.4 < best) best = out[i + w + 1] + 1.4;
+        if (x && out[i + w - 1] + 1.4 < best) best = out[i + w - 1] + 1.4;
+      }
+      out[i] = best;
+    }
+  return out;
+}
+
 // A 4×4 ordered pattern (0-15): how one tone turns into the next, as on a 16-bit screen.
 export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
@@ -105,8 +169,6 @@ export function slab(x, y, w, h, shift, seed) {
   if (y - row * h === h - 1 || xx - col * w === w - 1) return -1;
   return hash8(col, row, seed);
 }
-
-// ---------------------------------------------------------------- what is known about a world, worked out once
 
 // ---------------------------------------------------------------- the picture kit: shaded shapes with one dark outline
 

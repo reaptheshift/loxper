@@ -13,11 +13,14 @@ What plays, and when:
 | `title` | the main theme | on the title screen |
 | `<environment>-calm` | slow, a lot of space | you walk around and nobody is building |
 | `<environment>-work` | the same place, busier, with a beat | the crew is building, checking or mending |
+| `neon-city` | busier, more cyberpunk | in the middle of the night city, whether the crew works or not |
+| `journey` | on the way, a wide view | a long crossing: the ferry, the train, the rocket |
 | `finale` | the main theme, big | once, when the last piece of the whole build is in place |
 
 - Between songs only the city is heard: 10 to 26 seconds, or 45 to 100 when the same song would come again. That silence is on purpose: it's what keeps music from getting tiring over hours.
 - The change from calm to work waits 12 seconds, so the music doesn't jump at every task, then fades over 4.
 - The same song never plays twice in a row while there's another one. With one song for a moment it repeats, with a pause. Without a work song the calm one plays.
+- A place without a song of its own borrows one: the underworld from the winter village or the foundry, the other side from the moon base. Without `neon-city` the night city's own songs play in its middle too; without `journey` the song that's playing goes on.
 - While somebody talks to you, the music and the city get quieter.
 - Songs don't need to loop perfectly: each one ends or fades, and the next begins.
 
@@ -26,6 +29,8 @@ What plays, and when:
 All 16 prompts were run in Suno (v6.1, on a paid plan), two songs from each. Downloaded one of each: title, finale, and a calm and a work song for every environment, 16 in all. They're in the owner's `~/.loxper/music/`, with their Suno links in `songs.md` next to them. They were picked by length, not by ear: the owner still has to listen. The other version of each is in Suno; a second calm song per environment is the best next thing to add.
 
 Measured: -14 to -16 LUFS, a loudness range of 2 to 9, no clipping.
+
+**For the underworld, the other side, the night city and the crossings** (Batch 3 below): all four prompts were run, two songs each. The plan's last two downloads went to `cave-calm` and `rift-calm`; the plan renews on 2027-01-09. Both are in the music folder as `cave-calm-1.mp3` and `rift-calm-1.mp3` (made from Suno's M4A, which holds Opus that not every browser plays; the M4As are in `originals/`). `neon-city` ([1](https://suno.com/song/8b3946e8-61b9-4080-ab73-f7fc16c9d6e7), [2](https://suno.com/song/01e53e19-5d35-44b2-9d65-396565a04755)) and `journey` ([1](https://suno.com/song/66e836ef-8025-4267-9106-8a3b3d4e619e), [2](https://suno.com/song/978ea5c3-956b-41df-a819-d477ce74bce8)) wait for January. Until a place has its own song, the page plays without one.
 
 ## What to make
 
@@ -156,6 +161,38 @@ Loading the boats, theme for a cozy 16-bit game, instrumental. A light sea shant
 ```
 Building a base on the moon, theme for a cozy 16-bit game, instrumental. A soft, steady pulse of chiptune arpeggios and muted synth bass, glassy pads, warm electric piano, a gentle theremin-like melody, quiet electronic percussion made of clicks and soft thumps. Curious, precise, optimistic, slow machines moving in low gravity. 92 BPM, D major with a dreamy Lydian colour. Retro-futuristic wonder, never cold or tense. Good music to work to, even dynamics, no big climax, soft start and natural ending.
 ```
+
+## Batch 3: the connected world (2026-12-23)
+
+Four prompts, in this order. For the calm ones keep both songs when both are good. The Exclude text stays the same; for the night city's middle leave out `loud drums` there, it needs some.
+
+### The underworld, calm → `cave-calm-1.mp3`, `cave-calm-2.mp3`
+
+```
+Hidden village deep under a mountain, theme for a cozy 16-bit game, instrumental. Kalimba and soft marimba play a slow, round melody that seems to come from the next cavern, low cello and bass clarinet hold warm long notes, a glassy celesta answers like a drop falling into a still lake, soft triangle-wave bass, a faint chiptune glimmer like crystals. Lamplight on stone walls, neighbours who whisper out of habit. 66 BPM, F minor leaning to A flat major. Deep natural echo, very sparse, sheltered and warm, a little mysterious, never scary or gloomy. No drums, only now and then a soft wooden knock. Unobtrusive background music, gentle dynamics, soft start and quiet ending.
+```
+
+### The other side, calm → `rift-calm-1.mp3`, `rift-calm-2.mp3`
+
+```
+A kind dimension where nothing is quite solid, theme for a cozy 16-bit game, instrumental. Slow music box and glass harmonica play a gentle five-note tune that never lands on the last note you expect, reversed piano swells lead into every phrase, shimmering detuned pads drift slowly up and down, a soft bowed vibraphone, deep sine bass, tiny chiptune sparkles far away. Pale paths over an ocean of stars, gravity is only a suggestion. 58 BPM, E Lydian, chords that float and don't resolve. Dreamlike, curious, tender, strange in a friendly way, never dark, dissonant or scary. No drums. Unobtrusive background music, slow changes, gentle dynamics, soft start and an ending that simply drifts off.
+```
+
+### The middle of the night city → `neon-city-1.mp3`, `neon-city-2.mp3`
+
+```
+Downtown at midnight in a cyberpunk city, theme for a cozy 16-bit game, instrumental. A driving but smooth synthwave and electro-funk groove: rolling analog bass, crisp drum machine with a round kick and dry claps, chiptune arpeggios racing like traffic between towers, short FM synth stabs like flashing signs, a cool square-wave melody with a little vocoder-like lead synth answering it. Crowds, steam from noodle stalls, flying cars overhead, everybody is out tonight. 112 BPM, A minor with hopeful major turns. Lively, stylish, confident, more energy than the rest of the game but still friendly, never aggressive or dark, no drop. Steady energy you can play to for an hour, even dynamics, soft start and natural ending.
+```
+
+### A long crossing → `journey-1.mp3`, `journey-2.mp3`
+
+```
+Travelling theme of a cozy 16-bit adventure game, instrumental. The main theme's small five-note tune sets off: nylon guitar and mandolin roll steadily forward like wheels or waves, warm strings open a wide horizon, a hopeful square-wave lead carries the melody, French horn answers from far away, soft triangle-wave bass, glockenspiel like sun on the water, light brushed drums that keep moving. Leaving something you love, looking forward to what comes next. It fits a ship at sea, a night train and a rocket leaving the Earth. 100 BPM, C major. Wide, adventurous, a little wistful, never bombastic or epic-trailer. Starts moving within a few seconds, even dynamics, one gentle lift in the middle, natural quiet ending.
+```
+
+**In Suno:** the calm ones 3:30 to 4:00, the city 3:00 to 4:00, the crossing 2:00 to 3:00 (a crossing takes a minute or two; it fades when you arrive). For the crossing use the title song as the reference if you can.
+
+Later, if there are downloads left: `cave-work-1.mp3` (the cave prompt at 96 BPM with a soft pickaxe rhythm, wood blocks and pizzicato cello) and `rift-work-1.mp3` (the other side at 88 BPM with a pulse of plucked glass). Until then the calm one plays while the crew works.
 
 ## Rights and limits (looked up 2026-12-23; check again before shipping songs)
 

@@ -2,10 +2,13 @@
 // are game-state.js; this file adds distance, time and what's shown. No DOM: the page hands in what it needs (hooks).
 
 import * as game from "./game-state.js";
-import { SITE, LOT, TILE, PERSON, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
+import { SITE, LOT, TILE, SURFACE, PERSON, RIDES, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
+import { blockedAt, noBoatAt } from "./world-model.js";
 import { buildKey, cutPieces, planOf, paintPiece } from "./build-blueprint.js";
 import { createVehicle, stepVehicle, vehicleDrawables, vehicleSkin, seat, trailerCentre, getOffSpot } from "./vehicles.js";
 
+const goesOn = (kind) => RIDES[kind]?.on ?? "land";
+const ASHORE = 44; // px a person can step from a boat to the land
 const NEAR = { vehicle: 30, trailer: 36, lever: 22, bikeLot: 60, haulerLot: 96, bay: 20 };
 const FLIGHT = { pick: 0.22, load: 0.5, crane: 1.15 };
 const CALL_AGAIN = 1.6; // s: a second whistle this soon calls the hauler instead
@@ -21,7 +24,8 @@ export function createPlay(hooks) {
   const piece = (id) => play.cut?.pieces.get(id) ?? null;
   const inAir = (id) => play.flights.some((f) => f.taskId === id);
   const isPrimer = (id) => task(id)?.status !== "DONE";
-  const skin = (kind) => vehicleSkin(hooks.world()?.biome, kind).name;
+  const skin = (kind) => (RIDES[kind]?.name ?? vehicleSkin(hooks.world()?.biome, kind).name);
+  const ridden = () => play.vehicles?.[play.riding] ?? null; // `riding` is its key: "bike", "hauler", or a ride's ID
 
   // ---------------------------------------------------------------- the build, the save, the plan
 
@@ -54,6 +58,8 @@ export function createPlay(hooks) {
       return createVehicle(kind, { x: at.x, y: at.y, dir: at.dir ?? 0 });
     };
     play.vehicles = { bike: spot("bike"), hauler: spot("hauler") };
+    // What the place itself has to ride. It isn't saved: every time one comes back, it stands where it belongs.
+    for (const ride of world.rides ?? []) if (RIDES[ride.kind]) play.vehicles[ride.id] = createVehicle(ride.kind, ride);
   }
 
   function sync(state) {
@@ -139,6 +145,7 @@ export function createPlay(hooks) {
       const at = save.hand ? null : readyLot(p, NEAR.bikeLot);
       return at ? { label: `pick up ${at.taskId}`, run: () => take(at.taskId) } : { label: "get off", run: getOff };
     }
+    if (play.riding) return { label: "get off", run: getOff };
     const { bike, hauler } = play.vehicles;
     const nearTrailer = away(p, trailerCentre(hauler)) < NEAR.trailer;
     if (save.hand) {
@@ -156,6 +163,8 @@ export function createPlay(hooks) {
     if (away(p, bike) < NEAR.vehicle) return { label: `ride the ${skin("bike")}`, run: () => ride("bike") };
     if (away(p, hauler) < NEAR.vehicle) return { label: `drive the ${skin("hauler")}`, run: () => ride("hauler") };
     if (nearTrailer && save.trailer.length && !play.crane) return { label: `take ${save.trailer.at(-1)} off the trailer`, run: takeOffTrailer };
+    const other = nearestVehicle(p);
+    if (other && other.d < reachOf(other.key)) return { label: rideLabel(other.key), run: () => ride(other.key) };
     return null;
   }
 
@@ -271,6 +280,25 @@ export function createPlay(hooks) {
 
   // ---------------------------------------------------------------- riding
 
+  // The nearest point of a wall decides: a cell of the mask is 4 px, so a body slides along a wall where it's seen.
+  const CELL = 4;
+  function touches(world, x, y, radius, wall) {
+    for (let cy = Math.floor((y - radius) / CELL); cy <= Math.floor((y + radius) / CELL); cy += 1)
+      for (let cx = Math.floor((x - radius) / CELL); cx <= Math.floor((x + radius) / CELL); cx += 1) {
+        const nx = Math.max(cx * CELL, Math.min(x, cx * CELL + CELL));
+        const ny = Math.max(cy * CELL, Math.min(y, cy * CELL + CELL));
+        if (Math.hypot(nx - x, ny - y) < radius && wall(world, cx * CELL + 1, cy * CELL + 1)) return true;
+      }
+    return false;
+  }
+  const isWater = (world, x, y) => world.surface?.[Math.floor(y / TILE) * world.tilesW + Math.floor(x / TILE)] === SURFACE.WATER;
+  const outside = (world, x, y) => x < 0 || y < 0 || x >= world.w || y >= world.h;
+  const WALLS = {
+    land: blockedAt,
+    water: noBoatAt,
+    air: (world, x, y) => outside(world, x, y) || (blockedAt(world, x, y) && !isWater(world, x, y)), // over the water too
+  };
+
   function vehicleBlocked(kind) {
     return (x, y, radius = VEHICLE_RADIUS[kind]) => {
       const world = hooks.world();
@@ -278,20 +306,17 @@ export function createPlay(hooks) {
       const site = world.site;
       // vehicles stay off the pedestal
       if (site && x > site.x + SITE.pedestal.x - radius && x < site.x + SITE.pedestal.x + SITE.pedestal.w + radius && y > site.y + SITE.climb.y - radius && y < site.y + SITE.pedestal.y + SITE.pedestal.h + radius) return true;
-      for (let ty = Math.floor((y - radius) / TILE); ty <= Math.floor((y + radius) / TILE); ty += 1)
-        for (let tx = Math.floor((x - radius) / TILE); tx <= Math.floor((x + radius) / TILE); tx += 1) {
-          if (tx < 0 || ty < 0 || tx >= world.tilesW || ty >= world.tilesH) return true;
-          if (!world.solid[ty * world.tilesW + tx]) continue;
-          const nx = Math.max(tx * TILE, Math.min(x, tx * TILE + TILE));
-          const ny = Math.max(ty * TILE, Math.min(y, ty * TILE + TILE));
-          if (Math.hypot(nx - x, ny - y) < radius) return true;
-        }
-      return false;
+      return touches(world, x, y, radius, WALLS[goesOn(kind)]);
     };
   }
 
-  function ride(kind) {
-    if (!play.vehicles || play.riding) return false;
+  function ride(key) {
+    const kind = play.vehicles?.[key]?.kind;
+    if (!kind || play.riding) return false;
+    if (RIDES[kind] && play.save.hand) {
+      hooks.toast("You need both hands for this: put the piece down first (X).", "warn");
+      return false;
+    }
     if (kind === "hauler" && play.save.hand) {
       if (play.save.trailer.length >= TRAILER_CAPACITY) {
         hooks.toast("The trailer is full: put this piece down first (X).", "warn");
@@ -299,36 +324,61 @@ export function createPlay(hooks) {
       }
       loadFrom(play.save.hand);
     }
-    play.riding = kind;
+    play.riding = key;
     hooks.sound("start");
     // the tractor's tip is about workshops: it waits for a town that has them
     if (!play.save.seen[kind] && (kind !== "hauler" || hooks.world()?.site)) {
       play.save.seen[kind] = true;
-      hooks.toast(kind === "hauler" ? `Drive past finished workshops and press Space to load. The trailer takes ${TRAILER_CAPACITY}.` : "R gets you off. V calls it to you from anywhere.", "tip");
+      hooks.toast(kind === "hauler" ? `Drive past finished workshops and press Space to load. The trailer takes ${TRAILER_CAPACITY}.` : HINT[goesOn(kind)] ?? (kind === "bike" ? "R gets you off. V calls it to you from anywhere." : "R gets you off. It stays where you leave it."), "tip");
     }
     return true;
   }
 
+  const HINT = {
+    water: "Sail out to sea, or along the coast. R at a shore or a jetty: off you get.",
+    air: "It flies over water too. R sets you down where there's ground.",
+  };
   const driven = (x, y, radius, from) => Boolean(hooks.traffic?.(x, y, radius, from));
 
   function getOff() {
     const p = hooks.player();
-    const v = play.vehicles?.[play.riding];
+    const v = ridden();
     if (!v || !p) return false;
-    Object.assign(p, getOffSpot(v, (x, y) => hooks.blocked(x, y) || driven(x, y, 5)));
+    const spot = standBeside(v, (x, y) => hooks.blocked(x, y) || driven(x, y, 5));
+    if (!spot) {
+      hooks.toast(goesOn(v.kind) === "water" ? "Too deep here. Steer to the shore or a jetty first." : "Nothing to stand on here. Fly back over the ground first.", "warn");
+      hooks.sound("no");
+      return false;
+    }
+    Object.assign(p, spot);
+    hooks.sound("stop"); // while it still knows which one
     play.riding = null;
-    hooks.sound("stop");
     remember();
     hooks.changed();
     return true;
   }
 
-  // Into a city on a vehicle, or back in the saddle where it stands (no `at`). at: { x, y, dir }
+  // Where a person can stand beside it, or null: out at sea there's no such place.
+  function standBeside(v, blocked) {
+    const at = getOffSpot(v, blocked);
+    if (at && !blocked(at.x, at.y)) return at;
+    if (goesOn(v.kind) === "land") return at ?? { x: Math.round(v.x), y: Math.round(v.y) };
+    for (let r = 12; r <= ASHORE; r += 4) for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      const spot = { x: Math.round(v.x + Math.cos(a) * r), y: Math.round(v.y + Math.sin(a) * r) };
+      if (!blocked(spot.x, spot.y)) return spot;
+    }
+    return null;
+  }
+
+  // Into a city on a vehicle, or back in the saddle where it stands (no `at`). at: { x, y, dir }. A ride from
+  // another place comes along as a visitor, and is back home when they leave without it.
   function driveIn(kind, at = null) {
-    if (!play.vehicles?.[kind]) return false;
-    if (at) play.vehicles[kind] = createVehicle(kind, at);
-    play.riding = kind;
-    const on = seat(play.vehicles[kind], hooks.world()?.biome);
+    const key = kind === "bike" || kind === "hauler" ? kind : "visitor";
+    if (!play.vehicles || (!at && !play.vehicles[key])) return false;
+    if (at) play.vehicles[key] = createVehicle(kind, at);
+    play.riding = key;
+    const on = seat(play.vehicles[key], hooks.world()?.biome);
     Object.assign(hooks.player(), { x: on.x, y: on.y, moving: false });
     return true;
   }
@@ -336,12 +386,27 @@ export function createPlay(hooks) {
     if (play.riding) Object.assign(play.vehicles[play.riding], { vx: 0, vy: 0, speed: 0 });
   }
 
-  const nearestVehicle = (at) => (!play.vehicles ? null : ["bike", "hauler"].map((kind) => ({ kind, d: away(at, play.vehicles[kind]) })).sort((a, b) => a.d - b.d)[0]);
+  // From the land one reaches a boat a little further out than a bike.
+  const reachOf = (key) => (goesOn(play.vehicles[key].kind) === "water" ? ASHORE : NEAR.vehicle);
+  const nearestVehicle = (at) => {
+    let best = null;
+    for (const [key, v] of Object.entries(play.vehicles ?? {})) {
+      const d = away(at, v);
+      if (d - reachOf(key) < (best ? best.d - reachOf(best.key) : Infinity)) best = { key, d };
+    }
+    return best;
+  };
+  const RIDE_VERB = { horse: "ride the", camel: "ride the", dogsled: "take the", hoverboard: "hop on the", ray: "ride the", beetle: "ride the", snowmobile: "ride the", jetski: "ride the", loop: "ride the", bike: "ride the" };
+  const rideLabel = (key) => {
+    const { kind } = play.vehicles[key];
+    const name = skin(kind);
+    return `${RIDE_VERB[kind] ?? (goesOn(kind) === "water" ? "take the" : "drive the")} ${RIDES[kind] ? name.toLowerCase() : name}`;
+  };
 
   function toggleRide() {
     if (play.riding) return getOff();
     const near = nearestVehicle(hooks.player());
-    if (near && near.d < NEAR.vehicle + 12) return ride(near.kind);
+    if (near && near.d < reachOf(near.key) + 12) return ride(near.key);
     hooks.toast("Nothing to ride here. V calls your bike, V twice the hauler.", "tip");
     return false;
   }
@@ -376,7 +441,8 @@ export function createPlay(hooks) {
     const spot = (v) => ({ x: Math.round(v.x), y: Math.round(v.y), dir: v.heading });
     if (play.vehicles) play.save.vehicles = { bike: spot(play.vehicles.bike), hauler: spot(play.vehicles.hauler) };
     // On a vehicle: where they would get off, so nobody comes back standing in a seat.
-    const at = p && play.riding && play.vehicles ? getOffSpot(play.vehicles[play.riding], hooks.blocked) : p;
+    // Out at sea there's no such place: the last one stays.
+    const at = p && ridden() ? standBeside(ridden(), hooks.blocked) : p;
     if (at) play.save.player = { x: Math.round(at.x), y: Math.round(at.y) };
   }
 
@@ -391,11 +457,12 @@ export function createPlay(hooks) {
     }
     if (!play.vehicles) return false;
     const still = { dx: 0, dy: 0, boost: false };
-    for (const kind of ["bike", "hauler"]) {
-      const v = play.vehicles[kind];
-      const wall = vehicleBlocked(kind);
+    for (const [key, v] of Object.entries(play.vehicles)) {
+      const mine = play.riding === key;
+      if (!mine && RIDES[v.kind] && !v.speed) continue; // it stands where the place put it
+      const wall = vehicleBlocked(v.kind);
       const from = { x: v.x, y: v.y };
-      play.vehicles[kind] = stepVehicle(v, play.riding === kind ? input : still, dt, play.riding === kind ? (x, y, radius) => wall(x, y, radius) || driven(x, y, radius, from) : wall, { load: play.save.trailer.length });
+      play.vehicles[key] = stepVehicle(v, mine ? input : still, dt, mine && goesOn(v.kind) !== "water" ? (x, y, radius) => wall(x, y, radius) || driven(x, y, radius, from) : wall, { load: v.kind === "hauler" ? play.save.trailer.length : 0 });
     }
     if (!play.riding) return false;
     const at = seat(play.vehicles[play.riding], hooks.world()?.biome);
@@ -432,7 +499,8 @@ export function createPlay(hooks) {
     return { key: `piece:${name}:${p.taskId}:${p.w}x${p.h}:${p.x},${p.y}:${max}:${isPrimer(p.taskId) ? 1 : 0}:${play.cutId ?? 0}`, x: Math.round(cx - size / 2), y: Math.round(cy - size / 2), w: size, h: size, sortY, layer, paint: (s) => paintLoose(s, p, size / 2, size / 2, max, isPrimer(p.taskId)) };
   }
 
-  function drawables(t) {
+  // near(box): is it in the picture? Optional.
+  function drawables(t, near = null) {
     const world = hooks.world();
     const out = [];
     if (!world) return out;
@@ -444,7 +512,11 @@ export function createPlay(hooks) {
     if (play.vehicles) {
       const loaded = play.save.trailer.filter((id) => !inAir(id) && play.crane?.taskId !== id).map(piece).filter(Boolean);
       const hand = play.save.hand && !inAir(play.save.hand) ? piece(play.save.hand) : null;
-      for (const kind of ["bike", "hauler"]) out.push(...vehicleDrawables(play.vehicles[kind], { biome: world.biome, t, rider: play.riding === kind ? hooks.character() : null, load: kind === "hauler" ? loaded : [], piece: kind === "bike" && play.riding === "bike" ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (play.riding === kind && d.key ? { ...d, show: true } : d)));
+      for (const [key, v] of Object.entries(play.vehicles)) {
+        const mine = play.riding === key;
+        if (!mine && near && !near({ x: v.x - 40, y: v.y - 60, w: 80, h: 90 })) continue;
+        out.push(...vehicleDrawables(v, { biome: world.biome, t, rider: mine ? hooks.character() : null, load: key === "hauler" ? loaded : [], piece: key === "bike" && mine ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (mine && d.key ? { ...d, show: true } : d)));
+      }
     }
     if (play.save.hand && !play.riding && player && !inAir(play.save.hand)) {
       const p = piece(play.save.hand);

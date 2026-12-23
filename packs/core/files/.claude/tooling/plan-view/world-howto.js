@@ -99,6 +99,38 @@ export const PRACTICE = {
     s.rect(2, 10, 16, 2, "#ff8a3c");
     s.rect(9, 9, 2, 4, "#3a4358");
   } },
+  cave: { name: "basket of crystals", paint(s) {
+    for (const [x, y, w, c, light] of [[3, 3, 4, "#4fd8c8", "#d4fff6"], [7, 1, 5, "#a77bff", "#ecdcff"], [12, 3, 4, "#4fd8c8", "#d4fff6"]]) {
+      s.rect(x + 1, y - 1, w - 2, 1, OUTLINE);
+      s.rect(x, y, w, 8, OUTLINE);
+      s.rect(x + 1, y, w - 2, 8, c);
+      vline(s, x + 1, y + 1, 7, light);
+    }
+    s.rect(1, 8, 18, 2, OUTLINE);
+    s.rect(2, 9, 16, 7, OUTLINE);
+    s.rect(3, 9, 14, 6, "#b07c44");
+    for (let y = 9; y < 15; y += 1) for (let x = 3; x < 17; x += 1) if ((x + (y >> 1) * 2) % 4 === 0) s.rect(x, y, 1, 1, y % 2 ? "#7d5228" : "#dcab6c");
+    hline(s, 2, 8, 16, "#e6bc80");
+  } },
+  rift: { name: "jar of echoes", paint(s) {
+    s.rect(6, 0, 8, 3, OUTLINE);
+    s.rect(7, 1, 6, 2, "#ffcf4d");
+    hline(s, 7, 1, 4, "#fff2b0");
+    s.rect(3, 4, 14, 11, OUTLINE);
+    s.rect(4, 3, 12, 13, OUTLINE);
+    s.rect(5, 4, 10, 11, "#5a35a8");
+    s.rect(4, 5, 12, 9, "#5a35a8");
+    // three rings of light, one in the other
+    for (const [x, y, w, h, c] of [[5, 6, 10, 7, "#a77bff"], [7, 7, 6, 5, "#ff8ad8"], [9, 8, 2, 3, "#ffffff"]]) {
+      hline(s, x + 1, y, w - 2, c);
+      hline(s, x + 1, y + h - 1, w - 2, c);
+      vline(s, x, y + 1, h - 2, c);
+      vline(s, x + w - 1, y + 1, h - 2, c);
+    }
+    vline(s, 5, 5, 4, "#e6daff");
+    s.rect(5, 10, 1, 1, "#e6daff");
+    for (const [x, y] of [[1, 3], [18, 7], [2, 12]]) s.rect(x, y, 1, 1, "#8affea");
+  } },
 };
 const THING = { w: 20, h: 16 };
 
@@ -167,12 +199,23 @@ export const STEPS = [
     keys: (f) => (f.riding === "bike" ? [["R", "get off"]] : [["V V", "call it"], ["SPACE", "get on"]]),
     done: (f) => f.riding === "hauler",
   },
+  {
+    id: "other-ride",
+    title: "Something else to ride",
+    If: (f) => f.vehicles && f.rides?.().length > 0,
+    text: (f) => (f.riding ? `Every place has rides of its own. Get off this one and try the ${lowerFirst(nearest(f, f.rides()).name)}.` : `Every place has rides of its own. Here there's the ${lowerFirst(nearest(f, f.rides()).name)}. Follow the arrow and get on.`),
+    keys: (f) => (f.riding ? [["R", "get off"]] : [["SPACE", "get on"]]),
+    at: (f) => nearest(f, f.rides()),
+    done: (f) => Boolean(f.riding) && !["bike", "hauler"].includes(f.riding),
+  },
+  { id: "ways", title: "Other places", If: (f) => f.ways > 0, text: (f) => `This isn't the only place. ${f.ways === 1 ? "One way leads" : `${f.ways} ways lead`} out of it, and all the places hang together. The map shows them.`, keys: () => [["P", "map, and back"]], done: (f) => f.map },
   { id: "needs", title: "What needs you", text: () => "What needs you turns yellow. The menu has the list, with the words to type in Claude Code. The keys are in there too.", keys: () => [["TAB", "menu, and back"]], done: (f) => f.panel },
   { id: "write", title: "Writing to the crew", If: (f) => !f.locked, text: () => "You can write to any of us, also with pictures and files. We know your plan and answer for real.", keys: () => [["T", "write"], ["ESC", "close"]], done: (f) => f.chat },
   { id: "collection", title: "Your collection", text: () => "When every piece is in, the build goes into your collection. It stays there, across all your projects.", keys: () => [["C", "open, and back"]], done: (f) => f.view === 5 },
   { id: "plan", title: "The plan", read: true, If: (f) => !f.plan, text: () => "Now the plan. Type /plan-project in Claude Code and tell me what you want to make. The city grows from it.", keys: () => [["SPACE", "I will"]] },
   { id: "bye", title: "That's all", read: true, text: () => "That's all you need. The rest you'll find by walking around. H brings me back.", keys: () => [["SPACE", "play"]] },
 ];
+const lowerFirst = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 const nearest = (f, spots) => [...spots].sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0] ?? null;
 
 // Anything → { done: [ids], off }: what the browser remembered.
@@ -208,7 +251,6 @@ export function createHowTo(hooks, kept = readKept(null)) {
     const world = hooks.world();
     const biome = Object.hasOwn(PRACTICE, world.biome) ? world.biome : "meadow";
     const site = world.site;
-    const lower = (name) => name.charAt(0).toLowerCase() + name.slice(1);
     const hauler = vehicleSkin(biome, "hauler");
     return {
       ...facts,
@@ -217,9 +259,9 @@ export function createHowTo(hooks, kept = readKept(null)) {
       mark: site ? { x: site.x + SITE.w / 2 - 12, y: site.y + SITE.apron.y + 26 } : null,
       thing: { ...thing, name: PRACTICE[biome].name },
       carrying: Boolean(facts.hand || facts.trailer || thing.held),
-      bike: lower(vehicleSkin(biome, "bike").name),
-      hauler: lower(hauler.name),
-      prikolica: lower(hauler.trailer),
+      bike: lowerFirst(vehicleSkin(biome, "bike").name),
+      hauler: lowerFirst(hauler.name),
+      prikolica: lowerFirst(hauler.trailer),
       walked: own.walked,
       rode: own.rode,
     };
@@ -362,8 +404,8 @@ export function createHowTo(hooks, kept = readKept(null)) {
     const next = own.tick ? null : step();
     const at = next?.at?.(f);
     if (!at || Math.hypot(at.x - f.x, at.y - f.y) < 44) return null; // there already: the line with the keys says the rest
-    const label = { talk: "SVETA", shop: "WORKSHOP", pick: f.thing.name.toUpperCase(), place: "SITE" }[next.id];
-    return { x: at.x, y: at.y, kind: next.id === "place" ? "place" : "piece", label, up: { talk: 66, shop: 66, pick: 24, place: 22 }[next.id] ?? 24 };
+    const label = { talk: "SVETA", shop: "WORKSHOP", pick: f.thing.name.toUpperCase(), place: "SITE", "other-ride": at.name?.toUpperCase() }[next.id];
+    return { x: at.x, y: at.y, kind: next.id === "place" ? "place" : "piece", label, up: { talk: 66, shop: 66, pick: 24, place: 22, "other-ride": 40 }[next.id] ?? 24 };
   }
 
   // ---------------------------------------------------------------- what's drawn

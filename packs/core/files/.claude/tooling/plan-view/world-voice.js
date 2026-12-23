@@ -315,8 +315,17 @@ function thingTalk(target, world, state, real, docsModel, waiting, next, topic) 
   switch (thing.kind) {
     case "busstop":
       return away(["The bus stop. The timetable names all the other places, and under it somebody wrote: it comes when it comes."]);
-    case "plotsign":
-      return away(["A free plot, right in the middle of town.", "What you build stands in one place, and it isn't this one. \"Build here\" moves it."]);
+    case "plotsign": {
+      const { guest } = target;
+      if (guest) return away([`${guest.name}. ${guest.what ?? ""}`.trim(), guest.finishedAt ? `It belongs to ${guest.project}, another project of yours, and every piece is in.` : `It belongs to ${guest.project}, another project of yours: ${guest.placed} of ${guest.total} pieces so far.`]);
+      return away(["A free plot, right in the middle of town.", "What you build stands in one place, and it isn't this one. \"Build here\" moves it. A new project can start here too."]);
+    }
+    case "worksign":
+    case "materials": {
+      const { monument } = target;
+      const percent = Math.round((monument?.share ?? 0) * 100);
+      return away(["A monument for everyone who builds. The city puts it up, and whoever comes by can help.", percent >= 100 ? "It's finished, and it's yours as much as anybody's." : `${percent ? `${percent}% of it stands.` : "Nothing stands yet."} Take a load from the materials and carry it to the marked spot.`]);
+    }
     case "gate":
       // somebody else's town: nothing here is about the plan
       if (world?.visit) return away(["The Gate. Everyone who comes to town walks through here once.", "You're only looking round: the crew and what you build are at home."]);

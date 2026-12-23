@@ -194,7 +194,7 @@ export const PROPS = {
   boat: { w: 64, h: 40, solid: null }, // on water only
   bollard: { w: 16, h: 16, solid: { x: 6, y: 8, w: 4, h: 5 } },
   ...YARD_PROPS,
-  ...Object.fromEntries(Object.entries(SIGHTS).map(([kind, { w, h, solid }]) => [kind, { w, h, solid }])),
+  ...Object.fromEntries(Object.entries(SIGHTS).map(([kind, { w, h, solid, solids }]) => [kind, { w, h, solid, ...(solids && { solids }) }])),
 };
 export { SIGHTS, YARD_PROPS };
 

@@ -1,75 +1,105 @@
-// Loxper city: the layout. Pure and deterministic: the same plan, seed and environment always give the same city.
+// Loxper city: the layout of a place, the town and the land around it. Pure and deterministic: the same plan, seed and
+// environment always give the same place.
 //
-// How a city grows here (like a real one, from the middle out, never from a grid):
-//   1. the project's site on its square, then the water, the rail line or the lake this environment has
-//   2. the entrance square with the Gate and the road out to the other places, then the four archive buildings and the
-//      depot at their own addresses
+// How a town grows here (like a real one, from the middle out):
+//   1. the project's site on its square (on a visit an open plot), then the water or the rail line this environment has
+//   2. the entrance square with the Gate, the roundabout before it and the road out of town, then the four archive
+//      buildings and the depot at their own addresses
 //   3. one district per milestone. A district grows its lanes one by one (each a small street or court with its
 //      workshops), sets each where it fits best and joins it to the streets that are already there
-//   4. parks, markets and what else the place is known for, then a few streets that close the loops
-//   5. houses along every street, street furniture, trees, and wild land at the edge
+//   4. the main streets across the whole town and round about it (city-streets.js); squares, markets, parks and what else
+//      the place is known for beside them; the small streets that cut the rest into blocks
+//   5. houses with their yards along every street (city-homes.js), street furniture, trees
+//   6. the land around it with the ways to the other places (land-plan.js)
 // Everything a district is made of is seeded by its milestone's ID, so a plan that grows keeps the city people know.
 //
-// Places are counted in tiles from the site's top left corner (0, 0) until the very end, when the finished city is cut
-// out and moved to the world's own corner.
+// Places are counted in tiles from the site's top left corner (0, 0) until the very end, when the finished world is cut
+// out and moved to its own corner (city-cut.js).
 
-import { TILE, SURFACE, THING_SIZES, LOT, SITE, PROPS, buildingSolid } from "./city-kit.js";
+import { TILE, SURFACE, THING_SIZES, PROPS, RIDES, SIGHTS } from "./city-kit.js";
+import { GATE_SIDE } from "./world-map.js";
 import { hashString, noise } from "./world-art.js";
-import { BUILT, Board, DIRS, DRESS, FLOOR, FREE, HIDES_NOTHING, KEEP, LOT_T, SITE_H, SITE_W, SIZES, WAY, WET, blob, blockedTiles, building, corners, covers, dice, dress, findPlace, findWay, footOf, joinNet, nearness, pave, piece, prop, putProp, putThing, scatter, setDown, smooth, swept, tilesOf, unite } from "./city-board.js";
+import { BUILT, Board, DIRS, DRESS, FLOOR, FREE, HIDES_NOTHING, KEEP, LINE, LOT_T, SITE_H, SITE_W, SIZES, WAY, WET, YARD, blob, building, covers, dice, dress, findPlace, findWay, footOf, joinNet, nearness, pave, piece, prop, putProp, putThing, scatter, setDown, smooth, swept, tilesOf, unite } from "./city-board.js";
+import { closeGaps, homeOf, homesPiece, layHomes } from "./city-homes.js";
+import { joinStreets, layLanes, layMainStreets } from "./city-streets.js";
+import { cutOut } from "./city-cut.js";
 
-const { GROUND, ROAD, WALK, PLAZA, PARK, WATER, ALLEY, BRIDGE, CROSSING, EDGE } = SURFACE;
+const land = await import("./land-plan.js").catch(() => ({}));
+
+const { GROUND, ROAD, WALK, PLAZA, PARK, WATER, ALLEY, BRIDGE, CROSSING, EDGE, RAIL, CLIFF, FIELD } = SURFACE;
 
 // ---------------------------------------------------------------- what makes each place a different town
 
-// wander: how far a street strays from the straight way · turn: what a corner costs it · lanes: which shapes the task
-// streets take · jog: lanes sway tile by tile (soft) or step aside (hard) · houses: how much of a street front is built
-// up, and with what · green: trees in the open · water: the big thing the town is built around.
-const STYLES = {
+// size: the built-up part, in tiles · wander: how far a street strays from the straight way · turn: what a corner costs
+// it · lanes: which shapes the task streets take · jog: lanes sway tile by tile (soft) or step aside (hard) · centre: what
+// stands around the site and along the main streets · green: trees in the open · water: the big thing the town is built
+// around · places: what else is there, in the order it finds room · grid: the main streets (rim: how far from the town's
+// edge the round lies; cols, rows: tiles between two of them; band: how far one strays) and the small ones (deep: tiles
+// between two; sway; across: tiles between two alleys; skip: how often a block stays open).
+export const STYLES = {
   meadow: {
+    name: "meadow", size: [182, 118],
     main: 3, side: 2, wander: 13, turn: 10, jog: "soft", lanes: { street: 4, bend: 3, court: 3 }, wide: 0.25, gaps: [1, 3], setback: [0, 0, 1, 1, 2], laneGap: 3,
-    houses: 0.62, houseGap: [1, 3], kinds: { house: 7, shop: 2, hall: 0.6 }, centre: { house: 3, shop: 4, hall: 1.2, tower: 0.4 }, green: 0.3, infill: 0.02, court: PLAZA, middle: ["tree", "bigtree", "fountain"],
-    water: "river", extras: ["field", "park", "market", "field", "landmark", "park", "field"], entrance: [2, 1, 0],
+    centre: { house: 3, shop: 5, hall: 1, tower: 0.4 }, green: 0.3, court: PLAZA, middle: ["tree", "bigtree", "fountain"], water: "river",
+    grid: { rim: 13, round: 0.72, rough: 15, scale: 34, cols: [34, 46], rows: [28, 36], tee: 0.4, wander: 6, turn: 5, narrow: 0.5, deep: [9, 11], sway: 1.8, across: [16, 27], broad: 0.35, skip: 0.05, up: 14, beyond: 0.36 },
+    places: ["market", "sight:chapel", "park", "landmark", "plaza", "allotments", "park", "playground", "field", "allotments", "park", "field"],
   },
   sand: {
+    name: "sand", size: [176, 116],
     main: 3, side: 2, wander: 20, turn: 3, jog: "soft", lanes: { court: 5, bend: 3, street: 2 }, wide: 0.1, gaps: [1, 2], setback: [0, 0, 1], laneGap: 3,
-    houses: 0.85, houseGap: [0, 1], kinds: { house: 8, shop: 1.5, hall: 0.4 }, centre: { house: 4, shop: 4, hall: 1, tower: 0.6 }, green: 0.07, infill: 0.22, court: PLAZA, middle: ["tree", "fountain", "tree"],
-    water: "oasis", extras: ["market", "landmark", "park", "market", "ruin"], entrance: [2, 1, 3],
+    centre: { house: 4, shop: 5, hall: 1, tower: 0.7 }, green: 0.07, court: PLAZA, middle: ["tree", "fountain", "tree"], water: "oasis",
+    grid: { rim: 11, round: 0.86, rough: 17, scale: 26, cols: [30, 42], rows: [25, 33], tee: 0.5, wander: 10, turn: 2, narrow: 0.6, walk: 0, deep: [7, 8], sway: 2.6, across: [9, 16], broad: 0.1, skip: 0.02, alley: ALLEY, up: 26, beyond: 0.42 },
+    places: ["market", "landmark", "market", "park", "market", "plaza", "sight:idol", "park", "landmark", "market"],
   },
   snow: {
+    name: "snow", size: [172, 122],
     main: 3, side: 2, wander: 18, turn: 6, jog: "soft", lanes: { street: 3, bend: 4, court: 3 }, wide: 0.1, gaps: [2, 4], setback: [0, 1, 1, 2], laneGap: 4,
-    houses: 0.36, houseGap: [2, 5], kinds: { house: 9, shop: 1, hall: 0.4 }, centre: { house: 4, shop: 3, hall: 1 }, green: 0.46, court: PLAZA, middle: ["bigtree", "tree", "statue"],
-    water: "lake", extras: ["landmark", "park", "woods", "park", "woods"], entrance: [1, 2, 0],
+    centre: { house: 4, shop: 4, hall: 1 }, green: 0.42, court: PLAZA, middle: ["bigtree", "tree", "statue"], water: "lake",
+    grid: { rim: 14, round: 0.94, rough: 26, scale: 30, cols: [48, 64], rows: [34, 46], tee: 0.6, wander: 12, turn: 3, narrow: 0.6, deep: [10, 13], sway: 3.4, across: [24, 36], broad: 0.1, skip: 0.14, up: 6, beyond: 0.3 },
+    places: ["market", "sight:chapel", "landmark", "park", "woods", "playground", "woods", "park", "woods", "woods"],
   },
   neon: {
+    name: "neon", size: [198, 132],
     main: 4, side: 3, wander: 3, turn: 34, jog: "hard", lanes: { street: 4, bend: 4, court: 2 }, wide: 0.5, gaps: [1, 2], setback: [0, 0, 0, 1], laneGap: 3,
-    houses: 0.94, houseGap: [0, 1], kinds: { house: 3, shop: 4, tower: 3, hall: 0.7 }, centre: { shop: 3, tower: 5, hall: 1 }, green: 0.05, infill: 0.5, pavements: true, court: PLAZA, middle: ["statue", "tree", "fountain"],
-    water: "canal", extras: ["market", "park", "landmark", "plaza", "market"], entrance: [2, 0, 1],
+    centre: { shop: 2, tower: 4, block: 4, mega: 2.4 }, green: 0.05, pavements: true, court: PLAZA, middle: ["statue", "tree", "fountain"], water: "canal",
+    grid: { rim: 12, rough: 9, scale: 44, hold: 0.5, cols: [28, 40], rows: [24, 31], tee: 0.4, wander: 0, turn: 60, narrow: 0.12, deep: [9, 12], sway: 0, across: [13, 22], broad: 0.8, skip: 0, up: 10, beyond: 0.62 },
+    places: ["sight:holo", "market", "sight:arcade", "sight:ferris", "plaza", "sight:shrine", "landmark", "market", "park", "sight:tramstop", "sight:serverfarm", "plaza", "sight:shrine", "park", "market", "sight:tramstop"],
   },
   rust: {
+    name: "rust", size: [180, 124],
     main: 3, side: 2, wander: 5, turn: 26, jog: "hard", lanes: { street: 5, court: 3, bend: 2 }, wide: 0.6, gaps: [1, 3], setback: [0, 1, 1], laneGap: 3,
-    houses: 0.6, houseGap: [1, 3], kinds: { house: 4, shop: 2, hall: 3 }, centre: { shop: 3, hall: 4, tower: 0.6 }, green: 0.08, infill: 0.05, court: ALLEY, middle: ["statue", "crates", "tree"],
-    water: "rail", extras: ["store", "pond", "landmark", "store", "park"], entrance: [2, 0, 1],
+    centre: { shop: 4, hall: 4, tower: 0.6 }, green: 0.08, court: ALLEY, middle: ["statue", "crates", "tree"], water: "rail",
+    grid: { rim: 12, round: 0.1, rough: 8, scale: 40, hold: 0.6, cols: [38, 52], rows: [26, 34], tee: 0.4, wander: 0, turn: 44, narrow: 0.4, deep: [7, 8], sway: 0, across: [18, 30], broad: 0.5, skip: 0.03, up: 6, beyond: 0.5 },
+    places: ["market", "sight:furnace", "store", "landmark", "sight:tanks", "store", "park", "sight:gantry", "playground", "pond", "sight:tanks", "store"],
   },
   harbor: {
+    name: "harbor", size: [186, 118],
     main: 4, side: 2, wander: 6, turn: 22, jog: "hard", lanes: { street: 4, bend: 3, court: 3 }, wide: 0.4, gaps: [1, 2], setback: [0, 0, 1], laneGap: 3,
-    houses: 0.78, houseGap: [0, 2], kinds: { house: 5, shop: 3, hall: 2 }, centre: { shop: 4, house: 2, hall: 3, tower: 0.5 }, green: 0.1, infill: 0.16, pavements: true, court: PLAZA, middle: ["fountain", "tree", "statue"],
-    water: "coast", extras: ["store", "park", "store", "market", "landmark"], entrance: [2, 0, 3],
+    centre: { shop: 5, house: 2, hall: 3, tower: 0.5 }, green: 0.1, pavements: true, court: PLAZA, middle: ["fountain", "tree", "statue"], water: "coast",
+    grid: { rim: 12, round: 0.3, rough: 9, scale: 38, hold: 0.7, cols: [30, 40], rows: [25, 32], tee: 0.45, wander: 0, turn: 32, narrow: 0.4, deep: [8, 9], sway: 0, across: [16, 26], broad: 0.45, skip: 0.02, up: 10, beyond: 0.45 },
+    places: ["market", "sight:containers", "store", "plaza", "landmark", "market", "park", "sight:tanks", "store", "sight:containers", "playground", "park"],
   },
   orbit: {
+    name: "orbit", size: [180, 118],
     main: 3, side: 2, wander: 1, turn: 44, jog: "hard", lanes: { court: 6, street: 2, bend: 2 }, wide: 0.5, gaps: [2, 3], setback: [0, 0, 1], laneGap: 4,
-    houses: 0.42, houseGap: [1, 4], kinds: { house: 6, hall: 2, tower: 0.7, shop: 1 }, centre: { hall: 3, house: 3, tower: 1.5 }, green: 0.02, court: PLAZA, middle: ["fountain", "statue", "tree"],
-    water: "craters", extras: ["dome", "landmark", "dome", "store", "dome"], entrance: [2, 0, 1],
+    centre: { hall: 3, house: 3, tower: 1.5 }, green: 0.02, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "craters",
+    grid: { pattern: "rings", curved: true, rim: 13, round: 1, rough: 0, wander: 0, turn: 6, narrow: 0.4, rings: 14, deep: [8, 9], sway: 0, across: [18, 28], skip: 0.08, beyond: 0.34 },
+    places: ["dome", "sight:greenhouse", "landmark", "dome", "store", "dome", "sight:greenhouse", "dome", "crater", "store", "crater"],
   },
-};
-
-const STREET_NAMES = {
-  meadow: ["Mill Street", "Bridge Road", "Orchard Lane", "Baker's Row", "Willow Way", "Miller's Lane", "Church Street", "Swan Lane", "Apple Street", "Ferry Road", "Smith's Lane", "Hay Street"],
-  sand: ["Spice Street", "Well Lane", "Lantern Way", "Potter's Lane", "Palm Street", "Weaver's Row", "Caravan Road", "Copper Lane", "Fig Street", "Salt Road", "Dune Lane", "Star Alley"],
-  snow: ["Pine Road", "Lift Lane", "Chimney Lane", "Sled Street", "Wolf Path", "Fir Lane", "Baker's Climb", "Ridge Road", "Ice Lane", "Woodcutter's Way", "Bell Path", "High Lane"],
-  neon: ["Signal Avenue", "Canal Street", "Static Row", "Neon Lane", "Vector Street", "Night Market", "Echo Street", "Circuit Row", "Volt Street", "Pixel Lane", "Mirror Street", "Late Street"],
-  rust: ["Furnace Road", "Hammer Lane", "Coal Street", "Boiler Row", "Anvil Road", "Slag Lane", "Rivet Street", "Crane Road", "Chain Lane", "Bolt Street", "Smelter Way", "Gear Lane"],
-  harbor: ["Harbour Street", "Rope Lane", "Anchor Road", "Fish Street", "Sailmaker's Row", "Customs Road", "Gull Lane", "Pier Road", "Net Lane", "Lighthouse Road", "Tar Lane", "Captain's Row"],
-  orbit: ["Corridor A", "Corridor B", "Ring Road", "Airlock Way", "Crater Road", "Relay Street", "Lander Road", "Corridor C", "Dust Lane", "Antenna Way", "Module Row", "Far Side Road"],
+  cave: {
+    name: "cave", size: [174, 116],
+    main: 3, side: 2, wander: 14, turn: 8, jog: "soft", lanes: { court: 4, bend: 4, street: 3 }, wide: 0.2, gaps: [1, 3], setback: [0, 0, 1], laneGap: 3,
+    centre: { house: 5, shop: 4, hall: 1.4 }, green: 0.12, court: PLAZA, middle: ["fountain", "statue", "tree"], water: "stream",
+    grid: { pattern: "terraces", rim: 12, round: 0.9, rough: 13, scale: 28, wander: 6, turn: 4, narrow: 0.5, deep: [7, 8], sway: 1.4, bow: 9, across: [13, 22], broad: 0.15, skip: 0.04, up: 5, beyond: 0.36 },
+    places: ["market", "sight:bigcrystal", "plaza", "sight:giantshroom", "landmark", "park", "market", "sight:giantshroom", "store", "park"],
+  },
+  rift: {
+    name: "rift", size: [180, 120],
+    main: 3, side: 2, wander: 10, turn: 6, jog: "soft", lanes: { court: 5, bend: 5, street: 1 }, wide: 0.3, gaps: [1, 4], setback: [0, 1, 1, 2], laneGap: 4,
+    centre: { house: 4, shop: 3, tower: 2, hall: 0.6 }, green: 0.16, court: PLAZA, middle: ["fountain", "statue", "bigtree"], water: "void",
+    grid: { pattern: "spiral", rim: 13, round: 1, rough: 9, scale: 40, wander: 6, turn: 4, narrow: 0.5, rings: 12, deep: [9, 12], sway: 3, across: [18, 30], skip: 0.22, beyond: 0.28 },
+    places: ["sight:clockface", "market", "sight:eye", "plaza", "sight:stairs", "landmark", "sight:mirror", "park", "sight:arch", "crater", "park", "crater"],
+  },
 };
 
 // ---------------------------------------------------------------- a lane: one street or court with its workshops
@@ -517,6 +547,42 @@ const PLACES = {
     blob(board, 0, 0, d.int(3, 5) - 0.4, 2.6, WATER, WET, seed + 3, 0.3);
     scatter(board, d, 5, ["rock", "barrel", "bush", "tree"], { apart: 2 });
   },
+  // one of the place's sights on a square of its own, with room to stand before it
+  sight(board, d, style, seed, kind) {
+    const { w, h } = PROPS[kind];
+    const [tw, th] = [Math.ceil(w / TILE), Math.ceil(h / TILE)];
+    const [left, right, before] = [d.int(2, 3), d.int(2, 3), d.int(4, 5)];
+    const floor = kind === "chapel" || kind === "giantshroom" ? PARK : style.court;
+    board.fill(-left, th - 3, tw + left + right, 3, floor, FLOOR);
+    board.fill(-left, th, tw + left + right, before, style.court, FLOOR);
+    for (const x of [-left, tw + right - 1]) if (d.chance(0.6)) board.fill(x, th - 3, 1, 1, GROUND, FREE);
+    board.fill(0, 0, tw, th, null, BUILT);
+    board.keep(0, th, tw, 1);
+    board.props.push({ kind, x: Math.floor((tw * TILE - w) / 2), y: th * TILE - h, w, h, variant: d.int(0, 3), seed: d.int(0, 1e6), flip: false });
+    scatter(board, d, d.int(3, 5), ["bench", "lamp", "planter", "tree", "lamp"], { apart: 2 });
+    const y = th + before - 2;
+    return [{ x: (tw >> 1) - 1, y, dir: 1 }, { x: -left, y: th + 1, dir: 2, cost: 5 }, { x: tw + right - 2, y: th + 1, dir: 0, cost: 5 }];
+  },
+  // beds in rows behind a low fence: what people without a yard have
+  allotments(board, d) {
+    const w = d.int(10, 15);
+    const h = d.int(7, 9);
+    board.fill(0, 0, w, h, SURFACE.GARDEN, FLOOR);
+    const gap = d.int(3, w - 5);
+    for (let x = 0; x < w; x += 1) for (const y of [0, h - 1]) if (y === 0 || x < gap || x > gap + 1) dress(board, "fence", x, y, d);
+    for (let y = 1; y < h - 1; y += 1) for (const x of [0, w - 1]) dress(board, "fencev", x, y, d);
+    for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 3; x += 2) if (x !== gap && x !== gap - 1 && x !== gap + 1 && d.chance(0.9)) board.props.push(prop("bed", x * TILE, y * TILE, d));
+    dress(board, "shed", w - 3, 1, d);
+    if (d.chance(0.7)) dress(board, "barrel", 1, 1, d);
+    board.each(gap, 1, 2, h - 1, (i) => (board.surf[i] = SURFACE.PATH));
+    return [{ x: gap, y: h - 2, dir: 1 }];
+  },
+  playground(board, d, style, seed) {
+    blob(board, 0, 0, d.int(5, 6), 4.4, PARK, FLOOR, seed, 0.25);
+    dress(board, "play", -3, -1, d);
+    dress(board, "play", 1, 0, d);
+    scatter(board, d, 6, ["tree", "bench", "bush", "bench", "tree", "lamp"], { apart: 1 });
+  },
   ruin(board, d, style, seed) {
     blob(board, 0, 0, 5, 4, PLAZA, FLOOR, seed, 0.7);
     scatter(board, d, 9, ["rock", "rock", "statue", "rock", "bush"], { apart: 1 });
@@ -558,8 +624,10 @@ const PLACES = {
 function placePiece(name, seed, key, style) {
   const d = dice(seed, name, key);
   const board = new Board(-18, -18, 36, 36);
-  const mouths = PLACES[name](board, d, style, hashString(`${seed}|${name}|${key}`) & 0xffff);
-  if (mouths) return piece(board, mouths);
+  const [what, more] = name.split(":");
+  const mouths = PLACES[what](board, d, style, hashString(`${seed}|${name}|${key}`) & 0xffff, more);
+  board.occ.forEach((occ, i) => occ === WET && (board.ford[i] = 3)); // streets go round a pond
+  if (mouths) return piece(board, mouths, { name });
   // from any side: the last two open tiles that way
   const out = [];
   for (let dir = 0; dir < 4; dir += 1) {
@@ -572,25 +640,25 @@ function placePiece(name, seed, key, style) {
       break;
     }
   }
-  return piece(board, out);
+  return piece(board, out, { name });
 }
 
 // ---------------------------------------------------------------- the water, the line, the coast
 
-function layWater(board, kind, seed, square, entrance, towards) {
+// Which side of the site each of them lies on: where the ways to the other places leave room for it (world-map.js).
+const WATER_SIDE = { river: 2, canal: 1, coast: 1, rail: 3, stream: 1 };
+
+// The big thing the town is built around, over the whole board: a bigger town sees more of the same river. The town
+// spreads over both its banks. area: the town's box (a port has its quays there, and an open shore beyond).
+function layWater(board, kind, seed, square, area) {
   const d = dice(seed, "water");
   const s = hashString(`${seed}|water`) & 0xffff;
-  // The river and the canal pass between the site and a district, so there's a bridge to cross; the sea and the line lie
-  // where nothing else wants to be. Never on the side the visitor comes from.
-  const free = [0, 1, 2, 3].filter((x) => x !== entrance);
-  const between = free.filter((x) => towards.includes(x));
-  const open = free.filter((x) => !towards.slice(0, 2).includes(x) && !(kind === "coast" && x === 3));
-  const side = ["river", "canal", "rail"].includes(kind) && between.length ? (between.includes(towards[0]) && d.chance(0.65) ? towards[0] : d.pick(between)) : d.pick(open.length ? open : free);
+  const side = WATER_SIDE[kind];
+  if (side === undefined) return { kind, side: d.pick([0, 1, 2, 3]) };
   const upright = side % 2 === 0;
   const sign = side === 0 || side === 1 ? 1 : -1;
   const edge = side === 0 ? square.x + square.w : side === 1 ? square.y + square.h : side === 2 ? square.x : square.y;
   const across = (offset) => edge + sign * offset;
-  // always walked from the same far end: a bigger city sees more of the same river
   const from = -300;
   const to = 330;
   const set = (t, c, surf, occ) => {
@@ -602,85 +670,87 @@ function layWater(board, kind, seed, square, entrance, towards) {
     board.surf[i] = surf;
     board.occ[i] = occ;
     if (occ === WAY) board.through[i] = 1;
+    else board.ford[i] = kind === "coast" ? 3 : upright ? 2 : 1;
   };
-  if (kind === "river") {
-    const width = d.int(4, 5);
-    const base = d.int(5, 7);
+  if (kind === "river" || kind === "stream") {
+    const width = kind === "river" ? d.int(5, 6) : d.int(3, 4);
+    const base = kind === "river" ? d.int(11, 15) : d.int(8, 12);
     const phase = d.next() * 6;
     for (let t = from; t < to; t += 1) {
-      const c = across(base + Math.sin(t / 11 + phase) * 2 + (smooth(t, 3, 17, s) - 0.5) * 7);
+      const c = across(base + Math.sin(t / 13 + phase) * 2.4 + (smooth(t, 3, 19, s) - 0.5) * 8);
       const w = width + Math.round((smooth(t, 90, 8, s) - 0.5) * 2.4);
       for (let k = 0; k < w; k += 1) set(t, Math.round(c) + k * sign, WATER, WET);
     }
+    return { kind, side, upright };
   }
   if (kind === "canal") {
     // straight pieces that step aside, a quay on both sides
-    let c = d.int(4, 7);
-    let until = from + d.int(14, 30);
+    let c = d.int(5, 8);
+    let until = from + d.int(20, 40);
     for (let t = from; t < to; t += 1) {
       let reach = [c, c];
       if (t >= until) {
         const step = d.pick([-1, 1]) * d.int(4, 7);
-        const nextC = Math.max(3, Math.min(17, c + step));
+        const nextC = Math.max(4, Math.min(18, c + step));
         reach = [Math.min(c, nextC), Math.max(c, nextC)];
         c = nextC;
-        until = t + d.int(18, 34);
+        until = t + d.int(26, 48);
         // the corner is as wide as the canal itself
-        for (let back = 0; back < 3; back += 1) for (let k = reach[0]; k < reach[1] + 3; k += 1) set(t - back, across(k), WATER, WET);
+        for (let back = 0; back < 4; back += 1) for (let k = reach[0]; k < reach[1] + 4; k += 1) set(t - back, across(k), WATER, WET);
       }
-      for (let k = reach[0]; k < reach[1] + 3; k += 1) set(t, across(k), WATER, WET);
+      for (let k = reach[0]; k < reach[1] + 4; k += 1) set(t, across(k), WATER, WET);
     }
     const quay = [];
     for (let i = 0; i < board.occ.length; i += 1) if (board.occ[i] === FREE) {
       const x = (i % board.w) + board.x0;
       const y = Math.floor(i / board.w) + board.y0;
+      if (x < area.x || y < area.y || x >= area.x + area.w || y >= area.y + area.h) continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => board.occAt(x + dx, y + dy) === WET)) quay.push(i);
     }
     for (const i of quay) {
       board.surf[i] = WALK;
       board.occ[i] = WAY;
-      board.through[i] = 1;
     }
+    return { kind, side, upright };
   }
   if (kind === "coast") {
-    // a built waterfront: long straight quays that step in and out, open sea behind them
-    let c = d.int(5, 7);
-    let until = from + d.int(8, 20);
+    // a built waterfront: long straight quays that step in and out, open sea behind them; past the town a shore
+    const [a, b] = [area.x, area.x + area.w];
+    let c = d.int(16, 18);
+    let until = a + d.int(16, 30);
     const quays = [];
-    for (let t = from; t < to; t += 1) {
+    for (let t = a; t < b; t += 1) {
       if (t >= until) {
-        c = Math.max(4, Math.min(12, c + d.pick([-1, 1]) * d.int(2, 4)));
-        until = t + d.int(12, 24);
+        c = Math.max(14, Math.min(22, c + d.pick([-1, 1]) * d.int(2, 4)));
+        until = t + d.int(18, 34);
       }
       quays.push([t, c]);
-      if (t >= (upright ? board.y0 : board.x0) && t < (upright ? board.y0 + board.h : board.x0 + board.w)) for (let k = c; k < Math.max(board.w, board.h); k += 1) set(t, across(k), WATER, WET);
+    }
+    for (let t = board.x0; t < board.x0 + board.w; t += 1) {
+      const at = t < a ? quays[0][1] : t >= b ? quays.at(-1)[1] : quays[t - a][1];
+      const out = Math.max(0, a - t, t - b + 1);
+      const shore = at + Math.round((smooth(t, 7, 9, s) - 0.5) * Math.min(10, out * 0.8));
+      for (let k = shore; k < board.h; k += 1) set(t, across(k), WATER, WET);
     }
     for (const [t, front] of quays) for (let k = front - 3; k < front; k += 1) set(t, across(k), WALK, WAY);
     // where a quay steps out, its side is a quay too
     for (let j = 1; j < quays.length; j += 1) {
-      const [t, a] = quays[j - 1];
-      const [, b] = quays[j];
-      if (a === b) continue;
-      for (let k = Math.min(a, b) - 3; k < Math.max(a, b); k += 1) for (let r = 0; r < 3; r += 1) set(a > b ? t - r : t + 1 + r, across(k), WALK, WAY);
+      const [t, p] = quays[j - 1];
+      const [, q] = quays[j];
+      if (p === q) continue;
+      for (let k = Math.min(p, q) - 3; k < Math.max(p, q); k += 1) for (let r = 0; r < 3; r += 1) set(p > q ? t - r : t + 1 + r, across(k), WALK, WAY);
     }
-    return { side, upright, sign, across, quays };
+    for (let i = 0; i < board.through.length; i += 1) board.through[i] = 0;
+    return { kind, side, upright, sign, across, quays, front: across(4) };
   }
-  if (kind === "rail") {
-    // the works' line: dead straight past the site, the town grew along it
-    const c = d.int(5, 8);
-    const way = [];
-    const first = upright ? board.y0 : board.x0;
-    for (let t = first; t <= first + (upright ? board.h : board.w) - 3; t += 1) {
-      const at = across(c) - (sign < 0 ? 2 : 0);
-      way.push(upright ? [at, t] : [t, at]);
-    }
-    for (const [x, y] of way) {
-      board.fill(x, y, 3, 3, ROAD, WAY);
-      board.each(x, y, 3, 3, (i) => (board.through[i] = 1));
-    }
-    return { side, upright, way };
-  }
-  return { side, upright };
+  // the works' line: dead straight past the site, the town grew along it
+  const c = d.int(7, 10);
+  const way = [];
+  for (let t = board.x0; t <= board.x0 + board.w - 3; t += 1) way.push([t, across(c) - 2]);
+  for (const [x, y] of way) board.fill(x, y, 3, 3, RAIL, LINE);
+  board.occ.forEach((occ, i) => occ === LINE && (board.ford[i] = 1));
+  board.streets.push({ kind: "rail", width: 3, way });
+  return { kind, side, upright, way };
 }
 
 // ---------------------------------------------------------------- the city
@@ -704,27 +774,27 @@ function stepsFromSite(board) {
 }
 
 // milestones: [{ id, staked, lanes: [{ id, key, tasks: [{ id, wave }], plots }] }] (plots: how many a staked lane shows)
-// visit: somebody else's town, without the site, the crew and the archive; a free plot in the middle instead.
-// → { tilesW, tilesH, surface, solid, props, buildings, things, districts, streets, site, spawn, strip, parking, wayout,
-// plot }, in px from the world's corner. A district's `index` is its milestone's place in the list. wayout: the road out,
-// { ring, out, stop, ask, arrive } (traffic.js drives on it; in `ask` the game asks where to; `arrive` is where one comes in).
+// visit: somebody else's town, without the site, the crew and the archive; an open plot in the middle instead.
+// → { tilesW, tilesH, surface, solid, mask, sea, props, buildings, things, districts, streets, drive, stops, site, spawn,
+// strip, parking, wayout, exits, spots, habitats, rides, worksites, plot }, in px from the world's corner (the contract is
+// in notes/connected-world.md). A district's `index` is its milestone's place in the list.
 export function planCity(plan) {
   // It fits the first time but for rare cases: then on a bigger board, and after that with other luck.
   let city = null;
-  for (let k = 0; k < 8 && !city?.whole; k += 1) city = growCity({ ...plan, seed: k < 3 ? plan.seed : `${plan.seed}+${k}` }, 1.35 ** Math.min(k, 3)) ?? city;
+  for (let k = 0; k < 7 && !city?.whole; k += 1) city = growCity({ ...plan, seed: k < 2 ? plan.seed : `${plan.seed}+${k}` }, 1 + Math.min(k, 3) * 0.18) ?? city;
   return city;
 }
 
 // The town while it grows: what stands (board) and how far it reaches (box, in tiles).
 class Town {
   constructor(board, style, seed, square) {
-    Object.assign(this, { board, style, seed, box: { ...square }, roadSeed: hashString(`${seed}|roads`) & 0xffff, whole: true });
+    Object.assign(this, { board, style, seed, box: { ...square }, roadSeed: hashString(`${seed}|roads`) & 0xffff, whole: true, area: null, mouths: [], round: null, water: null, spots: [], habitats: [], rides: [], stops: [], worksites: [] });
   }
 
   // A street from any of these places to the nearest one that leads to the site; narrower when there's no room.
-  connect(starts, width, { walk = 0, kind = "side", surf = ROAD, zone = 0 } = {}) {
+  connect(starts, width, { walk = 0, kind = "side", surf = ROAD, zone = 0, limit = 4000 } = {}) {
     for (let w = width; w >= 2; w -= 1) {
-      const way = findWay(this.board, starts, w, this.style, this.roadSeed);
+      const way = findWay(this.board, starts, w, this.style, this.roadSeed, { limit });
       if (!way) continue;
       pave(this.board, way, w, surf, { walk, kind, zone });
       return true;
@@ -777,6 +847,44 @@ class Town {
     }
     return spot;
   }
+
+  // Sets a part into the room between the main streets, close to a point and to a street. → { part, x, y } or null
+  place(parts, point, { gap = 1, near = 20, pull = 1, reach = 1.6, width = 2, surf = ROAD, step = 1, join = true } = {}) {
+    const { board, area } = this;
+    const [wide, high] = [Math.max(...parts.map((p) => p.box.w)), Math.max(...parts.map((p) => p.box.h))];
+    const x0 = Math.max(area.x + 2, Math.round(point.x - near - wide / 2));
+    const y0 = Math.max(area.y + 2, Math.round(point.y - near - high / 2));
+    const x1 = Math.min(area.x + area.w - wide - 2, Math.round(point.x + near - wide / 2));
+    const y1 = Math.min(area.y + area.h - high - 2, Math.round(point.y + near - high / 2));
+    if (x1 < x0 || y1 < y0) return null;
+    // (x, y) is where the part's own (0, 0) goes
+    const own = parts[0].box;
+    const box = { x: x0 - own.x, y: y0 - own.y, w: x1 - x0, h: y1 - y0 };
+    const far = board.reach(swept(parts, box, 1));
+    const spot = findPlace(board, parts, {
+      gap, step, area: box,
+      score(part, x, y, limit) {
+        const b = part.box;
+        const value = Math.hypot(b.x + x + b.w / 2 - point.x, b.y + y + b.h / 2 - point.y) * pull;
+        if (value >= limit || !part.mouths.length) return value;
+        let steps = Infinity;
+        for (const p of part.mouths) steps = Math.min(steps, far(p.x + x, p.y + y));
+        return value + steps * reach;
+      },
+    });
+    if (!spot) return null;
+    setDown(board, spot.part, spot.x, spot.y);
+    if (join && spot.part.mouths.length) {
+      this.connect(spot.part.mouths.map((p) => ({ ...p, x: p.x + spot.x, y: p.y + spot.y })), spot.part.width ?? width, { surf });
+      joinNet(board, spot.part, spot.x, spot.y);
+    }
+    return spot;
+  }
+
+  spot(kind, name, { part, x, y }) {
+    const b = part.box;
+    this.spots.push({ id: `town:${kind}:${this.spots.length + 1}`, kind, name, x: (b.x + x) * TILE, y: (b.y + y) * TILE, w: b.w * TILE, h: b.h * TILE });
+  }
 }
 
 // A point `r` tiles from the middle of the site, `turn` quarter turns from the east.
@@ -788,6 +896,8 @@ const TURNS = {
   side: [2.15, 0.72, 3.28, 1.45, 2.6, 1.1, 2.9, 1.9, 0.5, 3.5, 1.7, 2.35, 1.25],
   front: [1, 3, 2, 1.45, 2.6, 0.6, 3.4, 2.1, 1.2, 2.85, 0.8, 1.75, 3.2], // the Gate is north or south
 };
+
+const PLOT = { x: 3, y: 3, w: 18, h: 12 }; // on a visit: room for somebody's build, open and paved
 
 // The site on its square: more room on some sides than on others, a second square at one corner, sometimes a third below.
 function laySquare(board, d, visit) {
@@ -810,34 +920,29 @@ function laySquare(board, d, visit) {
       board.net[board.at(x + dx * sx, y + dy * sy)] = 0;
     }
   }
-  const plot = visit ? { x: d.int(4, 7), y: d.int(3, 5), w: 12, h: 8 } : null;
+  const plot = visit ? { ...PLOT } : null;
   const site = plot ?? { x: 0, y: 0, w: SITE_W, h: SITE_H };
-  board.fill(site.x, site.y, site.w, site.h, plot ? SURFACE.LOT : SURFACE.SITE, BUILT);
+  board.fill(site.x, site.y, site.w, site.h, plot ? null : SURFACE.SITE, BUILT); // nothing else is put there
   board.each(site.x, site.y, site.w, site.h, (i) => (board.net[i] = 0));
-  if (plot) fencePlot(board, plot, d);
+  if (plot) {
+    putThing(board, "plotsign", plot.x - 3, plot.y + plot.h - 1);
+    for (const x of [plot.x - 1, plot.x + plot.w]) for (const y of [plot.y - 1, plot.y + plot.h]) dress(board, "bollard", x, y, d);
+  }
   // where the tractor waits, below the bay
   const hauler = { x: d.int(11, 13), y: SITE_H + 1 };
   board.fill(hauler.x, hauler.y, 6, 2, null, KEEP);
   return { square, plazas, hauler, plot };
 }
 
-// Where the owner's build isn't: a plot nobody has taken yet, fenced, with a sign before it.
-function fencePlot(board, { x, y, w, h }, d) {
-  for (let k = x; k < x + w; k += 1) for (const row of [y, y + h - 1]) board.props.push(prop("fence", k * TILE, row * TILE, d));
-  for (let k = y + 1; k < y + h - 1; k += 1) for (const side of [x, x + w - 1]) board.props.push(prop("fencev", side * TILE, k * TILE, d));
-  putThing(board, "plotsign", x + (w >> 1) - 1, y + h);
-}
-
 // ---- the road to the other places
 
 const ROUND = { w: 10, h: 8 }; // the roundabout, in tiles
-const OUT = { wide: 4, open: 10, reach: 28 }; // how wide the road is; how far past the roundabout one can go on it; from where on it runs straight
+const OUT = 4; // how wide the road out of town is
 
-// Out of the entrance square to a roundabout with the signpost, and on to the edge of the world. It's there before
-// anything else but the water, so nothing ever stands in its way. → false when there's no room
-function layWayOut(town, door, entrance) {
+// Out of the entrance square to a roundabout with the signpost, and on to the edge of the town; from there the land goes
+// on with it. It's there before anything else but the water, so nothing ever stands in its way. → false: there's no room
+function layRound(town, door, entrance, area) {
   const { board, style, seed, roadSeed } = town;
-  const [ex, ey] = DIRS[entrance];
   const round = new Board(-1, -1, ROUND.w + 2, ROUND.h + 2);
   const [mx, my] = [ROUND.w / 2, ROUND.h / 2];
   const island = { x: mx - 2, y: my - 2 };
@@ -863,58 +968,57 @@ function layWayOut(town, door, entrance) {
   if (!spot) return false;
   setDown(board, part, spot.x, spot.y);
   const at = (m) => ({ ...m, x: m.x + spot.x, y: m.y + spot.y });
-  const link = findWay(board, [at(mouth((entrance + 2) % 4, 3))], 3, style, roadSeed);
+  const link = findWay(board, [at(mouth((entrance + 2) % 4, 3))], 3, style, roadSeed, { limit: 900 });
   if (!link) return false;
-  pave(board, link, 3, ROAD, { walk: 1, kind: "out" });
+  pave(board, link, 3, ROAD, { walk: 1, kind: "main" });
   joinNet(board, part, spot.x, spot.y);
 
-  // on from there: it wanders as the place's streets do, and then straight to the edge
-  const start = at(mouth(entrance, OUT.wide));
-  const way = findWay(board, [start], OUT.wide, style, roadSeed, { goal: (x, y) => (x - start.x) * ex + (y - start.y) * ey >= OUT.reach });
+  // on from there, as the place's streets go, to the edge of the town
+  town.round = { x: spot.x, y: spot.y, w: ROUND.w, h: ROUND.h, out: { ...at(mouth(entrance, OUT)), width: OUT } };
+  const way = carryOn(town, area, entrance);
   if (!way) return false;
-  for (let [x, y] = way.at(-1); board.has(x + ex, y + ey) && board.has(x + ex + OUT.wide - 1, y + ey + OUT.wide - 1); ) way.push([(x += ex), (y += ey)]);
-  way.forEach(([x, y], k) => board.each(x, y, OUT.wide, OUT.wide, (i) => {
-    const occ = board.occ[i];
-    if (occ === WAY || occ === BUILT || occ === FLOOR) return;
-    const open = k <= OUT.open;
-    board.surf[i] = occ === WET || (!open && style.water === "coast") ? BRIDGE : ROAD;
-    // what lies past the end is seen, not driven; nothing crosses it
-    board.occ[i] = open ? WAY : BUILT;
-    board.net[i] = open ? 1 : 0;
-    board.through[i] = open ? 0 : 1;
-  }));
-  board.streets.push({ kind: "out", width: OUT.wide, way: way.slice(0, OUT.open + 1) });
-
-  // the bus stops on the right, before the roundabout
-  const [rx, ry] = [ey, -ex]; // to the right of whoever comes in
-  let stop = null;
-  for (const k of [5, 6, 4, 7]) {
-    const [x, y] = way[k];
-    const pad = rx ? { x: rx > 0 ? x + OUT.wide : x - 3, y: y - 1, w: 3, h: 5 } : { x: x - 1, y: ry > 0 ? y + OUT.wide : y - 3, w: 5, h: 3 };
-    if (!board.every(pad.x, pad.y, pad.w, pad.h, (occ) => occ === FREE)) continue;
-    board.fill(pad.x, pad.y, pad.w, pad.h, WALK, WAY, true);
-    const shelter = { x: pad.x + (rx ? 0 : 1), y: pad.y + (rx ? 1 : 0) };
-    putThing(board, "busstop", shelter.x, shelter.y);
-    stop = [x + OUT.wide / 2, y + OUT.wide / 2];
-    break;
-  }
-  const middle = ([x, y]) => [x + OUT.wide / 2, y + OUT.wide / 2];
-  const ask = unite(way.slice(OUT.open - 2, OUT.open + 6).map(([x, y]) => ({ x, y, w: OUT.wide, h: OUT.wide })));
-  // one comes in on the right, before the bus stop; nearer the roundabout where the road bends back past the asking place
-  const comesIn = [5, 4, 3, 2, 1, 0].map((k) => middle(way[k])).map(([x, y]) => ({ x: x + rx, y: y + ry }));
-  const arrive = comesIn.find((p) => p.x < ask.x - 1 || p.y < ask.y - 1 || p.x > ask.x + ask.w + 1 || p.y > ask.y + ask.h + 1) ?? comesIn.at(-1);
-  board.wayout = {
-    ring: { x: spot.x + mx, y: spot.y + my, rx: 3.5, ry: 2.95 },
-    out: way.map(middle),
-    stop,
-    ask,
-    arrive: { ...arrive, dir: ((entrance + 2) % 4) * 2 },
-  };
+  busStop(town, way, OUT, [5, 6, 4, 7, 8]);
+  board.wayout = { ring: { x: spot.x + mx, y: spot.y + my, rx: 3.5, ry: 2.95 } };
   return true;
 }
 
+// The road out, from where it ends now to the edge of the town. → its tiles, or null
+function carryOn(town, area, entrance) {
+  const { board, style, roadSeed, round: { out } } = town;
+  const past = [(x) => x + OUT >= area.x + area.w, (x, y) => y + OUT >= area.y + area.h, (x) => x <= area.x, (x, y) => y <= area.y][entrance];
+  const upright = entrance % 2 === 1;
+  const way = findWay(board, [{ x: out.x, y: out.y, dir: entrance }], OUT, { ...style, wander: Math.min(style.wander, 10), turn: Math.max(style.turn, 12) }, roadSeed, { goal: past, within: { x: out.x - (upright ? 9 : 90), y: out.y - (upright ? 90 : 9), w: upright ? 18 + OUT : 180, h: upright ? 180 : 18 + OUT } });
+  if (!way) return null;
+  pave(board, way, OUT, ROAD, { kind: "main", walk: style.pavements ? 0 : 1 });
+  [out.x, out.y] = way.at(-1);
+  return way;
+}
+
+// A shelter beside a wide street, on the right for whoever comes the other way along `way`; at one of these steps of it.
+function busStop(town, way, wide, steps) {
+  const { board, seed } = town;
+  for (const k of steps) {
+    if (!way[k + 1] || !way[k - 1]) continue;
+    const [x, y] = way[k];
+    const [dx, dy] = [Math.sign(way[k + 1][0] - way[k - 1][0]), Math.sign(way[k + 1][1] - way[k - 1][1])];
+    if (dx && dy) continue;
+    for (const [rx, ry] of [[dy, -dx], [-dy, dx]]) {
+      const pad = rx ? { x: rx > 0 ? x + wide : x - 3, y: y - 1, w: 3, h: 5 } : { x: x - 1, y: ry > 0 ? y + wide : y - 3, w: 5, h: 3 };
+      if (!board.every(pad.x, pad.y, pad.w, pad.h, (occ, i) => occ === FREE || (occ === WAY && board.surf[i] === WALK))) continue;
+      board.fill(pad.x, pad.y, pad.w, pad.h, WALK, WAY, true);
+      const shelter = { x: pad.x + (rx ? 0 : 1), y: pad.y + (rx ? 1 : 0) };
+      putThing(board, "busstop", shelter.x, shelter.y);
+      board.keep(shelter.x - 1, shelter.y, 5, 4);
+      const side = wide / 2 - 0.9;
+      town.stops.push({ x: (x + wide / 2 + rx * side) * TILE, y: (y + wide / 2 + ry * side) * TILE, seed });
+      return true;
+    }
+  }
+  return false;
+}
+
 // The entrance square, close enough that the big build shows after a few steps. → the door ({ …piece, x, y }) or null
-function layEntrance(town, d, entrance, water, visit) {
+function layEntrance(town, d, entrance, visit) {
   const { board, box: square, style, seed } = town;
   const door = entrancePiece(seed, entrance, visit);
   const gap = d.int(4, 6);
@@ -923,14 +1027,7 @@ function layEntrance(town, d, entrance, water, visit) {
   const spot = findPlace(board, [door], { gap: 2, area: { x: x - 22, y: y - 22, w: 44, h: 44 }, score: (part, px, py) => Math.hypot(px - x, py - y) });
   if (!spot) return null;
   town.add(door, spot.x, spot.y);
-  if (water.way) {
-    // the works' line joins the town at the square
-    const near = water.way.reduce((best, p) => (Math.hypot(p[0] - 12, p[1] - 9) < Math.hypot(best[0] - 12, best[1] - 9) ? p : best));
-    town.connect([{ x: near[0], y: near[1] }], 3, { kind: "main" });
-    for (const [wx, wy] of water.way) board.each(wx, wy, 3, 3, (i) => (board.net[i] = 1));
-    board.streets.push({ kind: "rail", width: 3, way: water.way });
-  }
-  if (!town.connect(door.mouths.map((p) => ({ ...p, x: p.x + spot.x, y: p.y + spot.y })), style.main, { walk: 1, kind: "main" })) return null;
+  if (!town.connect(door.mouths.map((p) => ({ ...p, x: p.x + spot.x, y: p.y + spot.y })), 4, { walk: 1, kind: "main" })) return null;
   joinNet(board, door, spot.x, spot.y);
   board.each(spot.x + door.strip.x, spot.y + door.strip.y, door.strip.w, door.strip.h, (i) => (board.net[i] = 1));
   return { ...door, x: spot.x, y: spot.y };
@@ -950,32 +1047,152 @@ function layDistricts(town, quarters) {
   return placed;
 }
 
-// What else the place is known for, in the room that's left.
-function layExtras(town, many, more = 0) {
-  const { style, seed } = town;
-  const extras = 3 + more + Math.round((town.box.w * town.box.h) / 2800);
-  for (let k = 0; k < extras; k += 1) {
-    const name = style.extras[k % style.extras.length];
-    if (name === "landmark" && k >= style.extras.length && !many) continue;
-    const e = dice(seed, "place", k);
-    const { box } = town;
-    const outside = name === "field" || name === "woods";
-    const point = outside ? { x: box.x + (e.chance(0.5) ? 0 : box.w), y: box.y + e.next() * box.h } : { x: box.x + (0.15 + e.next() * 0.7) * box.w, y: box.y + (0.15 + e.next() * 0.7) * box.h };
-    town.settle([placePiece(name, seed, k, style)], point, { gap: 2, width: 2, pull: 0.45, size: outside ? 2.5 : 5, reach: 0.7, surf: e.chance(0.5) ? ALLEY : ROAD, join: name !== "woods" });
+// From the site's square to the main streets, on every side but the entrance's: this is where the shops are.
+function openSquare(town, square, entrance, { own }) {
+  const { board, style, roadSeed } = town;
+  const [mx, my] = [square.x + (square.w >> 1) - 2, square.y + (square.h >> 1) - 2];
+  const mains = [
+    { x: square.x + square.w, y: my, dir: 0 }, { x: mx, y: square.y + square.h, dir: 1 },
+    { x: square.x - 4, y: my, dir: 2 }, { x: mx, y: square.y - 4, dir: 3 },
+  ];
+  let open = 0;
+  for (const [side, at] of mains.entries()) {
+    if (side === entrance) continue;
+    const starts = [0, -3, 3, -6, 6, -8, 8].map((off) => ({ ...at, x: at.x + (side % 2 ? off : 0), y: at.y + (side % 2 ? 0 : off), cost: Math.abs(off) * 7 }));
+    const way = findWay(board, starts, 4, style, roadSeed, { goal: (x, y) => own[board.at(x + 1, y + 1)] && own[board.at(x + 2, y + 2)], floor: 60, limit: 900 });
+    if (!way) continue;
+    pave(board, way, 4, ROAD, { kind: "main", walk: style.pavements ? 0 : 1 });
+    open += 1;
   }
-  if (style.water === "craters") for (let k = 0; k < 3 + extras / 3; k += 1) {
-    const e = dice(seed, "crater", k);
-    const { box } = town;
-    town.settle([placePiece("crater", seed, k, style)], { x: box.x + e.next() * box.w, y: box.y + e.next() * box.h }, { gap: 1, pull: 0.5, size: 4, join: false });
+  return open;
+}
+
+// Where the streets leave the town on the sides without the Gate: the land's roads go on from there.
+function openMouths(town, area, entrance, { own }) {
+  const { board, style, roadSeed } = town;
+  town.mouths = [{ ...town.round.out, side: entrance }];
+  const gap = ([x, y], side) => [area.x + area.w - x, area.y + area.h - y, x - area.x, y - area.y][side];
+  for (const side of [0, 1, 2, 3]) {
+    if (side === entrance || (side === town.water.side && town.water.kind === "coast")) continue;
+    const upright = side % 2 === 1;
+    const middle = upright ? area.x + area.w / 2 : area.y + area.h / 2;
+    const starts = [];
+    board.each(area.x + 8, area.y + 8, area.w - 16, area.h - 16, (i, x, y) => {
+      if (own[i] !== 1 || !own[i + 1] || !own[i + board.w] || gap([x, y], side) > 40) return;
+      starts.push({ x, y, dir: side, cost: Math.round(Math.abs((upright ? x : y) - middle) * 3 + gap([x, y], side) * 8) });
+    });
+    const past = [(x) => x + OUT >= area.x + area.w, (x, y) => y + OUT >= area.y + area.h, (x) => x <= area.x, (x, y) => y <= area.y][side];
+    const way = findWay(board, starts, OUT, style, roadSeed, { goal: past, floor: 60, within: { x: area.x - 2, y: area.y - 2, w: area.w + 4, h: area.h + 4 } });
+    if (!way) continue;
+    pave(board, way, OUT, ROAD, { kind: "main", walk: style.pavements ? 0 : 1 });
+    town.mouths.push({ x: way.at(-1)[0], y: way.at(-1)[1], dir: side, width: OUT, side });
   }
 }
 
+const NAMES = {
+  market: { meadow: "The market", sand: "The bazaar", snow: "The winter market", neon: "The night market", rust: "The canteen yard", harbor: "The fish market", orbit: "The supply hall", cave: "The lantern market", rift: "The swap" },
+  park: { meadow: "The town park", sand: "The palm garden", snow: "The pine garden", neon: "The glass garden", rust: "The workers' park", harbor: "The seamen's garden", orbit: "The green dome", cave: "The moss garden", rift: "The floating garden" },
+};
+const SPOT_KINDS = { market: "market", plaza: "square", park: "park", landmark: "landmark", dome: "park", playground: "park", allotments: "garden", field: "farm", woods: "woods", store: "works", pond: "pond" };
+
+// What else the place is known for, spread over the town in the room between the main streets.
+function layPlaces(town, visit) {
+  const { style, seed, area } = town;
+  const list = style.places;
+  const many = Math.round((area.w * area.h) / 1700) + (visit ? 2 : 0);
+  const had = [{ x: SITE_W / 2, y: SITE_H / 2 }];
+  for (let k = 0; k < many; k += 1) {
+    const name = list[k % list.length];
+    if (k >= list.length && name.startsWith("sight")) continue;
+    const e = dice(seed, "place", k);
+    // far from the others: every quarter gets something
+    let point = null;
+    for (let n = 0; n < 7; n += 1) {
+      const p = { x: area.x + 14 + e.next() * (area.w - 28), y: area.y + 14 + e.next() * (area.h - 28) };
+      const far = Math.min(...had.map((q) => Math.hypot(q.x - p.x, (q.y - p.y) * 1.3)));
+      if (!point || far > point.far) point = { ...p, far };
+    }
+    if (k === 0) point = around(e.next() * 4, 26); // the first market is right in the middle
+    const spot = town.place([placePiece(name, seed, k, style)], point, { near: k ? 20 : 30, surf: e.chance(0.4) ? ALLEY : ROAD });
+    if (!spot) continue;
+    had.push({ x: spot.x, y: spot.y });
+    const [what, sight] = name.split(":");
+    if (sight) town.spot(sight, SIGHTS[sight].name ? e.pick(SIGHTS[sight].name) : sight, spot);
+    else if (k < list.length && NAMES[what] && list.indexOf(name) === k) town.spot(SPOT_KINDS[what], NAMES[what][style.name], spot);
+    if (what === "market" || what === "plaza") town.habitats.push({ kind: "square", ...boxOf(spot) });
+    if (what === "pond" || what === "park") town.habitats.push({ kind: "pond", ...boxOf(spot) });
+  }
+}
+const boxOf = ({ part: { box }, x, y }) => ({ x: (box.x + x) * TILE, y: (box.y + y) * TILE, w: box.w * TILE, h: box.h * TILE });
+
+// Round streets with their houses around a green (the moon's modules, the other side's circles).
+function layRings(town) {
+  const { style, seed, area } = town;
+  const had = [{ x: SITE_W / 2, y: SITE_H / 2 }];
+  for (let k = 0; k < style.grid.rings; k += 1) {
+    const e = dice(seed, "ring", k);
+    let point = null;
+    for (let n = 0; n < 8; n += 1) {
+      const p = { x: area.x + 16 + e.next() * (area.w - 32), y: area.y + 14 + e.next() * (area.h - 28) };
+      const far = Math.min(...had.map((q) => Math.hypot(q.x - p.x, (q.y - p.y) * 1.3)));
+      if (!point || far > point.far) point = { ...p, far };
+    }
+    const spot = town.place([e.int(8, 14), e.int(5, 8)].map((houses) => homesPiece(seed, `ring${k}:${houses}`, style, { houses, shape: "ring" })), point, { near: 18, step: 2, reach: 0.6 });
+    if (spot) had.push(point);
+  }
+}
+
+// Three pads on wide streets where a monument grows, each with its sign and its building materials (monument.js).
+const PAD = { w: 14, h: 10 };
+function layWorksites(town) {
+  const { board, seed, area } = town;
+  const d = dice(seed, "worksites");
+  const turn = d.next() * 4;
+  for (let k = 0; k < 3; k += 1) {
+    const parts = [false, true].map((mirror) => {
+      const own = new Board(-8, -4, 34, 22);
+      const beside = mirror ? -5 : PAD.w;
+      own.fill(0, 0, PAD.w, PAD.h, SURFACE.LOT, KEEP);
+      own.fill(beside, 0, 5, PAD.h, ALLEY, KEEP);
+      own.fill(Math.min(0, beside), PAD.h, PAD.w + 5, 2, PLAZA, FLOOR);
+      putThing(own, "materials", beside + (mirror ? 0 : 1), 1);
+      putThing(own, "worksign", beside + 1, PAD.h - 4);
+      return piece(own, [{ x: 6, y: PAD.h, dir: 1 }, { x: 1, y: PAD.h, dir: 1 }, { x: PAD.w - 3, y: PAD.h, dir: 1 }], { beside, width: 3 });
+    });
+    const point = around(turn + k * 1.34, 44);
+    const spot = town.place(parts, { x: Math.max(area.x + 24, Math.min(area.x + area.w - 24, point.x)), y: Math.max(area.y + 20, Math.min(area.y + area.h - 20, point.y)) }, { near: 34, reach: 3.5 });
+    if (!spot) {
+      town.whole = false;
+      continue;
+    }
+    const { x, y, part } = spot;
+    const px = (tx, ty) => ({ x: (x + tx) * TILE, y: (y + ty) * TILE });
+    town.worksites.push({ id: `site${k + 1}`, ...px(0, 0), w: PAD.w * TILE, h: PAD.h * TILE, drop: px(PAD.w / 2, PAD.h + 0.6), stack: px(part.beside + (part.beside < 0 ? 2 : 3), 4.5) });
+    town.spot("worksite", ["The first monument", "The second monument", "The third monument"][k], spot);
+  }
+}
+
+// How far the built-up part reaches from the site on each side (east, south, west, north), in tiles.
+function reachOf(style, entrance, d, need) {
+  const [w, h] = style.size;
+  const gate = entrance % 2 ? 58 : 68; // the entrance square, the roundabout and the round road lie there
+  const slide = d.int(-4, 4);
+  const out = entrance % 2 ? [(w - SITE_W) / 2 + slide, 0, (w - SITE_W) / 2 - slide, 0] : [0, (h - SITE_H) / 2 + slide, 0, (h - SITE_H) / 2 - slide];
+  out[entrance] = gate;
+  out[(entrance + 2) % 4] = (entrance % 2 ? h - SITE_H : w - SITE_W) - gate;
+  if (style.water === "coast") {
+    out[1] = 25;
+    out[3] = h - SITE_H - 25;
+  }
+  // a big plan needs a bigger town
+  for (const [side, size] of [[0, w], [1, h], [2, w], [3, h]]) if (side !== entrance && !(style.water === "coast" && side === 1)) out[side] *= Math.max(1, need[side % 2] / size);
+  return out.map(Math.ceil);
+}
+
 function growCity({ seed, biome, milestones = [], archive = true, visit = false }, grow) {
-  const own = STYLES[biome] ?? STYLES.meadow;
-  // with no project to fill its streets, more people live along them, each place still in its own measure
-  const style = visit ? { ...own, houses: own.houses + (1 - own.houses) * 0.45 } : own;
+  const style = STYLES[biome] ?? STYLES.meadow;
   const d = dice(seed, biome, "city");
-  const entrance = Number(d.weighted({ [style.entrance[0]]: 3, [style.entrance[1]]: 2, [style.entrance[2]]: 1 }));
+  const entrance = GATE_SIDE[biome] ?? 2;
   const hand = d.chance(0.5) ? 1 : -1; // which way round everything lies
   const turns = entrance % 2 ? TURNS.front : TURNS.side;
   const quarters = milestones.map((milestone, index) => {
@@ -984,90 +1201,133 @@ function growCity({ seed, biome, milestones = [], archive = true, visit = false 
     return { milestone, turn, part: growDistrict(`${seed}|${biome}`, milestone, (Math.round(turn) + 10) % 4, style) };
   });
 
-  const area = 5200 + quarters.reduce((sum, q) => sum + (q.part.box.w + 7) * (q.part.box.h + 7), 0) * 1.5;
-  const half = Math.ceil((Math.sqrt(area) * 0.78 + 34) * grow);
-  const board = new Board(-Math.ceil(half * 1.2) + 12, -half + 9, Math.ceil(half * 2.4), half * 2);
-
-  // the middle: the site, the water, the way in, the archive's four buildings and the depot
-  const { square, plazas, hauler, plot } = laySquare(board, d, visit);
-  const town = new Town(board, style, seed, square);
-  const water = layWater(board, style.water, seed, square, entrance, quarters.map((q) => (Math.round(q.turn) + 8) % 4));
-  const door = layEntrance(town, d, entrance, water, visit);
-  if (!door || !layWayOut(town, door, entrance)) return null;
-  if (style.water === "oasis" || style.water === "lake") town.settle([placePiece(style.water, seed, "water", style)], around(water.side + d.next() * 0.6 - 0.3, 22), { pull: 0.6, size: 2.5 });
+  const { square, plazas, hauler, plot, board, town, frame, area } = openBoard({ seed, biome, visit, style, entrance, quarters, d, grow });
+  const { water } = town;
+  const door = layEntrance(town, d, entrance, visit);
+  if (!door || !layRound(town, door, entrance, area)) return null;
+  if (style.water === "oasis" || style.water === "lake") town.settle([placePiece(style.water, seed, "water", style)], around(entrance + 2 + d.next() * 1.6 - 0.8, 24), { pull: 0.6, size: 2.5 });
   const spin = d.next() * 0.6 - 0.3;
   const addresses = visit ? [] : [["depot", 0.62, 21], ...(archive ? [["charter", -0.66, 19], ["works", 2.45, 20], ["vault", -1.55, 21], ["cornerstone", 1.5, 20]] : [])];
   for (const [kind, turn, r] of addresses) if (!town.settle([civicPiece(kind, seed)], around(entrance + turn * hand + spin, r), { pull: 0.7, size: 3 })) town.whole = false;
-
   const placed = layDistricts(town, quarters);
-  const { whole } = town;
-  if (!whole && grow < 2) return null; // a bigger board is worth a try
-  layExtras(town, milestones.length >= 6, visit ? 4 : 0);
+  if (!town.whole && grow < 1.5) return null; // a bigger board is worth a try
 
+  // the built-up part holds all of it, with a street and a row of houses round it
+  growArea(town, area, frame, entrance);
+  const main = layMainStreets(town, area, square, water, (entrance * Math.PI) / 2);
+  openSquare(town, square, entrance, main);
+  openMouths(town, area, entrance, main);
+  joinStreets(town);
+  if (biome === "neon") layWorksites(town);
+  layPlaces(town, visit);
+  if (style.grid.rings) layRings(town);
+  if (style.water === "craters" || style.water === "void") layHoles(town);
   if (water.quays) openQuay(town, water);
+  layLanes(town, { x: area.x + 3, y: area.y + 9, w: area.w - 6, h: area.h - 17 }, main.own);
 
   // the streets are all there: what lies along them
   const ends = closeLoops(board, placed, style, town.roadSeed);
   if (water.quays) buildPiers(board, water, seed);
-  endThrough(board, water);
   paveSides(board, style, seed);
   for (const end of ends) endOf(board, end, seed);
-  const { box } = town;
-  lineStreets(board, style, seed, { x: box.x - 3, y: box.y - 1, w: box.w + 6, h: box.h + 3 });
-  const land = landOf(board, seed);
+  townStops(town);
+  parkRides(town, plazas, door);
+  layHomes(board, style, seed, { within: { x: area.x + 1, y: area.y + 1, w: area.w - 2, h: area.h - 2 }, centre: (x, y) => Math.hypot(x - 12, (y - 9) * 1.3) < (biome === "neon" ? 46 : 33) });
+  openYards(board);
   lightStreets(board, seed);
   dressSquares(board, seed, plazas, { x: door.x, y: door.y, w: door.w, h: door.h }, plot);
   for (const q of placed) dressDistrict(board, seed, q);
-  plant(board, style.green, seed, land);
-  growWild(board, biome, seed, land);
-  return { ...cutOut(board, { seed, biome, door, placed, hauler, land, plot }), whole };
+  plant(board, style, seed, area);
+
+  frame.town = { ...area };
+  const found = layTheLand(town, { biome, seed, style, visit, door, frame });
+  closeGaps(board, style);
+  const whole = town.whole;
+  return { ...cutOut(board, { seed, biome, door, placed, hauler, plot, world: frame.world, found, worksites: town.worksites }), whole };
 }
 
-// The waterfront along the town is part of it: the quay, the ground between, and a lane down to it.
-function openQuay(town, { upright, sign, across, quays }) {
-  const { board, box } = town;
-  const [from, to] = upright ? [box.y + 2, box.y + box.h - 2] : [box.x + 2, box.x + box.w - 2];
-  const middle = (upright ? SITE_H : SITE_W) / 2;
-  let lane = null;
-  for (const [t, front] of quays) {
-    if (t < from || t >= to) continue;
-    const between = [];
-    let built = false;
-    for (let k = front - 1; k > front - 18 && !built; k -= 1) {
-      const [x, y] = upright ? [across(k), t] : [t, across(k)];
-      if (!board.has(x, y)) break;
-      const i = board.at(x, y);
-      if (board.occ[i] === FREE || board.surf[i] === WALK) between.push(i);
-      else built = true;
-    }
-    if (!built) continue; // nothing of the town lies behind it here
-    for (const i of between) {
-      board.dry[i] = 1;
-      board.through[i] = 0;
-    }
-    if (!lane || Math.abs(t - middle) < Math.abs(lane.t - middle)) lane = { t, front };
-  }
-  if (!lane) return;
-  const c = Math.min(across(lane.front - 3), across(lane.front - 2));
-  town.connect([upright ? { x: c, y: lane.t } : { x: lane.t, y: c }], 2, { surf: WALK });
-  const sea = across(lane.front - 1);
-  town.box = unite([box, upright ? { x: sea, y: lane.t, w: 1, h: 1 } : { x: lane.t, y: sea, w: 1, h: 1 }]);
+// The board with the site and the water on it, as big as the town and its land will need.
+function openBoard({ seed, biome, visit, style, entrance, quarters = [], d, grow = 1, reach = null }) {
+  const need = 4400 + quarters.reduce((sum, q) => sum + (q.part.box.w + 8) * (q.part.box.h + 8), 0) * 1.7;
+  const out = (reach ?? reachOf(style, entrance, d, [Math.sqrt(need) * 1.35, Math.sqrt(need) * 0.95])).map((r) => Math.ceil(r * grow));
+  const frame = land.landFrame?.({ biome, seed, visit }) ?? { margins: [50, 34, 50, 34] };
+  const [east, south, west, north] = frame.margins;
+  const spare = 14 + quarters.length * 5; // how much further than planned the town may grow
+  const board = new Board(-out[2] - west - spare, -out[3] - north - spare, SITE_W + out[0] + out[2] + east + west + spare * 2, SITE_H + out[1] + out[3] + north + south + spare * 2);
+  const area = { x: -out[2], y: -out[3], w: SITE_W + out[0] + out[2], h: SITE_H + out[1] + out[3] };
+  const middle = reach ? { square: { x: 0, y: 0, w: SITE_W, h: SITE_H } } : laySquare(board, d, visit);
+  const town = new Town(board, style, seed, middle.square);
+  town.area = area;
+  town.water = layWater(board, reach ? null : style.water, seed, middle.square, area);
+  town.sprawl = spare - 2;
+  frame.world = null;
+  return { ...middle, board, town, frame, area };
 }
 
-// The works' line and the quay run on out of the city; what the town has reached of them is part of it.
-function endThrough(board, { way }) {
-  if (way) {
-    const busy = way.map(([x, y]) => !board.every(x, y, 3, 3, (occ, i) => board.through[i]));
-    for (let k = busy.indexOf(true); k <= busy.lastIndexOf(true); k += 1) if (k >= 0) board.each(...way[k], 3, 3, (i) => (board.through[i] = 0));
+// The town's box around everything that stands already, and the world's around that.
+function growArea(town, area, frame, entrance) {
+  const { box, board, water, sprawl } = town;
+  const room = town.style.grid.rim + 9;
+  const over = [box.x + box.w - area.x - area.w, box.y + box.h - area.y - area.h, area.x - box.x, area.y - box.y];
+  // where the Gate is the road out is there already: only when something stands beyond its end
+  const sides = over.map((more, side) => ((side === entrance && more < -5) || (water.kind === "coast" && side === 1) ? 0 : Math.max(0, Math.min(sprawl, more + room))));
+  area.x -= sides[2];
+  area.y -= sides[3];
+  area.w += sides[0] + sides[2];
+  area.h += sides[1] + sides[3];
+  if (sides[entrance]) carryOn(town, area, entrance);
+  const [east, south, west, north] = frame.margins;
+  const x0 = Math.max(board.x0, area.x - west);
+  const y0 = Math.max(board.y0, area.y - north);
+  frame.world = { x: x0, y: y0, w: Math.min(board.x0 + board.w, area.x + area.w + east) - x0, h: Math.min(board.y0 + board.h, area.y + area.h + south) - y0 };
+}
+
+// The land and the ways to the other places; positions in px on the board.
+function layTheLand(town, options) {
+  const own = { spots: town.spots, habitats: town.habitats, rides: town.rides, stops: town.stops };
+  const { area, board, style } = town;
+  const box = { x: area.x * TILE, y: area.y * TILE, w: area.w * TILE, h: area.h * TILE };
+  for (const kind of ["street", "yard", "roof"]) own.habitats.push({ kind, ...box });
+  if (["river", "stream", "canal"].includes(style.water)) own.habitats.push({ kind: style.water === "stream" ? "cavelake" : "river", ...box });
+  if (style.water === "coast") own.habitats.push({ kind: "shore", ...box });
+  if (style.water === "void") own.habitats.push({ kind: "void", ...box });
+  if (style.water === "craters") own.habitats.push({ kind: "crater", ...box });
+  let found = {};
+  try {
+    found = land.layLand?.(town, options) ?? {};
+  } catch (error) {
+    globalThis.console?.error?.(`land: ${options.biome}: ${error.message}`);
   }
-  const near = nearness(board);
-  for (let i = 0; i < near.length; i += 1) if (board.through[i] && board.surf[i] === WALK && near[i] <= 5) board.through[i] = 0;
+  board.wayout.out = found.exits?.length ?? 0;
+  return { exits: found.exits ?? [], spots: [...own.spots, ...(found.spots ?? [])], habitats: [...own.habitats, ...(found.habitats ?? [])], rides: [...own.rides, ...(found.rides ?? [])], stops: [...own.stops.map(({ x, y }) => ({ x, y })), ...(found.stops ?? [])], high: found.high ?? null };
+}
+
+// Holes in the ground between the houses: craters on the moon, the void on the other side.
+function layHoles(town) {
+  const { seed, style, area } = town;
+  for (let k = 0; k < 9; k += 1) {
+    const e = dice(seed, "crater", k);
+    town.place([placePiece("crater", seed, k, style)], { x: area.x + 8 + e.next() * (area.w - 16), y: area.y + 8 + e.next() * (area.h - 16) }, { near: 12, step: 2, join: false });
+  }
+}
+
+// The waterfront belongs to the town: lanes down to it from the streets behind.
+function openQuay(town, { across, quays }) {
+  const { board, seed } = town;
+  const d = dice(seed, "quay");
+  for (let k = d.int(6, 14); k < quays.length - 5; k += d.int(24, 38)) {
+    const [t, front] = quays[k];
+    if ([k - 2, k + 3].some((j) => quays[j]?.[1] !== front)) continue;
+    town.connect([{ x: t, y: across(front - 4), dir: 3 }], 3, { limit: 420 });
+  }
+  for (const [t, front] of quays) for (let q = 1; q <= 3; q += 1) if (board.has(t, across(front - q))) board.net[board.at(t, across(front - q))] = 1;
 }
 
 // A few streets more, where the way around would be long: so there's more than one way to haul a piece.
 function closeLoops(board, placed, style, seed) {
-  let steps = stepsFromSite(board);
   const ends = placed.flatMap((q) => q.part.tails.map((t) => ({ ...t, x: t.x + q.x, y: t.y + q.y, zone: q.index + 1 })));
+  if (!ends.length) return ends;
+  let steps = stepsFromSite(board);
   let made = 0;
   for (const end of ends) {
     if (made >= 2 + placed.length) break;
@@ -1090,23 +1350,21 @@ function closeLoops(board, placed, style, seed) {
   return ends.filter((end) => !end.open);
 }
 
-// Piers out into the sea from the quays the town has reached, with a boat or two at each.
-function buildPiers(board, { upright, sign, across, quays }, seed) {
+// Piers out into the sea from the quays, with a boat or two at each.
+function buildPiers(board, { across, quays }, seed) {
   const d = dice(seed, "piers");
-  const near = nearness(board);
   let last = -99;
   for (const [t, front] of quays) {
+    if (t - last < 13 || t < quays[0][0] + 5 || t > quays.at(-1)[0] - 8 || !d.chance(0.22)) continue;
     const c = across(front - 1);
-    const [x, y] = upright ? [c, t] : [t, c];
-    if (!board.has(x, y) || near[board.at(x, y)] > 4 || t - last < 11 || !d.chance(0.3)) continue;
-    const long = d.int(6, 10);
+    const long = d.int(7, 12);
     const width = d.int(2, 3);
-    const box = upright ? { x: sign > 0 ? c + 1 : c - long, y: t, w: long, h: width } : { x: t, y: sign > 0 ? c + 1 : c - long, w: width, h: long };
+    const box = { x: t, y: c + 1, w: width, h: long };
     if (!board.every(box.x - 1, box.y - 1, box.w + 2, box.h + 2, (occ, i) => occ === WET || board.surf[i] === WALK)) continue;
     board.fill(box.x, box.y, box.w, box.h, BRIDGE, WAY);
     last = t + width;
     // boats lie alongside
-    const places = upright ? [[box.x + d.int(1, Math.max(1, long - 5)), box.y + width + 2], [box.x + d.int(1, Math.max(1, long - 5)), box.y - 1]] : [[box.x + width, box.y + d.int(3, long - 1)], [box.x - 4, box.y + d.int(3, long - 1)]];
+    const places = [[box.x + width, box.y + d.int(3, long - 1)], [box.x - 4, box.y + d.int(3, long - 1)]];
     for (const [bx, by] of places) if (d.chance(0.8)) moor(board, bx, by, d);
   }
 }
@@ -1130,6 +1388,8 @@ function paveSides(board, style, seed) {
       occ[i] = WAY;
     }
   }
+  // nobody paints stripes on sand, on snow or on the floor of a cave
+  if (["sand", "snow", "cave"].includes(style.name)) return;
   for (const street of board.streets) {
     if (street.kind !== "main" || street.width < 3) continue;
     let next = dice(seed, "crossing", ...street.way[0]).int(2, 5);
@@ -1148,7 +1408,7 @@ function paveSides(board, style, seed) {
       }
       if (ends < 3 || !cells.every((i) => surf[i] === ROAD)) continue;
       for (const i of cells) surf[i] = CROSSING;
-      next = k + 13;
+      next = k + (style.pavements ? 17 : 26);
     }
   }
 }
@@ -1164,102 +1424,70 @@ function endOf(board, end, seed) {
   if (covers(board, kind, x, y, (occ) => occ === FREE || occ === WAY)) dress(board, kind, x, y, d);
 }
 
-// ---------------------------------------------------------------- houses
+// A few more bus stops along the main streets, far from each other.
+function townStops(town) {
+  const { board, seed } = town;
+  const d = dice(seed, "stops");
+  for (const street of d.shuffle(board.streets.filter((s) => s.kind === "main" && s.width >= 4 && s.way.length > 24))) {
+    if (town.stops.length >= 5) return;
+    const k = d.int(8, street.way.length - 9);
+    const [x, y] = street.way[k];
+    if (town.stops.some((s) => Math.hypot(s.x / TILE - x, s.y / TILE - y) < 34)) continue;
+    busStop(town, street.way, street.width, [k, k + 1, k - 1, k + 2, k - 2, k + 4, k - 4]);
+  }
+}
 
-// Fills the street fronts. In this view a front faces south: the north side of a street shows its fronts, beside a
-// street that runs up and down the houses stand one behind the other, and the south side shows its roofs.
-function lineStreets(board, style, seed, within) {
-  const { w: W, h: H, occ, surf } = board;
-  const left = within.x - board.x0;
-  const top = within.y - board.y0;
-  const s = hashString(`${seed}|houses`) & 0xffff;
-  const street = (i) => (occ[i] === WAY && surf[i] !== BRIDGE && !board.through[i]) || (occ[i] === FLOOR && surf[i] !== PARK);
-  const clear = (x, y, w, h) => {
-    if (x < left || y < top || x + w > left + within.w || y + h > top + within.h) return false; // the town doesn't sprawl
-    for (let yy = y; yy < y + h; yy += 1) for (let xx = x; xx < x + w; xx += 1) if (occ[yy * W + xx] !== FREE) return false;
-    return true;
-  };
-  const put = (x, y, kind, w, h, tw, th, d) => {
-    const spareX = tw * TILE - w;
-    const spareY = th * TILE - h;
-    for (let yy = y; yy < y + th; yy += 1) for (let xx = x; xx < x + tw; xx += 1) occ[yy * W + xx] = BUILT;
-    // the row before its door stays open
-    for (let xx = x; xx < x + tw; xx += 1) if (occ[(y + th) * W + xx] === FREE) occ[(y + th) * W + xx] = KEEP;
-    board.buildings.push(building(kind, (x + board.x0) * TILE + Math.floor(spareX * d.next()), (y + board.y0) * TILE + spareY - Math.min(spareY, d.int(0, 4)), w, h, d));
-  };
-  const centre = (x, y) => Math.hypot(x + board.x0 - 12, (y + board.y0 - 9) * 1.3) < 34;
-  // one house with its feet on row y - 1, its left side at x (or its right side, when `right`)
-  const build = (x, y, right, d) => {
-    const kinds = centre(x, y) ? style.centre : style.kinds;
-    for (const kind of [d.weighted(kinds), "house", "house"]) {
-      const [w, h] = SIZES[kind](d);
-      const tw = Math.ceil(w / TILE);
-      const th = Math.ceil(h / TILE);
-      const x0 = right ? x - tw + 1 : x;
-      if (!clear(x0, y - th, tw, th) ) continue;
-      let open = 0;
-      for (let xx = x0; xx < x0 + tw; xx += 1) {
-        const o = occ[y * W + xx];
-        if (o === BUILT || o === DRESS || o === WET) open = -99;
-        if (street(y * W + xx)) open += 1;
-      }
-      if (open < 0) continue;
-      return { x: x0, y: y - th, kind, w, h, tw, th, open };
-    }
-    return null;
-  };
-  // the fronts
-  for (let y = 4; y < H - 4; y += 1) for (let x = 4; x < W - 4; x += 1) {
-    const i = y * W + x;
-    if (occ[i - W] !== FREE || !street(i)) continue;
-    const d = dice(s, x + board.x0, y + board.y0);
-    if (!d.chance(style.houses)) {
-      x += d.int(2, 4);
-      continue;
-    }
-    const back = d.chance(0.28) ? 1 : 0; // some stand back from the street
-    const house = build(x, y - back, false, d);
-    if (!house || house.open + (back ? 9 : 0) < house.tw - 1) continue;
-    put(house.x, house.y, house.kind, house.w, house.h, house.tw, house.th, d);
-    x += house.tw - 1 + d.int(...style.houseGap);
+// What stands about to be ridden: near the square, at the entrance, at a market.
+function parkRides(town, plazas, door) {
+  const { board, seed, style } = town;
+  const kinds = Object.keys(RIDES).filter((kind) => RIDES[kind].places.includes(style.name) && RIDES[kind].on !== "water");
+  const d = dice(seed, "rides");
+  const places = [door, plazas[1], plazas[0], ...town.spots.filter((s) => ["market", "square"].includes(s.kind)).map((s) => ({ x: s.x / TILE, y: s.y / TILE, w: s.w / TILE, h: s.h / TILE }))];
+  let made = 0;
+  for (const box of places) for (const kind of made < kinds.length * 2 ? [kinds[made % kinds.length]] : []) {
+    const spots = [];
+    board.each(box.x, box.y, box.w, box.h, (i, x, y) => {
+      if (board.every(x - 1, y - 1, 4, 4, (occ) => occ === FLOOR)) spots.push([x, y]);
+    });
+    if (!spots.length) continue;
+    const [x, y] = d.pick(spots);
+    board.fill(x, y, 2, 2, null, KEEP);
+    made += 1;
+    town.rides.push({ id: `town:${kind}:${made}`, kind, x: (x + 1) * TILE, y: (y + 1) * TILE, dir: d.pick([0, 4]) });
   }
-  // beside the streets that run up and down, and the backs on the south side
-  for (let y = 4; y < H - 4; y += 1) for (let x = 4; x < W - 4; x += 1) {
-    const i = y * W + x;
-    if (occ[i] !== FREE) continue;
-    const west = street(i + 1);
-    const east = street(i - 1);
-    const above = street(i - W);
-    if (!west && !east && !above) continue;
-    const d = dice(s, "side", x + board.x0, y + board.y0);
-    if (!d.chance(style.houses * (above ? 0.5 : 0.34))) continue;
-    const kinds = centre(x, y) ? style.centre : style.kinds;
-    const kind = above && d.chance(0.6) ? "house" : d.weighted(kinds);
-    const [w, h] = SIZES[kind](d);
-    const tw = Math.ceil(w / TILE);
-    const th = Math.ceil(h / TILE);
-    const x0 = west && !east ? x - tw + 1 : x;
-    const y0 = y + (above && d.chance(0.4) ? 1 : 0);
-    if (!clear(x0, y0, tw, th)) continue;
-    let front = true;
-    for (let xx = x0; xx < x0 + tw; xx += 1) if ([BUILT, DRESS, WET].includes(occ[(y0 + th) * W + xx])) front = false;
-    if (!front) continue;
-    put(x0, y0, kind, w, h, tw, th, d);
-  }
-  // the insides of the blocks, where the town is dense: always with a way through between two houses
-  if (style.infill) for (let y = 4; y < H - 4; y += 1) for (let x = 4; x < W - 4; x += 1) {
-    if (occ[y * W + x] !== FREE) continue;
-    const d = dice(s, "yard", x + board.x0, y + board.y0);
-    if (!d.chance(style.infill)) continue;
-    const kind = d.weighted(centre(x, y) ? style.centre : style.kinds);
-    for (const [w, h] of [SIZES[kind](d), SIZES.house(d)]) {
-      const tw = Math.ceil(w / TILE);
-      const th = Math.ceil(h / TILE);
-      if (!clear(x, y, tw, th) || !clear(x - 1, y, 1, th + 1) || !clear(x, y + th, tw + 1, 1)) continue;
-      put(x, y, h > 72 && kind === "tower" ? "tower" : w >= 80 && kind === "hall" ? "hall" : h <= 72 && w <= 64 ? "house" : kind, w, h, tw, th, d);
-      break;
+}
+
+// Every yard can be walked into: where a fence shuts one off, a piece of it goes.
+function openYards(board) {
+  const { occ, w: W } = board;
+  const seen = new Uint8Array(occ.length);
+  const flood = (from) => {
+    const queue = [from];
+    seen[from] = 1;
+    for (let k = 0; k < queue.length; k += 1) for (const step of [1, -1, W, -W]) {
+      const j = queue[k] + step;
+      if (seen[j] || occ[j] === BUILT || occ[j] === DRESS || occ[j] === WET || board.surf[j] === CLIFF) continue;
+      if (j < W || j >= occ.length - W) continue;
+      seen[j] = 1;
+      queue.push(j);
     }
+  };
+  flood(board.at(-1, 8));
+  const fences = new Map();
+  board.props.forEach((p, k) => {
+    if (["hedge", "hedgev", "fence", "fencev", "gatepost"].includes(p.kind) && p.x % TILE === 0 && p.y % TILE === 0) fences.set(board.at(p.x / TILE, p.y / TILE), k);
+  });
+  const gone = new Set();
+  for (let round = 0; round < 3; round += 1) for (const [i, k] of fences) {
+    if (gone.has(k)) continue;
+    const sides = [i - 1, i + 1, i - W, i + W];
+    const shut = sides.find((j) => occ[j] === YARD && !seen[j]);
+    if (shut === undefined || !sides.some((j) => seen[j])) continue;
+    gone.add(k);
+    occ[i] = YARD;
+    flood(i);
   }
+  if (gone.size) board.props = board.props.filter((_, k) => !gone.has(k));
 }
 
 // ---------------------------------------------------------------- street furniture
@@ -1268,12 +1496,13 @@ function lineStreets(board, style, seed, within) {
 function lightStreets(board, seed) {
   const d = dice(seed, "furniture");
   const { occ, surf } = board;
-  const lit = [];
+  const lit = new Set(); // squares of 5 × 5 tiles that have one
+  const { style } = board;
   for (const street of board.streets) {
-    if (street.kind === "rail") continue;
+    if (street.kind === "rail" || street.kind === "path") continue;
     const own = dice(seed, "lamps", street.way[0][0], street.way[0][1]);
     let side = own.pick([0, 1]);
-    for (let k = own.int(2, 5); k < street.way.length - 1; k += (street.kind === "lane" ? 9 : 7) + own.int(-1, 2)) {
+    for (let k = own.int(2, 5); k < street.way.length - 1; k += (street.kind === "main" ? 9 : 12) + own.int(-1, 2)) {
       const [x, y] = street.way[k];
       const upright = x === street.way[k - 1][0];
       // beside the street or on its pavement, on this side or else on the other
@@ -1284,15 +1513,17 @@ function lightStreets(board, seed) {
         const i = board.at(lx, ly);
         const pavement = occ[i] === WAY && surf[i] === WALK;
         if (occ[i] !== FREE && !pavement) continue;
-        if (pavement && !upright && ly === y - 1 && board.occAt(lx, ly - 1) === BUILT) continue; // not before a door
-        if (lit.some(([ax, ay]) => Math.abs(ax - lx) + Math.abs(ay - ly) <= 5) || !covers(board, "lamp", lx, ly, HIDES_NOTHING)) continue;
+        if (pavement && !upright && ly === y - 1 && [BUILT, YARD].includes(board.occAt(lx, ly - 1))) continue; // not before a door
+        const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => lit.has((Math.floor(ly / 5) + b) * 4096 + Math.floor(lx / 5) + a));
+        if (near || !covers(board, "lamp", lx, ly, HIDES_NOTHING)) continue;
         occ[i] = DRESS;
         putProp(board, "lamp", lx, ly, d);
-        lit.push([lx, ly]);
+        lit.add(Math.floor(ly / 5) * 4096 + Math.floor(lx / 5));
         break;
       }
     }
   }
+  return style;
 }
 
 // The site's square, the ones beside it and the entrance: furniture at the rim, room to walk and drive around each.
@@ -1315,10 +1546,9 @@ function dressSquares(board, seed, plazas, door, plot) {
   const d = dice(seed, "square");
   // without a build in its middle the square is the market
   if (plot) {
-    put(plazas[0], 1, ["fountain"], d);
-    put(plazas[0], 1, ["statue"], d);
-    put(plazas[0], 7, ["stall"], d);
-    put(plazas[0], 12, ["tree", "bench", "planter", "bench", "tree", "crates", "flowers", "bigtree"], d);
+    put(plazas[0], 2, ["statue", "fountain"], d);
+    put(plazas[0], 6, ["stall"], d);
+    put(plazas[0], 14, ["tree", "bench", "planter", "bench", "tree", "crates", "flowers", "bigtree"], d);
   }
   put(plazas[1], 1, [d.pick(["fountain", "statue", "fountain"])], d);
   put(plazas[1], 3, ["stall", "bench", "planter", "stall"], d);
@@ -1356,225 +1586,68 @@ function dressDistrict(board, seed, { milestone, part, x: ox, y: oy }) {
   }
 }
 
-// What's parked below the streets, and what grows between the houses: more of it in some places than in others.
-function plant(board, green, seed, { near, inside }) {
+// What's parked below the streets, and what grows between the houses: more of it in some places than in others. Further
+// from them it's the land's.
+function plant(board, style, seed, area) {
   const s = hashString(`${seed}|green`) & 0xffff;
   const { occ } = board;
+  const near = nearness(board);
+  const own = homeOf(style).green;
   const list = [];
-  board.each(board.x0 + 3, board.y0 + 3, board.w - 6, board.h - 6, (i, x, y) => {
-    if (occ[i] === FREE && inside[i]) list.push([i, x, y]);
+  board.each(area.x + 1, area.y + 1, area.w - 2, area.h - 2, (i, x, y) => {
+    if (occ[i] === FREE && near[i] < 5) list.push([i, x, y]);
   });
   for (const [i, x, y] of list) {
     if (occ[i] !== FREE) continue;
     const roll = noise(x, y, s);
+    if (roll > 0.75) continue;
     const d = dice(s, x, y);
-    if (near[i] <= 2 && board.occAt(x, y - 1) === WAY && roll < 0.05 && board.every(x, y, 3, 2, (occ) => occ === FREE)) {
+    if (near[i] <= 2 && board.occAt(x, y - 1) === WAY && roll < 0.05 && board.every(x, y, 3, 2, (o) => o === FREE)) {
       dress(board, "parked", x, y, d);
       continue;
     }
-    if (roll >= green * (0.25 + smooth(x, y, 7, s + 1) * 1.1) * (near[i] > 3 ? 1.25 : 0.8)) continue;
-    const kind = d.pick(["tree", "tree", "bigtree", "bush", "tree", "bush", "flowers", "rock"]);
+    if (roll >= style.green * (0.25 + smooth(x, y, 7, s + 1) * 1.1) * (near[i] > 3 ? 1.25 : 0.8)) continue;
+    const kind = d.chance(0.25) ? d.weighted(own) : d.pick(["tree", "tree", "bigtree", "bush", "tree", "bush", "flowers", "rock"]);
     // a crown hides neither a front nor a street, and doesn't stand in the next one
-    if (PROPS[kind].h > 16 && (!covers(board, kind, x, y, (occ) => HIDES_NOTHING(occ) && occ !== WAY) || !board.every(x - 1, y - 1, 3, 2, (occ) => occ !== DRESS))) continue;
+    if (PROPS[kind].h > 16 && (!covers(board, kind, x, y, (o) => HIDES_NOTHING(o) && o !== WAY) || !board.every(x - 1, y - 1, 3, 2, (o) => o !== DRESS))) continue;
     dress(board, kind, x, y, d, { dx: d.int(-3, 3), dy: d.int(-3, 3) });
   }
 }
 
-// The land the town stands on: a rim of open ground around everything people use, narrower here and wider there. What
-// lies beyond is wild (EDGE). The river, the quay and the works' line run on through it.
-function landOf(board, seed, more = 0) {
-  const s = hashString(`${seed}|edge`) & 0xffff;
-  const near = nearness(board);
-  const inside = new Uint8Array(board.occ.length);
-  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (let y = 0; y < board.h; y += 1) for (let x = 0; x < board.w; x += 1) {
-    const i = y * board.w + x;
-    if (!board.dry[i] && near[i] > 1.6 + more + smooth(x + board.x0, y + board.y0, 6, s) * 2.8) continue;
-    inside[i] = 1;
-    box.x0 = Math.min(box.x0, x);
-    box.x1 = Math.max(box.x1, x);
-    box.y0 = Math.min(box.y0, y);
-    box.y1 = Math.max(box.y1, y);
-  }
-  return { near, inside, box };
-}
-
-const RIM = 2; // tiles of wild land at the narrowest place
-
-// What grows (or lies about) beyond the rim: thick right behind it, in patches further out.
-const WILD = {
-  meadow: { thick: 0.62, kinds: ["tree", "tree", "bigtree", "tree", "bush"] },
-  sand: { thick: 0.2, kinds: ["rock", "rock", "tree", "bush", "rock"] },
-  snow: { thick: 0.66, kinds: ["tree", "bigtree", "tree", "tree", "rock"] },
-  neon: { thick: 0.12, kinds: ["tree", "rock", "bush"], houses: 0.5 },
-  rust: { thick: 0.26, kinds: ["rock", "rock", "barrel", "tree", "bush"] },
-  harbor: { thick: 0.05, kinds: ["rock"], boats: 0.004 },
-  orbit: { thick: 0.16, kinds: ["rock"] },
-};
-
-function growWild(board, biome, seed, land) {
-  const wild = WILD[biome] ?? WILD.meadow;
-  const s = hashString(`${seed}|wild`) & 0xffff;
-  const { occ, w: W } = board;
-  const { inside, near, box } = land;
-  const x0 = Math.max(4, box.x0 - RIM);
-  const y0 = Math.max(4, box.y0 - RIM);
-  const x1 = Math.min(W - 6, box.x1 + RIM);
-  const y1 = Math.min(board.h - 6, box.y1 + RIM);
-  const outside = (x, y, w, h) => board.every(x, y, w, h, (o, i) => o === FREE && !inside[i]) && x >= x0 + board.x0 && y >= y0 + board.y0 && x + w - 1 <= x1 + board.x0 && y + h - 1 <= y1 + board.y0;
-  if (wild.houses) for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
-    // a big city doesn't end at its last street
-    const d = dice(s, "beyond", x + board.x0, y + board.y0);
-    if (!d.chance(wild.houses)) continue;
-    const kind = d.weighted({ tower: 3, shop: 2, hall: 1, house: 2 });
-    const [w, h] = SIZES[kind](d);
-    const tw = Math.ceil(w / TILE);
-    const th = Math.ceil(h / TILE);
-    if (!outside(x + board.x0, y + board.y0, tw + 1, th + 1)) continue;
-    board.fill(x + board.x0, y + board.y0, tw, th, null, BUILT);
-    board.buildings.push(building(kind, (x + board.x0) * TILE, (y + board.y0 + th) * TILE - h, w, h, d));
-  }
-  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
-    const i = y * W + x;
-    if (inside[i]) continue;
-    const px = x + board.x0;
-    const py = y + board.y0;
-    const roll = noise(px, py, s);
-    if (occ[i] === WET || biome === "harbor") {
-      if (wild.boats && roll < wild.boats && board.every(px - 1, py - 3, 6, 5, (o, j) => (o === WET || o === FREE) && !inside[j])) {
-        const d = dice(s, px, py);
-        board.props.push(prop("boat", px * TILE, (py + 1) * TILE - PROPS.boat.h, d));
-        board.fill(px, py - 2, 4, 3, null, DRESS);
-        continue;
-      }
-      if (occ[i] === WET) continue;
-    }
-    if (occ[i] !== FREE) continue;
-    const deep = near[i] < 9 ? 1 : 0.15 + (smooth(px, py, 8, s + 1) > 0.5 ? 0.6 : 0);
-    if (roll > wild.thick * deep || occ[i - 1] === DRESS) continue;
-    const d = dice(s, px, py);
-    const kind = d.pick(wild.kinds);
-    if (!covers(board, kind, px, py, (o) => o !== BUILT && o !== KEEP && o !== WAY && o !== WET)) continue;
-    dress(board, kind, px, py, d, { dx: d.int(-3, 3), dy: d.int(-3, 3) });
-  }
-}
-
-// ---------------------------------------------------------------- the finished city, cut out of the board
-
-function cutOut(board, { seed, biome, door, placed, hauler, land, plot = null }) {
-  const x0 = Math.max(0, land.box.x0 - RIM);
-  const y0 = Math.max(0, land.box.y0 - RIM);
-  const tilesW = Math.min(board.w - 1, land.box.x1 + RIM) - x0 + 1;
-  const tilesH = Math.min(board.h - 1, land.box.y1 + RIM) - y0 + 1;
-  const surface = new Uint8Array(tilesW * tilesH);
-  const solid = new Uint8Array(tilesW * tilesH);
-  for (let y = 0; y < tilesH; y += 1) for (let x = 0; x < tilesW; x += 1) {
-    const i = (y + y0) * board.w + x + x0;
-    const j = y * tilesW + x;
-    const wild = !land.inside[i] && board.occ[i] !== WET && !board.through[i];
-    surface[j] = wild ? (biome === "harbor" ? WATER : EDGE) : board.surf[i];
-    if (!land.inside[i] || surface[j] === WATER || !x || !y || x === tilesW - 1 || y === tilesH - 1) solid[j] = 1;
-  }
-  // from here on everything is in px from the world's own corner
-  const ox = (board.x0 + x0) * TILE;
-  const oy = (board.y0 + y0) * TILE;
-  const move = (list) => list.map((item) => ({ ...item, x: item.x - ox, y: item.y - oy }));
-  const box = (b) => ({ x: b.x * TILE - ox, y: b.y * TILE - oy, w: b.w * TILE, h: b.h * TILE });
-  const site = { x: -ox, y: -oy };
-  // (a boat that would hang over the edge of the world has sailed)
-  const props = move(board.props).filter((p) => p.kind !== "boat" || (p.x >= 0 && p.y >= 0 && p.x + p.w <= tilesW * TILE && p.y + p.h <= tilesH * TILE));
-  const buildings = move(board.buildings).map((b, index) => ({ id: `b${index + 1}`, ...b }));
-  const things = move(board.things);
-  const districts = placed.map((q) => {
-    const at = (b) => box({ ...b, x: b.x + q.x, y: b.y + q.y });
-    const lots = q.part.lots.map((lot) => ({ ...lot, x: (lot.x + q.x) * TILE - ox, y: (lot.y + q.y) * TILE - oy, seed: hashString(`${seed}|${lot.taskId ?? lot.laneKey + lot.row}`) % 1000003 }));
-    const lanes = [...q.part.lanes].map(([key, streets]) => ({ id: streets[0].id, key, ...unite(streets.map((street) => at(street.box))), sign: at({ ...streets[0].sign, w: 2, h: 2 }) }));
-    return { id: q.milestone.id, index: q.index, staked: Boolean(q.milestone.staked), rect: at(q.part.box), lots, lanes, sign: at({ ...q.part.sign, w: 3, h: 3 }), entrance: { x: at({ x: 0, y: 0, w: 3, h: 3 }).x + 24, y: at({ x: 0, y: 0, w: 3, h: 3 }).y + 24 } };
-  });
-
-  // what nobody walks through
-  const block = (item, rects) => {
-    for (const r of rects) blockedTiles({ x: item.x + r.x, y: item.y + r.y, w: r.w, h: r.h }, (tx, ty) => {
-      if (tx >= 0 && ty >= 0 && tx < tilesW && ty < tilesH) solid[ty * tilesW + tx] = 1;
-    });
-  };
-  for (const t of things) block(t, THING_SIZES[t.kind].solids);
-  for (const district of districts) for (const lane of district.lanes) if (lane.id && !district.staked) block({ x: lane.sign.x, y: lane.sign.y + 8 }, THING_SIZES.lanesign.solids);
-  for (const district of districts) for (const lot of district.lots) if (lot.taskId) block(lot, LOT.solids);
-  for (const b of buildings) block({ x: 0, y: 0 }, [buildingSolid(b)]);
-  for (const p of props) if (PROPS[p.kind].solid) block(p, [PROPS[p.kind].solid]);
-  if (plot) block({ x: 0, y: 0 }, [box(plot)]);
-  else if (hauler) block(site, [...SITE.solids, SITE.crane.solid, SITE.plans.solid]);
-
-  const gate = things.find((t) => t.kind === "gate");
-  const spawn = { x: gate.x + 32, y: gate.y + 58 };
-  // pockets nobody can get to count as built up, so nothing is ever put there
-  const seen = new Uint8Array(tilesW * tilesH);
-  const queue = [Math.floor((spawn.y - 1) / TILE) * tilesW + Math.floor(spawn.x / TILE)];
-  seen[queue[0]] = 1;
-  for (let k = 0; k < queue.length; k += 1) for (const step of [1, -1, tilesW, -tilesW]) {
-    const j = queue[k] + step;
-    if (seen[j] || solid[j]) continue;
-    seen[j] = 1;
-    queue.push(j);
-  }
-  for (let j = 0; j < solid.length; j += 1) if (!seen[j]) solid[j] = 1;
-
-  const names = dice(seed, "names").shuffle(STREET_NAMES[biome] ?? STREET_NAMES.meadow);
-  let named = 0;
-  const streets = board.streets.filter((street) => street.way.length > 3).map((street) => ({
-    name: !street.laneKey && street.kind !== "out" && street.way.length > 9 ? names[named++] ?? null : null,
-    kind: street.kind,
-    laneKey: street.laneKey ?? null,
-    width: street.width * TILE,
-    points: corners(street.way).map(([x, y]) => [(x + street.width / 2) * TILE - ox, (y + street.width / 2) * TILE - oy]),
-  }));
-  const strip = box({ ...door.strip, x: door.strip.x + door.x, y: door.strip.y + door.y });
-  const px = ([x, y]) => [x * TILE - ox, y * TILE - oy];
-  const past = 6 * TILE; // the road is known a little further than it's seen: that's where the traffic comes from
-  const { ring, out, stop, ask, arrive } = board.wayout;
-  const [[rx, ry], [ax, ay]] = [px([ring.x, ring.y]), px([arrive.x, arrive.y])];
-  const wayout = {
-    ring: { x: rx, y: ry, rx: ring.rx * TILE, ry: ring.ry * TILE },
-    out: out.map(px).filter(([x, y]) => x > -past && y > -past && x < tilesW * TILE + past && y < tilesH * TILE + past),
-    stop: stop && { x: px(stop)[0], y: px(stop)[1] },
-    ask: box(ask),
-    arrive: { x: ax, y: ay, dir: arrive.dir },
-  };
-  const city = { tilesW, tilesH, surface, solid, props, buildings, things, districts, streets, site: null, spawn, strip, parking: null, wayout, plot: plot && box(plot) };
-  if (!hauler) return city;
-  const bike = box({ x: door.bike.x + door.x, y: door.bike.y + door.y, w: 2, h: 2 });
-  const tractor = box({ ...hauler, w: 6, h: 2 });
-  return {
-    ...city,
-    site: plot ? null : site,
-    parking: { bike: { x: bike.x + 16, y: bike.y + 16, dir: spawn.x < strip.x + strip.w / 2 ? 0 : 4 }, hauler: { x: tractor.x + 74, y: tractor.y + 16, dir: 0 } },
-  };
-}
-
 // Nothing is planned yet: a clearing in the wild with the Gate and Sveta, a path, and a piece of ground pegged out for
-// whatever comes. (The Gate, the stand and the road out: there is nothing else to talk to.)
+// whatever comes. The land around it is there already, with the ways to the other places.
 export function planClearing({ seed, biome }) {
   const style = STYLES[biome] ?? STYLES.meadow;
   const d = dice(seed, biome, "clearing");
   const s = hashString(`${seed}|clearing`) & 0xffff;
-  const board = new Board(-48, -22, 122, 56);
-  const mirror = d.chance(0.5);
-  const flip = (x, w) => (mirror ? 26 - x - w : x);
+  const entrance = GATE_SIDE[biome] ?? 2;
+  const reach = [24, 20, 24, 18];
+  reach[entrance] = entrance % 2 ? 26 : 34;
+  const { board, town, frame, area } = openBoard({ seed, biome, visit: false, style, entrance, d, reach });
+  // the entrance square, small: the Gate on the side people come from, Sveta's stand, a way across
   const floor = d.chance(0.5) ? ALLEY : PLAZA;
-  blob(board, flip(6, 0), 4.5, 8.4, 5, floor, FLOOR, s, 0.4);
-  board.fill(flip(0, 14), 3, 14, 4, floor, FLOOR);
-  putThing(board, "gate", flip(0, 4), 0);
-  putThing(board, "stand", flip(d.int(8, 9), 4), d.int(0, 1));
-  const strip = { x: flip(0, 13), y: 4, w: 13, h: 2 };
+  const mirror = entrance === 0;
+  const flip = (x, w) => (mirror ? 14 - x - w : x);
+  const south = entrance === 1;
+  blob(board, 7, 5, 8.4, 5.4, floor, FLOOR, s, 0.4);
+  board.fill(0, 3, 14, 4, floor, FLOOR);
+  if (entrance % 2) board.fill(4, south ? 5 : 0, 6, 5, floor, FLOOR);
+  putThing(board, "gate", entrance % 2 ? 5 : flip(0, 4), entrance === 1 ? 7 : 0);
+  putThing(board, "stand", entrance % 2 ? 10 : flip(d.int(8, 9), 4), d.int(0, 1));
+  const strip = { x: entrance % 2 ? 0 : flip(0, 13), y: 4, w: 13, h: 2 };
   board.fill(strip.x, strip.y, strip.w, strip.h, null, KEEP);
   const gx = Math.floor(board.things[0].x / TILE) + 1;
-  board.fill(gx, 3, 2, 2, null, KEEP);
+  board.fill(gx, Math.min(4, south ? 5 : 3), 2, south ? 7 : 2, null, KEEP);
   board.each(strip.x, strip.y, strip.w, strip.h, (i) => (board.net[i] = 1));
-  layWayOut({ board, style, seed, roadSeed: s }, { x: flip(0, 14), y: 0, w: 14, h: 8, strip: { ...strip, x: 0 }, arch: 1 }, mirror ? 0 : 2);
+  if (entrance % 2) board.each(gx, south ? 5 : 0, 2, south ? 7 : 5, (i) => {
+    if (board.occ[i] !== BUILT) board.net[i] = 1;
+  });
+  town.box = { x: 0, y: 0, w: 14, h: 11 };
+  const door = { x: 0, y: 0, w: 14, h: 11, strip, arch: gx, bike: { x: 0, y: 0 } };
+  layRound(town, door, entrance, area);
   // the path, and the ground it leads to
-  const plot = { x: flip(15 + d.int(0, 2), 10), y: 7 + d.int(0, 2), w: 10, h: 6 };
-  const way = findWay(board, [{ x: flip(12, 2), y: 5 }], 2, style, s, { goal: (x, y) => x >= plot.x + 2 && x < plot.x + plot.w - 3 && y >= plot.y - 1 });
+  const plot = { x: mirror ? -13 - d.int(0, 2) : 16 + d.int(0, 2), y: 7 + d.int(0, 2), w: 10, h: 6 };
+  const way = findWay(board, [{ x: mirror ? 0 : 12, y: 5 }], 2, style, s, { goal: (x, y) => x >= plot.x + 2 && x < plot.x + plot.w - 3 && y >= plot.y - 1, limit: 900 });
   if (way) pave(board, way, 2, ALLEY);
   const own = dice(seed, "pegs");
   board.each(plot.x + 1, plot.y + 1, plot.w - 2, plot.h - 2, (i) => {
@@ -1585,12 +1658,12 @@ export function planClearing({ seed, biome }) {
   dress(board, "crates", plot.x + 2, plot.y + 3, own);
   dress(board, "barrel", plot.x + plot.w - 3, plot.y + 2, own);
   board.keep(plot.x, plot.y, plot.w, plot.h);
-  // some water, some woods
-  blob(board, flip(d.int(2, 6), 0), 12.5, 4.6, 2.4, WATER, WET, s + 2, 0.4);
-  const land = landOf(board, seed, 3);
+  growArea(town, area, frame, entrance);
+  town.mouths = [{ ...town.round.out, side: entrance }];
   lightStreets(board, seed);
-  plant(board, Math.max(0.3, style.green), seed, land);
-  growWild(board, biome, seed, land);
-  return cutOut(board, { seed, biome, door: { x: 0, y: 0, strip }, placed: [], hauler: null, land });
+  plant(board, { ...style, green: Math.max(0.3, style.green) }, seed, area);
+  frame.town = { ...area };
+  const found = layTheLand(town, { biome, seed, style, visit: false, door, frame });
+  closeGaps(board, style);
+  return cutOut(board, { seed, biome, door, placed: [], hauler: null, world: frame.world, found });
 }
-

@@ -9,6 +9,8 @@ const { BIOME_NAMES, LOT, SITE, THING_SIZES } = await import(join(PV, "city-kit.
 const { cutPieces } = await import(join(PV, "build-blueprint.js"));
 const { randomBlueprint } = await import(join(PV, "build-library.js"));
 const { thingDrawable, lotDrawables, siteDrawables, paintThingIcon } = await import(join(PV, "city-things.js"));
+const { PASSAGE_KINDS, hasPassage } = await import(join(PV, "passage-art.js"));
+const { THING_OF_ROUTE, routesFrom } = await import(join(PV, "world-map.js"));
 
 const STATES = {
   stand: ["idle", "conducting"],
@@ -25,6 +27,10 @@ const STATES = {
 const EXTRA = { id: "M01", label: "DRAFT", count: { provided: 1, total: 3 } };
 const STATUSES = Object.keys(STATUS_COLOR);
 const HALLS = ["charter", "works", "vault", "cornerstone"];
+const TOWN = Object.keys(THING_SIZES).filter((kind) => !PASSAGE_KINDS.includes(kind)); // what every place has
+// every way out of every place, as the world model puts its thing there, and the monument's two
+const WAYS = BIOME_NAMES.flatMap((biome) => routesFrom(biome).map(({ route, to, side }) => ({ biome, to, kind: THING_OF_ROUTE[route.kind], state: route.kind, extra: { route: route.id, to, side } })));
+const WORKS = ["worksign", "materials"].map((kind) => ({ biome: "neon", kind, state: null, extra: { site: 1 } }));
 
 const ids = Array.from({ length: 12 }, (_, i) => `T0${String(i + 1).padStart(2, "0")}`);
 const cut = cutPieces(randomBlueprint(5), [{ id: "M01", title: "One", objectives: [{ key: "M01/O1", title: "All", taskIds: ids }], taskIds: ids }]);
@@ -69,7 +75,7 @@ const find = (list, start) => list.find((d) => d.key?.startsWith(start));
 
 test("every thing paints in its box in every environment and state, with one key per picture", () => {
   const see = ledger();
-  for (const biome of BIOME_NAMES) for (const kind of Object.keys(THING_SIZES)) for (const state of STATES[kind] ?? [null]) for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+  for (const biome of BIOME_NAMES) for (const kind of TOWN) for (const state of STATES[kind] ?? [null]) for (const t of [0, 0.25, 0.5, 0.75, 1]) {
     const d = thingDrawable({ kind, x: 40, y: 80, state, extra: EXTRA }, world(biome), { t });
     assert.deepEqual([d.x, d.y, d.w, d.h, d.layer], [40, 80, THING_SIZES[kind].w, THING_SIZES[kind].h, 1], kind);
     see(d);
@@ -84,7 +90,7 @@ test("a thing stands on the front of its solid part, so people pass before and b
 });
 
 test("no two environments draw a thing the same, and it isn't one drawing in other colours", () => {
-  for (const kind of Object.keys(THING_SIZES)) for (const state of STATES[kind] ?? [null]) {
+  for (const kind of TOWN) for (const state of STATES[kind] ?? [null]) {
     const shapes = new Set();
     const pictures = new Set();
     for (const biome of BIOME_NAMES) {
@@ -119,6 +125,54 @@ test("Sveta's stand is livelier while they conduct, and what moves stands still 
     assert.ok(frames("conducting") > frames("idle"), biome);
     for (const kind of Object.keys(THING_SIZES)) assert.equal(thingDrawable({ kind, x: 0, y: 0 }, world(biome)).key, thingDrawable({ kind, x: 0, y: 0 }, world(biome), { t: 0 }).key);
   }
+});
+
+// ---------------------------------------------------------------- the ways to other places
+
+test("every way out has its thing in the places at both ends, and no two of them look alike", () => {
+  const see = ledger();
+  const pictures = new Set();
+  for (const { biome, kind, state, extra } of [...WAYS, ...WORKS]) {
+    assert.ok(hasPassage(kind, biome), `${kind} in ${biome}`);
+    for (let t = 0; t <= 4; t += 0.25) see(thingDrawable({ kind, x: 0, y: 0, state, extra }, world(biome), { t }));
+    pictures.add(picture(thingDrawable({ kind, x: 0, y: 0, state, extra }, world(biome))));
+  }
+  assert.equal(pictures.size, WAYS.length + WORKS.length);
+  // and only there
+  for (const kind of PASSAGE_KINDS) for (const biome of BIOME_NAMES) assert.equal(hasPassage(kind, biome), [...WAYS, ...WORKS].some((way) => way.kind === kind && way.biome === biome), `${kind} in ${biome}`);
+});
+
+test("a way's thing lives: it moves slowly, and comes round again", () => {
+  for (const { biome, kind, state, extra } of [...WAYS, ...WORKS]) {
+    const keys = Array.from({ length: 64 }, (_, i) => thingDrawable({ kind, x: 0, y: 0, state, extra }, world(biome), { t: i / 16 }).key);
+    const changes = keys.slice(1).filter((key, i) => key !== keys[i]).length;
+    assert.ok(changes >= 3, `${kind} in ${biome} moves`);
+    assert.ok(changes <= 16, `${kind} in ${biome}: ${changes} pictures in 4 s`);
+  }
+});
+
+test("a way's solid parts are where its picture stands", () => {
+  for (const { biome, kind, state, extra } of [...WAYS, ...WORKS]) {
+    const d = thingDrawable({ kind, x: 0, y: 0, state, extra }, world(biome));
+    const g = gridSurface(d.w, d.h);
+    d.paint(g);
+    const drawn = (x, y) => g.data[y * g.w + x] >>> 24 > 200;
+    for (const { x, y, w, h } of THING_SIZES[kind].solids) {
+      const holds = (test) => test.some(([px, py]) => drawn(px, py));
+      const rows = Array.from({ length: h }, (_, i) => y + i);
+      const columns = Array.from({ length: w }, (_, i) => x + i);
+      // within 2 px of each of its edges something is drawn, so nobody bumps into air
+      assert.ok(holds(rows.flatMap((py) => [0, 1, 2].map((i) => [x + i, py]))), `${kind} in ${biome}: its left edge`);
+      assert.ok(holds(rows.flatMap((py) => [0, 1, 2].map((i) => [x + w - 1 - i, py]))), `${kind} in ${biome}: its right edge`);
+      assert.ok(holds(columns.flatMap((px) => [0, 1, 2].map((i) => [px, y + h - 1 - i]))), `${kind} in ${biome}: its front`);
+      const full = rows.reduce((n, py) => n + columns.filter((px) => drawn(px, py)).length, 0) / (w * h);
+      assert.ok(full > 0.35, `${kind} in ${biome}: ${Math.round(full * 100)}% of its solid part is drawn`);
+    }
+  }
+});
+
+test("a way nobody planned still gets a picture", () => {
+  for (const kind of PASSAGE_KINDS) for (const biome of BIOME_NAMES) for (const extra of [undefined, null, {}, { to: "nowhere" }, { to: 7 }]) picture(thingDrawable({ kind, x: 0, y: 0, extra }, world(biome)));
 });
 
 // ---------------------------------------------------------------- the workshops
@@ -246,7 +300,7 @@ test("a world without a site has nothing to paint there", () => {
 // ---------------------------------------------------------------- the dialogue box's picture
 
 test("every thing, workshop and the site has a 32×32 picture that differs per environment", () => {
-  const talk = [...Object.keys(THING_SIZES).map((kind) => ({ kind, extra: EXTRA, state: HALLS.includes(kind) ? "built" : null })), { kind: "charter", state: "staked" }, { kind: "lot", taskId: "T001", status: "BUILDING" }, { kind: "site" }];
+  const talk = [...TOWN.map((kind) => ({ kind, extra: EXTRA, state: HALLS.includes(kind) ? "built" : null })), { kind: "charter", state: "staked" }, { kind: "lot", taskId: "T001", status: "BUILDING" }, { kind: "site" }];
   for (const thing of talk) {
     const pictures = BIOME_NAMES.map((biome) => {
       const g = gridSurface(40, 40);
@@ -257,6 +311,13 @@ test("every thing, workshop and the site has a 32×32 picture that differs per e
     });
     assert.equal(new Set(pictures).size, BIOME_NAMES.length, thing.kind);
   }
+  const ways = [...WAYS, ...WORKS].map(({ biome, ...thing }) => {
+    const g = gridSurface(32, 32);
+    paintThingIcon(g, thing, biome);
+    assert.ok(g.data.every(Boolean), `${thing.kind} in ${biome} fills its frame`);
+    return Buffer.from(g.data.buffer).toString("latin1");
+  });
+  assert.equal(new Set(ways).size, ways.length, "each way has its own");
 });
 
 // ---------------------------------------------------------------- odd input

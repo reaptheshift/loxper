@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { TILE, SURFACE, THING_SIZES, LOT, SITE, PROPS, BIOME_NAMES, buildingSolid, VEHICLE_RADIUS } = await import(join(PV, "city-kit.js"));
+const { TILE, SURFACE, THING_SIZES, LOT, SITE, PROPS, BIOME_NAMES, VEHICLE_RADIUS } = await import(join(PV, "city-kit.js"));
 const model = await import(join(PV, "world-model.js"));
 const { planCity } = await import(join(PV, "city-plan.js"));
+const { houseFoot } = await import(join(PV, "city-houses.js"));
 const { buildState } = await import(join(PV, "server.mjs"));
 
 // More seeds for a long look: CITY_SEEDS=40 node --test test/game-city.test.mjs
@@ -53,6 +54,8 @@ const PLANS = {
 // ---------------------------------------------------------------- what must hold in every city
 
 const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const CELL = 4; // px: the cells of the mask
+const PER = TILE / CELL;
 
 function near(boxes) {
   // only boxes in the same 256 px square, or the next one, can touch
@@ -74,24 +77,16 @@ function near(boxes) {
   return found;
 }
 
-// Every place a body of `size` × `size` tiles can get to from (x, y) (px): 1 on foot, 2 for the tractor.
-function walk(world, x, y, size) {
-  const { tilesW, tilesH, solid } = world;
-  const open = new Uint8Array(tilesW * tilesH);
-  for (let ty = 0; ty + size <= tilesH; ty += 1) for (let tx = 0; tx + size <= tilesW; tx += 1) {
-    let free = 1;
-    for (let dy = 0; dy < size; dy += 1) for (let dx = 0; dx < size; dx += 1) if (solid[(ty + dy) * tilesW + tx + dx]) free = 0;
-    open[ty * tilesW + tx] = free;
-  }
-  const seen = new Uint8Array(tilesW * tilesH);
-  const start = Math.floor(y / TILE) * tilesW + Math.floor(x / TILE);
+// Everything that can be got to from one spot of a grid.
+function flood(open, wide, start) {
+  const seen = new Uint8Array(open.length);
   if (!open[start]) return seen;
   const queue = [start];
   seen[start] = 1;
   for (let k = 0; k < queue.length; k += 1) {
     const at = queue[k];
-    const tx = at % tilesW;
-    for (const [step, ok] of [[1, tx < tilesW - 1], [-1, tx > 0], [tilesW, true], [-tilesW, true]]) {
+    const x = at % wide;
+    for (const [step, ok] of [[1, x < wide - 1], [-1, x > 0], [wide, true], [-wide, true]]) {
       const to = at + step;
       if (!ok || to < 0 || to >= open.length || !open[to] || seen[to]) continue;
       seen[to] = 1;
@@ -101,54 +96,61 @@ function walk(world, x, y, size) {
   return seen;
 }
 
-// Where the hauler gets to from `from` (px), with the round body it has in the game (world-play's vehicleBlocked).
-// → (p) → whether it stands within half a step of p
-function drives(world, from, step = 4) {
-  const { tilesW, tilesH, solid } = world;
-  const radius = VEHICLE_RADIUS.hauler;
-  const wide = Math.ceil(world.w / step);
-  const free = (x, y) => {
-    for (let ty = Math.floor((y - radius) / TILE); ty <= Math.floor((y + radius) / TILE); ty += 1) for (let tx = Math.floor((x - radius) / TILE); tx <= Math.floor((x + radius) / TILE); tx += 1) {
-      if (tx < 0 || ty < 0 || tx >= tilesW || ty >= tilesH) return false;
-      if (solid[ty * tilesW + tx] && Math.hypot(Math.max(tx * TILE, Math.min(x, tx * TILE + TILE)) - x, Math.max(ty * TILE, Math.min(y, ty * TILE + TILE)) - y) < radius) return false;
+// Where a round body of this radius gets to from `from` (px), as the game moves it: against the mask.
+// → (p, far) → whether it gets within `far` px of p
+function drives({ tilesW, tilesH, mask }, from, radius = VEHICLE_RADIUS.hauler) {
+  const w = tilesW * PER;
+  const h = tilesH * PER;
+  const sum = new Int32Array((w + 1) * h); // running sums along the rows
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) sum[y * (w + 1) + x + 1] = sum[y * (w + 1) + x] + mask[y * w + x];
+  const open = new Uint8Array(w * h).fill(1);
+  const rows = Math.floor(radius / CELL);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    if (x < rows || y < rows || x >= w - rows || y >= h - rows) {
+      open[y * w + x] = 0;
+      continue;
     }
-    return true;
-  };
-  const key = (p) => Math.round(p.y / step) * wide + Math.round(p.x / step);
-  const queue = [key(from)];
-  const seen = new Set(free(from.x, from.y) ? queue : []);
-  for (let k = 0; k < queue.length && seen.size; k += 1) for (const by of [1, -1, wide, -wide]) {
-    const to = queue[k] + by;
-    if (seen.has(to) || !free((to % wide) * step, Math.floor(to / wide) * step)) continue;
-    seen.add(to);
-    queue.push(to);
+    for (let j = -rows; j <= rows; j += 1) {
+      const reach = Math.floor(Math.sqrt(radius * radius - (j * CELL) ** 2) / CELL);
+      const row = (y + j) * (w + 1);
+      if (sum[row + x + reach + 1] - sum[row + x - reach]) {
+        open[y * w + x] = 0;
+        break;
+      }
+    }
   }
-  return (p) => seen.has(key(p));
+  const cell = (v) => Math.floor(v / CELL);
+  const seen = flood(open, w, cell(from.y) * w + cell(from.x));
+  return (p, far = 4) => {
+    const r = Math.ceil(far / CELL);
+    for (let j = -r; j <= r; j += 1) for (let i = -r; i <= r; i += 1) if (Math.hypot(i, j) * CELL <= far && seen[(cell(p.y) + j) * w + cell(p.x) + i]) return true;
+    return false;
+  };
 }
 
-// The sizes the painter draws (city-kit's words): width from, to, height from, to.
-const HOUSE_SIZES = { house: [32, 64, 48, 72], shop: [48, 80, 48, 72], tower: [48, 64, 96, 160], hall: [80, 128, 64, 96] };
+// The sizes the painter draws: width from, to, height from, to.
+const HOUSE_SIZES = { house: [32, 112, 48, 80], shop: [48, 128, 48, 84], tower: [48, 112, 96, 176], hall: [80, 176, 64, 112], hut: [28, 72, 36, 48], farm: [64, 112, 56, 72], block: [64, 144, 96, 160], mega: [96, 176, 176, 240] };
+const STREET = new Set([SURFACE.ROAD, SURFACE.BRIDGE, SURFACE.CROSSING, SURFACE.RAIL, SURFACE.ALLEY, SURFACE.PLAZA, SURFACE.WALK, SURFACE.PATH]);
 
 // Everything that's wrong with a world, in words.
 function problems(world) {
   const out = [];
-  const { tilesW, tilesH, solid, surface } = world;
+  const { tilesW, tilesH, solid, mask, surface, sea } = world;
   const say = (ok, text) => ok || out.push(text);
-  say(solid.length === tilesW * tilesH && surface.length === tilesW * tilesH && world.w === tilesW * TILE && world.h === tilesH * TILE, "the tile maps have the world's size");
+  say(solid.length === tilesW * tilesH && surface.length === solid.length && sea.length === solid.length && mask.length === solid.length * PER * PER && world.w === tilesW * TILE && world.h === tilesH * TILE, "the tile maps have the world's size");
   const at = (x, y) => Math.floor(y / TILE) * tilesW + Math.floor(x / TILE);
   const inside = (b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= world.w && b.y + b.h <= world.h;
 
   const lots = world.yards.flatMap((yard) => yard.lots.map((lot) => ({ ...lot, w: LOT.w, h: LOT.h, name: `lot ${lot.taskId}`, yard })));
   const plots = world.yards.flatMap((yard) => (yard.plots ?? []).map((plot, k) => ({ ...plot, name: `plot ${yard.milestoneId}.${k}` })));
   const things = world.things.map((t) => ({ ...t, name: t.id }));
+  const ways = new Set(world.exits.map((exit) => exit.thing));
   const houses = world.buildings.map((b) => ({ ...b, name: `${b.kind} ${b.id}` }));
-  const props = world.props.filter((p) => PROPS[p.kind].solid).map((p) => {
-    const s = PROPS[p.kind].solid;
-    return { x: p.x + s.x, y: p.y + s.y, w: s.w, h: s.h, name: `${p.kind} at ${p.x},${p.y}` };
-  });
+  const props = world.props.filter((p) => PROPS[p.kind].solid).flatMap((p) => (PROPS[p.kind].solids ?? [PROPS[p.kind].solid]).map((s) => ({ x: p.x + s.x, y: p.y + s.y, w: s.w, h: s.h, name: `${p.kind} at ${p.x},${p.y}` })));
   const site = world.site ? [{ x: world.site.x, y: world.site.y, w: SITE.w, h: SITE.h, name: "the site" }] : [];
   for (const b of [...lots, ...plots, ...things, ...houses, ...site]) say(inside(b), `${b.name} is inside the world`);
-  for (const [a, b] of near([...lots, ...plots, ...things, ...houses, ...props, ...site])) {
+  for (const [a, b] of near([...lots, ...plots, ...things.filter((t) => !ways.has(t.id)), ...houses, ...props, ...site])) {
+    if (a.name === b.name) continue;
     if (a.kind === "gate" || b.kind === "gate") {
       // the arch is open: only its posts are in the way
       const gate = a.kind === "gate" ? a : b;
@@ -157,10 +159,22 @@ function problems(world) {
     }
     out.push(`${a.name} and ${b.name} overlap`);
   }
+  const feet = houses.flatMap((b) => houseFoot(b, world.biome).map((foot) => ({ ...foot, house: b })));
   for (const b of houses) {
     const [w0, w1, h0, h1] = HOUSE_SIZES[b.kind];
     say(b.floors >= 1 && b.w >= w0 && b.w <= w1 && b.h >= h0 && b.h <= h1, `${b.name} has a size its kind can have, not ${b.w} × ${b.h}`);
-    say(solid[at(b.x + b.w / 2, buildingSolid(b).y + buildingSolid(b).h / 2)], `${b.name} is solid`);
+  }
+  const shut = (x, y) => mask[Math.floor(y / CELL) * tilesW * PER + Math.floor(x / CELL)] === 1;
+  for (const foot of feet) say(shut(foot.x + foot.w / 2, foot.y + foot.h / 2), `${foot.house.name} is solid`);
+  // two houses beside each other touch, or one can walk between them; never a gap that only looks open
+  for (const [a, b] of near(feet.map((f) => ({ ...f, x: f.x - 7, w: f.w + 14, foot: f })))) {
+    if (a.house === b.house) continue;
+    const [p, q] = a.foot.x < b.foot.x ? [a.foot, b.foot] : [b.foot, a.foot];
+    const gap = q.x - p.x - p.w;
+    const [top, foot] = [Math.max(p.y, q.y), Math.min(p.y + p.h, q.y + q.h)];
+    if (gap < 1 || gap >= 13 || foot - top < 8) continue;
+    say(q.house.x - p.house.x - p.house.w <= 1, `${gap} px between ${p.house.name} and ${q.house.name}: it looks open and isn't`);
+    say(shut(p.x + p.w + gap / 2, (top + foot) / 2), `nobody slips in between ${p.house.name} and ${q.house.name}`);
   }
   for (const p of world.props) {
     if (p.kind !== "boat") continue;
@@ -168,10 +182,10 @@ function problems(world) {
   }
 
   // on foot
-  const foot = walk(world, world.spawn.x, world.spawn.y - 1, 1);
+  const foot = flood(solid.map((s) => 1 - s), tilesW, at(world.spawn.x, world.spawn.y - 1));
   const reach = (x, y, name) => say(foot[at(x, y)], `${name} can be walked to`);
   reach(world.spawn.x, world.spawn.y - 1, "the spawn");
-  for (const t of things) reach(t.x + t.w / 2, t.y + t.h + 6, `the front of ${t.name}`);
+  for (const t of things) if (!ways.has(t.id)) reach(t.x + t.w / 2, t.y + t.h + 6, `the front of ${t.name}`);
   for (const lot of lots) for (const spot of ["workSpot", "waitSpot", "lookSpot"]) {
     const { x, y } = model[spot](lot);
     reach(x, y, `the ${spot} of ${lot.taskId}`);
@@ -182,38 +196,58 @@ function problems(world) {
     out.push(`tile ${i % tilesW},${Math.floor(i / tilesW)} is open but nobody gets there`);
     break;
   }
-  for (let i = 0; i < solid.length; i += 1) if (!solid[i] && [SURFACE.WATER, SURFACE.EDGE].includes(surface[i])) {
-    out.push(`tile ${i % tilesW},${Math.floor(i / tilesW)} is water or wild land, and open`);
+  // what the ways are found on and what stops whoever walks say the same
+  const wide = tilesW * PER;
+  for (let ty = 0, i = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1, i += 1) {
+    if (solid[i]) continue;
+    const c = (ty * PER + 1) * wide + tx * PER + 1;
+    const shut = [c, c + 1, c + wide, c + wide + 1, ...(solid[i + 1] ? [] : [c + 2, c + 3, c + wide + 2, c + wide + 3]), ...(solid[i + tilesW] ? [] : [c + wide * 2, c + wide * 2 + 1, c + wide * 3, c + wide * 3 + 1])].some((k) => mask[k]);
+    if (!shut && ![SURFACE.WATER, SURFACE.EDGE, SURFACE.CLIFF].includes(surface[i])) continue;
+    out.push(`tile ${tx},${ty} is open, and one can't walk there`);
     break;
   }
-  // the road out of town: round the signpost, past the bus stop, to where one is asked where to; and on to the edge
-  const { wayout } = world;
-  const end = { x: wayout.ask.x + wayout.ask.w / 2, y: wayout.ask.y + wayout.ask.h / 2 };
-  reach(wayout.arrive.x, wayout.arrive.y, "the road into town");
-  say(foot.some((there, i) => there && hits({ x: (i % tilesW) * TILE, y: Math.floor(i / tilesW) * TILE, w: TILE, h: TILE }, wayout.ask)), "the end of the road can be walked to");
-  const driven = drives(world, wayout.arrive);
-  say(driven(end), "the hauler gets to the end of the road");
+  for (let i = 0; i < sea.length; i += 1) if (sea[i] && surface[i] !== SURFACE.WATER) {
+    out.push(`tile ${i % tilesW},${Math.floor(i / tilesW)} is sea without water`);
+    break;
+  }
+
+  // round the signpost, and whatever is driven: every street from every other one
+  const { ring } = world.wayout;
+  const driven = drives(world, { x: ring.x + ring.rx, y: ring.y });
   for (let k = 0; k < 24; k += 1) {
     const turn = (k / 24) * Math.PI * 2;
-    const p = { x: wayout.ring.x + Math.cos(turn) * wayout.ring.rx, y: wayout.ring.y + Math.sin(turn) * wayout.ring.ry };
+    const p = { x: ring.x + Math.cos(turn) * ring.rx, y: ring.y + Math.sin(turn) * ring.ry };
     if (k % 6 === 0) reach(p.x, p.y, "the way round the signpost");
-    say(driven(p), `the hauler gets all the way round the signpost, also at ${k * 15}°`);
+    say(driven(p, 6), `the hauler gets all the way round the signpost, also at ${k * 15}°`);
   }
-  const { x: ax, y: ay } = wayout.arrive;
-  say(!(ax > wayout.ask.x && ax < wayout.ask.x + wayout.ask.w && ay > wayout.ask.y && ay < wayout.ask.y + wayout.ask.h), "nobody arrives where they'd be asked again");
-  const [ex, ey] = wayout.out.at(-1);
-  say(ex < 0 || ey < 0 || ex > world.w || ey > world.h, "the road leaves the picture");
-  for (const [x, y] of wayout.out) if (x > 0 && y > 0 && x < world.w && y < world.h && ![SURFACE.ROAD, SURFACE.BRIDGE, SURFACE.CROSSING].includes(surface[at(x, y)])) {
-    out.push(`the road out has a hole at ${Math.round(x)},${Math.round(y)}`);
-    break;
+  const { nodes, edges } = world.drive;
+  const joined = new Map(nodes.map((_, i) => [i, []]));
+  for (const { a, b, points, kind, width } of edges) {
+    joined.get(a).push(b);
+    joined.get(b).push(a);
+    say(width >= 48 && points.length > 1, "a street one drives on is three tiles wide");
+    say(points[0][0] === nodes[a].x && points[0][1] === nodes[a].y && points.at(-1)[0] === nodes[b].x && points.at(-1)[1] === nodes[b].y, `${kind} from ${a} to ${b} starts and ends on its nodes`);
+    // over a kerb or the rim of a green at most
+    const street = (x, y) => !solid[at(x, y)] && [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]].some(([i, j]) => STREET.has(surface[at(x + i, y + j)]));
+    for (const [x, y] of points) if (x > 24 && y > 24 && x < world.w - 24 && y < world.h - 24 && !street(x, y)) {
+      out.push(`cars leave the street at ${Math.round(x)},${Math.round(y)} (${kind})`);
+      break;
+    }
   }
-  say(["wayout", ...(wayout.stop ? ["busstop"] : [])].every((kind) => things.filter((t) => t.kind === kind).length === 1), "one signpost, and one bus stop where a bus stops");
-  if (!world.site) return out;
-
-  const s = world.site;
-  reach(s.lever.x, s.lever.y, "the crane's lever");
-  reach(s.plans.x + s.plans.w / 2, s.plans.y + s.plans.h + 6, "the blueprint stand");
-  for (const x of [s.climb.x + 8, s.climb.x + s.climb.w / 2, s.climb.x + s.climb.w - 8]) for (const y of [s.climb.y + 8, s.climb.y + s.climb.h - 8]) reach(x, y, "the scaffold");
+  const seen = new Set([0]);
+  for (const node of seen) for (const next of joined.get(node) ?? []) seen.add(next);
+  say(seen.size === nodes.length, `one can drive from every street to every other one: ${seen.size} of ${nodes.length}`);
+  say(edges.filter((e) => e.kind === "ring").length > 1, "the roundabout is part of it");
+  say(things.filter((t) => t.kind === "wayout").length === 1, "one signpost");
+  const beside = (stop) => ({ points }) => points.some(([bx, by], k) => {
+    const [ax, ay] = points[Math.max(0, k - 1)];
+    const long = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = long ? Math.max(0, Math.min(1, ((stop.x - ax) * (bx - ax) + (stop.y - ay) * (by - ay)) / long)) : 0;
+    return Math.hypot(ax + (bx - ax) * t - stop.x, ay + (by - ay) * t - stop.y) < 48;
+  });
+  for (const stop of world.stops) say(edges.some(beside(stop)), "a bus gets to every stop");
+  for (const [name, list] of Object.entries({ ride: world.rides, spot: world.spots, exit: world.exits.map((e) => ({ ...e, id: e.route })) })) say(new Set(list.map((o) => o.id)).size === list.length, `every ${name} has a name of its own`);
+  if (!world.parking) return out;
 
   // the vehicles: the bike beside the Gate, the hauler from its place to the bay and to every workshop
   const free = (x, y, w, h) => {
@@ -222,35 +256,19 @@ function problems(world) {
   };
   say(free(world.parking.bike.x - 12, world.parking.bike.y - 10, 24, 20), "the bike's place is free");
   say(free(world.parking.hauler.x - 58, world.parking.hauler.y - 10, 74, 20), "the hauler's place is free");
-  const drive = walk(world, world.parking.hauler.x - 8, world.parking.hauler.y - 8, 2);
-  const near2 = (box, tiles) => {
-    const far = tiles * TILE;
-    for (let ty = Math.max(0, Math.floor((box.y - far) / TILE) - 1); ty * TILE <= box.y + box.h + far && ty < tilesH; ty += 1)
-      for (let tx = Math.max(0, Math.floor((box.x - far) / TILE) - 1); tx * TILE <= box.x + box.w + far && tx < tilesW; tx += 1)
-        if (drive[ty * tilesW + tx] && hits({ x: tx * TILE, y: ty * TILE, w: 32, h: 32 }, { x: box.x - far, y: box.y - far, w: box.w + far * 2, h: box.h + far * 2 })) return true;
-    return false;
-  };
-  say(drive[at(s.bay.x + 8, s.bay.y + 16)], "the hauler gets to the bay");
-  for (const lot of lots) say(near2(lot, 2), `the hauler gets to ${lot.taskId}`);
-  say(drive[at(world.parking.bike.x - 8, world.parking.bike.y - 8)], "the hauler gets to the Gate");
+  say(driven({ x: world.parking.hauler.x, y: world.parking.hauler.y }), "the hauler gets from its place to the roundabout");
+  say(driven({ x: world.spawn.x, y: world.spawn.y + 24 }, 24), "the hauler gets to the Gate");
+  for (const lot of lots) say(driven({ x: lot.x + LOT.w / 2, y: lot.y + LOT.h / 2 }, 78), `the hauler gets to ${lot.taskId}`);
+  for (const w of world.worksites) say(driven(w.drop, 24), `the hauler gets to ${w.id}`);
+  if (!world.site) return out;
+
+  const s = world.site;
+  reach(s.lever.x, s.lever.y, "the crane's lever");
+  reach(s.plans.x + s.plans.w / 2, s.plans.y + s.plans.h + 6, "the blueprint stand");
+  for (const x of [s.climb.x + 8, s.climb.x + s.climb.w / 2, s.climb.x + s.climb.w - 8]) for (const y of [s.climb.y + 8, s.climb.y + s.climb.h - 8]) reach(x, y, "the scaffold");
+  say(driven({ x: s.bay.x + 16, y: s.bay.y + 24 }, 20), "the hauler gets to the bay");
   return out;
 }
-
-function checkAll(name, count, more = () => {}) {
-  for (const biome of BIOME_NAMES) for (const seed of seeds(count)) {
-    const world = model.buildWorld(PLANS[name], null, { biome, seed });
-    assert.deepEqual(problems(world).slice(0, 6), [], `${name}, ${biome}, seed ${seed}`);
-    assert.equal(world.biome, biome);
-    assert.equal(world.yards.length, PLANS[name].milestones.length, `${name}, ${biome}, seed ${seed}: every milestone has its district`);
-    const ids = world.yards.flatMap((yard) => yard.lots.map((lot) => lot.taskId)).sort();
-    assert.deepEqual(ids, PLANS[name].milestones.flatMap((m) => m.tasks.map((t) => t.id)).sort(), "every task has one workshop");
-    more(world, `${name}, ${biome}, seed ${seed}`);
-  }
-}
-
-const sizes = {};
-const measure = (name) => (world) => (sizes[name] ??= []).push([world.w, world.h]);
-const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
 
 // ---------------------------------------------------------------- the guarantees
 

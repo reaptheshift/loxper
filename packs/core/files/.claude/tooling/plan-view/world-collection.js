@@ -61,9 +61,10 @@ export function buildersOf(record) {
 const shownOf = (record) => record.finished ?? record.now;
 const placeOf = (snapshot) => (Object.hasOwn(BIOMES, snapshot.biome ?? "") ? snapshot.biome : "meadow");
 
-// What's needed to draw a record, worked out once: { finished, place, picture, cut, status } or null when this version
-// can't read the drawing.
-function drawingOf(record) {
+// What's needed to draw a record, worked out once: { finished, blueprint, place, picture, cut, status } or null when this
+// version can't read the drawing. The page puts another project's build on the free plot with it.
+export function drawingOf(record) {
+  if (!record || !shownOf(record)) return null;
   const snapshot = shownOf(record);
   const { blueprint, errors } = validateBlueprint(snapshot.blueprint);
   if (!blueprint || errors.length) return null;

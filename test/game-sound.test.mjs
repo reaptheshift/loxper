@@ -12,14 +12,16 @@ import { after, test } from "node:test";
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 const { fitView, paintTitle } = await import(join(PV, "world-screen.js"));
 const { shortName } = await import(join(PV, "world-hud.js"));
-const { AIR, EFFECTS, VOICES, engineOf, folkVoice, footing, nextSong, restBefore, songOf, voiceOf } = await import(join(PV, "sound-recipes.js"));
+const recipes = await import(join(PV, "sound-recipes.js"));
+const { AIR, EFFECTS, VOICES, engineOf, folkVoice, footing, nextSong, restBefore, songOf, voiceOf } = recipes;
 const synth = await import(join(PV, "sound-synth.js"));
+const { speak } = await import(join(PV, "sound-voice.js"));
+const { ROUTE_KINDS } = await import(join(PV, "world-map.js"));
 const { newGait, standStill, walkOn } = await import(join(PV, "player-art.js"));
-const { SURFACE } = await import(join(PV, "city-kit.js"));
+const { BIOME_NAMES: BIOMES, RIDES, SURFACE, ridesOf } = await import(join(PV, "city-kit.js"));
 const { gridSurface } = await import(join(PV, "world-art.js"));
 const { listSongs, musicFolder, readRange } = await import(join(PV, "game-music.mjs"));
 const scratch = mkdtempSync(join(tmpdir(), "loxper-sound-test-"));
-const BIOMES = ["meadow", "sand", "snow", "neon", "rust", "harbor", "orbit"];
 const started = new Set();
 after(() => {
   for (const child of started) child.kill();
@@ -86,35 +88,121 @@ function checkSound(name, parts, longest) {
   }
 }
 
+const loudest = (samples) => samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+const rms = (samples) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+
+// Samples the game computes itself: numbers, not too loud, not endless, and silent at both ends, so nothing clicks.
+function checkSamples(name, samples, longest) {
+  assert.ok(samples instanceof Float32Array && samples.every(Number.isFinite), `${name}: not a sound`);
+  const peak = loudest(samples);
+  assert.ok(peak > 0.005 && peak <= 0.95, `${name}: peak ${peak.toFixed(3)}`);
+  assert.ok(samples.length <= longest * synth.RATE, `${name}: ${(samples.length / synth.RATE).toFixed(2)} s`);
+  assert.ok(Math.abs(samples[0]) < 0.003 && Math.abs(samples.at(-1)) < 0.003, `${name}: clicks`);
+}
+
+const LONG = { complete: 3.5, monument: 2.6, "monument-finished": 2.6, farbell: 2.3, drifting: 2.3 }; // a finished house rings longer
 test("every sound can be played: known waves, frequencies people hear, never too loud or endless", () => {
-  for (const [name, parts] of Object.entries(EFFECTS)) checkSound(name, parts, name === "complete" ? 3.5 : 1.7);
+  for (const [name, effect] of Object.entries(EFFECTS)) {
+    if (Array.isArray(effect)) checkSound(name, effect, LONG[name] ?? 1.8);
+    else assert.ok(effect.n >= 2, `${name}: always the same`);
+  }
+});
+
+test("the computed ones: animals, vehicles that pass, voices on the radio; no two variations alike", () => {
+  const computed = Object.entries(EFFECTS).filter(([, effect]) => !Array.isArray(effect));
+  assert.ok(computed.length > 200);
+  for (const [name, { n, pass }] of computed) {
+    if (pass && !["car", "bus"].includes(pass[1]) && pass[0] !== "meadow") continue; // every kind once, every place twice: they take a while
+    const some = Array.from({ length: Math.min(n, 2) }, (_, i) => recipes.computed(name, i));
+    for (const one of some) checkSamples(name, one, 2.8);
+    const [a, b] = some;
+    assert.ok(a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 0.001), `${name}: the same twice`);
+  }
 });
 
 test("every environment has its own air, and a sound for every surface", () => {
   assert.deepEqual(Object.keys(AIR).sort(), [...BIOMES].sort());
-  for (const biome of BIOMES) {
-    const { wind, hum, now } = AIR[biome];
-    assert.ok(wind.length && now.length >= 2, biome);
-    for (const w of wind) assert.ok(w.g > 0 && w.g < 0.5 && w.sway[0] > 0 && w.sway[1] >= 0 && w.sway[1] <= 1, `${biome}: ${JSON.stringify(w)}`);
-    for (const h of hum) assert.ok(h.f >= 20 && h.g > 0 && h.g < 0.2, `${biome}: ${JSON.stringify(h)}`);
-    for (const [parts, from, to, loud] of now) {
-      checkSound(`${biome} now and then`, parts, 2.6);
-      assert.ok(from > 0 && to > from && loud > 0 && loud <= 1, biome);
+  const checkAir = (name, { wind = [], hum = [], now = [], murmur = 0 }) => {
+    for (const w of wind) assert.ok(w.g > 0 && w.g < 0.5 && w.sway[0] > 0 && w.sway[1] >= 0 && w.sway[1] <= 1, `${name}: ${JSON.stringify(w)}`);
+    for (const h of hum) assert.ok(h.f >= 20 && h.g > 0 && h.g < 0.2, `${name}: ${JSON.stringify(h)}`);
+    for (const [what, from, to, loud] of now) {
+      if (typeof what === "string") assert.ok(EFFECTS[what], `${name}: ${what}`);
+      else checkSound(`${name} now and then`, what, 2.6);
+      assert.ok(from > 0 && to > from && loud > 0 && loud <= 1, name);
     }
+    assert.ok(murmur >= 0 && murmur <= 1 && wind.length + hum.length + now.length > 0, name);
+  };
+  for (const biome of BIOMES) {
+    assert.ok(AIR[biome].wind.length && AIR[biome].now.length >= 2, biome);
+    for (const { key, recipe, g } of recipes.air(biome, Object.fromEntries(recipes.NEAR_KINDS.map((kind) => [kind, 1])))) {
+      checkAir(key, recipe);
+      assert.ok(g > 0 && g <= 1, key);
+    }
+    for (const way of ROUTE_KINDS) for (const { key, recipe } of recipes.air(biome, {}, way)) checkAir(key, recipe);
     for (const surface of Object.values(SURFACE)) assert.ok(synth.GROUNDS.includes(footing(biome, surface)) && synth.ROLL[footing(biome, surface)], `${biome}, surface ${surface}`);
     assert.equal(footing(biome, SURFACE.BRIDGE), "wood");
     assert.equal(footing(biome, SURFACE.ROAD, { climbing: true }), "wood");
-    assert.ok(["petrol", "electric"].includes(engineOf(biome)));
-    assert.ok(EFFECTS[`start-${engineOf(biome)}`] && EFFECTS[`stop-${engineOf(biome)}`]);
-    for (const kind of ["bike", "hauler"]) assert.equal(synth.isElectric(synth.engineFor(kind, biome)), engineOf(biome) === "electric", `${biome} ${kind}: the starter and the engine agree`);
+    for (const kind of [undefined, "bike", "hauler", ...ridesOf(biome)]) for (const key of ["start", "stop"]) assert.ok(EFFECTS[`${key}-${engineOf(biome, kind)}`], `${biome} ${kind}: ${key}`);
+    for (const kind of ["bike", "hauler"]) assert.equal(synth.isElectric(synth.engineFor(kind, biome)), engineOf(biome, kind) === "electric", `${biome} ${kind}: the starter and the engine agree`);
   }
   assert.ok(synth.GROUNDS.includes(footing("somewhere new", SURFACE.ROAD)));
+  assert.deepEqual(recipes.air("somewhere new"), []);
+});
+
+test("the air follows where you are: the sea by the sea, a city among houses, nothing from far away", () => {
+  const [tilesW, tilesH, TILE] = [120, 60, 16];
+  const world = (biome, water) => {
+    const surface = new Uint8Array(tilesW * tilesH);
+    const sea = new Uint8Array(tilesW * tilesH);
+    for (let y = 0; y < tilesH; y += 1) for (let x = 0; x < water; x += 1) (surface[y * tilesW + x] = SURFACE.WATER), (sea[y * tilesW + x] = 1);
+    return { biome, tilesW, tilesH, surface, sea, habitats: [{ kind: "wood", x: 1500, y: 100, w: 200, h: 200 }], buildings: Array.from({ length: 24 }, (_, i) => ({ kind: "tower", x: 1000 + (i % 6) * 50, y: 500 + Math.floor(i / 6) * 60, w: 40, h: 50 })), spots: [], exits: [] };
+  };
+  const coast = world("harbor", 30);
+  const at = (x, y, w = coast) => recipes.airMix(w, x * TILE, y * TILE);
+  assert.ok(at(31, 30).sea > 0.7 && at(40, 30).sea < at(33, 30).sea && !at(60, 10).sea, JSON.stringify([at(31, 30), at(40, 30), at(60, 10)]));
+  assert.ok(at(70, 36).city > 0.8 && !at(10, 10).city);
+  assert.ok(at(100, 12).wood === 1 && !at(60, 50).wood);
+  assert.ok(!at(31, 30, world("orbit", 30)).water && !at(31, 30, world("orbit", 30)).sea, "no sea on the moon");
+  assert.ok(at(31, 30, world("rift", 30)).sea > 0.7, "the void takes its place");
+  assert.ok(at(31, 30, world("snow", 30)).water > 0.7 && !at(31, 30, world("snow", 30)).sea);
+  for (const nothing of [null, undefined, {}]) assert.deepEqual(recipes.airMix(nothing, 5, 5), {});
+  // the place's own air steps back, but stays
+  const [own, sea] = recipes.air("harbor", { sea: 1 });
+  assert.ok(own.key === "harbor" && own.g >= 0.4 && own.g < 1 && sea.g === 1);
+});
+
+test("horns, passing vehicles, animals, journeys and monuments all have a sound", async () => {
+  const { TRAFFIC_KINDS } = await import(join(PV, "traffic-art.js")).catch(() => ({}));
+  const kinds = [...new Set(["bike", "car", "bus", "boat", "something new", ...Object.keys(RIDES), ...Object.values(TRAFFIC_KINDS ?? {}).flat().filter((kind) => typeof kind === "string")])];
+  for (const biome of [...BIOMES, "somewhere new"]) for (const kind of kinds) {
+    assert.ok(EFFECTS[recipes.passing(biome, kind)], `${biome} ${kind} passes`);
+    const horn = recipes.hornOf(biome, kind);
+    assert.ok(horn === null || EFFECTS[horn], `${biome} ${kind}: ${horn}`);
+  }
+  for (const species of ["sheep", "cow", "camel", "gull", "wolf", "bat", "drone", "gazer", "an animal nobody knows"]) {
+    for (const what of ["call", "flee", "splash", "pet"]) assert.ok(EFFECTS[recipes.animalSound(species, what)], `${species}: ${what}`);
+  }
+  assert.equal(recipes.animalSound("butterfly"), null, "a butterfly says nothing");
+  assert.ok(EFFECTS[recipes.animalSound("butterfly", "pet")]);
+  for (const what of ["flee", "splash", "steal"]) assert.ok(EFFECTS[`animal-${what}`]);
+  for (const kind of ROUTE_KINDS) for (const type of ["bump", "collect", "whistle", "horn", "hatch", "splash", "wind", "count", "go", "ignition", "radio", "step", "door", "chime", "gull"]) assert.ok(EFFECTS[recipes.journeySound(kind, type)], `${kind}: ${type}`);
+  assert.equal(recipes.journeySound("road", "leg"), null);
+  for (const type of ["take", "load", "lift", "place", "build", "weld", "finished"]) assert.ok(EFFECTS[recipes.monumentSound(type)] && EFFECTS[`monument-${type}`], type);
+});
+
+test("an echo for the caves and the other side, as strong for both ears, that dies away", () => {
+  assert.ok(recipes.ROOMS.cave && recipes.ROOMS.rift && !recipes.ROOMS.orbit, "no air, no echo");
+  for (const [place, room] of Object.entries(recipes.ROOMS)) for (const rate of [44100, 48000]) {
+    const both = recipes.makeSound("room", [place, rate]);
+    assert.ok(both.every(Number.isFinite), place);
+    const [left, right] = [both.subarray(0, both.length / 2), both.subarray(both.length / 2)];
+    assert.ok(Math.abs(left.length / rate - room.seconds) < 0.01, place);
+    assert.ok(Math.abs(rms(left) / rms(right) - 1) < 0.1 && left.some((v, i) => Math.abs(v - right[i]) > 0.001), `${place}: two different ears`);
+    assert.ok(rms(left.subarray(left.length * 0.9)) < rms(left) * 0.2, `${place}: it stays too long`);
+  }
 });
 
 // ---------------------------------------------------------------- footsteps
-
-const loudest = (samples) => samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
-const rms = (samples) => Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
 
 test("nine different footsteps for every ground and gait, about as loud as each other, clean at both ends", () => {
   assert.equal(synth.VARIANTS, 9);
@@ -183,7 +271,7 @@ test("when you stop, a foot in the air comes down once, and the next walk starts
 const vehicles = BIOMES.flatMap((biome) => ["bike", "hauler"].map((kind) => [`${biome} ${kind}`, synth.engineFor(kind, biome)]));
 
 test("every vehicle has an engine of its own, and its recordings go around without a click", () => {
-  assert.equal(new Set(vehicles.map(([, engine]) => engine.name)).size, 14);
+  assert.equal(new Set(vehicles.map(([, engine]) => engine.name)).size, 18);
   for (const [name, engine] of vehicles) {
     const speeds = synth.loopSpeeds(engine);
     assert.ok(Math.abs(speeds[0] - engine.idle) < 1e-6 && Math.abs(speeds.at(-1) - engine.red) < 1e-6, name);
@@ -254,6 +342,45 @@ test("gears: the revs drop at every shift up, and it comes back down through the
   }
 });
 
+// What else can be ridden, and what carries you between two places.
+const others = [...Object.entries(RIDES).map(([kind, { places }]) => [kind, places[0]]), ["ferry", "harbor"], ["train", "rust"], ["rocket", "orbit"], ["lift", "cave"], ["portal", "rift"], ["climb", "snow"]];
+
+test("every ride and every journey has an engine or feet of its own", () => {
+  const names = new Set();
+  for (const [kind, biome] of others) {
+    const engine = synth.engineFor(kind, biome);
+    names.add(engine.name);
+    assert.ok(synth.hasLoop(engine) || engine.legs || engine.slides || kind === "climb", `${kind}: silent`);
+    if (synth.hasLoop(engine)) for (const [point, pulling] of [[0, false], [3, true]]) {
+      const loop = synth.makeLoop(engine, point, pulling);
+      assert.ok(loop.every(Number.isFinite) && loudest(loop) <= 0.91 && rms(loop) > 0.02, `${kind}, ${point}: ${rms(loop).toFixed(3)}`);
+      const jumps = Array.from(loop.subarray(1), (v, i) => Math.abs(v - loop[i]));
+      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= Math.max(...jumps) * 1.05, `${kind}: a seam`);
+    } else assert.deepEqual(synth.mixLoops(engine, 100, 1), [], kind);
+    const { log } = drive(engine);
+    assert.ok(log.every((e) => Number.isFinite(e.rpm) && Number.isFinite(e.pull) && e.falls >= 0), kind);
+    const landed = log.reduce((sum, e) => sum + e.falls, 0);
+    assert.equal(landed > 5, Boolean(engine.legs), `${kind}: ${landed} feet came down`);
+  }
+  assert.equal(names.size, others.length);
+});
+
+test("a vehicle that counts its own steps is heard at exactly those", () => {
+  const engine = synth.engineFor("horse", "meadow");
+  let state = synth.newEngine();
+  let falls = 0;
+  for (let i = 0, steps = 40; i < 300; i += 1) {
+    steps += i % 9 === 0 ? 1 + (i % 2) : 0;
+    state = synth.stepEngine(engine, state, { pushing: true, speed: 0.6, steps, gait: "trot" }, 1 / 60, () => 0.5);
+    falls += state.falls;
+    if (i === 299) assert.ok(Math.abs(falls - (steps - 40)) <= 2, `${falls} heard, ${steps - 40} taken`);
+  }
+});
+
+test("hooves, paws, iron legs and rail joints on every ground, clean at both ends", () => {
+  for (const foot of ["hoof", "pad", "paw", "iron", "claw", "joint"]) for (const ground of synth.GROUNDS) for (let i = 0; i < 3; i += 1) checkSamples(`${foot} on ${ground}, ${i}`, synth.makeFall(foot, ground, i), 0.8);
+});
+
 test("the sounds the page asks for all exist", () => {
   const page = readFileSync(join(PV, "world.js"), "utf8");
   const moves = readFileSync(join(PV, "world-play.js"), "utf8");
@@ -264,51 +391,94 @@ test("the sounds the page asks for all exist", () => {
     ...[...moves.matchAll(/\bsound\(([^;]*)/g)].flatMap((m) => quoted(m[1])),
   ]);
   for (const name of ["start", "stop"]) assert.ok(asked.delete(name), name); // these two get the engine's name
+  asked.delete("pet"); // animalSound() has its name
   assert.ok(asked.size >= 20, `found only ${[...asked].join(", ")}`);
   assert.deepEqual([...asked].filter((name) => !EFFECTS[name]), []);
 });
 
+// ---------------------------------------------------------------- voices
+
+// A sentence is syllables: { at, d, f → to (Hz), g, vowel, onset … }; speak() makes them heard.
+function checkSaid(name, said, longest) {
+  assert.ok(said.length, `${name}: says nothing`);
+  said.forEach((one, i) => {
+    const at = `${name}: ${JSON.stringify(one)}`;
+    assert.ok(one.f >= 60 && one.f <= 1400 && one.to >= 50 && one.to <= 1900 && one.g > 0 && one.g <= 1 && one.d > 0.015, at);
+    assert.ok(one.at >= 0 && one.at + one.d <= longest + 0.001 && (!i || one.at >= said[i - 1].at), `${at}: too long, or out of order`);
+  });
+}
+const middle = (said) => said.map((one) => one.f).sort((a, b) => a - b)[said.length >> 1];
+const SENTENCE = "Three tasks are ready, and one of them is waiting for you.";
+
 test("each robot has its own voice, and says the same sentence the same way", () => {
-  const sentence = "Three tasks are ready, and one of them is waiting for you.";
-  const heard = new Set();
+  const voices = [];
   assert.deepEqual(Object.keys(VOICES).sort(), ["bram", "mendel", "mira", "nixie", "toma"]);
   for (const who of Object.keys(VOICES)) {
-    const notes = voiceOf(who, sentence);
-    assert.deepEqual(notes, voiceOf(who, sentence));
-    checkSound(who, notes, 1.7 + 0.001);
-    assert.ok(notes.length >= 6, `${who}: ${notes.length} notes`);
-    heard.add(notes.map((n) => `${n.w}${Math.round(n.f)}`).join(" "));
+    const said = voiceOf(who, SENTENCE);
+    assert.deepEqual(said, voiceOf(who, SENTENCE));
+    checkSaid(who, said, 1.7);
+    assert.ok(said.length >= 6, `${who}: ${said.length} syllables`);
+    const samples = speak(VOICES[who], said);
+    checkSamples(who, samples, 2.2);
+    assert.deepEqual(samples, speak(VOICES[who], said));
+    voices.push([who, middle(said), rms(samples)]);
   }
-  assert.equal(heard.size, 5);
+  for (const [who, hz] of voices) for (const [other, hz2] of voices) if (who !== other) assert.ok(Math.abs(Math.log2(hz / hz2)) > 0.12 || VOICES[who].kind !== VOICES[other].kind, `${who} and ${other} sound alike: ${hz.toFixed(0)} and ${hz2.toFixed(0)} Hz`);
+  const strengths = voices.map(([, , strength]) => strength);
+  assert.ok(Math.max(...strengths) / Math.min(...strengths) < 2.2, `one shouts: ${strengths.map((v) => v.toFixed(3))}`);
+  assert.ok(middle(voiceOf("nixie", SENTENCE)) > middle(voiceOf("bram", SENTENCE)) * 2, "the smallest is much higher than the lowest");
 });
 
-test("townspeople have voices of their own, softer than the crew's", () => {
-  const heard = new Set();
-  for (let seed = 0; seed < 60; seed += 1) {
-    const notes = voiceOf(folkVoice(seed), "Did you see the crane move today?");
-    checkSound(`person ${seed}`, notes, 1.8);
-    heard.add(notes.map((n) => Math.round(n.f)).join(" "));
-  }
-  assert.ok(heard.size > 40, `${heard.size} voices`);
+test("200 townspeople: women and men can be told apart, nobody sounds like the next one, everybody stays the same", () => {
+  const people = Array.from({ length: 200 }, (_, seed) => ({ seed, woman: seed % 2 === 0, age: 20 + ((seed * 7) % 60), biome: BIOMES[seed % 9], job: "baker" }));
+  const heard = people.map((person) => voiceOf(folkVoice(person), SENTENCE));
+  heard.forEach((said, i) => checkSaid(`person ${i}`, said, 1.7));
+  const of = (woman) => people.filter((person) => person.woman === woman).map((person) => folkVoice(person).hz);
+  assert.ok(Math.min(...of(true)) > Math.max(...of(false)), `women from ${Math.min(...of(true)).toFixed(0)} Hz, men to ${Math.max(...of(false)).toFixed(0)} Hz`);
+  // the melody stays around it: nobody's sentence ends up somewhere else
+  people.forEach((person, i) => assert.ok(Math.abs(12 * Math.log2(middle(heard[i]) / folkVoice(person).hz)) < 4.5, `person ${i}: ${folkVoice(person).hz.toFixed(0)} Hz, speaks at ${middle(heard[i]).toFixed(0)}`));
+  people.forEach((person, i) => assert.ok(person.woman ? middle(heard[i]) > 160 : middle(heard[i]) < 185, `person ${i}, ${person.woman ? "a woman" : "a man"}: ${middle(heard[i]).toFixed(0)} Hz`));
+  assert.equal(new Set(heard.map((said) => JSON.stringify(said))).size, 200);
+  for (let i = 1; i < 200; i += 1) assert.notDeepEqual(folkVoice(people[i]), folkVoice(people[i - 1]));
+  for (const person of people.slice(0, 20)) assert.deepEqual(folkVoice({ ...person }), folkVoice(person));
+  // a child is higher than a grown-up, and a plain number is somebody too
+  const child = middle(voiceOf(folkVoice({ seed: 4, woman: false, age: 8 }), SENTENCE));
+  assert.ok(child > Math.max(...of(false)), `a child at ${child.toFixed(0)} Hz`);
+  checkSaid("a number", voiceOf(folkVoice(7), SENTENCE), 1.7);
+});
+
+test("people are heard clean and about as loud as each other, in every place", () => {
+  const strengths = BIOMES.flatMap((biome, i) => [true, false].map((woman) => {
+    const voice = folkVoice({ seed: 31 + i, woman, age: 35, biome });
+    const samples = speak(voice, voiceOf(voice, SENTENCE));
+    checkSamples(`${biome}, ${woman ? "she" : "he"}`, samples, 2.6);
+    return rms(samples);
+  }));
+  assert.ok(Math.max(...strengths) / Math.min(...strengths) < 2.5, strengths.map((v) => v.toFixed(3)).join(" "));
 });
 
 test("a voice copes with anything: nothing, signs only, Serbian, an endless line", () => {
   for (const nothing of ["", "...", "— !?", null, undefined]) assert.ok(Array.isArray(voiceOf("mira", nothing ?? "")));
   assert.deepEqual(voiceOf("mira", "?!."), []);
   assert.deepEqual(voiceOf("nobody", "Hello"), []);
+  assert.equal(speak(VOICES.mira, []).length <= synth.RATE, true);
   assert.ok(voiceOf("bram", "Zadatak je gotov. Šta ćemo dalje? Ђорђе чека.").length > 4);
-  const long = voiceOf("nixie", "word ".repeat(5000));
-  assert.ok(long.at(-1).at + long.at(-1).d <= 1.7);
-  const up = voiceOf("toma", "Ready?").at(-1);
-  assert.ok(up.to > up.f, "a question goes up");
+  for (const most of [0.4, 1.7]) {
+    const long = voiceOf("nixie", "word ".repeat(5000), { most });
+    assert.ok(long.at(-1).at + long.at(-1).d <= most + 0.001);
+  }
+  for (const who of [...Object.keys(VOICES), folkVoice(12), folkVoice({ seed: 3, woman: true, age: 30 })]) {
+    const [asked, told] = ["Are you ready?", "You are ready."].map((sentence) => voiceOf(who, sentence).at(-1));
+    assert.ok(asked.to / asked.f > told.to / told.f, "a question goes up");
+  }
 });
 
 // ---------------------------------------------------------------- the songs
 
 test("a song is named for when it plays; anything else in the folder is left alone", () => {
   assert.deepEqual(songOf("meadow-calm-1.mp3"), { file: "meadow-calm-1.mp3", moment: "meadow-calm", number: 1 });
-  for (const good of ["title-1.mp3", "finale-2.ogg", "orbit-work-12.m4a", "neon-calm-3.opus"]) assert.ok(songOf(good), good);
-  for (const bad of ["meadow-1.mp3", "title.mp3", "forest-calm-1.mp3", "Meadow-calm-1.mp3", "meadow-calm-1.wav", "meadow-calm-1.mp3.exe", "../title-1.mp3", "a/title-1.mp3", ".DS_Store", ""]) assert.equal(songOf(bad), null, bad);
+  for (const good of ["title-1.mp3", "finale-2.ogg", "orbit-work-12.m4a", "neon-calm-3.opus", "cave-calm-1.mp3", "rift-work-1.mp3", "neon-city-1.mp3", "journey-1.mp3"]) assert.ok(songOf(good), good);
+  for (const bad of ["meadow-1.mp3", "title.mp3", "meadow-city-1.mp3", "journey-calm-1.mp3", "forest-calm-1.mp3", "Meadow-calm-1.mp3", "meadow-calm-1.wav", "meadow-calm-1.mp3.exe", "../title-1.mp3", "a/title-1.mp3", ".DS_Store", ""]) assert.equal(songOf(bad), null, bad);
 });
 
 test("the next song fits the moment, isn't the last one, and falls back within the environment", () => {
@@ -323,6 +493,20 @@ test("the next song fits the moment, isn't the last one, and falls back within t
   assert.equal(nextSong(files, "finale"), null);
   assert.equal(nextSong([], "title"), null);
   assert.equal(nextSong(files, "neon-calm", null, () => 1), "neon-calm-2.mp3", "a random number of 1 is still a song");
+});
+
+test("a place without a song borrows one that feels like it; its own always comes first", () => {
+  const files = ["snow-calm-1.mp3", "rust-calm-1.mp3", "orbit-calm-1.mp3", "neon-calm-1.mp3", "meadow-calm-1.mp3"];
+  assert.match(nextSong(files, "cave-calm"), /^(snow|rust)-calm-1\.mp3$/);
+  assert.match(nextSong(files, "rift-work"), /^(orbit|snow)-calm-1\.mp3$/);
+  assert.equal(nextSong([...files, "cave-calm-1.mp3"], "cave-calm"), "cave-calm-1.mp3");
+  assert.equal(nextSong(files, "journey"), null, "a journey without a song keeps the one that plays");
+  assert.equal(nextSong([...files, "journey-1.mp3"], "journey"), "journey-1.mp3");
+  assert.equal(nextSong(files, "neon-city"), "neon-calm-1.mp3");
+  assert.equal(nextSong([...files, "neon-city-1.mp3"], "neon-city"), "neon-city-1.mp3");
+  for (const near of [{}, { city: 0.1 }]) assert.equal(recipes.momentHere("neon-calm", near), "neon-calm");
+  assert.equal(recipes.momentHere("neon-calm", { city: 1 }), "neon-city");
+  assert.equal(recipes.momentHere("meadow-calm", { city: 1 }), "meadow-calm", "only the night city has one");
 });
 
 test("a song that has no other to take turns with stays away longer", () => {

@@ -14,7 +14,7 @@ function city({ more = {}, biome = "meadow", kept, blocked = () => false, reduce
   const log = { sounds: [], said: [], spoken: [], kept: [], notes: [], fx: [] };
   let t = 0;
   const world = { biome, site };
-  const now = { owner: "Ana", plan: true, build: { name: "Mister Stompy", total: 14 }, ready: 0, save: newSave(), placed: 0, hand: null, trailer: 0, vehicles: true, riding: null, x: 100, y: 100, view: 3, panel: false, chat: false, talking: null, locked: false, workshops: true, lots: () => [{ x: 300, y: 100, ready: false }, { x: 500, y: 100, ready: now.ready > 0 }], sveta: { x: 180, y: 60 }, ...more };
+  const now = { owner: "Ana", plan: true, build: { name: "Mister Stompy", total: 14 }, ready: 0, save: newSave(), placed: 0, hand: null, trailer: 0, vehicles: true, riding: null, x: 100, y: 100, view: 3, panel: false, chat: false, talking: null, locked: false, ways: 3, map: false, rides: () => [{ x: 900, y: 100, name: "Old pickup" }, { x: 420, y: 100, name: "Horse" }], workshops: true, lots: () => [{ x: 300, y: 100, ready: false }, { x: 500, y: 100, ready: now.ready > 0 }], sveta: { x: 180, y: 60 }, ...more };
   const hooks = { facts: () => now, world: () => city.world ?? world, blocked, time: () => t, reduced: () => reduced, sound: (n) => log.sounds.push(n), speak: (w) => log.spoken.push(w), say: (w) => log.said.push(w), note: (w) => log.notes.push(w), fx: (f) => log.fx.push(f), keep: (k) => log.kept.push(k) };
   const howto = createHowTo(hooks, kept);
   const go = (changes = {}, seconds = 1) => {
@@ -73,7 +73,15 @@ test("the whole round, by doing", () => {
   assert.equal(go({ view: 4 }), "ride");
   go({ view: 3, riding: "bike" });
   assert.equal(walk(200, 0, 20), "trailer");
-  assert.equal(go({ riding: "hauler" }), "needs");
+  assert.equal(go({ riding: "hauler" }), "other-ride");
+  assert.match(log.said.at(-1), /Get off this one and try the old pickup/, "the nearest one");
+  assert.match((go({ riding: null }), log.said.at(-1)), /Here there's the old pickup/);
+  assert.equal(howto.target().label, "OLD PICKUP");
+  assert.equal(go({ riding: "bike" }), "other-ride", "the old bike isn't something else");
+  assert.equal(go({ riding: "ride:2" }), "ways");
+  assert.match(log.said.at(-1), /3 ways lead out/);
+  assert.equal(go({ map: true }), "needs");
+  go({ map: false });
   assert.equal(go({ panel: true }), "write");
   assert.equal(go({ panel: false, chat: true }), "collection");
   assert.equal(go({ chat: false, view: 5 }), "bye");
@@ -83,7 +91,7 @@ test("the whole round, by doing", () => {
   assert.equal(go(), null);
   assert.deepEqual([howto.progress().on, howto.progress().done], [false, howto.progress().total]);
   assert.equal(JSON.stringify(now.save), before, "the save is as it was");
-  assert.ok(log.sounds.filter((s) => s === "learned").length >= 9);
+  assert.ok(log.sounds.filter((s) => s === "learned").length >= 11);
   assert.equal(howto.drawables(0).length, 0, "nothing is left lying in the city");
 });
 
@@ -137,7 +145,7 @@ test("another save isn't a placed piece", () => {
 });
 
 test("a city without a plan, without a key", () => {
-  const bare = city({ more: { plan: false, build: null, workshops: false, vehicles: false, locked: true, lots: () => [] }, site: null });
+  const bare = city({ more: { plan: false, build: null, workshops: false, vehicles: false, locked: true, ways: 0, rides: undefined, lots: () => [] }, site: null });
   bare.howto.wake();
   assert.match(bare.howto.step().text(bare.now), /No plan yet/);
   const seen = [bare.howto.step().id];
@@ -205,11 +213,11 @@ test("every place has its own thing to practise with", () => {
     assert.ok(s.data.filter((c) => c).length > 100, `${name} can be seen`);
     seen.add(name).add(Buffer.from(s.data.buffer).toString("base64"));
   }
-  assert.equal(seen.size, 14);
+  assert.equal(seen.size, BIOME_NAMES.length * 2);
 });
 
 test("every card's words fit it, in every place", () => {
-  const states = [{}, { ready: 3 }, { hand: "T001" }, { trailer: 4, riding: "hauler" }, { riding: "bike" }, { plan: false }, { build: { name: "The Extraordinarily Long Machine Name", total: 1 } }, { owner: "Aleksandra-Anastasija K." }];
+  const states = [{}, { ready: 3 }, { hand: "T001" }, { trailer: 4, riding: "hauler" }, { riding: "bike" }, { ways: 1, rides: () => [{ x: 0, y: 0, name: "Water scooter" }] }, { plan: false }, { build: { name: "The Extraordinarily Long Machine Name", total: 1 } }, { owner: "Aleksandra-Anastasija K." }];
   for (const biome of BIOME_NAMES) for (const more of states) for (const from of STEPS) {
     const { howto, go, log } = city({ biome, more });
     howto.wake(from.id);

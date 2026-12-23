@@ -929,7 +929,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
   const folk = createFolk();
   async function folkTalk(given) {
     const text = label(given.text, 400);
-    const person = Object.fromEntries([["name", 40], ["job", 40], ["nature", 20], ["about", 300]].map(([key, most]) => [key, label(given.person?.[key], most)]));
+    const person = Object.fromEntries([["name", 40], ["job", 40], ["who", 60], ["nature", 20], ["about", 300]].map(([key, most]) => [key, label(given.person?.[key], most)]));
     if (!text || !person.name) throw new Refusal(400, "Who is asked, and what?");
     const facts = (Array.isArray(given.facts) ? given.facts : []).slice(0, 12).map((line) => label(line, 240)).filter(Boolean);
     const history = (Array.isArray(given.history) ? given.history : []).slice(-6).map((m) => ({ from: m?.from === "you" ? "you" : "them", text: label(m?.text, 400) })).filter((m) => m.text);

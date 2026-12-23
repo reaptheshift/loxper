@@ -1,25 +1,52 @@
-// Loxper city: the traffic. Cars, buses and motorcycles that come in on the road out of town, go round the signpost and
-// leave again for the other places; the buses stop on the way. They keep their distance, wait for whoever stands in the
-// road, and sound the horn. The same people drive in the ride between two places (world-places.js). What it all looks like:
-// traffic-art.js. Pure: no DOM; the same seed gives the same traffic.
+// Loxper city: the traffic. Everybody who drives through the streets of a place, flies over its roofs or sails along its
+// shore. On the streets they keep to the right, choose where to turn, slow down for bends, take turns at the crossings,
+// stop for whoever stands in the road, sound the horn at the owner and get past what blocks them. Nobody drives into a
+// crossing before there's room behind it, so it never locks up. They come and go by the roads that leave the world. The
+// lanes: traffic-net.js; the looks: traffic-art.js. The same people drive in the ride between two places (world-places.js).
+// Pure: no DOM; the same world gives the same traffic.
 
+import { TILE } from "./city-kit.js";
 import { createRandom, hashString } from "./world-art.js";
 import { GROUND, viewOf } from "./vehicle-solids.js";
-import { turnTo } from "./vehicles.js";
-import { LENGTH, trafficDrawables, trafficSkin } from "./traffic-art.js";
+import { moveLegs, turnTo } from "./vehicles.js";
+import { SHAPE, legsOf, trafficDrawables, trafficSkin } from "./traffic-art.js";
+import { LANE, capAt, nearestLane, netOf, pointAt, seaRounds } from "./traffic-net.js";
 import { dress } from "./folk-wear.js";
 
-const STEP = 4; // px between two points of a lane
-export const LANE = 15; // px from the middle of the road to the middle of a lane
-const HALF_WIDE = { bike: 4, car: 8, bus: 9 };
-const TOP = { bike: 96, car: 80, bus: 62 }; // px/s: slower than the owner, who may overtake
-const GAP = 16; // px between two that wait
-const MOST = 5;
+export { LANE };
+
+// ---------------------------------------------------------------- how they drive
+
+// top: px/s, slower than the owner, who may overtake · pull: px/s², how it gets going · stops: at the bus stops.
+const DRIVEN = {
+  bike: { top: 96, pull: 130 }, car: { top: 80, pull: 85 }, taxi: { top: 88, pull: 100 }, van: { top: 74, pull: 70 }, bus: { top: 62, pull: 50, stops: true },
+  truck: { top: 62, pull: 44 }, tanker: { top: 58, pull: 40 }, tractor: { top: 48, pull: 46 }, plow: { top: 44, pull: 50 }, forklift: { top: 50, pull: 70 }, trike: { top: 58, pull: 60 },
+  tram: { top: 70, pull: 46, stops: true }, cart: { top: 46, pull: 50 }, sleigh: { top: 62, pull: 56 }, camels: { top: 34, pull: 30 }, carts: { top: 52, pull: 44 }, beetle: { top: 50, pull: 70 },
+  ray: { top: 72, pull: 60 }, loop: { top: 92, pull: 80 },
+};
+// How many of each there are, in a place with this many px of lanes; more in a bigger one.
+const MIX = {
+  meadow: { lanes: 38000, kinds: { car: 9, bike: 4, van: 3, truck: 2, bus: 3, tractor: 2, cart: 2 } },
+  sand: { lanes: 34000, kinds: { car: 4, bike: 3, truck: 2, bus: 2, cart: 3, camels: 2 } },
+  snow: { lanes: 24000, kinds: { car: 5, bike: 3, plow: 2, sleigh: 4, bus: 2 } },
+  neon: { lanes: 70000, kinds: { car: 25, taxi: 13, bike: 12, van: 8, bus: 6, tram: 6 } },
+  rust: { lanes: 52000, kinds: { truck: 8, car: 7, tanker: 4, bike: 4, tractor: 4, bus: 3 } },
+  harbor: { lanes: 41000, kinds: { car: 9, truck: 7, trike: 5, bike: 5, forklift: 4, bus: 4 } },
+  orbit: { lanes: 31000, kinds: { car: 6, bus: 3, truck: 3, tanker: 2, bike: 2 } },
+  cave: { lanes: 33000, kinds: { carts: 6, beetle: 5, bike: 3, car: 3, bus: 1 } },
+  rift: { lanes: 25000, kinds: { loop: 4, ray: 4, car: 3, bike: 2, bus: 1 } },
+};
+const BRAKE = 150; // px/s²
+const GAP = 12; // px between two that wait
+const BESIDE = LANE * 2; // from the own lane to the middle of the other one
 
 // Somebody in a car, on a bus or on a motorcycle; which one and who, by the seed.
 export function trafficVehicle(biome, kind, seed, { x = 0, y = 0, angle = 0 } = {}) {
   const d = createRandom(hashString(`traffic|${biome}|${seed}`));
-  const v = { kind, x, y, angle: 0, heading: 0, view: 0, speed: 0, wheel: 0, paint: kind === "bike" ? 0 : Math.floor(d() * trafficSkin(biome, kind).paints), rider: kind === "bike" ? dress(biome, "neighbour", Math.floor(d() * 1e6)).character : null };
+  const { paints, rider, tail } = trafficSkin(biome, kind);
+  const v = { kind, x, y, angle: 0, heading: 0, view: 0, speed: 0, wheel: 0, paint: paints > 1 ? Math.floor(d() * paints) : 0, rider: rider ? dress(biome, "neighbour", Math.floor(d() * 1e6)).character : null };
+  if (legsOf(kind)) v.legs = legsOf(kind);
+  if (tail.length) v.tail = tail.map(({ at, long }) => ({ at, axle: long * 0.3, x, y, angle: 0, heading: 0, view: 0, wheel: 0, ...(kind === "camels" && { legs: "camel" }) }));
   if (angle) Object.assign(v, { angle, heading: Math.round((angle / Math.PI) * 4 + 8) % 8, view: Math.round((angle / Math.PI) * 8 + 16) % 16 });
   return v;
 }
@@ -33,202 +60,867 @@ export function kindsInTurn(random) {
   };
 }
 
-// ---------------------------------------------------------------- the lane: in on the right, round the signpost, out again
-
-function evenly(points, step = STEP) {
-  const out = [points[0]];
-  let left = step;
-  for (let k = 1; k < points.length; k += 1) {
-    let [ax, ay] = points[k - 1];
-    const [bx, by] = points[k];
-    let d = Math.hypot(bx - ax, by - ay);
-    while (d >= left && d > 0) {
-      ax += ((bx - ax) * left) / d;
-      ay += ((by - ay) * left) / d;
-      out.push([ax, ay]);
-      d = Math.hypot(bx - ax, by - ay);
-      left = step;
-    }
-    left -= d;
+const shuffled = (list, random) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
-}
-// Corners become curves: every point moves to the middle of its neighbours. The ends stay.
-const rounded = (points, reach) => points.map((p, i) => {
-  const r = Math.min(reach, i, points.length - 1 - i);
-  let x = 0;
-  let y = 0;
-  for (let k = i - r; k <= i + r; k += 1) {
-    x += points[k][0];
-    y += points[k][1];
-  }
-  return [x / (2 * r + 1), y / (2 * r + 1)];
-});
+};
 
-// wayout: { ring: { x, y, rx, ry }, out: the middle of the road from the ring to past the world's edge, in px }
-// → { points: [x, y] every STEP px, length, stop (where the bus stops, px along it) }
-export function laneOf({ ring, out, stop = null }) {
-  const road = rounded(evenly(out), 9);
-  const beside = (points, side) => points.map(([x, y], i) => {
-    const [ax, ay] = points[Math.max(0, i - 1)];
-    const [bx, by] = points[Math.min(points.length - 1, i + 1)];
-    const d = Math.hypot(bx - ax, by - ay) || 1;
-    return [x - ((by - ay) / d) * side, y + ((bx - ax) / d) * side];
-  });
-  const home = [...road].reverse();
-  const away = Math.atan2((road[0][1] - ring.y) / ring.ry, (road[0][0] - ring.x) / ring.rx);
-  const round = [];
-  // right-hand traffic: counterclockwise, seen from above
-  for (let a = away - 0.5; a > away - Math.PI * 2 + 0.5; a -= 0.06) round.push([ring.x + Math.cos(a) * ring.rx, ring.y + Math.sin(a) * ring.ry]);
-  const points = rounded(evenly([...beside(home, LANE), ...round, ...beside(road, LANE)]), 6);
-  let at = null;
-  if (stop) {
-    let best = Infinity;
-    for (let k = 0; k < points.length / 2; k += 1) {
-      const d = Math.hypot(points[k][0] - stop.x, points[k][1] - stop.y);
-      if (d < best) [best, at] = [d, k * STEP];
+// Who stands or drives where on a coarse grid, so that looking ahead costs nothing where nobody is.
+const CELL = 32;
+class Grid {
+  constructor(w, h) {
+    this.w = Math.ceil((w || 1) / CELL) + 8; // a road goes on a little past the edge
+    this.h = Math.ceil((h || 1) / CELL) + 8;
+    this.first = new Int32Array(this.w * this.h).fill(-1);
+    this.next = [];
+    this.who = [];
+    this.used = [];
+  }
+
+  clear() {
+    for (const cell of this.used) this.first[cell] = -1;
+    this.used.length = 0;
+    this.next.length = 0;
+    this.who.length = 0;
+  }
+
+  // one: { x, y, r }; it's put into every cell where somebody up to `reach` px beside it would touch it
+  add(one, reach) {
+    const [x0, x1] = [Math.floor((one.x - one.r - reach) / CELL) + 4, Math.floor((one.x + one.r + reach) / CELL) + 4];
+    const [y0, y1] = [Math.floor((one.y - one.r - reach) / CELL) + 4, Math.floor((one.y + one.r + reach) / CELL) + 4];
+    for (let j = Math.max(0, y0); j <= Math.min(this.h - 1, y1); j += 1) for (let i = Math.max(0, x0); i <= Math.min(this.w - 1, x1); i += 1) {
+      const cell = j * this.w + i;
+      if (this.first[cell] < 0) this.used.push(cell);
+      this.next.push(this.first[cell]);
+      this.first[cell] = this.who.push(one) - 1;
     }
   }
-  return { points, length: (points.length - 1) * STEP, stop: at };
-}
 
-export function onLane(lane, s) {
-  const k = Math.max(0, Math.min(lane.points.length - 2, Math.floor(s / STEP)));
-  const f = Math.max(0, Math.min(1, s / STEP - k));
-  const [a, b] = [lane.points[k], lane.points[k + 1]];
-  return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  // Who is less than `half` px away from a point (not `me`), or null.
+  at(x, y, half, me = -1) {
+    const i = Math.floor(x / CELL) + 4;
+    const j = Math.floor(y / CELL) + 4;
+    if (i < 0 || j < 0 || i >= this.w || j >= this.h) return null;
+    for (let k = this.first[j * this.w + i]; k >= 0; k = this.next[k]) {
+      const o = this.who[k];
+      const [dx, dy] = [o.x - x, (o.y - y) * 1.2];
+      if (dx * dx + dy * dy < (o.r + half) ** 2 && o.id !== me) return o;
+    }
+    return null;
+  }
 }
-
-// ---------------------------------------------------------------- the traffic
 
 /**
- * createTraffic(world, { still }) → { all, step(dt, others) → events, hits(x, y, radius, from), drawables(t, near) }
+ * createTraffic(world, { still, density }) → { all, step(dt, others) → events, hits(x, y, radius, from), drawables(t, near) }
+ * world.drive: the streets; world.stops: where buses stop; world.sea: where boats go. density: more or fewer of them.
  * others: who may be in the way, [{ x, y, r, owner }]. An event: { type: "horn" | "stops" | "leaves", x, y, kind }.
+ * Each in `all` has a layer ("road", "air", "sea"), a kind, a speed and a place; who walks has `gait`, `leg` and `steps`.
  */
-export function createTraffic(world, { still = false } = {}) {
-  const lane = world.wayout ? laneOf(world.wayout) : null;
-  const random = createRandom(hashString(`${world.seed}|${world.biome}|traffic`));
-  const next = kindsInTurn(random);
+export function createTraffic(world, { still = false, density = 1 } = {}) {
+  const { biome } = world;
+  const random = createRandom(hashString(`${world.seed}|${biome}|traffic`));
   const all = [];
-  let made = 0;
-  let wait = 1;
-
-  function spawn(s) {
-    const kind = next();
-    made += 1;
-    const v = Object.assign(trafficVehicle(world.biome, kind, `${world.seed}:${made}`, spot(s)), { id: made, s, aside: 0, swing: 0, top: TOP[kind] * (0.88 + random() * 0.24), waited: 0, honked: -99, stopped: kind !== "bus" || lane.stop === null || s > lane.stop, pause: 0, age: 0 });
-    Object.assign(v, { speed: v.top, wheel: random() * 40 });
-    all.push(v);
-    return v;
-  }
-  // A point beside the lane: aside is to the left of the way it goes.
-  function spot(s, aside = 0) {
-    const at = onLane(lane, s);
-    return aside ? { ...at, x: at.x + Math.sin(at.angle) * aside, y: at.y - Math.cos(at.angle) * aside } : at;
-  }
-  function put(v) {
-    const at = spot(v.s, v.aside);
-    turnTo(Object.assign(v, { x: at.x, y: at.y }), at.angle);
-  }
-
-  if (lane) {
-    // somebody is always on the way already, only not where the owner comes in
-    const { arrive } = world.wayout;
-    const clear = (s) => Math.hypot(onLane(lane, s).x - arrive.x, onLane(lane, s).y - arrive.y) > 110;
-    for (const s of (still ? [0.88, 0.1] : [0.9, 0.55, 0.1]).map((part) => lane.length * part)) if (clear(s)) spawn(s);
-    if (still) for (const v of all) v.speed = 0;
-  }
-
-  // How far the way is free, from its nose on, and whether somebody else than traffic stands there.
-  function free(v, others, reach, aside = v.aside) {
-    const nose = LENGTH[v.kind] / 2;
-    for (let d = 0; d <= reach; d += 8) {
-      const at = spot(v.s + nose + d, aside);
-      for (const o of others) if (Math.hypot(o.x - at.x, (o.y - at.y) * 1.2) < o.r + HALF_WIDE[v.kind] + 3) return { d, who: o };
-    }
-    return { d: Infinity, who: null };
-  }
-  const inOtherLane = (v, aside) => all.some((o) => o !== v && [0, 30, 60, 90].some((d) => {
-    const at = spot(v.s + d, aside);
-    return Math.hypot(o.x - at.x, o.y - at.y) < LENGTH[o.kind] / 2 + 14;
-  }));
+  const grid = new Grid(world.w, world.h);
+  const it = { world, biome, random, all, grid, still, density, seen: { x: -9999, y: -9999 }, made: 0 };
+  const road = onTheRoad(it);
+  const air = inTheAir(it);
+  const sea = atSea(it);
 
   function step(dt, others = []) {
-    if (!lane || still || dt <= 0) return [];
+    if (still || dt <= 0 || !all.length) return [];
     const events = [];
-    wait -= dt;
-    const last = all.reduce((min, v) => Math.min(min, v.s), Infinity);
-    if (wait <= 0 && all.length < MOST && last > 130) {
-      spawn(0);
-      wait = 3 + random() * 4.5;
+    grid.clear();
+    for (const o of others) {
+      if (!Number.isFinite(o.x)) continue;
+      grid.add(o, 14);
+      if (o.owner || o.r === 6) it.seen = o;
     }
-    for (const v of [...all].sort((a, b) => b.s - a.s)) {
-      v.age += dt;
-      const near = others.filter((o) => Math.hypot(o.x - v.x, o.y - v.y) < 150);
-      const brake = 150;
-      const reach = (v.speed * v.speed) / (2 * brake) + 26;
-      let room = Infinity;
-      for (const o of all) if (o !== v && o.s > v.s) room = Math.min(room, o.s - v.s - (LENGTH[o.kind] + LENGTH[v.kind]) / 2 - GAP);
-      const ahead = near.length ? free(v, near, reach) : { d: Infinity, who: null };
-      room = Math.min(room, ahead.d - 8);
-      if (!v.stopped && lane.stop > v.s) room = Math.min(room, lane.stop - v.s);
-      if (v.pause > 0) {
-        v.pause -= dt;
-        room = 0;
-        if (v.pause <= 0) events.push({ type: "leaves", x: v.x, y: v.y, kind: v.kind });
-      } else if (!v.stopped && lane.stop - v.s < 2) {
-        Object.assign(v, { stopped: true, pause: 3.5 + random() * 3 });
-        events.push({ type: "stops", x: v.x, y: v.y, kind: v.kind });
-      }
-      // held up by somebody: the horn, then around them when the other lane is free
-      if (ahead.who && room < 14 && v.pause <= 0) {
-        v.waited += dt;
-        if (ahead.who.owner && v.waited > 0.35 && v.age - v.honked > 5) {
-          v.honked = v.age;
-          events.push({ type: "horn", x: v.x, y: v.y, kind: v.kind });
-        }
-        if (v.waited > 2.2 && !v.swing) for (const aside of [LANE * 1.9, -LANE * 0.9]) if (free(v, near, 60, aside).d === Infinity && !inOtherLane(v, aside)) {
-          v.swing = aside;
-          break;
-        }
-      } else if (!v.swing) v.waited = 0;
-      if (v.swing) {
-        // back into its own lane once that's free beside it and ahead
-        const own = [-LENGTH[v.kind] / 2 - 10, 0].every((back) => !near.some((o) => {
-          const at = spot(v.s + back);
-          return Math.hypot(o.x - at.x, o.y - at.y) < o.r + LENGTH[v.kind] / 2 + 6;
-        }));
-        if (own && Math.abs(v.aside - v.swing) < 1 && free(v, near, 40, 0).d === Infinity) v.swing = 0;
-      }
-      const goal = Math.min(v.top * (v.swing || Math.abs(v.aside) > 1 ? 0.5 : 1), Math.sqrt(2 * brake * Math.max(0, room)));
-      const creeping = v.swing && Math.abs(v.aside - v.swing) > 1 && v.pause <= 0;
-      v.speed = v.speed < goal ? Math.min(goal, v.speed + 90 * dt) : Math.max(goal, v.speed - brake * 1.6 * dt);
-      if (room <= 0.5 && !creeping) v.speed = 0;
-      const side = Math.sign(v.swing - v.aside) * Math.min(Math.abs(v.swing - v.aside), 34 * dt * (creeping || v.speed > 8 ? 1 : 0));
-      v.aside += side;
-      v.s += v.speed * dt;
-      v.wheel += v.speed * dt + Math.abs(side);
-      put(v);
-      if (v.s >= lane.length) all.splice(all.indexOf(v), 1);
-    }
+    road.step(dt, events);
+    air.step(dt);
+    sea.step(dt, events);
     return events;
   }
 
   // Is something driving there? What already touches `from` doesn't count: nobody is ever held fast.
   function hits(x, y, radius, from = null) {
     for (const v of all) {
-      if (Math.hypot(v.x - x, v.y - y) > 70) continue;
-      const over = (px, py) => {
-        const a = viewOf(v.angle);
-        const [dx, dy] = [px - v.x, (py - v.y) / GROUND];
-        return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < LENGTH[v.kind] / 2 + radius && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < HALF_WIDE[v.kind] + radius;
-      };
-      if (over(x, y) && !(from && over(from.x, from.y))) return true;
+      if (v.layer === "air") continue;
+      const { long, wide, tail } = SHAPE[v.kind];
+      if (Math.abs(v.x - x) < 70 && Math.abs(v.y - y) < 70 && touches(v, long, wide, x, y, radius) && !(from && touches(v, long, wide, from.x, from.y, radius))) return true;
+      if (v.tail) for (let k = 0; k < v.tail.length; k += 1) {
+        const part = v.tail[k];
+        if (Math.abs(part.x - x) < 60 && Math.abs(part.y - y) < 60 && touches(part, tail[k].long, wide, x, y, radius) && !(from && touches(part, tail[k].long, wide, from.x, from.y, radius))) return true;
+      }
     }
     return false;
   }
 
-  const drawables = (t, near = () => true) => all.filter((v) => near({ x: v.x - 64, y: v.y - 64, w: 128, h: 128 })).flatMap((v) => trafficDrawables(v, { biome: world.biome, t, still }));
+  const drawables = (t, near = () => true) => {
+    const out = [];
+    for (const v of all) {
+      const room = v.tail || v.layer !== "road" ? 170 : 70;
+      if (near({ x: v.x - room, y: v.y - room - (v.z ?? 0), w: room * 2, h: room * 2 + (v.z ?? 0) })) out.push(...trafficDrawables(v, { biome, t, still }));
+    }
+    return out;
+  };
 
-  return { all, lane, step, hits, drawables };
+  return { all, net: road.net, rounds: sea.rounds, step, hits, drawables };
+}
+
+// How much shorter a length looks that points this way: the pictures show the ground from the side.
+export const squash = (angle) => Math.hypot(Math.cos(viewOf(angle)), Math.sin(viewOf(angle)) * GROUND);
+
+function touches(v, long, wide, x, y, radius) {
+  const a = viewOf(v.angle);
+  const [dx, dy] = [x - v.x, (y - v.y) / GROUND];
+  return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < long / 2 + radius && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < wide + radius;
+}
+
+// ---------------------------------------------------------------- on the streets
+
+function onTheRoad(it) {
+  const { world, biome, random, all, grid, still } = it;
+  const net = netOf(world.drive);
+  const { paths } = net;
+  const none = { net, step: () => {} };
+  if (!net.lanes.length) return none;
+
+  const road = [];
+  const on = paths.map(() => []); // who is on each path, the first one in front
+  const held = new Float32Array(paths.length).fill(Infinity); // up to where a lane is free: somebody overtakes there
+  const inside = net.crossings.map(() => []); // who may cross: { v, way, start: where on its own odometer the way begins }
+  const asking = net.crossings.map(() => []); // who waits for its turn, the first one first
+  const ghosts = []; // where somebody was a moment ago who is turning round
+  let clock = 0;
+
+  const { lanes: usual, kinds: mix } = MIX[biome] ?? MIX.meadow;
+  const total = net.lanes.reduce((sum, lane) => sum + lane.length, 0);
+  const sum = Object.values(mix).reduce((n, k) => n + k, 0);
+  const most = Math.max(2, Math.round(Math.min(sum * Math.min(1.35, Math.max(0.6, total / usual)), total / 130) * it.density * (still ? 0.6 : 1)));
+  const fits = Object.fromEntries(Object.keys(mix).map((kind) => [kind, netFor(net, kind)]));
+
+  // the buses stop where a stop stands beside the street
+  const stopsOn = new Map();
+  for (const stop of world.stops ?? []) {
+    const near = nearestLane(net, stop.x, stop.y);
+    if (!near || near.far > 80) continue;
+    const { length } = paths[near.lane];
+    const s = Math.max(36, Math.min(length - 40, near.s));
+    if (length > 90) stopsOn.set(near.lane, [...(stopsOn.get(near.lane) ?? []), s].sort((a, b) => a - b));
+  }
+
+  const F = { x: 0, y: 0 };
+  const R = { x: 0, y: 0 };
+  // A point on the way it takes, s px along its path; before its start and after its end on the paths before and after.
+  function along(v, s, out) {
+    let p = paths[v.path];
+    if (s < 0) for (let k = 0; k < v.past.length && s < 0; k += 1) {
+      p = paths[v.past[k]];
+      s += p.length;
+    }
+    else if (s > p.length && v.next >= 0) {
+      s -= p.length;
+      p = paths[v.next];
+      if (s > p.length && p.to !== undefined && p.at !== undefined) {
+        s -= p.length;
+        p = paths[p.to];
+      }
+    }
+    return pointAt(p, s, out);
+  }
+  function put(v) {
+    if (v.spin) return spun(v);
+    along(v, v.s + v.axle, F);
+    along(v, v.s - v.axle, R);
+    let angle = Math.atan2(F.y - R.y, F.x - R.x);
+    let x = (F.x + R.x) / 2;
+    let y = (F.y + R.y) / 2;
+    if (v.aside || v.slide) {
+      x += Math.sin(angle) * v.aside;
+      y -= Math.cos(angle) * v.aside;
+      angle -= v.slide;
+    }
+    v.x = x;
+    v.y = y;
+    turnTo(v, angle);
+    let [at, back, before] = [0, 0, angle];
+    if (v.tail) for (const part of v.tail) {
+      back += (part.at - at) * squash(before);
+      at = part.at;
+      along(v, v.s - back + part.axle, F);
+      along(v, v.s - back - part.axle, R);
+      part.x = (F.x + R.x) / 2;
+      part.y = (F.y + R.y) / 2;
+      part.wheel = v.wheel;
+      before = Math.atan2(F.y - R.y, F.x - R.x);
+      turnTo(part, before);
+    }
+    return v;
+  }
+
+  // ---- who and where
+
+  const need = (kind) => SHAPE[kind].long + SHAPE[kind].back + GAP; // px of lane it takes up
+  function make(kind, lane, s) {
+    it.made += 1;
+    const shape = SHAPE[kind];
+    const drive = DRIVEN[kind];
+    const v = Object.assign(trafficVehicle(biome, kind, `${world.seed}:${it.made}`), {
+      id: it.made, layer: "road", path: lane, s, next: -1, past: [], front: shape.long / 2, back: shape.long / 2 + shape.back, axle: shape.long * 0.3,
+      top: drive.top * (0.88 + random() * 0.24), aside: 0, swing: 0, slide: 0, goal: -1, trips: 5 + Math.floor(random() * 14), odo: 0, granted: false, asked: false, hindered: 0,
+      waited: 0, idle: 0, honked: -99, stop: -1, pause: 0, age: 0, spin: null, until: 0,
+    });
+    v.wheel = random() * 40;
+    v.speed = still ? 0 : v.top * 0.7;
+    const list = on[lane];
+    let at = list.length;
+    while (at > 0 && list[at - 1].s < s) at -= 1;
+    list.splice(at, 0, v);
+    entered(v);
+    all.push(v);
+    road.push(v);
+    put(v);
+    return v;
+  }
+  // Which kinds are missing most, against how many there should be.
+  function wanted() {
+    const have = {};
+    for (const v of road) have[v.kind] = (have[v.kind] ?? 0) + 1;
+    let best = null;
+    let least = Infinity;
+    for (const [kind, n] of Object.entries(mix)) {
+      const part = ((have[kind] ?? 0) + 0.5 + random() * 0.5) / n;
+      if (part < least && fits[kind].any) [best, least] = [kind, part];
+    }
+    return best;
+  }
+  const freeOn = (lane, from, to) => on[lane].every((o) => o.s + o.front < from || o.s - o.back > to);
+  function settle(kind, away) {
+    for (let k = 0; k < 40; k += 1) {
+      let at = random() * total;
+      const lane = net.lanes.find((l) => (at -= l.length) < 0) ?? net.lanes[0];
+      const { long, back } = SHAPE[kind];
+      if (!fits[kind].ok[lane.id] || lane.length < long + back + 16) continue;
+      const s = long / 2 + back + 4 + random() * (lane.length - long - back - 12);
+      if (!freeOn(lane.id, s - long / 2 - back - 26, s + long / 2 + 26)) continue;
+      pointAt(lane, s, F);
+      if (away.some((p) => Math.hypot(p.x - F.x, p.y - F.y) < p.r)) continue;
+      return make(kind, lane.id, s);
+    }
+    return null;
+  }
+
+  // Where one can go on from a lane, and which of it: by chance, rather along the main streets and straight on; whoever has
+  // been round long enough takes the shortest way to a road out.
+  function choose(v, but = -1) {
+    const lane = paths[v.path];
+    const fit = fits[v.kind];
+    let sum = 0;
+    let best = -1;
+    let short = Infinity;
+    for (const id of lane.ways) {
+      const way = paths[id];
+      if (!fit.ok[id] || id === but) continue;
+      if (v.goal >= 0) {
+        const far = way.length + fit.far[v.goal][way.to];
+        if (far < short) [short, best] = [far, id];
+        continue;
+      }
+      const to = paths[way.to];
+      if (to.out && v.trips > 0 && lane.ways.length > 1) continue;
+      const dead = to.ways.length === 1 && paths[to.ways[0]].turns;
+      const weight = (way.turns ? 0.06 : dead ? 0.12 : to.main ? 2 : 1) * (way.tight > 60 ? 1.5 : 1) / (1 + on[way.to].length * 0.7);
+      sum += weight;
+      if (random() * sum < weight) best = id;
+    }
+    return best;
+  }
+  function entered(v) {
+    v.trips -= 1;
+    if (v.trips <= 0 && v.goal < 0 && net.outs.length) {
+      const outs = net.outs.map((_, i) => i).filter((i) => Number.isFinite(fits[v.kind].far[i][v.path]));
+      if (outs.length) v.goal = outs[Math.floor(random() * outs.length)];
+    }
+    v.next = paths[v.path].out ? -1 : choose(v);
+    if (v.next < 0 && !paths[v.path].out) v.next = paths[v.path].ways.find((id) => fits[v.kind].ok[id]) ?? paths[v.path].ways[0] ?? -1;
+    v.stop = -1;
+    if (DRIVEN[v.kind].stops) for (const s of stopsOn.get(v.path) ?? []) if (v.stop < 0 && s > v.s + 30) v.stop = s;
+  }
+
+  const spawn = world.spawn ?? { x: -999, y: -999 };
+  {
+    // somebody is always on the way already, only not where the owner comes in
+    const away = [...(world.exits ?? []).map(({ arrive }) => ({ ...arrive, r: 120 })), { ...spawn, r: 100 }, ...Object.values(world.parking ?? {}).filter((p) => p?.x).map((p) => ({ x: p.x, y: p.y, r: 60 }))];
+    const kinds = shuffled(Object.entries(mix).flatMap(([kind, n]) => Array(n).fill(kind)), random);
+    // each kind once first, the long ones before the streets fill up
+    const first = Object.keys(mix).filter((kind) => fits[kind].any).sort((a, b) => need(b) - need(a));
+    for (let k = 0; road.length < most && k < most * 2; k += 1) {
+      const kind = k < first.length ? first[k] : kinds[k % kinds.length];
+      if (fits[kind].any) settle(kind, away);
+    }
+  }
+  const comes = net.outs.map(() => random() * 4);
+
+  // ---- looking ahead
+
+  // How far the way is free of whoever isn't traffic, from its nose on: { d, who } into LOOK.
+  const LOOK = { d: Infinity, who: null };
+  function look(v, reach, aside) {
+    LOOK.d = Infinity;
+    LOOK.who = null;
+    const half = SHAPE[v.kind].wide + 3;
+    for (let d = 0; d <= reach; d += 9) {
+      along(v, v.s + v.front + d, F);
+      let { x, y } = F;
+      if (aside) {
+        along(v, v.s + v.front + d - 8, R);
+        const far = Math.hypot(x - R.x, y - R.y) || 1;
+        [x, y] = [x + ((y - R.y) / far) * aside, y - ((x - R.x) / far) * aside];
+      }
+      const who = grid.at(x, y, half, v.id);
+      if (who) {
+        LOOK.d = d;
+        LOOK.who = who;
+        break;
+      }
+    }
+    return LOOK;
+  }
+
+  // How far its nose can go before it meets somebody who drives in front of it.
+  function gapAhead(v) {
+    const list = on[v.path];
+    const nose = v.s + v.front;
+    for (let k = list.indexOf(v) - 1; k >= 0; k -= 1) if (Math.abs(list[k].aside - v.aside) < 17) return list[k].s - list[k].back - nose - GAP;
+    const p = paths[v.path];
+    let rest = p.length - nose;
+    let way = p;
+    let at;
+    if (p.at === undefined) {
+      if (p.out) return Infinity;
+      if (!v.granted) {
+        // the line, or somebody who drives into the crossing and isn't quite off this street yet
+        let line = p.line - nose;
+        for (const e of inside[p.to]) if (paths[e.way].from === p.id && e.v.path !== p.id) line = Math.min(line, rest + e.v.odo - e.start - e.v.back - GAP);
+        return line;
+      }
+      way = paths[v.next];
+      at = way.at;
+      const list2 = on[v.next];
+      if (list2.length) return rest + list2.at(-1).s - list2.at(-1).back - GAP;
+    } else {
+      at = p.at;
+      rest = -nose;
+    }
+    // somebody from the same lane who turns off another way, as long as the two ways are one
+    let room = Infinity;
+    const crossing = net.crossings[at];
+    const n = crossing.ways.length;
+    for (const e of inside[at]) {
+      if (e.v === v) break; // whoever was let in later drives behind it
+      if (e.way === way.id || paths[e.way].from !== way.from) continue;
+      const tail = e.v.odo - e.start - e.v.back;
+      if (tail <= crossing.last[paths[e.way].slot * n + way.slot]) room = Math.min(room, rest + tail - GAP);
+    }
+    const beyond = on[way.to];
+    if (beyond.length) room = Math.min(room, rest + way.length + beyond.at(-1).s - beyond.at(-1).back - GAP);
+    return Math.min(room, rest + way.length + held[way.to] - 4);
+  }
+
+  // ---- the crossings: whoever came first goes first, together with everybody who isn't in the way
+
+  function roomBehind(lane, way) {
+    const list = on[lane];
+    const last = list.at(-1);
+    let room = Math.min(paths[lane].length, held[lane]);
+    // whoever drives on makes more room
+    if (last) room = Math.min(room, last.s - last.back + (last.speed > 30 ? Math.min(45, Math.max(0, last.room ?? 0)) : 0));
+    for (const e of inside[paths[way].at]) if (paths[e.way].to === lane && e.v.path !== lane) room -= e.v.front + e.v.back + GAP;
+    return room;
+  }
+  // Somebody has left something standing there: the owner's bike, or the owner.
+  function standsIn(way) {
+    const p = paths[way];
+    for (let k = 1; k < p.n; k += 3) {
+      const who = grid.at(p.x[k], p.y[k], 9);
+      if (who && (who.owner || who.r > 6)) return true;
+    }
+    return false;
+  }
+  const crosses = (crossing, a, b) => crossing.last[paths[a].slot * crossing.ways.length + paths[b].slot] >= 0;
+
+  function takeTurns(crossing, dt) {
+    const queue = asking[crossing.id];
+    const now = inside[crossing.id];
+    const { last } = crossing;
+    const n = crossing.ways.length;
+    for (let k = now.length - 1; k >= 0; k -= 1) if (now[k].v.odo - now[k].start - now[k].v.back > paths[now[k].way].length + paths[now[k].way].mouth + 1 || now[k].v.gone) {
+      if (crossing.lock === now[k].v.id) crossing.lock = 0;
+      now.splice(k, 1);
+    }
+    for (let k = 0; k < queue.length; k += 1) {
+      const v = queue[k];
+      if (v.gone || v.granted || v.spin || paths[v.path].to !== crossing.id) {
+        queue.splice(k, 1);
+        k -= 1;
+        v.asked = false;
+        continue;
+      }
+      const list = on[v.path];
+      const at = list.indexOf(v);
+      if ((at > 0 && !list[at - 1].granted) || v.hindered > 0 || crossing.lock) continue;
+      const way = paths[v.next];
+      const room = roomBehind(way.to, v.next) >= v.front + v.back + GAP + way.mouth;
+      const blocked = v.idle > 1 && standsIn(v.next);
+      if (!room || blocked) {
+        v.held += dt;
+        if (v.held > 2.5) {
+          // no room there: another way, if there is one that has
+          v.held = 0;
+          const other = shuffled(paths[v.path].ways, random).find((id) => id !== v.next && fits[v.kind].ok[id] && roomBehind(paths[id].to, id) >= v.front + v.back + GAP + paths[id].mouth && !standsIn(id));
+          if (other !== undefined) v.next = other;
+        }
+        continue;
+      }
+      v.held = 0;
+      let free = true;
+      for (const e of now) if (e.way !== v.next && paths[e.way].from !== way.from && e.v.odo - e.start - e.v.back <= last[paths[e.way].slot * n + way.slot]) {
+        free = false;
+        break;
+      }
+      // nobody jumps the queue in front of somebody who only waits for the crossing, or for room in the same street
+      if (free) for (let j = 0; j < k; j += 1) if (!queue[j].hindered && paths[queue[j].next].from !== way.from && (paths[queue[j].next].to === way.to || (!queue[j].held && (crosses(crossing, v.next, queue[j].next) || crosses(crossing, queue[j].next, v.next))))) {
+        free = false;
+        break;
+      }
+      if (!free) continue;
+      v.granted = true;
+      v.asked = false;
+      now.push({ v, way: v.next, start: v.odo + paths[v.path].length - v.s });
+      queue.splice(k, 1);
+      k -= 1;
+    }
+  }
+
+  // ---- getting past what stands in the way
+
+  const across = (lane, s) => paths[lane.twin].length * (1 - s / lane.length); // the same place on the lane beside it
+  // Out into the other lane, past it and back, when that's free for long enough. Whoever comes there waits meanwhile.
+  function overtakes(v) {
+    const lane = paths[v.path];
+    const own = v.front + v.back;
+    if (own > 70 || held[lane.twin] !== Infinity || v.aside || v.granted) return false;
+    let last = 0;
+    for (let d = 0; d < last + own + 24; d += 8) {
+      if (d > 190) return false;
+      along(v, v.s + v.front + d, F);
+      if (grid.at(F.x, F.y, SHAPE[v.kind].wide + 3, v.id)) last = d;
+    }
+    const until = v.s + v.front + last + v.back + 24;
+    if (until + v.front > lane.length - 6) return false;
+    for (const o of on[v.path]) if (o !== v && o.s > v.s && o.s - o.back < until + v.front + 12) return false;
+    const [from, to] = [across(lane, until + v.front + 8), across(lane, v.s - v.back)];
+    for (const o of on[lane.twin]) if (o.s + o.front + (o.speed * o.speed) / 200 > from - 16 && o.s - o.back < to + 12) return false;
+    if (look(v, last + own + 10, BESIDE).who) return false;
+    held[lane.twin] = from;
+    Object.assign(v, { swing: BESIDE, until });
+    return true;
+  }
+  // Round what stands in a crossing, a little to one side, alone.
+  function swerves(v) {
+    const crossing = net.crossings[paths[v.path].at];
+    if (inside[crossing.id].length > 1 || crossing.lock) return false;
+    for (const aside of [11, -11, 17, -17, 23]) if (!look(v, 54, aside).who) {
+      crossing.lock = v.id;
+      v.swing = aside;
+      return true;
+    }
+    return false;
+  }
+  // Back where it came from, when nothing else helps.
+  function turnsRound(v) {
+    const lane = paths[v.path];
+    const own = v.front + v.back;
+    const twin = paths[lane.twin];
+    if (own > 48 || held[twin.id] !== Infinity || v.aside || v.granted || v.tail) return false;
+    const s = across(lane, v.s);
+    if (s < own / 2 + 4 || s > twin.length - own / 2 - 4) return false;
+    for (const o of on[twin.id]) if (o.s + o.front + (o.speed * o.speed) / 200 > s - own / 2 - 40 && o.s - o.back < s + own / 2 + 16) return false;
+    pointAt(twin, s, F);
+    if (grid.at(F.x, F.y, v.front + 4, v.id) || grid.at((F.x + v.x) / 2, (F.y + v.y) / 2, 17, v.id)) return false;
+    ghosts.push({ x: v.x, y: v.y, r: 14, id: v.id, until: clock + 1.1 });
+    on[v.path].splice(on[v.path].indexOf(v), 1);
+    const list = on[twin.id];
+    let at = list.length;
+    while (at > 0 && list[at - 1].s < s) at -= 1;
+    list.splice(at, 0, v);
+    Object.assign(v, { path: twin.id, s, past: [], spin: { x: v.x, y: v.y, angle: v.angle, at: 0 }, speed: 0, idle: 0, waited: 0, asked: false, goal: -1, trips: 4, held: 0 });
+    entered(v);
+    return true;
+  }
+  function spun(v) {
+    const { spin } = v;
+    pointAt(paths[v.path], v.s, F);
+    const [mx, my] = [(spin.x + F.x) / 2, (spin.y + F.y) / 2];
+    const [hx, hy] = [spin.x - mx, spin.y - my];
+    const r = Math.hypot(hx, hy);
+    const a = spin.at * Math.PI;
+    v.x = mx + hx * Math.cos(a) + Math.cos(spin.angle) * r * Math.sin(a);
+    v.y = my + hy * Math.cos(a) + Math.sin(spin.angle) * r * Math.sin(a);
+    turnTo(v, spin.angle - a);
+    if (spin.at >= 1) v.spin = null;
+    return v;
+  }
+
+  // ---- one moment
+
+  // What it does next: how fast it wants to be.
+  function think(v, dt, events) {
+    const p = paths[v.path];
+    const nose = v.s + v.front;
+    const lane = p.at === undefined;
+    v.age += dt;
+    let room = gapAhead(v);
+    if (lane && held[p.id] !== Infinity && !v.aside) {
+      const line = held[p.id] - nose;
+      if (line > -6) room = Math.min(room, line);
+    }
+    const reach = (v.speed * v.speed) / (2 * BRAKE) + 30;
+    const { d, who } = look(v, reach, v.aside);
+    const mine = d - 12;
+    v.hindered = who && mine < room ? 1 : 0;
+    room = Math.min(room, mine);
+    if (v.stop >= 0) room = Math.min(room, v.stop - v.s);
+    if (v.pause > 0) {
+      v.pause -= dt;
+      room = 0;
+      v.idle = 0;
+      if (v.pause <= 0) events.push({ type: "leaves", x: v.x, y: v.y, kind: v.kind });
+    } else if (v.stop >= 0 && v.stop - v.s < 2 && v.speed < 20) {
+      v.stop = -1;
+      v.pause = 3.5 + random() * 3;
+      events.push({ type: "stops", x: v.x, y: v.y, kind: v.kind });
+    }
+    v.room = room;
+
+    // asks for its turn in time to drive on without stopping
+    if (lane && !p.out && !v.granted && !v.asked && !v.swing && Math.abs(v.aside) < 1 && p.line - nose < (v.speed * v.speed) / 240 + 48) {
+      v.asked = true;
+      v.held = 0;
+      asking[p.to].push(v);
+    }
+
+    // held up by somebody: the horn, then round them, or back
+    if (v.hindered && room < 14 && v.pause <= 0) {
+      v.waited += dt;
+      if (who.owner && v.waited > 0.35 && v.age - v.honked > 5) {
+        v.honked = v.age;
+        events.push({ type: "horn", x: v.x, y: v.y, kind: v.kind });
+      }
+      if (v.waited > v.retry) {
+        v.retry = v.waited + 0.6;
+        if (lane && !v.swing) overtakes(v) || (v.waited > 11 && turnsRound(v));
+        else if (!lane && !v.swing) swerves(v);
+      }
+    } else if (!v.swing) {
+      v.waited = 0;
+      v.retry = 2;
+    }
+    if (v.swing) {
+      // back into its own lane once that's free beside it and ahead
+      const past = !lane || v.s >= v.until - 2 || (v.until - v.s < 40 && !look(v, 44, 0).who);
+      if (past && Math.abs(v.aside - v.swing) < 1) {
+        let clear = !look(v, 40, 0).who;
+        for (let s = -v.back; clear && s < v.front; s += 9) {
+          along(v, v.s + s, F);
+          clear = !grid.at(F.x, F.y, SHAPE[v.kind].wide + 4, v.id);
+        }
+        if (clear && lane) clear = on[v.path].every((o) => o === v || Math.abs(o.aside - v.aside) < 17 || o.s + o.front < v.s - v.back - 4 || o.s - o.back > nose + 8);
+        if (clear) v.swing = 0;
+      }
+    }
+
+    let goal = Math.min(v.top, capAt(p, v.s + 6), Math.sqrt(2 * BRAKE * Math.max(0, room)));
+    if (lane && v.next >= 0) goal = Math.min(goal, Math.sqrt(capAt(paths[v.next], 0) ** 2 + 160 * Math.max(0, p.length - v.s)));
+    if (v.swing || Math.abs(v.aside) > 1) goal = Math.min(goal, 44);
+    const pull = DRIVEN[v.kind].pull * (1.15 - (0.5 * v.speed) / v.top);
+    v.speed = v.speed < goal ? Math.min(goal, v.speed + pull * dt) : Math.max(goal, v.speed - BRAKE * 1.7 * dt);
+    if (room <= 0.5) v.speed = 0;
+    v.idle = v.speed < 3 && v.pause <= 0 ? v.idle + dt : 0;
+  }
+
+  function move(v, dt) {
+    const gone = v.speed * dt;
+    if (v.spin) {
+      v.spin.at = Math.min(1, v.spin.at + dt / 1.5);
+      v.wheel += 34 * dt;
+      put(v);
+      return;
+    }
+    if (v.aside !== v.swing) {
+      // steers out and back in as it rolls
+      const side = Math.sign(v.swing - v.aside) * Math.min(Math.abs(v.swing - v.aside), Math.max(12, v.speed * 0.8) * dt);
+      v.aside += side;
+      const lean = Math.max(-0.6, Math.min(0.6, Math.atan2(side, Math.max(gone, 0.3))));
+      v.slide += (lean - v.slide) * Math.min(1, dt * 8);
+      if (v.aside === 0 && v.swing === 0) {
+        const { twin } = paths[v.path];
+        if (twin !== undefined) held[twin] = Infinity;
+      }
+    } else if (v.slide) v.slide = Math.abs(v.slide) < 0.02 ? 0 : v.slide * Math.max(0, 1 - dt * 8);
+    if (!gone && !v.aside && !v.slide) return;
+    v.s += gone;
+    v.odo += gone;
+    v.wheel += gone;
+    if (v.legs) {
+      moveLegs(v, gone, v.speed);
+      if (v.tail) for (const part of v.tail) if (part.legs) moveLegs(part, gone, v.speed);
+    }
+    let p = paths[v.path];
+    while (v.s > p.length && !p.out) {
+      if (p.at === undefined && v.next < 0) break;
+      const list = on[v.path];
+      list.splice(list.indexOf(v), 1);
+      v.past.unshift(v.path);
+      if (v.past.length > 5) v.past.pop();
+      v.s -= p.length;
+      const lane = p.at === undefined;
+      v.path = lane ? v.next : p.to;
+      on[v.path].push(v);
+      p = paths[v.path];
+      if (lane) v.next = p.to;
+      else {
+        v.granted = false;
+        v.held = 0;
+        entered(v);
+      }
+    }
+    put(v);
+  }
+
+  function leave(v) {
+    v.gone = true;
+    on[v.path].splice(on[v.path].indexOf(v), 1);
+    road.splice(road.indexOf(v), 1);
+    all.splice(all.indexOf(v), 1);
+    if (v.aside && paths[v.path].twin !== undefined) held[paths[v.path].twin] = Infinity;
+    for (const e of inside) for (let k = e.length - 1; k >= 0; k -= 1) if (e[k].v === v) e.splice(k, 1);
+  }
+
+  function step(dt, events) {
+    clock += dt;
+    for (let k = ghosts.length - 1; k >= 0; k -= 1) {
+      if (ghosts[k].until < clock) ghosts.splice(k, 1);
+      else grid.add(ghosts[k], 14);
+    }
+    for (const crossing of net.crossings) if (asking[crossing.id].length || inside[crossing.id].length) takeTurns(crossing, dt);
+    for (const v of road) if (!v.spin) think(v, dt, events);
+    for (const v of road) move(v, dt);
+    for (let k = road.length - 1; k >= 0; k -= 1) {
+      const v = road[k];
+      // out of the world by the road; and nobody waits for ever where nobody sees it
+      if ((paths[v.path].out && v.s - v.back > paths[v.path].length) || (v.idle > 40 && Math.hypot(v.x - it.seen.x, v.y - it.seen.y) > 460)) leave(v);
+    }
+    // others come in for those who left
+    if (road.length < most) for (let k = 0; k < Math.max(1, comes.length); k += 1) {
+      if (!comes.length) {
+        settle(wanted(), [{ ...it.seen, r: 520 }]);
+        break;
+      }
+      comes[k] -= dt;
+      if (comes[k] > 0) continue;
+      const lane = net.outs[k].comes;
+      const last = on[lane].at(-1);
+      const kind = wanted();
+      if (road.length < most && fits[kind].ok[lane] && (!last || last.s - last.back > SHAPE[kind].long + 30)) {
+        make(kind, lane, 0);
+        comes[k] = (most - road.length > 5 ? 1 : 2.5) + random() * 3;
+      } else comes[k] = 0.8;
+    }
+  }
+
+  return { net, step };
+}
+
+// Where each kind can drive: a tram or a lorry with a trailer only through streets long enough to stand in and bends wide
+// enough, and never where it would have to turn round. far: from each lane to each road out.
+function netFor(net, kind) {
+  const { long, back } = SHAPE[kind];
+  const room = long + back + GAP;
+  const big = long + back > 48;
+  const bend = long + back > 90 ? 29 : 24;
+  const ok = new Uint8Array(net.paths.length);
+  for (const lane of net.lanes) ok[lane.id] = lane.length >= room ? 1 : 0;
+  for (const p of net.paths) if (p.at !== undefined) ok[p.id] = big && p.tight < bend ? 0 : 1;
+  for (let again = true; again; ) {
+    again = false;
+    for (const p of net.paths) {
+      if (!ok[p.id]) continue;
+      if (p.at !== undefined ? !ok[p.to] || !ok[p.from] : !p.out && !p.ways.some((id) => ok[id])) {
+        ok[p.id] = 0;
+        again = true;
+      }
+    }
+  }
+  const far = net.outs.map(({ leaves }) => {
+    const best = new Float32Array(net.paths.length).fill(Infinity);
+    if (!ok[leaves]) return best;
+    best[leaves] = 0;
+    for (let again = true; again; ) {
+      again = false;
+      for (const lane of net.lanes) if (ok[lane.id]) for (const id of lane.ways) {
+        const way = net.paths[id];
+        if (!ok[id]) continue;
+        const d = lane.length + way.length + best[way.to];
+        if (d < best[lane.id] - 0.5) {
+          best[lane.id] = d;
+          again = true;
+        }
+      }
+    }
+    return best;
+  });
+  return { ok, far, any: net.lanes.some((lane) => ok[lane.id]) };
+}
+
+// ---------------------------------------------------------------- over the roofs
+
+// Straight lanes high above the town, each at its own height, so nobody ever meets. Only their shadows touch the ground.
+const FLIES = { neon: { lanes: 8, each: 420, speed: [70, 120], z: [92, 150] }, orbit: { lanes: 3, each: 1500, speed: [46, 70], z: [80, 120] }, rift: { lanes: 4, each: 900, speed: [30, 52], z: [60, 110], waves: 34 } };
+function inTheAir(it) {
+  const { world, biome, random, all, still, density } = it;
+  const how = FLIES[biome];
+  if (!how || !world.w) return { step: () => {} };
+  const flying = [];
+  const past = 130; // px they fly on beyond the edge
+  for (let k = 0; k < how.lanes; k += 1) {
+    const down = k % 3 === 2;
+    const [size, span] = down ? [world.w, world.h] : [world.h, world.w];
+    const line = { down, at: size * (0.12 + (0.76 * (k + 0.2 + random() * 0.6)) / how.lanes), dir: k % 2 ? -1 : 1, span: span + past * 2, speed: how.speed[0] + random() * (how.speed[1] - how.speed[0]), z: how.z[0] + ((how.z[1] - how.z[0]) * ((k * 5) % how.lanes)) / how.lanes };
+    const n = Math.max(1, Math.round((line.span / how.each) * density * 0.5));
+    for (let i = 0; i < n; i += 1) {
+      it.made += 1;
+      const v = Object.assign(trafficVehicle(biome, "flyer", `${world.seed}:air:${it.made}`), { id: it.made, layer: "air", line, s: ((i + random() * 0.5) / n) * line.span, z: line.z, speed: still ? 0 : line.speed });
+      Object.defineProperty(v, "line", { enumerable: false });
+      flying.push(v);
+      all.push(v);
+      place(v);
+    }
+  }
+  function place(v) {
+    const { line } = v;
+    const s = line.dir > 0 ? v.s - past : line.span - past - v.s;
+    const wave = how.waves ? Math.sin(s / 260 + line.at) * how.waves : 0;
+    const slope = how.waves ? (Math.cos(s / 260 + line.at) * how.waves) / 260 : 0;
+    [v.x, v.y] = line.down ? [line.at + wave, s] : [s, line.at + wave];
+    turnTo(v, line.down ? Math.atan2(line.dir, slope * line.dir) : Math.atan2(slope * line.dir, line.dir));
+  }
+  return {
+    step(dt) {
+      for (const v of flying) {
+        v.s = (v.s + v.speed * dt) % v.line.span;
+        v.wheel += v.speed * dt;
+        place(v);
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- on the water
+
+// Boats go round along the shore, each round at its own distance from it; between the first two rounds some lie at anchor.
+const SAILS = {
+  fishing: { top: 34, pull: 16 },
+  sailing: { top: 27, pull: 9 },
+  ferry: { top: 42, pull: 12 },
+};
+const BOATS = {
+  meadow: { most: 9, kinds: ["sailing", "fishing", "sailing", "ferry"] },
+  harbor: { most: 15, kinds: ["fishing", "ferry", "sailing", "fishing", "ferry"] },
+  sand: { most: 8, kinds: ["sailing", "fishing", "sailing"] },
+  neon: { most: 4, kinds: ["ferry", "fishing"] },
+  cave: { most: 3, kinds: ["fishing"] },
+};
+const ANCHORED = 6; // tiles from the shore
+function atSea(it) {
+  const { world, biome, random, all, grid, still, density } = it;
+  const { kinds, most = 0 } = BOATS[biome] ?? {};
+  const rounds = kinds && world.sea ? seaRounds(world.sea, world.tilesW, world.tilesH, TILE, [3.5, ANCHORED, 8.5, 13.5]) : [];
+  const afloat = [];
+  const F = { x: 0, y: 0 };
+  const make = (kind, round, s, extra = {}) => {
+    it.made += 1;
+    const v = Object.assign(trafficVehicle(biome, kind, `${world.seed}:sea:${it.made}`), { id: it.made, layer: "sea", s, age: random() * 9, waited: 0, honked: -99, top: SAILS[kind].top * (0.85 + random() * 0.3), ...extra });
+    Object.defineProperty(v, "round", { value: round, enumerable: false });
+    v.speed = still || v.anchored ? 0 : v.top;
+    place(v);
+    afloat.push(v);
+    all.push(v);
+    return v;
+  };
+  function place(v) {
+    const { path } = v.round;
+    pointAt(path, (v.s + 14) % path.length, F);
+    const [x, y] = [F.x, F.y];
+    pointAt(path, (v.s - 14 + path.length) % path.length, F);
+    v.x = (x + F.x) / 2;
+    v.y = (y + F.y) / 2;
+    turnTo(v, Math.atan2(y - F.y, x - F.x));
+  }
+  const sailed = rounds.filter((r) => r.level !== ANCHORED);
+  const px = rounds.reduce((sum, r) => sum + r.path.length, 0) || 1;
+  const outside = sailed.some((r) => r.level > 8);
+  let turn = kinds ? Math.floor(random() * kinds.length) : 0;
+  for (const round of rounds) {
+    const { path, level } = round;
+    const n = Math.min(Math.floor(path.length / 420), Math.round((path.length / px) * most * density));
+    round.boats = [];
+    for (let i = 0; i < n; i += 1) {
+      const s = ((i + random() * 0.5) / n) * path.length;
+      if (level === ANCHORED) {
+        make("fishing", round, s, { anchored: true });
+        continue;
+      }
+      // the big ones stay further out
+      let kind = kinds[turn++ % kinds.length];
+      if (kind === "ferry" && level < 8 && outside) kind = "sailing";
+      round.boats.push(make(kind, round, s));
+    }
+  }
+  return {
+    rounds,
+    step(dt, events) {
+      for (const v of afloat) {
+        v.age += dt;
+        if (v.anchored) continue;
+        const { path, boats } = v.round;
+        const long = SHAPE[v.kind].long / 2;
+        let room = Infinity;
+        for (const o of boats) if (o !== v) room = Math.min(room, ((o.s - v.s + path.length) % path.length) - long - SHAPE[o.kind].long / 2 - 30);
+        // the owner in a boat, or somebody else who swims in the way
+        let who = null;
+        for (let d = 0; d < 70 && !who; d += 10) {
+          pointAt(path, (v.s + long + d) % path.length, F);
+          who = grid.at(F.x, F.y, SHAPE[v.kind].wide + 4);
+          if (who) room = Math.min(room, d - 16);
+        }
+        if (who?.owner && room < 14) {
+          v.waited += dt;
+          if (v.waited > 0.5 && v.age - v.honked > 7) {
+            v.honked = v.age;
+            events.push({ type: "horn", x: v.x, y: v.y, kind: v.kind });
+          }
+        } else v.waited = 0;
+        const goal = Math.min(v.top, Math.sqrt(2 * 34 * Math.max(0, room)));
+        v.speed = v.speed < goal ? Math.min(goal, v.speed + SAILS[v.kind].pull * dt) : Math.max(goal, v.speed - 60 * dt);
+        v.s = (v.s + v.speed * dt) % path.length;
+        v.wheel += v.speed * dt;
+        place(v);
+      }
+    },
+  };
 }

@@ -9,7 +9,9 @@ const PV = fileURLToPath(new URL("../packs/core/files/.claude/tooling/plan-view/
 const load = (name) => import(pathToFileURL(PV + name));
 const A = await load("world-art.js");
 const { buildWorld } = await load("world-model.js");
-const { paintCityRect, propDrawable, buildingDrawable } = await load("city-ground.js");
+const { paintCityRect } = await load("city-ground.js");
+const { propDrawable } = await load("city-props.js");
+const { buildingDrawable } = await load("city-houses.js");
 const { siteDrawables, thingDrawable, lotDrawables } = await load("city-things.js");
 const { cutPieces, planOf, paintBuild, paintPiece, paintBuildOverlay } = await load("build-blueprint.js");
 const { randomBlueprint } = await load("build-library.js");

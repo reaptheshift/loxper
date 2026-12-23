@@ -1,33 +1,14 @@
-// Loxper city: what other people drive on the road between the places. A car and a bus for each environment, in a few
-// colours; motorcycles are the place's own bike (vehicles.js) with somebody on it. Pure: no DOM, same input → same pixels.
+// Loxper city: what other people drive on the roads. A car and a bus for each environment, in a few colours; bikes and
+// tractors are the place's own (vehicles.js) with somebody on them, and what works for a living is in traffic-models.js.
+// Which kinds a place has, how big each is, and what to draw for one of them. Pure: no DOM, same input → same pixels.
 
 import { BIOMES } from "./city-kit.js";
 import { ramp } from "./player-art.js";
-import { CHROME, DARK, LAMP, TAIL, ball, box, compose, drum, flat, front, glow, hazard, lamp, mirrored, pictureBook, plane, rusty, seenAngle, side, striped, track, wheel } from "./vehicle-solids.js";
-import { footOf, lightDrawable, puffs, vehicleDrawables, viewNow } from "./vehicles.js";
-
-// ---------------------------------------------------------------- paint for bodies with windows
-
-const onSide = (n) => Math.abs(n[1]) > 0.5;
-const GLASS = { day: ["#4f7f96", "#7fb4cc", "#bfe6f5"], night: ["#7a4a2a", "#ffcf6b", "#fff1a8"], dome: ["#2f6f96", "#8fe3ff", "#dff8ff"] };
-// A pane: dark at its foot, a streak of light across it.
-const pane = ([dark, base, light], x, z) => ((Math.floor(x + z) % 9 + 9) % 9 < 2 ? light : (Math.floor(x + z) % 9 + 9) % 9 === 5 ? dark : base);
-
-// The windows of a bus or a cabin. sill, top: from and to which height; every, wide: a pane every so many px; from, to: along
-// the side; body: the paint of the rest.
-const windowed = ({ sill, top, every = 7, wide = 5, from, to, half, glass = GLASS.day, body, screen = true }) => (tone, x, y, z, n, frame) => {
-  if (z > sill && z < top) {
-    if (onSide(n) && x > from && x < to && (((x - from) % every) + every) % every < wide) return pane(glass, x, z);
-    if (screen && Math.abs(n[0]) > 0.5 && Math.abs(y) < half - 1.4) return pane(glass, y, z);
-  }
-  return body(tone, x, y, z, n, frame);
-};
-// Lights at both ends of a body.
-const lit = (body, { low, high, half, wide = 2.6 }) => (tone, x, y, z, n, frame) => {
-  if (Math.abs(n[0]) > 0.6 && z > low && z < high && Math.abs(y) > half - wide) return n[0] > 0 ? LAMP : TAIL;
-  return body(tone, x, y, z, n, frame);
-};
-const wheels = (at, y, r, width, look) => at.flatMap((x) => mirrored((s) => wheel(x, s * y, r, width, look)));
+import { LEG_PICTURES, RIDE_ART } from "./ride-art.js";
+import { BEHIND, GLASS, WORKING, lit, onSide, pane, wheels, windowed } from "./traffic-models.js";
+import { CHROME, DARK, GROUND, LAMP, TAIL, TAU, above, ball, beam, box, drum, flat, glow, hazard, lamp, mirrored, pictureBook, rusty, side, slab, striped, track, viewOf } from "./vehicle-solids.js";
+import { bodyDrawables, vehicleDrawables, vehicleSkin } from "./vehicles.js";
+import { withAlpha } from "./world-art.js";
 
 // ---------------------------------------------------------------- cars
 
@@ -171,6 +152,51 @@ const CARS = {
       drum(2, [-10, -3.6, 0], 0.6, 18, 25, flat("#aab0be")),
       ball(-10, -3.6, 25.4, 1.2, 1.2, 1.2, glow(color)),
     ],
+  },
+  cave: {
+    name: "Cavern car",
+    puff: null,
+    exhaust: { x: -16, y: 0, z: 3 },
+    paints: ["#b0622e", "#3f8a80", "#8a7562", "#7a4f8a"],
+    solids: (color) => [
+      ...wheels([10.6, -10.6], 7, 5.6, 3.6, { tyre: "#2d2637", rim: "#c98a3a", spokes: 4, lugs: 7, rimSize: 0.6 }),
+      box(-16, 14, -5.6, 5.6, 4.6, 7, flat("#3d2e28")),
+      side([[-16, 7], [13, 7], [16.4, 9], [15.6, 12], [5, 13], [-16, 13]], -6.4, 6.4, (tone, x, y, z, n) => (n[0] < -0.6 && z < 10 && Math.abs(y) > 3.6 ? TAIL : onSide(n) && z > 11.4 ? ramp("#c98a3a")[tone] : ramp(color)[tone])),
+      // small windows, a roof that a stone may fall on
+      side([[-13, 13], [6, 13], [3.4, 19], [-12.4, 19]], -5.8, 5.8, windowed({ sill: 13.6, top: 17.6, every: 7.6, wide: 5.4, from: -11.4, to: 4.6, half: 5.8, glass: GLASS.night, body: flat(color) })),
+      above([[-14.4, -6.8], [5.4, -6.8], [5.4, 6.8], [-14.4, 6.8]], 19, 20.6, flat("#6b5d54")),
+      ...[-13.4, -4.8, 3.8].map((x) => box(x, x + 1.4, -7.2, 7.2, 20, 21.4, flat("#8a7562"))),
+      ...[-4, 0, 4].map((y) => drum(0, [0, y, 22.4], 1.7, 1.6, 4.6, (tone, x, py, z, n) => (n[0] > 0.6 ? "#fff1c8" : ramp("#c98a3a")[tone]))),
+      drum(0, [0, 0, 9.8], 2.7, 14, 17.4, (tone, x, y, z, n) => (n[0] > 0.6 ? "#fff1c8" : ramp("#c98a3a")[tone])),
+      ...mirrored((s) => lamp(15.6, s * 4.8, 9, 1.4, "#c98a3a")),
+      box(-18, -16, -5, 5, 6, 12, hazard("#2d2637", "#ffd28a")),
+    ],
+  },
+  rift: {
+    name: "Shell pod",
+    flies: 4,
+    under: "#8affea",
+    lamp: false,
+    puff: "ion",
+    exhaust: { x: -17, y: 0, z: 5 },
+    paints: ["#ff7ac0", "#3fd6c8", "#ffcf4d", "#b98af0"],
+    solids: (color) => {
+      // ribs that run together at the back, like a cockle's
+      const shell = (tone, x, y, z) => {
+        const rib = Math.floor((Math.atan2(z - 8.6, y) / TAU + 1) * 22) % 2;
+        const ring = Math.floor((x + 60) / 3.4) % 3 === 0;
+        return ring ? ramp("#f7f0ff")[tone] : ramp(color)[Math.min(5, tone + rib)];
+      };
+      return [
+        ball(-3, 0, 8.6, 13.4, 7.4, 7.6, shell),
+        ball(-13.4, 0, 10.6, 4.6, 4.2, 4.6, shell),
+        ball(-17, 0, 13.4, 2.6, 2.4, 2.6, flat("#f7f0ff")),
+        ball(8, 0, 8.8, 8.4, 5.9, 5.7, (tone, x, y, z) => (z < 6 ? ramp("#d8c8f5")[tone] : pane(["#2f8f9a", "#8affea", "#eafffb"], x + y, z))),
+        ...mirrored((s) => slab([[1, s * 6.6, 8], [-8, s * 6.6, 8], [-13, s * 11.4, 5.4], [-6, s * 11.4, 5.4]], 1, (tone, x, y) => (Math.abs(y) > 10 ? "#ffcf4d" : ramp("#f7f0ff")[tone]))),
+        ...mirrored((s) => ball(13.4, s * 3.4, 5.4, 1.4, 1.2, 1.2, glow("#fff6cc"))),
+        drum(2, [-2, 0, 0], 6.6, 0.6, 2, (tone, x, y, z, n, frame) => ["#8affea", "#c8fff4", "#3fd6c8"][(Math.floor(Math.hypot(x + 2, y)) + frame) % 3]),
+      ];
+    },
   },
 };
 
@@ -344,55 +370,197 @@ const BUSES = {
       ball(6, -3, 30.4, 3.2, 3.2, 1.6, flat("#ffffff")),
     ],
   },
+  cave: {
+    name: "Lantern omnibus",
+    puff: null,
+    exhaust: { x: -28, y: 0, z: 2 },
+    paints: ["#7a4f3a", "#3f6a72", "#6a5a72"],
+    solids: (color) => {
+      const half = 8.2;
+      const body = (tone, x, y, z, n) => (n[0] > 0.6 && z < 12.6 && Math.abs(y) > 3.6 && Math.abs(y) < 6.8 && z > 9 ? LAMP : n[0] < -0.6 && z < 12 && Math.abs(y) > 5 ? TAIL : ramp(z > 11.4 && z < 12.8 ? "#c98a3a" : z > 21 ? "#8a7562" : color)[tone]);
+      return [
+        ...mirrored((s) => track([[-26, 3], [-23, 0], [21, 0], [25, 3.4], [23, 7], [-24, 7]], s > 0 ? 5 : -9.4, s > 0 ? 9.4 : -5, "#2d2637")),
+        box(-26, 24, -5.6, 5.6, 4, 8, flat("#3d2e28")),
+        box(-28, 27, -half, half, 7.4, 22.6, (tone, x, y, z, n, frame) => {
+          // round arches with warm light behind them
+          if (onSide(n) && x > -26 && x < 25) {
+            const u = (((x + 26) % 8.5) + 8.5) % 8.5 - 4.2;
+            if (z > 14 && z < 20.6 && Math.abs(u) < 2.9 && (z < 18 || Math.hypot(u, z - 18) < 2.9)) return pane(GLASS.night, x, z);
+          }
+          if (n[0] > 0.6 && z > 14 && z < 20.6 && Math.abs(y) < 6.4) return pane(GLASS.night, y, z);
+          return body(tone, x, y, z, n, frame);
+        }),
+        side([[-29, 22.6], [28, 22.6], [24, 26], [-25, 26]], -half - 0.8, half + 0.8, striped("#6b5d54", 0, 4, 1)),
+        // lanterns along the roof, and one great lamp in front
+        ...[-20, -6, 8].flatMap((x, i) => mirrored((s) => ball(x, s * 9.6, 20.4, 1.7, 1.5, 2, (tone, px, y, z, n, frame) => (frame === i ? "#fff6cc" : "#ffc46b")))),
+        drum(0, [0, 0, 24.6], 2.9, 24, 28, (tone, x, y, z, n) => (n[0] > 0.6 ? "#fff1c8" : ramp("#c98a3a")[tone])),
+        // trunks and a crystal for the market
+        box(-22, -13, -4.6, 3, 26, 30, striped("#7a4f3a", 0, 3, 1)),
+        beam([-6, 0, 26], [-5, 1.6, 34], 2.4, 0.5, (tone) => ramp("#5fe0d0")[Math.max(2, tone)]),
+        beam([-3.4, -2, 26], [-1, -4, 31], 1.7, 0.4, (tone) => ramp("#b98af0")[Math.max(2, tone)]),
+        box(27, 28.6, -7, 7, 4.6, 7, hazard("#2d2637", "#ffd28a")),
+      ];
+    },
+  },
+  rift: {
+    name: "Whale bus",
+    flies: 7,
+    under: "#8affea",
+    lamp: false,
+    puff: null,
+    exhaust: { x: -28, y: 0, z: 8 },
+    box: { w: 104, h: 96, ox: 54, oy: 64 },
+    cycle: LEG_PICTURES,
+    picture: (v) => Math.floor((v.wheel ?? 0) / 9) % LEG_PICTURES,
+    paints: ["#4f7fd0", "#8a5fd0", "#2f9f9a"],
+    solids: (color, picture) => {
+      const at = ((picture + 0.5) / LEG_PICTURES) * TAU;
+      const beat = Math.sin(at) * 3.4;
+      const skin = (tone, x, y, z, n) => {
+        // a row of round windows along each flank, stars on its back, a pale belly
+        if (Math.abs(y) > 5 && x > -17 && x < 14) {
+          const u = (((x + 17) % 6.4) + 6.4) % 6.4 - 3.2;
+          const far = Math.hypot(u, z - 13);
+          if (far < 2) return pane(GLASS.night, x, z);
+          if (far < 2.8) return "#f7f0ff";
+        }
+        if (z < 7.4) return Math.floor((y + 40) * 0.9) % 2 ? "#f7f0ff" : "#d8c8f5";
+        if (n[2] > 0.3 && (Math.floor(x * 0.8 + 60) * 7 + Math.floor(y * 0.8 + 40) * 5) % 19 === 0) return "#fff6cc";
+        return ramp(color)[tone];
+      };
+      return [
+        ball(2, 0, 12, 25, 9.6, 9.2, skin),
+        ball(13, 0, 11.4, 14, 8.6, 8, skin),
+        beam([-17, 0, 12], [-31, 0, 12 + beat * 0.6], 6, 2.2, skin),
+        ...mirrored((s) => slab([[-28, s * 0.4, 12 + beat * 0.6], [-34, s * 0.4, 12 + beat], [-42, s * 11, 13 + beat * 1.5], [-35, s * 11, 13 + beat * 1.4]], 1.5, flat(color))),
+        ...mirrored((s) => slab([[9, s * 7.6, 7.4], [1, s * 7.6, 7.4], [-6, s * 17, 5.4 - beat * 0.7], [0, s * 17, 5.4 - beat * 0.7]], 1.4, flat(color))),
+        ...mirrored((s) => ball(20.4, s * 6.4, 11.4, 1.5, 1, 1.7, (tone, x) => (x > 20.8 ? "#ffffff" : "#16121f"))),
+        // the captain's glass house, and what it breathes out
+        ball(8, 0, 21, 5.4, 4.4, 3.6, (tone, x, y, z) => pane(["#2f8f9a", "#8affea", "#eafffb"], x + y, z)),
+        drum(2, [8, 0, 0], 5.8, 19, 20.4, flat("#ffcf4d")),
+        ...[0, 1, 2].map((i) => ball(-2 - i * 1.4, Math.sin(at + i) * 1.6, 23 + i * 3.4, 1.3 - i * 0.25, 1.3 - i * 0.25, 1.3 - i * 0.25, glow(["#8affea", "#eafffb", "#ffa6d8"][i]))),
+      ];
+    },
+  },
 };
 
-const MODELS = { car: CARS, bus: BUSES };
-const FRAME = { car: { w: 60, h: 62, ox: 30, oy: 44 }, bus: { w: 80, h: 82, ox: 40, oy: 56 } };
-const placeOf = (biome) => (BIOMES[biome] ? biome : "meadow");
+// ---------------------------------------------------------------- which kinds, and how big
+
+// Everything that moves in a place besides the owner and the crew. What flies: flyer; what sails: fishing, sailing, ferry.
+export const TRAFFIC_KINDS = {
+  meadow: ["bike", "car", "bus", "van", "truck", "tractor", "cart", "fishing", "sailing", "ferry"],
+  sand: ["bike", "car", "bus", "truck", "cart", "camels", "fishing", "sailing"],
+  snow: ["bike", "car", "bus", "plow", "sleigh"],
+  neon: ["bike", "car", "bus", "taxi", "van", "tram", "flyer", "fishing", "ferry"],
+  rust: ["bike", "car", "bus", "truck", "tanker", "tractor"],
+  harbor: ["bike", "car", "bus", "truck", "forklift", "trike", "fishing", "sailing", "ferry"],
+  orbit: ["bike", "car", "bus", "truck", "tanker", "flyer"],
+  cave: ["bike", "car", "bus", "carts", "beetle", "fishing"],
+  rift: ["bike", "car", "bus", "ray", "loop", "flyer"],
+};
+
+// px. long: from bumper to bumper · wide: half its width · tail: what follows, its middle so far behind the first one's.
+const sized = (long, wide, tail = []) => ({ long, wide, tail, back: tail.length ? tail.at(-1).at + tail.at(-1).long / 2 - long / 2 : 0 });
+export const SHAPE = {
+  bike: sized(28, 4), car: sized(38, 8), taxi: sized(38, 8), van: sized(42, 8), bus: sized(60, 9), truck: sized(56, 9), tanker: sized(58, 9), plow: sized(48, 11),
+  forklift: sized(36, 7), trike: sized(36, 7), beetle: sized(38, 9), ray: sized(38, 14), loop: sized(28, 7),
+  tractor: sized(34, 9, [{ at: 41, long: 32 }]),
+  tram: sized(47, 8, [{ at: 48, long: 47 }, { at: 96, long: 47 }]),
+  cart: sized(34, 6, [{ at: 33, long: 32 }]),
+  sleigh: sized(34, 6, [{ at: 33, long: 32 }]),
+  camels: sized(36, 6, [{ at: 42, long: 36 }, { at: 84, long: 36 }, { at: 126, long: 36 }]),
+  carts: sized(32, 7, [{ at: 30, long: 24 }, { at: 57, long: 24 }]),
+  flyer: sized(38, 8), fishing: sized(48, 9), sailing: sized(46, 9), ferry: sized(86, 14),
+};
+export const LENGTH = Object.fromEntries(Object.entries(SHAPE).map(([kind, { long }]) => [kind, long]));
+
+const LEGS = { cart: "horse", sleigh: "horse", camels: "camel", beetle: "beetle" };
+/** Whose legs a kind walks on (GAITS in ride-art.js), or null. */
+export const legsOf = (kind) => LEGS[kind] ?? null;
+
+const ART = {
+  car: { box: { w: 60, h: 62, ox: 30, oy: 44 }, foot: { x: 17, y: 7 }, looks: CARS },
+  bus: { box: { w: 80, h: 82, ox: 40, oy: 56 }, foot: { x: 29, y: 8 }, looks: BUSES },
+  ...WORKING,
+  ...Object.fromEntries(["trike", "beetle", "ray", "loop"].map((kind) => [kind, { ...RIDE_ART[kind], rider: true }])),
+};
+const placeIn = (art, biome) => (!art.looks || art.looks[biome] ? (BIOMES[biome] ? biome : "meadow") : Object.keys(art.looks)[0]);
 const built = new Map();
-// look: "<place>:<colour's number>"
+// kind: "cart", or "cart+0" for what follows it. look: "<place>:<colour's number>"
 function modelOf(kind, look) {
   const key = `${kind}:${look}`;
   if (!built.has(key)) {
+    const [name, part] = kind.split("+");
     const [place, paint] = look.split(":");
-    const base = MODELS[kind][place];
-    built.set(key, { ...base, solids: () => base.solids(base.paints[Number(paint) % base.paints.length]) });
+    const art = part === undefined ? ART[name] : BEHIND[name][part];
+    const base = { ...art, ...(art.looks?.[place] ?? {}) };
+    built.set(key, { ...base, solids: (picture) => base.solids(base.paints[Number(paint) % base.paints.length], picture, place) });
   }
   return built.get(key);
 }
-const book = pictureBook(modelOf, FRAME, 420);
+const book = pictureBook(modelOf, {}, 520);
 
-export const TRAFFIC_KINDS = ["bike", "car", "bus"];
-/** What a kind is called in a place, in how many colours it comes, and how long it is (px). */
+/** What a kind is called in a place, in how many colours it comes, whether somebody is seen on it, and what follows it. */
 export function trafficSkin(biome, kind) {
-  const model = MODELS[kind][placeOf(biome)];
-  return { name: model.name, paints: model.paints.length };
+  const { tail } = SHAPE[kind];
+  if (kind === "bike" || kind === "tractor") return { name: vehicleSkin(biome, kind === "bike" ? kind : "hauler").name, paints: 1, rider: true, tail };
+  const model = modelOf(kind, `${placeIn(ART[kind], biome)}:0`);
+  return { name: model.name, paints: Math.max(model.paints.length, BEHIND[kind]?.[0].looks?.[biome]?.paints?.length ?? 0), rider: Boolean(model.rider || BEHIND[kind]?.[0].rider), tail };
 }
-export const LENGTH = { bike: 28, car: 38, bus: 60 };
 
-// v: { kind, x, y, angle, heading, view, wheel, speed, paint, rider (a bike's) }
+// v: { kind, x, y, angle, heading, view, wheel, speed, paint, rider, tail, z (what flies) }
 export function trafficDrawables(v, { biome = "meadow", t = 0, still = false } = {}) {
   if (v.kind === "bike") return vehicleDrawables(v, { biome, t, rider: v.rider, reducedMotion: still });
-  const place = placeOf(biome);
+  if (v.kind === "tractor") return vehicleDrawables({ ...v, kind: "hauler", trailer: v.tail?.[0] ?? null }, { biome, t, rider: v.rider, reducedMotion: still });
+  const place = placeIn(ART[v.kind], biome);
   const look = `${place}:${v.paint ?? 0}`;
-  const model = modelOf(v.kind, look);
-  const view = viewNow(v);
-  const angle = seenAngle(view);
-  const frame = book.frameOf(v.kind, look, view, v.wheel);
-  const room = FRAME[v.kind];
-  const foot = v.kind === "bus" ? { x: 29, y: 8 } : { x: 17, y: 7 };
+  const night = Boolean(BIOMES[place].night);
+  const own = Boolean(ART[v.kind].rider);
   const out = [];
-  if (BIOMES[place].night) out.push(lightDrawable(v, null, angle));
-  out.push({
-    key: `traffic:${v.kind}:${look}:${view}:${frame}`,
-    x: Math.round(v.x) - room.ox,
-    y: Math.round(v.y) - room.oy,
-    w: room.w,
-    h: room.h,
-    sortY: v.y + footOf(v.kind, angle),
-    layer: 1,
-    paint: (s) => compose(s, book.castOf(v.kind, look, view, frame), angle, [], { shadow: { x0: -foot.x, x1: foot.x, y: foot.y } }),
-  });
-  if (!still) out.push(...puffs(v, model, v.speed > 8, t, true));
+  if (v.layer === "sea" && v.speed > 4 && !still) out.push(wakeDrawable(v, t));
+  out.push(...bodyDrawables(v, { kind: v.kind, look, model: modelOf(v.kind, look), book }, { t, rider: own ? v.rider : null, night, reducedMotion: still }));
+  if (v.tail) for (let k = 0; k < v.tail.length; k += 1) {
+    const kind = `${v.kind}+${k}`;
+    const model = modelOf(kind, look);
+    out.push(...bodyDrawables({ ...v.tail[k], id: v.id, paint: v.paint, speed: v.speed, kind: v.kind }, { kind, look, model, book }, { t, rider: model.rider ? v.rider : null, night, reducedMotion: still }));
+  }
+  if (v.layer === "air") for (const d of out) if (d.layer === 1) d.layer = 2;
   return out;
+}
+
+// Two lines of foam that open behind a boat, and a little at its bow.
+function wakeDrawable(v, t) {
+  const { long, wide } = SHAPE[v.kind];
+  const a = viewOf(v.angle);
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const reach = Math.round(26 + v.speed * 0.8);
+  const room = long / 2 + reach + wide;
+  return {
+    key: null,
+    x: Math.round(v.x - room),
+    y: Math.round(v.y - room * 0.7),
+    w: Math.ceil(room * 2),
+    h: Math.ceil(room * 1.4),
+    sortY: v.y - long,
+    layer: 0,
+    paint: (s) => {
+      for (let d = 0; d < reach + long * 0.6; d += 2) {
+        const back = long / 2 - 4 - d;
+        const old = d / (reach + long * 0.6);
+        const off = Math.min(wide + 1, 2 + d * 0.5) + Math.max(0, d - long * 0.8) * 0.26;
+        // the foam is thicker here and thinner there, and drifts back
+        const wave = Math.sin(d * 0.55 - t * 5);
+        if (wave < -0.5 + old * 0.9) continue;
+        for (const side of [-1, 1]) {
+          const [px, py] = [v.x + back * cos - side * off * sin, v.y + (back * sin + side * off * cos) * GROUND];
+          s.rect(Math.round(px), Math.round(py), wave > 0.6 && old < 0.6 ? 3 : 2, 1, withAlpha(old < 0.4 ? "#ffffff" : "#cfe9f2", 0.75 * (1 - old)));
+        }
+      }
+      for (let d = 0; d < reach * 0.7; d += 3) {
+        const back = -long / 2 - d;
+        const wob = Math.sin(d * 1.7 + t * 4) * (1 + d * 0.05);
+        s.rect(Math.round(v.x + back * cos - wob * sin), Math.round(v.y + (back * sin + wob * cos) * GROUND), 2, 1, withAlpha("#ffffff", 0.45 * (1 - d / (reach * 0.7))));
+      }
+    },
+  };
 }

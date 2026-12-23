@@ -4,235 +4,13 @@
 
 import { BIOMES, PROPS, SURFACE, TILE } from "./city-kit.js";
 import { box, gridSurface, mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
+import { SIGHT_ART } from "./sight-art.js";
+import { WOOD_ART } from "./tree-art.js";
+import { YARD_ART, joinsOf, shapeOf } from "./yard-art.js";
 import { DARKWOOD, ICE, IRON, NEIGHBOURS, SNOW, STEEL, WOODEN, ball, blit, block, groundShadow, halo, hash8, picture, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
 
 const { ROAD } = SURFACE;
 const biomeOf = (world) => BIOMES[world?.biome] ?? BIOMES.meadow;
-
-// ---------------------------------------------------------------- trees
-
-// A leafy crown of several balls on a trunk.
-function leafTree(g, { cx, feet, crown, rx, ry, leaves, trunk = DARKWOOD, trunkW = 4, seed = 1, fruit = null, birch = false }) {
-  groundShadow(g, cx + 1, feet - 2, rx * 0.8, 3.5);
-  g.part((l) => {
-    tube(l, Math.round(cx - trunkW / 2), Math.round(crown), trunkW, Math.round(feet - crown) - 1, trunk);
-    l.px(Math.round(cx - trunkW / 2) - 1, feet - 2, trunk[1]);
-    l.px(Math.round(cx + trunkW / 2), feet - 2, trunk[0]);
-    if (birch) for (let y = Math.round(crown) + 1; y < feet - 2; y += 3) l.rect(Math.round(cx - trunkW / 2) + ((y >> 1) & 1), y, 2, 1, "#4a4450");
-  });
-  g.part((l) => {
-    const n = 5;
-    ball(l, cx, crown - ry * 0.05, rx * 0.9, ry * 0.9, leaves, 0.7, seed);
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2 + seed;
-      ball(l, cx + Math.cos(a) * rx * 0.46, crown - ry * 0.1 + Math.sin(a) * ry * 0.42, rx * 0.54, ry * 0.54, leaves, 0.75, seed + i);
-    }
-    // the light gathers at the top left, the underside stays dark
-    ball(l, cx - rx * 0.26, crown - ry * 0.42, rx * 0.48, ry * 0.42, [leaves[1], leaves[1], leaves[2]], 0.8, seed + 9);
-    if (fruit) for (let i = 0; i < 7; i += 1) {
-      const a = i * 2.4 + seed;
-      const d = 0.25 + ((i * 37) % 50) / 80;
-      l.rect(Math.round(cx + Math.cos(a) * rx * d), Math.round(crown + Math.sin(a) * ry * d), 2, 2, fruit);
-    }
-  });
-}
-
-// A conifer: tiers of branches, each hanging over the next, snow on them where it snows.
-function pineTree(g, { cx, feet, top, half, tiers, needles, snow = false, lean = 0, trunk = DARKWOOD }) {
-  groundShadow(g, cx + 1, feet - 2, half * 0.8, 3.2);
-  g.part((l) => tube(l, cx - 2, feet - 8, 4, 7, trunk));
-  const height = feet - 6 - top;
-  for (let i = tiers - 1; i >= 0; i -= 1) {
-    const from = top + (height * i * 0.8) / tiers;
-    const to = top + (height * (i + 1.25)) / (tiers + 0.25);
-    const reach = half * (0.42 + (0.58 * (i + 1)) / tiers);
-    g.part((l) => {
-      const rows = Math.round(to - from);
-      for (let k = 0; k < rows; k += 1) {
-        const y = Math.round(from + k);
-        const drift = lean * (1 - (y - top) / height);
-        const w = Math.max(1, (reach * (k + 1)) / rows);
-        for (let x = Math.round(cx + drift - w); x < Math.round(cx + drift + w); x += 1) {
-          const side = (x + 0.5 - cx - drift) / w;
-          if (k >= rows - 2 && hash8(x >> 1, i, 7) % 3 === 0) continue; // ragged tips
-          let color = side < -0.35 ? needles[2] : side > 0.35 || k > rows - 3 ? needles[0] : needles[1];
-          if (snow && (k < rows * 0.42 || (side < 0.1 && k < rows * 0.75 && hash8(x >> 1, y >> 1, 3) > 90))) color = side > 0.45 ? SNOW[0] : side < -0.2 ? SNOW[2] : SNOW[1];
-          l.px(x, y, color);
-        }
-      }
-    });
-  }
-}
-
-// A date palm: a ringed trunk that leans, a fan of drooping fronds.
-function palmTree(g, { cx, feet, top, lean, reach, leaves, dates = true }) {
-  groundShadow(g, cx, feet - 2, 8, 3);
-  const at = (k) => cx + lean * (1 - k) ** 1.6;
-  g.part((l) => {
-    for (let y = top; y < feet - 1; y += 1) {
-      const k = (y - top) / (feet - top);
-      const x = Math.round(at(k));
-      const w = k > 0.86 ? 5 : 4;
-      l.rect(x - 2, y, w, 1, (y - top) % 4 === 3 ? "#5f3f28" : "#a5743f");
-      l.px(x - 2, y, "#c99355");
-      l.px(x + w - 3, y, "#7a5230");
-    }
-  });
-  const hx = at(0);
-  const fronds = [[-1, 0.1], [1, 0.12], [-0.86, -0.5], [0.88, -0.45], [-0.4, -0.85], [0.45, -0.85], [-0.72, 0.5], [0.72, 0.55]];
-  fronds.forEach(([dx, dy], i) => g.part((l) => {
-    const n = Math.round(reach * 1.2);
-    for (let k = 0; k <= n; k += 1) {
-      const t = k / n;
-      const x = Math.round(hx + dx * reach * t);
-      const y = Math.round(top + dy * reach * 0.62 * t + t * t * reach * 0.62);
-      const thick = t < 0.15 ? 2 : t < 0.7 ? 4 : 2;
-      l.rect(x, y - 1, 1, thick, leaves[1]);
-      l.px(x, y - 1, leaves[2]);
-      if (k % 2) l.rect(x, y + thick - 2, 1, 2, leaves[0]);
-    }
-  }));
-  if (dates) g.part((l) => {
-    ball(l, hx - 2, top + 4, 2.4, 2.6, ramp("#b5622f"));
-    ball(l, hx + 3, top + 4, 2.2, 2.4, ramp("#b5622f"));
-  });
-}
-
-function bareTree(g, { cx, feet, top, bark, snow = false, scrap = null }) {
-  groundShadow(g, cx, feet - 2, 8, 3);
-  g.part((l) => {
-    tube(l, cx - 2, top + 12, 4, feet - top - 13, bark);
-    l.px(cx - 3, feet - 2, bark[1]);
-    l.px(cx + 2, feet - 2, bark[0]);
-    const limbs = [[0, 14, -9, 4], [0, 12, 8, 2], [0, 17, 11, 11], [-5, 8, -5, 0], [-9, 5, -13, 7], [4, 7, 5, -1], [8, 3, 13, 5], [0, 12, 0, 3], [0, 18, -10, 15]];
-    for (const [ax, ay, ex, ey] of limbs) stroke(l, cx + ax, top + ay, cx + ex, top + ey, bark[ax < 0 ? 2 : 1], ay > 11 ? 2 : 1);
-    if (snow) for (const [, , ex, ey] of limbs) l.rect(cx + ex - 1, top + ey - 1, 3, 1, SNOW[2]);
-  });
-  if (scrap) scrap(g, cx, top);
-}
-
-const TREE_LOOKS = { meadow: 6, sand: 5, snow: 5, neon: 5, rust: 4, harbor: 5, orbit: 4 };
-function treeArt(g, b, look, frame, big) {
-  const w = g.w;
-  const h = g.h;
-  const cx = w / 2;
-  const feet = h - 1;
-  const k = big ? 1.5 : 1;
-  switch (b.name) {
-    case "sand":
-      if (look === 4) return leafTree(g, { cx, feet, crown: 15 * k, rx: 12 * k, ry: 9 * k, leaves: ramp("#8b9a52"), trunk: ramp("#8a6a48"), trunkW: big ? 6 : 4, seed: 4 });
-      return palmTree(g, { cx: cx + (look & 1 ? 2 : -1), feet, top: Math.round((9 + (look & 1) * 3) * k), lean: [-3, 3, -5, 2][look] * k, reach: (13 + (look >> 1)) * k, leaves: ramp(["#5f8f3a", "#6f9a42", "#4f8540", "#7a9a45"][look]), dates: look !== 2 });
-    case "snow":
-      if (look === 4) return bareTree(g, { cx, feet, top: big ? 8 : 4, bark: ramp("#8f8a92"), snow: true });
-      return pineTree(g, { cx, feet, top: big ? 3 : 2 + look, half: (12 - (look & 1) * 2) * k, tiers: big ? 5 : 3 + (look & 1), needles: ramp(["#3f6f52", "#35604f", "#4a7a52", "#2f5a58"][look]), snow: true });
-    case "neon": {
-      if (look >= 3) {
-        leafTree(g, { cx, feet: feet - 5, crown: 15 * k, rx: 11 * k, ry: 10 * k, leaves: ramp(look === 3 ? "#2f6f70" : "#5a3f8a"), trunk: ramp("#3b3460"), trunkW: big ? 6 : 4, seed: look });
-        // strings of light in the leaves, a lit planter below
-        for (let i = 0; i < (big ? 16 : 9); i += 1) {
-          const a = i * 2.4;
-          const d = 0.3 + ((i * 29) % 60) / 90;
-          g.px(Math.round(cx + Math.cos(a) * 10 * k * d), Math.round(14 * k + Math.sin(a) * 9 * k * d), ["#6ff0dc", "#ff5fa2", "#ffe07a"][(i + frame) % 3]);
-        }
-        g.part((l) => block(l, cx - 6 * k, feet - 7, 12 * k, 7, 2, ramp("#544b86")));
-        g.rect(cx - 5 * k, feet - 3, 10 * k, 1, look === 3 ? "#6ff0dc" : "#ff5fa2");
-        return g;
-      }
-      // a hologram: light in the shape of a tree above its projector
-      const color = ["#6ff0dc", "#ff5fa2", "#9d7bff"][look];
-      groundShadow(g, cx, feet - 2, 9 * k, 3);
-      const rows = Math.round(25 * k);
-      for (let y = 0; y < rows; y += 1) {
-        const t = y / rows;
-        const half = look === 1 ? Math.sin(Math.min(1, t * 1.15) * Math.PI) * 11 * k : (2 + ((t * 3) % 1) * 5 + t * 6) * k;
-        for (let x = Math.round(cx - half); x < Math.round(cx + half); x += 1) {
-          const rim = x === Math.round(cx - half) || x === Math.round(cx + half) - 1;
-          if ((y + frame) % 3 === 2 && !rim) continue;
-          g.px(x, y + 2, withAlpha(color, rim ? 0.9 : (x + y) % 4 === 0 ? 0.7 : 0.34));
-        }
-      }
-      g.rect(cx - 1, rows + 2, 2, feet - rows - 7, withAlpha(color, 0.55));
-      g.part((l) => {
-        ball(l, cx, feet - 4, 7 * k, 3.4, ramp("#544b86"));
-        l.rect(cx - 3, feet - 6, 6, 1, color);
-      });
-      return g;
-    }
-    case "rust":
-      if (look === 3) return leafTree(g, { cx, feet, crown: 16 * k, rx: 11 * k, ry: 8 * k, leaves: ramp("#7d7a35"), trunk: ramp("#5a3a24"), trunkW: big ? 6 : 4, seed: 6 });
-      return bareTree(g, { cx, feet, top: big ? 10 : 5, bark: ramp(["#5a4234", "#4a3a34", "#6a4a34"][look]), scrap: (gg, x, top) => {
-        // somebody hung what was lying around in its branches
-        gg.part((l) => ring(l, x - 7, top + 13, 3.6, 3.6, look === 1 ? "#aab1ba" : "#c96a30", 1.6));
-        gg.part((l) => {
-          l.rect(x + 7, top + 12, 5, 6, look === 2 ? "#ffcf4d" : "#8b919b");
-          l.rect(x + 7, top + 12, 5, 1, "#dfe4ea");
-          l.rect(x + 8, top + 14, 2, 1, "#3a3f47");
-        });
-        gg.rect(x - 7, top + 6, 1, 4, "#2b1c12");
-        gg.rect(x + 9, top + 8, 1, 4, "#2b1c12");
-      } });
-    case "harbor": {
-      if (look >= 3) return leafTree(g, { cx, feet, crown: 14 * k, rx: 12 * k, ry: 10 * k, leaves: ramp(look === 3 ? "#5f9a5a" : "#7a9f4f"), trunk: ramp("#a89a84"), trunkW: big ? 6 : 4, seed: look * 3 });
-      // a shore pine: the wind has pushed its flat crown to one side
-      const leaves = ramp(["#3f7a5a", "#4a8560", "#38705c"][look]);
-      groundShadow(g, cx, feet - 2, 9 * k, 3);
-      g.part((l) => {
-        for (let y = Math.round(12 * k); y < feet - 1; y += 1) {
-          const t = (y - 12 * k) / (feet - 12 * k);
-          const x = Math.round(cx + 5 * k * (1 - t) ** 1.7 - 2 * k + (1 - t) * 2);
-          l.rect(x, y, big ? 5 : 3, 1, "#7a5a44");
-          l.px(x, y, "#a37c5e");
-          l.px(x + (big ? 4 : 2), y, "#563c30");
-        }
-        stroke(l, cx + 1, 18 * k, cx - 7 * k, 13 * k, "#7a5a44", big ? 2 : 1);
-      });
-      for (const [dx, dy, rx, ry] of [[-6, 13, 6, 3.6], [5, 12, 9, 4.2], [1, 7, 10, 4.6]]) g.part((l) => ball(l, cx + dx * k, dy * k, rx * k, ry * k, leaves, 0.8, look + dy));
-      return g;
-    }
-    case "orbit": {
-      // a tree under glass
-      const leaves = ramp(["#4fae7a", "#e08fb4", "#58b89a", "#9cc65a"][look]);
-      const r = big ? 21 : 14;
-      const cy = big ? 28 : 18;
-      groundShadow(g, cx + 1, feet - 3, r * 0.95, 4);
-      g.rect(cx - 1, cy, 3, feet - 8 - cy, "#7a5a44");
-      g.part((l) => {
-        ball(l, cx, cy - 2 * k, 8 * k, 7 * k, leaves, 0.8, look);
-        ball(l, cx - 4 * k, cy + 2 * k, 4.6 * k, 4 * k, leaves, 0.8, look + 2);
-        ball(l, cx + 5 * k, cy + 2 * k, 4.2 * k, 4 * k, leaves, 0.8, look + 4);
-      });
-      for (let y = Math.round(cy - r); y < feet - 5; y += 1)
-        for (let x = Math.round(cx - r); x < cx + r; x += 1) {
-          const dy = Math.min(0, (y + 0.5 - cy) / r);
-          const d = Math.hypot((x + 0.5 - cx) / r, dy);
-          if (d > 1) continue;
-          if (d > 0.93) g.px(x, y, y < cy && x < cx ? "#ffffff" : "#8fa6bd");
-          else g.px(x, y, withAlpha("#bfeaff", 0.2));
-        }
-      stroke(g, cx - r * 0.62, cy - r * 0.18, cx - r * 0.3, cy - r * 0.62, "#ffffff", big ? 2 : 1);
-      g.rect(cx - r * 0.68, cy + 1, 1, 5 * k, "#e8f8ff");
-      g.part((l) => {
-        block(l, cx - r, feet - 8, r * 2, 8, 3, ["#8f95a6", "#c9cdd8", "#ffffff"]);
-        for (let x = cx - r + 3; x < cx + r - 3; x += 6) l.rect(x, feet - 3, 3, 1, look & 1 ? "#f08a3c" : "#3d7bd9");
-      });
-      return g;
-    }
-    default: {
-      // meadow
-      if (look === 5) {
-        // a poplar
-        groundShadow(g, cx, feet - 2, 6 * k, 3);
-        g.part((l) => tube(l, cx - 2, feet - 9, 4, 8, DARKWOOD));
-        return g.part((l) => {
-          ball(l, cx, h * 0.42, 6.4 * k, h * 0.4, ramp("#5a9a3c"), 0.9, 3);
-          ball(l, cx - 1, h * 0.3, 4 * k, h * 0.25, ["#5a9a3c", "#5a9a3c", "#93c45c"], 0.8, 5);
-        });
-      }
-      const leaves = [ramp("#4a8f38"), ramp("#5fa03c"), ramp("#3f8044"), ramp("#d08a34"), ramp("#7cb04a")][look];
-      return leafTree(g, { cx, feet, crown: (look === 4 ? 14 : 15) * k, rx: (look === 2 ? 12 : 13) * k, ry: (look === 4 ? 12 : 11.5) * k, leaves, trunk: look === 4 ? ramp("#d9d4cc") : DARKWOOD, trunkW: big ? 7 : 4, seed: look * 5 + 1, fruit: look === 1 ? "#e2443f" : null, birch: look === 4 });
-    }
-  }
-}
 
 // ---------------------------------------------------------------- street furniture
 
@@ -298,30 +76,6 @@ const SMALL = {
         return g;
       }
     }
-  },
-  rock(g, b, look) {
-    groundShadow(g, 8.5, 13, 6.5, 2.4);
-    const stone = ramp({ meadow: "#96938c", sand: "#c59a62", snow: "#8b95a5", neon: "#544b86", rust: "#5e4a3e", harbor: "#7b8788", orbit: "#7e8290" }[b.name]);
-    g.part((l) => {
-      if (look % 2) {
-        ball(l, 6, 9.5, 4.6, 4.2, stone, 0.35, look);
-        ball(l, 11, 10.5, 3.6, 3.2, stone, 0.35, look + 1);
-      } else {
-        ball(l, 8, 8.6, 6, 5, stone, 0.3, look);
-        l.rect(8, 6, 1, 3, stone[0]);
-        l.px(9, 9, stone[0]);
-      }
-    });
-    if (b.name === "sand") for (let x = 3; x < 13; x += 1) if (g.get(x, 9) && g.get(x, 9) !== OUTLINE) g.px(x, 9, stone[0]);
-    if (b.name === "snow") for (let x = 3; x < 12; x += 1) for (let y = 2; y < 8; y += 1) if (g.get(x, y) === OUTLINE && g.get(x, y + 1) !== OUTLINE) {
-      g.rect(x, y + 1, 1, 2, SNOW[2]);
-      break;
-    }
-    if (b.name === "meadow" || b.name === "harbor") for (const [x, y] of [[4, 11], [5, 10], [11, 11], [12, 10]]) if (g.get(x, y) !== OUTLINE) g.px(x, y, b.park[0]);
-    if (b.name === "neon") { g.rect(6, 7, 3, 1, look & 1 ? "#ff5fa2" : "#6ff0dc"); g.rect(12, 3, 1, 5, "#8b919b"); }
-    if (b.name === "rust") for (const [x, y] of [[6, 8], [7, 9], [9, 10]]) g.px(x, y, look & 1 ? "#ffb54d" : "#c96a30");
-    if (b.name === "orbit") { g.rect(6, 7, 2, 1, stone[0]); if (look % 2) g.part((l) => poly(l, [[10, 8], [12, 2], [14, 8]], "#8b6fe0")); }
-    return g;
   },
   flowers(g, b, look) {
     const set = FLOWER_SETS[look % 4];
@@ -671,88 +425,7 @@ const SMALL = {
     if (look & 1 && (b.name === "meadow" || b.name === "sand" || b.name === "snow")) g.rect(6, 9, 4, 1, c[0]);
     return g;
   },
-  fence(g, b, look) {
-    const c = FENCE[b.name];
-    switch (b.name) {
-      case "sand": // a low mud wall
-        return g.part((l) => {
-          l.rect(0, 5, 16, 3, c[2]);
-          l.rect(0, 8, 16, 6, c[1]);
-          l.rect(0, 13, 16, 1, c[0]);
-          l.rect(look * 4 + 2, 10, 4, 1, c[0]);
-          if (look === 2) l.rect(5, 3, 5, 3, c[2]);
-        });
-      case "rust": // corrugated sheets, each from another roof
-        return g.part((l) => {
-          for (let x = 0; x < 16; x += 1) l.rect(x, 2 + ((look + (x >> 3)) % 2), 1, 12, [c[2], c[1], c[0], c[1]][x % 4]);
-          l.rect(0, 5, 16, 1, "#3a3f47");
-          if (look === 1) l.rect(9, 7, 5, 4, "#c96a30");
-          if (look === 2) l.rect(2, 8, 4, 3, "#ffcf4d");
-        });
-      case "neon":
-        g.part((l) => {
-          l.rect(0, 7, 16, 2, c[1]);
-          l.rect(0, 12, 16, 1, c[0]);
-          l.rect(1, 4, 3, 10, c[2]);
-          l.rect(3, 4, 1, 10, c[0]);
-        });
-        g.rect(0, 7, 16, 1, look === 1 ? "#ff5fa2" : "#6ff0dc");
-        return g;
-      case "orbit":
-        g.part((l) => {
-          l.rect(0, 5, 16, 2, c[2]);
-          l.rect(0, 10, 16, 1, c[1]);
-          l.rect(6, 4, 3, 10, c[1]);
-          l.rect(6, 4, 1, 10, c[2]);
-        });
-        g.rect(6, 5, 3, 2, look === 1 ? "#f08a3c" : "#3d7bd9");
-        return g;
-      default:
-        g.part((l) => {
-          l.rect(0, 6, 16, 2, c[1]);
-          l.rect(0, 10, 16, 2, c[1]);
-          l.rect(0, 6, 16, 1, c[2]);
-          if (b.name === "meadow") for (let x = 1; x < 16; x += 5) {
-            l.rect(x, 4 - (look === x % 3 ? 1 : 0), 3, 11, c[1]);
-            l.rect(x, 4, 1, 10, c[2]);
-            l.px(x + 1, 3, c[2]);
-          } else {
-            l.rect(6, 3, 4, 11, c[1]);
-            l.rect(6, 3, 1, 11, c[2]);
-            l.rect(9, 3, 1, 11, c[0]);
-          }
-        });
-        if (b.name === "snow") { g.rect(0, 5, 5, 1, SNOW[2]); g.rect(6, 2, 4, 2, SNOW[2]); g.rect(11, 5, 4 - look, 1, SNOW[2]); }
-        if (b.name === "harbor" && look === 1) g.part((l) => ring(l, 8, 8, 4.6, 4.6, "#e2604d", 2));
-        return g;
-    }
-  },
-  fencev(g, b, look) {
-    const c = FENCE[b.name];
-    g.part((l) => {
-      if (b.name === "sand" || b.name === "rust") {
-        l.rect(5, 0, 6, 16, c[1]);
-        l.rect(5, 0, 2, 16, c[2]);
-        l.rect(10, 0, 1, 16, c[0]);
-        if (b.name === "rust") for (let y = 1; y < 16; y += 4) l.rect(5, y, 6, 1, c[0]);
-        else l.rect(7, 3 + look * 4, 3, 1, c[0]);
-        return;
-      }
-      l.rect(7, 0, 2, 16, c[1]);
-      l.rect(7, 0, 1, 16, c[2]);
-      l.rect(6, 1, 4, 11, c[1]);
-      l.rect(6, 1, 1, 11, c[2]);
-      l.rect(9, 1, 1, 11, c[0]);
-      l.rect(6, 1, 4, 2, c[2]);
-    });
-    if (b.name === "neon") g.rect(7, 0, 1, 16, look === 1 ? "#ff5fa2" : "#6ff0dc");
-    if (b.name === "orbit") g.rect(6, 4, 4, 2, look === 1 ? "#f08a3c" : "#3d7bd9");
-    if (b.name === "snow") { g.rect(6, 0, 4, 3 + look, SNOW[2]); }
-    if (b.name === "meadow" || b.name === "harbor") if (look) g.rect(7, 6 + look * 2, 2, 1, c[0]);
-    return g;
-  },
 };
-const FENCE = { meadow: ramp("#d6c2a0"), sand: ramp("#d9b982"), snow: ramp("#7d5636"), neon: ramp("#4a4478"), rust: ramp("#8a7466"), harbor: ramp("#dfe6e6", 0.3, 0.5), orbit: ["#9a9fb0", "#cfd3de", "#ffffff"] };
 
 function oneCrate(g, b, look, x, y, w, h) {
   const top = Math.max(3, Math.round(h * 0.28));
@@ -863,11 +536,13 @@ export const STALL_CLOTH = {
   meadow: [["#c8402e", "#f6e6c8"], ["#4a8f5a", "#f6e6c8"], ["#e0a63a", "#fff6dc"]], sand: [["#3d8fa0", "#f1d8a4"], ["#b5482f", "#f1c25a"], ["#7a4a8a", "#f1d8a4"]],
   snow: [["#b5402f", "#ffffff"], ["#3d6aa8", "#ffffff"], ["#4a7a5a", "#ffffff"]], neon: [["#ff5fa2", "#2c2749"], ["#2a8f88", "#2c2749"], ["#6a4ad0", "#2c2749"]],
   rust: [["#8a6a4a", "#6b5238"], ["#a8501e", "#50545c"], ["#5a6a4a", "#7e7a5a"]], harbor: [["#2f5fb3", "#f2f7f8"], ["#c8402e", "#f2f7f8"], ["#e0a63a", "#f2f7f8"]], orbit: [["#3d7bd9", "#f4f6fb"], ["#f08a3c", "#f4f6fb"], ["#4fae7a", "#f4f6fb"]],
+  cave: [["#b0622e", "#e8d2a8"], ["#2f7f78", "#e8d2a8"], ["#7a3f5a", "#d8b48a"]], rift: [["#ff7ac0", "#f7f0ff"], ["#3fd6c8", "#f7f0ff"], ["#ffcf4d", "#6b45a0"]],
 };
 export const GOODS = {
   meadow: [["#e2443f", "#f1a13a", "#6faf3a"], ["#e8c24a", "#c97f4e", "#f6e6c8"], ["#b98be0", "#e2443f", "#ffcf4d"]], sand: [["#e08a2a", "#b5402f", "#e8c24a"], ["#7a4a8a", "#3d8fa0", "#c8663a"], ["#c97f4e", "#8f5a3a", "#e0b070"]],
   snow: [["#b5742f", "#f6e6c8", "#c0392f"], ["#7d5230", "#ffffff", "#e8c24a"], ["#c0392f", "#4a7a5a", "#f6e6c8"]], neon: [["#ffe07a", "#ff5fa2", "#6ff0dc"], ["#ff9a6a", "#fff1a8", "#6ff0dc"], ["#9d7bff", "#ff5fa2", "#ffe07a"]],
   rust: [["#aab1ba", "#c96a30", "#6b7079"], ["#ffcf4d", "#6b7079", "#aab1ba"], ["#8b919b", "#8f4a1c", "#ffcf4d"]], harbor: [["#9fb4c4", "#f08a7a", "#7f98a8"], ["#e2604d", "#9fb4c4", "#f2f7f8"], ["#f0b08a", "#9fb4c4", "#6f8fa8"]], orbit: [["#8fe3ff", "#f08a3c", "#9cc65a"], ["#e08fb4", "#8fe3ff", "#ffffff"], ["#9cc65a", "#f08a3c", "#8b6fe0"]],
+  cave: [["#e0b48a", "#c0563a", "#f1e0c4"], ["#5fe0d0", "#b98be0", "#ffd28a"], ["#8a5a3a", "#d8a05a", "#aab1ba"]], rift: [["#8affea", "#ffcf4d", "#ff7ac0"], ["#b98be0", "#8affea", "#ffffff"], ["#ff7ac0", "#ffcf4d", "#5b3a8c"]],
 };
 
 const BIG = {
@@ -1729,11 +1404,8 @@ Object.assign(BIG, {
 
 // How many different pictures there are of each prop, and how many frames move (0 or 1: it stands still).
 const ART = {
-  tree: { looks: TREE_LOOKS, draw: (g, b, look, frame) => treeArt(g, b, look, frame, false), frames: { neon: 3 } },
-  bigtree: { looks: TREE_LOOKS, draw: (g, b, look, frame) => treeArt(g, b, look, frame, true), frames: { neon: 3 } },
   bush: { looks: { meadow: 3, sand: 2, snow: 3, neon: 2, rust: 2, harbor: 4, orbit: 3 } },
-  rock: { looks: 4 },
-  flowers: { looks: 4 },
+  flowers: { looks: 4, layer: 0.5 },
   lamp: { looks: { snow: 1, rust: 1 }, or: 2, flips: { sand: 1, neon: 1, rust: 1, harbor: 1 } },
   bench: { looks: { snow: 1, rust: 1 }, or: 2, flips: { snow: 1 } },
   bin: { looks: { meadow: 1, rust: 1 }, or: 2, frames: { rust: 4 } },
@@ -1743,24 +1415,26 @@ const ART = {
   hydrant: { looks: { meadow: 1, sand: 1, rust: 1 }, or: 2 },
   planter: { looks: 3, flips: { snow: 1 } },
   bollard: { looks: { rust: 1 }, or: 2 },
-  fence: { looks: { orbit: 2, neon: 2, harbor: 2 }, or: 3 },
-  fencev: { looks: { orbit: 2, neon: 2, rust: 1 }, or: 3 },
   stall: { looks: 3, frames: { neon: [0, 1, 0, 0], snow: 4 } },
   fountain: { looks: { meadow: 1, sand: 1, snow: 1, rust: 1, harbor: 1, orbit: 1 }, or: 2, frames: { snow: 1 }, moving: 4 },
   statue: { looks: 2 },
   billboard: { looks: 3, frames: { neon: 4 } },
   landmark: { looks: 2, frames: { meadow: 6, sand: 4, snow: 8, neon: 12, rust: 4, harbor: 6, orbit: 8 } },
-  boat: { looks: 3, frames: { snow: 1 }, moving: 2, slow: 2, flips: 1 },
+  boat: { looks: 3, frames: { snow: 1 }, moving: 2, slow: 2, flips: 1, layer: 0.5 },
   parked: { looks: 3, flips: 1 },
 };
-const per = (value, biome, other) => (typeof value === "number" ? value : value?.[biome] ?? other);
+const STAND_IN = { cave: "rust", rift: "orbit" };
+const per = (value, biome, other, look) => (typeof value === "number" ? value : typeof value === "function" ? value(biome, look) : value?.[biome] ?? other);
 export const FRAME_RATE = 4;
 const frameAt = (t, frames, slow = 1) => (frames > 1 && Number.isFinite(t) ? Math.floor((Math.max(0, t) * FRAME_RATE) / slow) % frames : 0);
 
+const artOf = (kind) => ART[kind] ?? WOOD_ART[kind] ?? YARD_ART[kind] ?? SIGHT_ART[kind];
+
 function propLook(kind, biome, prop) {
-  const art = ART[kind];
+  const art = artOf(kind);
   const looks = per(art.looks, biome, art.or ?? 1);
-  const pick = Math.abs(Math.trunc(Number(prop.variant) || 0)) + (Math.abs(Math.trunc(Number(prop.seed) || 0)) >>> 3);
+  // the pieces of one border look alike: only `variant` chooses there
+  const pick = Math.abs(Math.trunc(Number(prop.variant) || 0)) + (art.joins ? 0 : Math.abs(Math.trunc(Number(prop.seed) || 0)) >>> 3);
   return { look: pick % looks, flip: Boolean(prop.flip && per(art.flips, biome, 0)) };
 }
 
@@ -1770,16 +1444,18 @@ export function kept(key, paint) {
   let g = pictures.get(key);
   if (!g) {
     g = paint();
-    if (pictures.size > 900) pictures.clear();
+    if (pictures.size > 1600) pictures.clear();
     pictures.set(key, g);
   }
   return g;
 }
-export function propPicture(kind, biome, look, frame) {
-  return kept(`${kind}:${biome.name}:${look}:${frame}`, () => {
+/** shape: how a piece of hedge or fence meets its neighbours (yard-art.js); nothing: a length of it on its own. */
+export function propPicture(kind, biome, look, frame, shape = artOf(kind).joins ? shapeOf(kind) : "") {
+  return kept(`${kind}:${biome.name}:${look}:${frame}:${shape}`, () => {
     const { w, h } = PROPS[kind];
     const g = picture(w, h);
-    (ART[kind].draw ?? SMALL[kind] ?? BIG[kind])(g, biome, look, frame);
+    const b = STAND_IN[biome.name] && ART[kind] ? { ...biome, name: STAND_IN[biome.name] } : biome;
+    (artOf(kind).draw ?? SMALL[kind] ?? BIG[kind])(g, b, look, frame, shape);
     return g;
   });
 }
@@ -1789,22 +1465,22 @@ export function propDrawable(prop, world, t = 0) {
   const size = PROPS[prop?.kind] ?? { w: prop?.w || TILE, h: prop?.h || TILE, solid: null };
   const { x = 0, y = 0 } = prop ?? {};
   const base = { x, y, w: size.w, h: size.h, sortY: y + (size.solid ? size.solid.y + size.solid.h : size.h - 2), layer: 1 };
-  if (!ART[prop?.kind]) return { ...base, key: `prop:none:${size.w}x${size.h}`, paint: (s) => box(s, 0, 0, size.w, size.h, "#6b7079") };
-  const { kind } = prop;
-  const art = ART[kind];
+  const { kind } = prop ?? {};
+  const art = PROPS[kind] && artOf(kind);
+  if (!art) return { ...base, key: `prop:none:${size.w}x${size.h}`, paint: (s) => box(s, 0, 0, size.w, size.h, "#6b7079") };
   const { look, flip } = propLook(kind, biome.name, prop);
+  const shape = art.joins ? shapeOf(kind, joinsOf(prop, world)) : "";
   // the frames of two neighbours run apart
-  const order = per(art.frames, biome.name, art.moving ?? 1); // how many frames, or which ones in which order
+  const order = per(art.frames, biome.name, art.moving ?? 1, look); // how many frames, or which ones in which order
   const frames = Array.isArray(order) ? order.length : order;
   const step = frameAt(frames > 1 ? t + (Math.abs(Math.trunc(Number(prop.seed) || 0)) % 7) / 4 : 0, frames, art.slow);
   const frame = Array.isArray(order) ? order[step] : step;
   return {
     ...base,
-    // flowers, boats and what lies flat never cover anybody
-    layer: kind === "boat" || kind === "flowers" ? 0.5 : 1,
-    key: `prop:${biome.name}:${kind}:${look}:${flip ? 1 : 0}:${frame}`,
+    layer: art.layer ?? 1, // flowers, boats and what lies flat never cover anybody
+    key: `prop:${biome.name}:${kind}:${look}:${flip ? 1 : 0}:${frame}${shape && `:${shape}`}`,
     paint: (s) => {
-      const g = propPicture(kind, biome, look, frame);
+      const g = propPicture(kind, biome, look, frame, shape);
       blit(s, g.data, g.w, g.h, 0, 0, { flip });
     },
   };

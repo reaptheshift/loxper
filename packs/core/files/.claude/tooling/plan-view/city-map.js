@@ -1,255 +1,324 @@
-// Loxper city: view 1, the whole place as an illustrated map. Pure painting, no DOM.
+// Loxper city: view 1, the place as an illustrated map: the land, the districts, the ways out, the places with a name.
+// Pure painting, no DOM. The land itself is map-land.js, the small signs map-signs.js.
 //
-//   paintCityMap(s, world, info)           the map, as big as VIEW
-//   mapSpot(world, x, y, player)           what was clicked on it
+//   mapStops(world, info)                      what one can choose on it, in order: [{ kind: "yard" | "signpost" | "exit" | "spot",
+//                                              id, x, y, label, … }]; x, y: world px, where one goes. info.cursor counts in this list.
+//   mapNext(world, info, dx, dy)               the next stop in that direction from the chosen one: an index
+//   mapSpot(world, x, y, player, info)         what lies at a point of the screen: an index, or null
+//   mapPoint(world, x, y, info)                the same point in world px
+//   paintCityMap(s, world, info)               the map, as big as VIEW
+//
+//   info.zoom: 1 the whole place · 2 closer. info.at: { x, y } in world px, the middle of the closer map (without it: the
+//   chosen stop). info.found: the hidden ways the owner knows (a Set of route IDs); the others are neither drawn nor listed.
 
-import { PROPS, SITE, SURFACE, TILE } from "./city-kit.js";
-import { box, gridSurface, INK, mix, OUTLINE, outlinedText, paintFx, STATUS_COLOR, STATUS_LABEL, text, textWidth, VIEW, withAlpha } from "./world-art.js";
-import { classAt, factsOf } from "./city-ground.js";
-import { BAYER, P, blend, blit, hash8, picture, ring, smooth, tones } from "./pixel-kit.js";
+import { BIOMES, SITE, TILE } from "./city-kit.js";
+import { box, INK, mix, OUTLINE, outlinedText, paintFx, STATUS_COLOR, STATUS_LABEL, text, textWidth, VIEW, withAlpha } from "./world-art.js";
+import { factsOf } from "./ground-facts.js";
+import { mapLand } from "./map-land.js";
+import { paintSign, paintWay, signOf, signSize } from "./map-signs.js";
+import { blit } from "./pixel-kit.js";
+import { routeOf } from "./world-map.js";
 
-const { GROUND, ROAD, WALK, PLAZA, PARK, WATER, LOT, ALLEY, BRIDGE, CROSSING, SITE: SLAB, EDGE } = SURFACE;
-
-// ---------------------------------------------------------------- view 1: the whole city as an illustrated map
-
-// Clearer and simpler than the real ground: at a sixth of the size only shapes and colours are left.
-const MAP_LOOK = {
-  meadow: { ground: ["#6fae4c", "#66a545"], road: "#e3cd9f", paved: "#efe0bf", park: "#4f9643", water: "#3f86cc", shore: "#a5d4f2", deep: "#3577ba", lot: "#a87f4e", edge: ["#2f6d3f", "#275d38"], line: "#4c7f38", site: "#b9b2a8" },
-  sand: { ground: ["#e6c384", "#dfba78"], road: "#b98e55", paved: "#f6e8c0", park: "#93ab56", water: "#35a3b3", shore: "#a8e6df", deep: "#2b8d9e", lot: "#c9a062", edge: ["#d4a962", "#cb9e57"], line: "#a97f45", site: "#cdbb94" },
-  snow: { ground: ["#edf2f8", "#e2eaf3"], road: "#a3b0c4", paved: "#c6d0de", park: "#d3e3f0", water: "#86c2e2", shore: "#ffffff", deep: "#74b3d6", lot: "#b9bfca", edge: ["#9db7cf", "#91adc7"], line: "#9aa9bd", site: "#a7b1c0" },
-  neon: { ground: ["#251f47", "#211b40"], road: "#4c5290", paved: "#5b4f98", park: "#1f6262", water: "#2f58c4", shore: "#86b2ff", deep: "#2447a2", lot: "#4a4270", edge: ["#141029", "#110d24"], line: "#15112b", site: "#4a5164" },
-  rust: { ground: ["#8a5430", "#814c2a"], road: "#33231a", paved: "#b08a62", park: "#77722f", water: "#6c7d4c", shore: "#a3b273", deep: "#5a6a40", lot: "#6b4022", edge: ["#4c2f1e", "#432919"], line: "#5a341a", site: "#8d8a86" },
-  harbor: { ground: ["#a9bcb6", "#a1b5af"], road: "#5c6876", paved: "#dfe4e1", park: "#74ab5f", water: "#23789f", shore: "#9fdcec", deep: "#1b6388", lot: "#b08d5c", edge: ["#1b6388", "#195d80"], line: "#7d918b", site: "#a8adb3" },
-  orbit: { ground: ["#a3a7b5", "#9a9eac"], road: "#525868", paved: "#dfe3ea", park: "#3f9a6a", water: "#41307f", shore: "#a893ee", deep: "#33256a", lot: "#7d8394", edge: ["#7c8293", "#737989"], line: "#6d7282", site: "#b9bdc8" },
-};
 const STAGE_TINT = { draft: "#d6bf98", approved: "#5b9bff", verified: "#2DD4BF", done: "#4ADE80" };
 const MAP_TOP = 18; // the strip with the title
-const MAP_FOOT = 19; // the strip that names the chosen district
+const MAP_FOOT = 19; // the strip that names what's chosen
+const CLOSER = 2.3;
+export const MAP_ZOOMS = [1, 2];
 
-const maps = new WeakMap();
-// The world's place on the screen, and everything about it that never moves.
-function stillMap(world) {
-  let known = maps.get(world);
-  if (known?.w === VIEW.w && known.h === VIEW.h) return known;
+// ---------------------------------------------------------------- where the world lies on the screen
+
+const lands = new WeakMap();
+// The land's picture for one zoom, painted once. The closer one is bigger than the screen and slides under it.
+function landOf(world, zoom) {
+  let known = lands.get(world);
+  if (known?.w !== VIEW.w || known.h !== VIEW.h) lands.set(world, (known = { w: VIEW.w, h: VIEW.h }));
+  if (known[zoom]) return known[zoom];
   const facts = factsOf(world);
   const [ww, wh] = [facts.w * TILE, facts.h * TILE];
+  const high = VIEW.h - MAP_TOP - MAP_FOOT;
   // a small world stays small: the wild around it fills the screen
-  const k = Math.min(0.3, (VIEW.w - 12) / ww, (VIEW.h - MAP_TOP - MAP_FOOT - 4) / wh);
-  const ox = Math.round((VIEW.w - ww * k) / 2);
-  const oy = MAP_TOP + 2 + Math.round((VIEW.h - MAP_TOP - MAP_FOOT - 4 - wh * k) / 2);
-  known = { w: VIEW.w, h: VIEW.h, k, X: (x) => Math.round(ox + (Number(x) || 0) * k), Y: (y) => Math.round(oy + (Number(y) || 0) * k) };
-  known.picture = paintStillMap(world, facts, known, ox, oy);
-  maps.set(world, known);
-  return known;
+  const whole = Math.min(0.3, (VIEW.w - 16) / ww, (high - 8) / wh);
+  const k = zoom === 2 ? Math.min(0.34, whole * CLOSER) : whole;
+  const [w, h] = [Math.max(VIEW.w, Math.ceil(ww * k)), Math.max(high, Math.ceil(wh * k))];
+  const [ox, oy] = [Math.round((w - ww * k) / 2), Math.round((h - wh * k) / 2)];
+  return (known[zoom] = { k, w, h, ox, oy, wide: ww * k, tall: wh * k, picture: mapLand(world, facts, { w, h, k, ox, oy }) });
 }
 
-function paintStillMap(world, facts, { k, X, Y }, ox, oy) {
-  const name = facts.biome.name;
-  const look = MAP_LOOK[name];
-  const g = gridSurface(VIEW.w, VIEW.h);
-  const { w: W, h: H } = VIEW;
-  const cls = new Uint8Array(W * H);
-  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) cls[y * W + x] = classAt(facts, Math.floor((x + 0.5 - ox) / k), Math.floor((y + 0.5 - oy) / k));
-  const [ga, gb] = look.ground.map(P);
-  const [ea, eb] = look.edge.map(P);
-  const flat = { [ROAD]: P(look.road), [CROSSING]: P(look.road), [BRIDGE]: P(mix(look.road, "#7a4a26", 0.45)), [WALK]: P(look.paved), [PLAZA]: P(look.paved), [PARK]: P(look.park), [WATER]: P(look.water), [LOT]: P(look.lot), [ALLEY]: P(mix(look.lot, look.ground[0], 0.4)), [SLAB]: P(look.site) };
-  const [shore, deep, line] = tones(look.shore, look.deep, look.line);
-  const streetEdge = P(mix(look.road, OUTLINE, name === "neon" ? 0 : 0.38));
-  const soft = (c) => c === GROUND || c === PARK || c === EDGE || c === LOT || c === ALLEY;
-  for (let y = 0; y < H; y += 1)
-    for (let x = 0; x < W; x += 1) {
-      const i = y * W + x;
-      const c = cls[i];
-      const up = y ? cls[i - W] : c;
-      const left = x ? cls[i - 1] : c;
-      const down = y < H - 1 ? cls[i + W] : c;
-      const q = BAYER[(y & 3) * 4 + (x & 3)] / 16;
-      const v = smooth(x, y, 17, facts.seed + 5) + (q - 0.5) * 0.12;
-      let color = c === GROUND ? (v > 0.52 ? ga : gb) : c === EDGE ? (v > 0.5 ? ea : eb) : flat[c];
-      if (c === WATER) {
-        if (up !== WATER || left !== WATER) color = up !== WATER && up !== BRIDGE ? line : shore;
-        else if (down !== WATER || cls[i + 1] !== WATER || (y > 1 && cls[i - 2 * W] !== WATER)) color = shore;
-        else if (v > 0.55) color = deep;
-      } else if (c === ROAD && soft(down)) color = streetEdge;
-      else if ((c === WALK || c === PLAZA) && (soft(down) || down === WATER)) color = P(mix(look.paved, OUTLINE, 0.3));
-      else if (c === PARK && down !== PARK) color = P(mix(look.park, OUTLINE, 0.28));
-      else if (c === EDGE && (up !== EDGE || left !== EDGE)) color = blend(ea, line, 0.5);
-      g.data[i] = color;
+function viewOf(world, info) {
+  const zoom = info?.zoom === 2 ? 2 : 1;
+  const land = landOf(world, zoom);
+  const high = VIEW.h - MAP_TOP - MAP_FOOT;
+  const at = info?.at ?? mapStops(world, info)[info?.cursor] ?? info?.player ?? world.spawn ?? { x: 0, y: 0 };
+  const slide = (where, room, all) => Math.max(0, Math.min(all - room, Math.round(where - room / 2)));
+  const sx = slide(land.ox + (Number(at.x) || 0) * land.k, VIEW.w, land.w);
+  const sy = slide(land.oy + (Number(at.y) || 0) * land.k, high, land.h);
+  const [ox, oy] = [land.ox - sx, land.oy - sy + MAP_TOP];
+  return { zoom, land, sx, sy, k: land.k, ox, oy, X: (x) => Math.round(ox + (Number(x) || 0) * land.k), Y: (y) => Math.round(oy + (Number(y) || 0) * land.k) };
+}
+
+/** A point of the screen in world px, for whoever drags or centres the map. */
+export function mapPoint(world, x, y, info = {}) {
+  const { k, ox, oy } = viewOf(world, info);
+  return { x: (x - ox) / k, y: (y - oy) / k };
+}
+
+// ---------------------------------------------------------------- the stops
+
+const knows = (exit, found) => !routeOf(exit.route)?.hidden || Boolean(found?.has ? found.has(exit.route) : found?.includes?.(exit.route));
+const goesTo = (exit) => BIOMES[exit.to]?.label ?? exit.name;
+
+/** Everything on the map one can choose: the districts, the signpost, the ways out, the places with a name. */
+export function mapStops(world, info = {}) {
+  const stops = (world.yards ?? []).map((yard, index) => ({ kind: "yard", id: yard.milestoneId ?? `yard:${index}`, x: (yard.sign?.x ?? yard.rect?.x ?? 0) + 24, y: (yard.sign?.y ?? yard.rect?.y ?? 0) + 52, label: `${yard.milestoneId ?? ""} ${yard.title ?? ""}`.trim() || "?", yard: index }));
+  if (world.wayout?.ring) stops.push({ kind: "signpost", id: "wayout", x: world.wayout.ring.x, y: world.wayout.ring.y, label: "Other places" });
+  for (const exit of world.exits ?? []) if (exit?.at && knows(exit, info?.found)) stops.push({ kind: "exit", id: `exit:${exit.route}`, x: exit.arrive?.x ?? exit.at.x, y: exit.arrive?.y ?? exit.at.y, label: exit.name, route: exit.route, to: exit.to, exit });
+  // several places can share a name (three container yards): the one out on the land is the one to go to
+  const named = new Map();
+  for (const spot of world.spots ?? []) if (spot?.name && spot.name !== spot.kind && (!named.has(spot.name) || !inTown(spot))) named.set(spot.name, spot);
+  for (const spot of named.values()) stops.push({ kind: "spot", id: spot.id, x: spot.x + spot.w / 2, y: spot.y + spot.h / 2, label: spot.name, spot });
+  return stops;
+}
+const inTown = (spot) => String(spot.id).startsWith("town:");
+
+/** The nearest stop from the chosen one towards (dx, dy); the chosen one itself when there's nothing that way. */
+export function mapNext(world, info = {}, dx = 0, dy = 0) {
+  const stops = mapStops(world, info);
+  const from = stops[info?.cursor] ?? stops[0];
+  if (!from) return 0;
+  let best = Math.max(0, stops.indexOf(from));
+  let least = Infinity;
+  const here = anchorOf(world, from);
+  stops.forEach((stop, index) => {
+    if (stop === from) return;
+    const at = anchorOf(world, stop);
+    const [x, y] = [at.x - here.x, at.y - here.y];
+    const along = x * dx + y * dy;
+    const aside = Math.abs(x * dy) + Math.abs(y * dx);
+    if (along < 24 || aside > along * 2.4) return;
+    const far = along + aside * 1.6;
+    if (far < least) {
+      least = far;
+      best = index;
     }
-
-  // little pictures, from the back to the front
-  const list = [];
-  for (let gy = 0; gy < H / 6; gy += 1) for (let gx = 0; gx < W / 7; gx += 1) {
-    const a = hash8(gx, gy, facts.seed + 77);
-    const x = gx * 7 + (a & 7);
-    const y = gy * 6 + ((a >> 3) & 7);
-    const c = cls[Math.min(H - 1, y) * W + Math.min(W - 1, x)];
-    const all = [[-3, 0], [3, 0], [0, -4]].every(([dx, dy]) => cls[Math.max(0, Math.min(H - 1, y + dy)) * W + Math.max(0, Math.min(W - 1, x + dx))] === c);
-    if (!all) continue;
-    if (c === EDGE && a < { meadow: 236, snow: 236, neon: 150, rust: 120, sand: 84, orbit: 60 }[name]) list.push([y, () => mapWild(g, name, look, x, y, a)]);
-    else if (c === WATER && a < 74 && name !== "snow") list.push([y, () => {
-      g.rect(x - 2, y, 3, 1, mix(look.water, look.shore, 0.5));
-      g.px(x + 1, y - 1, mix(look.water, look.shore, 0.5));
-    }]);
-  }
-  for (const p of world.props ?? []) {
-    if (!p || (p.kind !== "tree" && p.kind !== "bigtree")) continue;
-    const x = X(p.x + PROPS[p.kind].w / 2);
-    const y = Y(p.y + PROPS[p.kind].h);
-    if (!(x >= 0 && y >= 0 && x < W && y < H) || cls[y * W + x] === EDGE) continue;
-    list.push([y, () => mapTree(g, name, x, y, hash8(x, y, 3))]);
-  }
-  for (const b of world.buildings ?? []) {
-    if (!b) continue;
-    const y = Y(b.y + b.h);
-    if (Number.isFinite(b.x) && Number.isFinite(y)) list.push([y, () => mapHouse(g, facts.biome, X(b.x), y, Math.max(5, Math.round(b.w * k)), Math.max(6, Math.round(Math.min(b.h, 130) * k * 0.95)), hash8(b.seed, b.variant, 7))]);
-  }
-  for (const thing of world.things ?? []) {
-    if (!thing || ["yardsign", "lanesign", "pad", "wayout", "plotsign"].includes(thing.kind) || !(thing.w > 0)) continue; // the signpost has its own mark
-    const y = Y(thing.y + thing.h);
-    const built = !["charter", "works", "vault", "cornerstone"].includes(thing.kind) || thing.state === "built";
-    list.push([y, () => mapThing(g, X(thing.x), y, Math.max(6, Math.round(thing.w * k)), Math.max(5, Math.round(thing.h * k)), built, ["charter", "works", "vault", "cornerstone"].includes(thing.kind))]);
-  }
-  list.sort((a, b) => a[0] - b[0]);
-  for (const [, paint] of list) paint();
-  return g;
+  });
+  return best;
 }
 
-function mapTree(g, name, x, y, n) {
-  const big = n > 150 ? 1 : 0;
-  if (name === "snow") {
-    g.rect(x, y - 1, 1, 1, "#5f3f28");
-    g.rect(x - 1 - big, y - 2, 3 + big * 2, 1, "#3f6f62");
-    g.rect(x - 1, y - 4, 3, 2, "#55877a");
-    g.rect(x, y - 6, 1, 2, "#ffffff");
-    g.px(x - 1, y - 4, "#ffffff");
-    return;
+// Where its mark is, in world px: a district's middle, a way's beginning.
+function anchorOf(world, stop) {
+  if (stop.kind === "yard") {
+    const { rect } = world.yards[stop.yard];
+    return rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : stop;
   }
-  if (name === "sand") {
-    g.rect(x, y - 4, 1, 4, "#8a5a30");
-    g.rect(x - 2, y - 5, 5, 1, "#5f8f3a");
-    g.px(x - 3, y - 4, "#4f7d32");
-    g.px(x + 3, y - 4, "#4f7d32");
-    g.rect(x - 1, y - 6, 3, 1, "#7fae4a");
-    return;
-  }
-  const [dk, lt] = { meadow: [["#3a7a34", "#7cbc52"], ["#2f6d3a", "#5fa04a"], ["#b5702a", "#e6a04a"]][n % 5 > 3 ? 2 : n & 1], neon: [["#2a7a78", "#6ff0dc"], ["#8a3f78", "#ff7fb8"]][n & 1], rust: ["#5a4a2a", "#8a7a3c"], harbor: ["#3f7a52", "#74ab66"], orbit: ["#3f8a6a", "#bfeaff"] }[name];
-  g.rect(x, y - 1, 1, 1, "#4a3426");
-  g.rect(x - 1 - big, y - 4 - big, 3 + big * 2 - 1, 3 + big, dk);
-  g.rect(x - 1, y - 5 - big, 2 + big, 1, lt);
-  g.rect(x - 1 - big, y - 4 - big, 2, 2, lt);
+  return stop.kind === "exit" ? stop.exit.at : stop;
 }
 
-// What lies outside, one small sign for it: trees, dunes, blocks, heaps, ridges.
-function mapWild(g, name, look, x, y, n) {
-  const dark = look.edge[1];
-  if (name === "meadow") {
-    const lt = mix(look.edge[0], "#8fcf6a", n & 1 ? 0.3 : 0.16);
-    g.rect(x - 2, y - 3, 5, 3, mix(dark, "#0f2a20", 0.35));
-    g.rect(x - 2, y - 4, 4, 3, look.edge[0]);
-    g.rect(x - 2, y - 4, 2, 2, lt);
-    g.px(x - 1, y - 5, lt);
-  } else if (name === "snow") {
-    g.rect(x - 2, y - 1, 5, 1, "#4a7480");
-    g.rect(x - 1, y - 3, 3, 2, "#5f8a92");
-    g.rect(x, y - 5, 1, 2, "#f4f9fd");
-    g.px(x - 1, y - 3, "#f4f9fd");
-  } else if (name === "sand") {
-    for (let i = -5; i <= 5; i += 1) {
-      const yy = y - Math.round(Math.cos(i / 3.6) * 2.2);
-      g.px(x + i, yy, "#f3d9a0");
-      g.px(x + i, yy + 1, mix(look.line, look.edge[0], 0.45));
-    }
-  } else if (name === "neon") {
-    const h = 5 + (n & 3);
-    g.rect(x - 2, y - h, 6, h, "#1d1838");
-    g.rect(x - 2, y - h, 6, 1, "#322b57");
-    for (let i = 0; i < 3; i += 1) if ((n >> i) & 1) g.px(x - 1 + i * 2, y - h + 2 + (i & 1) * 2, ["#e8b85a", "#ff7fb0", "#7fe0d8"][(n + i) % 3]);
-  } else if (name === "rust") {
-    for (let i = 0; i < 5; i += 1) g.rect(x - i, y - 5 + i, i * 2 + 1, 1, i ? "#5c463a" : "#8a6a54");
-    for (let i = 1; i < 5; i += 1) g.rect(x + 1, y - 5 + i, i, 1, "#36251c");
-    if (n % 4 === 0) g.px(x, y - 2, "#ff9a3c");
-  } else if (name === "orbit") {
-    for (let i = -4; i <= 4; i += 1) {
-      const yy = y - Math.round(Math.cos(i / 2.8) * 2);
-      g.px(x + i, yy, "#c9cdd8");
-      g.px(x + i, yy + 1, "#565c6c");
-    }
-  }
-}
+// ---------------------------------------------------------------- what stands where: marks and plates, no two on top of each other
 
-function mapHouse(g, b, x, foot, w, h, n) {
-  const name = b.name;
-  const y = foot - h;
-  const roofH = Math.max(2, Math.round(h * 0.45));
-  const roofs = { meadow: ["#b5482f", "#5f7d8c", "#8f6540", "#668552", "#c29a4c", "#a04e48"], sand: ["#e4c08a", "#c9663a", "#3d9fb0", "#f0dcb8"], snow: ["#ffffff", "#f4f8fc"], neon: ["#4a4180", "#3a4a78", "#5a3f78"], rust: ["#a8542a", "#6f8a80", "#7a7f88", "#5a4a4a"], harbor: ["#c8402f", "#3563b5", "#55606c", "#b08d4c", "#4f8a6c"], orbit: ["#f4f6fa", "#e6e0d2", "#dfe5f0"] }[name];
-  const walls = { meadow: ["#f0e2c4", "#e9d3a0"], sand: ["#ecd3a4", "#f0dcb8"], snow: ["#8a5a34", "#7a4a30"], neon: ["#2c2650", "#26304e"], rust: ["#a8623e", "#8f4f33"], harbor: ["#f0ece0", "#c8402f", "#e0b23f", "#4a80b5"], orbit: ["#c9cdd8", "#bcc2d0"] }[name];
-  const roof = roofs[n % roofs.length];
-  const wall = walls[(n >> 3) % walls.length];
-  const light = name === "neon" ? ["#ffe07a", "#ff7fb8", "#6ff0dc"][n % 3] : "#ffe07a";
-  box(g, x - 1, y - 1, w + 2, h + 2, null, name === "neon" ? "#120e26" : OUTLINE);
-  g.rect(x, y, w, h, wall);
-  g.rect(x, y, w, roofH, roof);
-  g.rect(x, y, w, 1, mix(roof, "#ffffff", 0.35));
-  g.rect(x, y + roofH, w, 1, mix(wall, OUTLINE, 0.35));
-  if (name === "sand" && n % 3 === 1) {
-    g.rect(x + (w >> 1) - 1, y - 2, 3, 2, roof);
-    g.px(x + (w >> 1), y - 3, "#ffcf4d");
-  }
-  for (let yy = y + roofH + 2; yy < foot - 1; yy += 3) for (let xx = x + 1; xx < x + w - 1; xx += 3) g.rect(xx, yy, 1, 1, hash8(xx, yy, n) > 90 ? light : mix(wall, OUTLINE, 0.5));
-  g.rect(x + (w >> 1), foot - 2, 1, 2, name === "neon" ? light : "#5a341a");
-}
-
-// The Gate, the archive, the depot: gold roofs, so they're found at once. Not written yet: only their outline.
-function mapThing(g, x, foot, w, h, built, big) {
-  const y = foot - h;
-  if (!built) {
-    for (let i = 0; i < w; i += 2) { g.px(x + i, y, "#f6e6c8"); g.px(x + i, foot - 1, "#f6e6c8"); }
-    for (let i = 0; i < h; i += 2) { g.px(x, y + i, "#f6e6c8"); g.px(x + w - 1, y + i, "#f6e6c8"); }
-    return;
-  }
-  box(g, x - 1, y - 1, w + 2, h + 2, "#f0e2c4", OUTLINE);
-  g.rect(x, y, w, Math.max(2, Math.round(h * 0.42)), big ? "#e0a63a" : "#8b6fe0");
-  g.rect(x, y, w, 1, big ? "#ffdf8a" : "#b9a7f5");
-  if (big) {
-    g.rect(x + (w >> 1), y - 5, 1, 4, OUTLINE);
-    g.rect(x + (w >> 1) + 1, y - 5, 3, 2, "#e2443f");
-    g.rect(x + (w >> 1) - 1, foot - 3, 2, 3, "#5a341a");
-  }
-}
-
-// ---- what changes: districts, workshops, the build, people
-
+const LEGEND_W = 62;
 const overlaps = (a, b) => a.x < b.x + b.w + 1 && b.x < a.x + a.w + 1 && a.y < b.y + b.h + 1 && b.y < a.y + a.h + 1;
+const within = (b, x, y) => Boolean(b) && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+const onScreen = (b) => b.x >= 1 && b.y > MAP_TOP - 1 && b.x + b.w <= VIEW.w - 1 && b.y + b.h < VIEW.h - MAP_FOOT + 1;
 
-// The signpost's mark on the map and its label, where the owner's pin (`player`) doesn't hide it: { x, y (its foot), box,
-// plate }. One place for whoever paints or clicks it.
-const WAY_LABEL = "OTHER PLACES";
-function wayMark(world, player = null) {
-  const ring = world.wayout?.ring;
-  if (!ring) return null;
-  const { X, Y } = stillMap(world);
-  const [x, y] = [Math.max(10, Math.min(VIEW.w - 10, X(ring.x))), Math.max(MAP_TOP + 20, Math.min(VIEW.h - MAP_FOOT - 12, Y(ring.y)))];
-  const w = textWidth(WAY_LABEL, "3x5") + 6;
-  const pin = player && { x: X(player.x) - 7, y: Y(player.y) - 19, w: 15, h: 21 };
-  const plates = [[x - (w >> 1), y + 4], [x - (w >> 1), y - 28], [x + 11, y - 11], [x - 11 - w, y - 11]].map(([px, py]) => ({ x: px, y: py, w, h: 9 }));
-  const seen = (p) => p.x >= 2 && p.x + w <= VIEW.w - 2 && p.y > MAP_TOP && p.y + 10 < VIEW.h - MAP_FOOT;
-  const plate = plates.find((p) => seen(p) && !(pin && overlaps(p, pin))) ?? plates.find(seen) ?? plates[0];
-  return { x, y, box: { x: x - 8, y: y - 17, w: 17, h: 19 }, plate };
+function legendOf(world, info) {
+  const seen = new Set();
+  for (const yard of world.yards ?? []) for (const lot of yard?.rect ? yard.lots ?? [] : []) seen.add(info?.statuses?.get?.(lot.taskId) ?? "TODO");
+  return Object.keys(STATUS_COLOR).filter((status) => seen.has(status));
 }
 
-// What's at a point of the map, as the cursor counts: a district's index, the signpost after the last one, or null.
-export function mapSpot(world, x, y, player = null) {
-  const on = (b) => b && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
-  const mark = wayMark(world, player);
-  if (on(mark?.box) || on(mark?.plate)) return world.yards.length;
-  const { k, X, Y } = stillMap(world);
-  const at = world.yards.findIndex(({ rect }) => rect && on({ x: X(rect.x), y: Y(rect.y), w: Math.max(6, Math.round(rect.w * k)), h: Math.max(6, Math.round(rect.h * k)) }));
-  return at < 0 ? null : at;
+// Every mark with its box and its plate: { stop, index, chosen, x, y, box, plate, words, small }.
+function layOut(world, info) {
+  const view = viewOf(world, info);
+  const { k, X, Y, zoom } = view;
+  const stops = mapStops(world, info);
+  const taken = [];
+  const legend = legendOf(world, info);
+  if (legend.length) taken.push({ x: 4, y: MAP_TOP + 2, w: LEGEND_W, h: legend.length * 9 + 5 });
+  if (info?.demo) taken.push({ x: VIEW.w - 90, y: MAP_TOP + 2, w: 86, h: 11 });
+  if (zoom === 2) taken.push(insetBox(view));
+  const site = world.site ? siteBox(world.site, info?.build, view) : null;
+  if (site) taken.push(site.box, ...(site.plate ? [site.plate] : []));
+  const pin = info?.player && Number.isFinite(info.player.x) ? { x: X(info.player.x) - 7, y: Y(info.player.y) - 19, w: 15, h: 21 } : null;
+  if (pin) taken.push(pin);
+
+  const marks = stops.map((stop, index) => {
+    const at = anchorOf(world, stop);
+    const mark = { stop, index, chosen: info?.cursor === index, x: X(at.x), y: Y(at.y), box: null, plate: null };
+    if (stop.kind === "yard") {
+      const { rect } = world.yards[index];
+      if (rect) mark.box = { x: X(rect.x), y: Y(rect.y), w: Math.max(6, Math.round(rect.w * k)), h: Math.max(6, Math.round(rect.h * k)) };
+    } else if (stop.kind === "spot") {
+      const { w, h } = signSize(signOf(stop.spot.kind, world.biome));
+      // seen as a whole, the town's own places are only pins: the signs belong to the land around it
+      mark.small = zoom === 1 && inTown(stop.spot) && !mark.chosen;
+      mark.box = mark.small ? { x: mark.x - 2, y: mark.y - 2, w: 5, h: 5 } : { x: mark.x - (w >> 1) - 1, y: mark.y - (h >> 1) - 1, w: w + 2, h: h + 2 };
+    } else {
+      // ways out stand at the very edge: pulled in until the whole badge is seen
+      const inside = mark.x > -20 && mark.x < VIEW.w + 20 && mark.y > MAP_TOP - 20 && mark.y < VIEW.h - MAP_FOOT + 20;
+      if (inside) [mark.x, mark.y] = [Math.max(11, Math.min(VIEW.w - 11, mark.x)), Math.max(MAP_TOP + (stop.kind === "exit" ? 11 : 20), Math.min(VIEW.h - MAP_FOOT - 11, mark.y))];
+      mark.box = stop.kind === "exit" ? { x: mark.x - 9, y: mark.y - 9, w: 18, h: 18 } : { x: mark.x - 9, y: mark.y - 17, w: 18, h: 20 };
+    }
+    return mark;
+  });
+  // the more it matters, the earlier it gets its place
+  const order = (mark) => (mark.chosen ? 0 : { exit: 1, signpost: 2, yard: 3, spot: inTown(mark.stop.spot ?? {}) ? 5 : 4 }[mark.stop.kind]);
+  const sorted = [...marks].sort((a, b) => order(a) - order(b) || (b.stop.spot ? b.stop.spot.w * b.stop.spot.h - a.stop.spot.w * a.stop.spot.h : a.index - b.index));
+  const shown = [];
+  for (const mark of sorted) {
+    if (!mark.box) continue;
+    if (mark.stop.kind !== "yard") {
+      const seen = mark.box.x + mark.box.w > 0 && mark.box.x < VIEW.w && mark.box.y + mark.box.h > MAP_TOP && mark.box.y < VIEW.h - MAP_FOOT;
+      if (!seen || (mark.stop.kind === "spot" && !mark.chosen && taken.some((other) => overlaps(mark.box, other)))) continue;
+      taken.push(mark.box);
+    }
+    shown.push(mark);
+  }
+  let room = zoom === 2 ? 9 : 5; // how many places say their name at once
+  for (const mark of shown) {
+    const { stop, chosen } = mark;
+    if (stop.kind === "spot" && !chosen && (mark.small || room <= 0)) continue;
+    const words = stop.kind === "exit" ? wayWords(stop.exit) : stop.kind === "yard" && zoom === 1 && !chosen ? String(stop.id) : stop.label;
+    const progress = stop.kind === "yard" ? info?.progress?.get?.(stop.id) ?? null : null;
+    const w = Math.min(textWidth(words, "3x5"), 124) + 6;
+    const h = progress?.total ? 13 : 9;
+    const free = placesFor(mark, w, h).filter(onScreen);
+    const plate = free.find((place) => !taken.some((other) => overlaps(place, other))) ?? (chosen ? free[0] ?? { ...tucked(mark, w, h), w, h } : stop.kind === "spot" ? null : free[0]);
+    if (!plate) continue;
+    if (stop.kind === "spot" && !chosen) room -= 1;
+    taken.push(plate);
+    Object.assign(mark, { plate, words, progress });
+  }
+  return { view, stops, legend, site, marks: shown };
 }
 
-function paintWayMark(s, { x, y, plate }, chosen, t) {
-  const up = chosen ? Math.floor(t * 3) % 2 : 0;
+const wayWords = ({ side, to, name }) => {
+  const label = BIOMES[to]?.label ?? name;
+  return side === 0 ? `${label} →` : side === 2 ? `← ${label}` : label;
+};
+
+// Where a mark's plate could go: round a sign, at a district's corners or inside it.
+function placesFor({ stop, x, y, box: b }, w, h) {
+  const spots = stop.kind === "yard"
+    ? [[b.x - 1, b.y - h], [b.x + b.w + 1 - w, b.y - h], [b.x - 1, b.y + b.h], [b.x + b.w + 1 - w, b.y + b.h], [b.x + 2, b.y + 2], [b.x + 2, b.y + b.h - h - 2]]
+    : [[x - (w >> 1), b.y + b.h + 1], [x - (w >> 1), b.y - h - 1], [b.x + b.w + 1, y - (h >> 1)], [b.x - w - 1, y - (h >> 1)], [b.x, b.y + b.h + 1], [b.x + b.w - w, b.y + b.h + 1], [b.x, b.y - h - 1], [b.x + b.w - w, b.y - h - 1]];
+  // a way to the east or west says so out in the margin
+  const { side } = stop.exit ?? {};
+  if (side === 0) spots.unshift(spots[2]);
+  if (side === 2) spots.unshift(spots[3]);
+  return spots.map(([px, py]) => ({ x: px, y: py, w, h }));
+}
+const tucked = ({ box: b }, w, h) => ({ x: Math.max(2, Math.min(VIEW.w - w - 2, b.x)), y: Math.max(MAP_TOP + 1, Math.min(VIEW.h - MAP_FOOT - h - 1, b.y + b.h + 1)) });
+
+/** What's at a point of the screen: its index among mapStops(world, info), or null. */
+export function mapSpot(world, x, y, player = null, info = {}) {
+  if (y < MAP_TOP || y >= VIEW.h - MAP_FOOT) return null;
+  const { marks } = layOut(world, { ...info, player: player ?? info?.player });
+  // a plate or a sign lies on top of the district behind it
+  const hit = marks.find((mark) => within(mark.plate, x, y)) ?? marks.find((mark) => mark.stop.kind !== "yard" && within({ x: mark.box.x - 1, y: mark.box.y - 1, w: mark.box.w + 2, h: mark.box.h + 2 }, x, y)) ?? marks.find((mark) => mark.stop.kind === "yard" && within(mark.box, x, y));
+  return hit ? hit.index : null;
+}
+
+// ---------------------------------------------------------------- the picture
+
+export function paintCityMap(s, world, info = {}) {
+  const t = Number.isFinite(info?.t) ? info.t : 0;
+  const { view, stops, legend, site, marks } = layOut(world, info);
+  const { k, X, Y, land, sx, sy } = view;
+  s.rect(0, 0, VIEW.w, VIEW.h, "#12162a");
+  slideIn(s, land, sx, sy);
+
+  if (site) paintSiteOnMap(s, site, info?.build);
+  for (const mark of marks) if (mark.stop.kind === "yard") paintDistrict(s, world.yards[mark.index], mark, info, view, t);
+
+  for (const ride of info?.rides ?? world.rides ?? []) paintRide(s, X(ride.x), Y(ride.y), ride.kind);
+  for (const boat of info?.boats ?? []) paintBoat(s, X(boat.x), Y(boat.y), true);
+  for (const ping of info?.pings ?? []) paintFx(s, "ping", X(ping.x), Y(ping.y), t, "#ffcf4d");
+  for (const car of info?.cars ?? []) {
+    const wide = car.long ? 5 : 3;
+    box(s, X(car.x) - (wide >> 1), Y(car.y) - 1, wide, 3, car.long ? "#ffcf4d" : "#ffffff", OUTLINE);
+  }
+  // signs from north to south, then their plates; the chosen one last, so nothing covers it
+  const signs = marks.filter((mark) => mark.stop.kind !== "yard").sort((a, b) => a.chosen - b.chosen || a.y - b.y);
+  for (const mark of signs) paintMark(s, world, mark, t);
+  for (const mark of [...marks].sort((a, b) => a.chosen - b.chosen)) if (mark.plate) paintPlate(s, mark, world);
+
+  for (const ping of info?.pings ?? []) {
+    box(s, X(ping.x) - 2, Y(ping.y) - 4, 5, 8, "#ffcf4d", OUTLINE);
+    s.rect(X(ping.x), Y(ping.y) - 3, 1, 3, OUTLINE);
+    s.px(X(ping.x), Y(ping.y) + 1, OUTLINE);
+  }
+  for (const dot of info?.dots ?? []) {
+    box(s, X(dot.x) - 2, Y(dot.y) - 3, 5, 6, dot.color, OUTLINE);
+    s.rect(X(dot.x) - 1, Y(dot.y) - 1, 3, 1, "#eafcff");
+  }
+  if (info?.player && Number.isFinite(info.player.x) && Number.isFinite(info.player.y)) paintOwner(s, X(info.player.x), Y(info.player.y), t);
+  if (view.zoom === 2) paintInset(s, world, view);
+  else if (land.ox > 50) paintCompass(s, VIEW.w - 28, VIEW.h - MAP_FOOT - 26, world.biome === "rift" ? t : null);
+  paintFrame(s, world, info, { legend, stops, t, k });
+}
+
+// The part of the land that's on the screen.
+let window_ = null;
+function slideIn(s, { picture, w }, sx, sy) {
+  const high = VIEW.h - MAP_TOP - MAP_FOOT;
+  if (s.data instanceof Uint32Array && s.w === VIEW.w && s.h === VIEW.h) {
+    for (let y = 0; y < high; y += 1) s.data.set(picture.data.subarray((y + sy) * w + sx, (y + sy) * w + sx + VIEW.w), (y + MAP_TOP) * VIEW.w);
+    return;
+  }
+  if (window_?.length !== VIEW.w * high) window_ = new Uint32Array(VIEW.w * high);
+  for (let y = 0; y < high; y += 1) window_.set(picture.data.subarray((y + sy) * w + sx, (y + sy) * w + sx + VIEW.w), y * VIEW.w);
+  blit(s, window_, VIEW.w, high, 0, MAP_TOP);
+}
+
+function paintDistrict(s, yard, { box: b, chosen }, info, { k, X, Y }, t) {
+  const { x, y, w, h } = b;
+  const color = STAGE_TINT[yard.stage] ?? STAGE_TINT.draft;
+  s.rect(x, y, w, h, withAlpha(color, chosen ? 0.24 : 0.14));
+  const dashed = yard.staked || yard.stage === "draft" || !STAGE_TINT[yard.stage];
+  const rim = chosen ? (Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d") : color;
+  for (const [rx, ry, rw, rh, c] of [[x - 1, y - 1, w + 2, h + 2, OUTLINE], [x, y, w, h, rim]]) {
+    for (let i = 0; i < rw; i += 1) if (!dashed || chosen || i % 5 < 3) { s.px(rx + i, ry, c); s.px(rx + i, ry + rh - 1, c); }
+    for (let i = 1; i < rh - 1; i += 1) if (!dashed || chosen || i % 5 < 3) { s.px(rx, ry + i, c); s.px(rx + rw - 1, ry + i, c); }
+  }
+  const size = Math.max(3, Math.round(64 * k) - 1);
+  for (const plot of yard.plots ?? []) {
+    const [px, py] = [X(plot.x), Y(plot.y)];
+    for (let i = 0; i < size; i += 2) for (const [dx, dy] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]]) s.px(px + dx, py + dy, "#f6e6c8");
+  }
+  for (const lot of yard.lots ?? []) {
+    const status = info?.statuses?.get?.(lot.taskId) ?? "TODO";
+    const [lx, ly] = [X(lot.x) + 1, Y(lot.y) + 1];
+    const c = STATUS_COLOR[status] ?? STATUS_COLOR.TODO;
+    box(s, lx - 1, ly - 1, size + 2, size + 2, c, OUTLINE);
+    s.rect(lx, ly, size, Math.max(1, size >> 2), mix(c, "#ffffff", 0.45));
+    if (size > 4) s.rect(lx + (size >> 1) - 1, ly + size - Math.max(1, size >> 1), 2, Math.max(1, size >> 1), mix(c, OUTLINE, 0.55));
+    // somebody works here right now
+    if ((status === "BUILDING" || status === "REWORK") && Math.floor(t * 3) % 2) box(s, lx - 2, ly - 2, size + 4, size + 4, null, "#ffffff");
+  }
+}
+
+function paintMark(s, world, { stop, x, y, box: b, small, chosen }, t) {
+  const hop = chosen ? Math.floor(t * 3) % 2 : 0;
+  if (chosen) {
+    // four corners around it
+    const [x0, y0, x1, y1] = [b.x - 3, b.y - 3 - hop, b.x + b.w + 2, b.y + b.h + 2 - hop];
+    const color = Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d";
+    for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) for (let i = 0; i < 4; i += 1) for (const [px, py] of [[cx + dx * i, cy], [cx, cy + dy * i]]) {
+      s.px(px + dx, py + dy, OUTLINE);
+      s.px(px, py, color);
+    }
+  }
+  if (stop.kind === "exit") paintWay(s, stop.exit.kind, x, y - hop, { chosen });
+  else if (stop.kind === "signpost") paintSignpost(s, x, y, chosen, hop);
+  else if (small) {
+    s.rect(x - 1, y - 2, 3, 5, OUTLINE);
+    s.rect(x - 2, y - 1, 5, 3, OUTLINE);
+    s.rect(x - 1, y - 1, 3, 3, "#ffcf4d");
+    s.px(x - 1, y - 1, "#fff6d0");
+  } else paintSign(s, signOf(stop.spot.kind, world.biome), x, y - hop, { rim: OUTLINE });
+}
+
+function paintSignpost(s, x, y, chosen, up) {
   const rim = chosen ? "#ffffff" : OUTLINE;
   s.rect(x - 4, y, 9, 2, withAlpha(OUTLINE, 0.4));
   // a post with an arrow to either side
@@ -265,156 +334,166 @@ function paintWayMark(s, { x, y, plate }, chosen, t) {
     }
     s.rect(side > 0 ? x + 8 : x - 8, at + 1, 1, 3, rim);
   }
-  box(s, plate.x, plate.y, plate.w, plate.h, chosen ? "#fff1a8" : "#16121f", chosen ? OUTLINE : "#6ff0dc");
-  text(s, WAY_LABEL, plate.x + 3, plate.y + 2, chosen ? OUTLINE : "#b8fff2", { font: "3x5" });
 }
 
-export function paintCityMap(s, world, info = {}) {
-  const t = Number.isFinite(info?.t) ? info.t : 0;
-  const { k, X, Y, picture: still } = stillMap(world);
-  if (s.data instanceof Uint32Array && s.data.length === still.data.length && s.w === still.w) s.data.set(still.data);
-  else blit(s, still.data, still.w, still.h, 0, 0);
-  const yards = (world.yards ?? []).filter((yard) => yard?.rect);
-  const taken = []; // where labels stand already
-
-  // what the colours mean, only for the states that are on the map now
-  const seen = new Set();
-  for (const yard of yards) for (const lot of yard.lots ?? []) seen.add(info?.statuses?.get?.(lot.taskId) ?? "TODO");
-  const legend = Object.keys(STATUS_COLOR).filter((status) => seen.has(status));
-  if (legend.length) taken.push({ x: 4, y: MAP_TOP + 2, w: LEGEND_W, h: legend.length * 9 + 5 });
-
-  // the site first: its label has the first choice of place
-  const { site } = world;
-  if (site) taken.push(...paintSiteOnMap(s, site, info?.build, { k, X, Y }));
-  const mark = wayMark(world, info?.player);
-  if (mark) taken.push(mark.box, mark.plate);
-
-  const plates = [];
-  yards.forEach((yard) => {
-    const index = world.yards.indexOf(yard);
-    const chosen = info?.cursor === index;
-    const color = STAGE_TINT[yard.stage] ?? STAGE_TINT.draft;
-    const [x, y] = [X(yard.rect.x), Y(yard.rect.y)];
-    const [w, h] = [Math.max(6, Math.round(yard.rect.w * k)), Math.max(6, Math.round(yard.rect.h * k))];
-    s.rect(x, y, w, h, withAlpha(color, chosen ? 0.24 : 0.14));
-    const dashed = yard.staked || yard.stage === "draft" || !STAGE_TINT[yard.stage];
-    const rim = chosen ? (Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d") : color;
-    for (const [rx, ry, rw, rh, c] of [[x - 1, y - 1, w + 2, h + 2, OUTLINE], [x, y, w, h, rim]]) {
-      for (let i = 0; i < rw; i += 1) if (!dashed || chosen || i % 5 < 3) { s.px(rx + i, ry, c); s.px(rx + i, ry + rh - 1, c); }
-      for (let i = 1; i < rh - 1; i += 1) if (!dashed || chosen || i % 5 < 3) { s.px(rx, ry + i, c); s.px(rx + rw - 1, ry + i, c); }
-    }
-    for (const plot of yard.plots ?? []) {
-      const [px, py] = [X(plot.x), Y(plot.y)];
-      const size = Math.max(4, Math.round(64 * k) - 2);
-      for (let i = 0; i < size; i += 2) for (const [dx, dy] of [[i, 0], [i, size - 1], [0, i], [size - 1, i]]) s.px(px + dx, py + dy, "#f6e6c8");
-    }
-    for (const lot of yard.lots ?? []) {
-      const status = info?.statuses?.get?.(lot.taskId) ?? "TODO";
-      const size = Math.max(4, Math.round(64 * k) - 3);
-      const [lx, ly] = [X(lot.x) + 1, Y(lot.y) + 1];
-      const c = STATUS_COLOR[status] ?? STATUS_COLOR.TODO;
-      box(s, lx - 1, ly - 1, size + 2, size + 2, c, OUTLINE);
-      s.rect(lx, ly, size, Math.max(1, size >> 2), mix(c, "#ffffff", 0.45));
-      s.rect(lx + (size >> 1) - 1, ly + size - Math.max(1, size >> 1), 2, Math.max(1, size >> 1), mix(c, OUTLINE, 0.55));
-      // somebody works here right now
-      if ((status === "BUILDING" || status === "REWORK") && Math.floor(t * 3) % 2) box(s, lx - 2, ly - 2, size + 4, size + 4, null, "#ffffff");
-    }
-    const p = info?.progress?.get?.(yard.milestoneId) ?? { done: 0, total: 0 };
-    plates.push({ yard, chosen, color, p, x, y, w, h });
-  });
-
-  for (const ping of info?.pings ?? []) paintFx(s, "ping", X(ping.x), Y(ping.y), t, "#ffcf4d");
-  for (const car of info?.cars ?? []) {
-    const wide = car.long ? 5 : 3;
-    box(s, X(car.x) - (wide >> 1), Y(car.y) - 1, wide, 3, car.long ? "#ffcf4d" : "#ffffff", OUTLINE);
-  }
-  if (mark) paintWayMark(s, mark, info?.cursor === yards.length, t);
-  // the chosen one's plate last, so nothing covers it
-  for (const plate of plates.sort((a, b) => a.chosen - b.chosen)) paintPlate(s, plate, taken);
-  for (const ping of info?.pings ?? []) {
-    box(s, X(ping.x) - 2, Y(ping.y) - 4, 5, 8, "#ffcf4d", OUTLINE);
-    s.rect(X(ping.x), Y(ping.y) - 3, 1, 3, OUTLINE);
-    s.px(X(ping.x), Y(ping.y) + 1, OUTLINE);
-  }
-  for (const dot of info?.dots ?? []) {
-    box(s, X(dot.x) - 2, Y(dot.y) - 3, 5, 6, dot.color, OUTLINE);
-    s.rect(X(dot.x) - 1, Y(dot.y) - 1, 3, 1, "#eafcff");
-  }
-  if (info?.player && Number.isFinite(info.player.x) && Number.isFinite(info.player.y)) {
-    const [px, py] = [X(info.player.x), Y(info.player.y)];
-    const up = Math.floor(t * 3) % 2;
-    // a pin that hops where the owner stands
-    s.rect(px - 2, py, 5, 1, withAlpha(OUTLINE, 0.45));
-    box(s, px - 3, py - 10 - up, 7, 7, "#e2443f", OUTLINE);
-    s.rect(px - 1, py - 8 - up, 3, 3, "#ffffff");
-    s.rect(px - 1, py - 4 - up, 3, 1, OUTLINE);
-    s.rect(px, py - 4 - up, 1, 3, OUTLINE);
-    outlinedText(s, "YOU", px - 5, py - 17 - up, "#ffffff", OUTLINE, { font: "3x5" });
-  }
-  paintMapFrame(s, world, info, legend, t);
-}
-
-// A district's name and how far it is; it looks for a free place around its corner.
-function paintPlate(s, { yard, chosen, color, p, x, y, w, h }, taken) {
-  const label = `${yard.milestoneId ?? ""} ${yard.title ?? ""}`.trim() || "?";
-  const width = Math.min(textWidth(label, "3x5"), 112) + 6;
-  const height = p.total ? 13 : 9;
-  const inside = (box1) => ({ ...box1, x: Math.max(2, Math.min(VIEW.w - width - 2, box1.x)), y: Math.max(MAP_TOP + 1, Math.min(VIEW.h - MAP_FOOT - height - 1, box1.y)), w: width, h: height });
-  const places = [[x - 1, y - height], [x + w + 1 - width, y - height], [x - 1, y + h], [x + w + 1 - width, y + h], [x + 2, y + 2], [x + 2, y + h - height - 2]].map(([px, py]) => inside({ x: px, y: py }));
-  const at = places.find((place) => !taken.some((other) => overlaps(place, other))) ?? places[0];
-  taken.push(at);
-  box(s, at.x, at.y, width, height, chosen ? "#fff1a8" : "#16121f", chosen ? OUTLINE : color);
-  text(s, label, at.x + 3, at.y + 2, chosen ? OUTLINE : mix(color, "#ffffff", 0.35), { font: "3x5", maxWidth: 113, maxLines: 1 });
-  if (p.total) {
-    s.rect(at.x + 3, at.y + 9, width - 6, 2, chosen ? "#b9a068" : "#3a3350");
-    s.rect(at.x + 3, at.y + 9, Math.round(((width - 6) * Math.min(p.done, p.total)) / p.total), 2, chosen ? "#1f8f50" : "#4ADE80");
+// The name of a mark: a way's in teal, a district's in its stage's colour with how far it is, a place's on parchment.
+function paintPlate(s, { stop, plate: { x, y, w, h }, words, progress, chosen }, world) {
+  const tint = stop.kind === "yard" ? STAGE_TINT[world.yards[stop.yard].stage] ?? STAGE_TINT.draft : stop.kind === "spot" ? "#c9a96a" : "#6ff0dc";
+  const paper = stop.kind === "spot";
+  box(s, x, y, w, h, chosen ? "#fff1a8" : paper ? "#efdfba" : "#16121f", chosen || paper ? OUTLINE : tint);
+  text(s, words, x + 3, y + 2, chosen || paper ? OUTLINE : mix(tint, "#ffffff", 0.35), { font: "3x5", maxWidth: 125, maxLines: 1 });
+  if (progress?.total) {
+    s.rect(x + 3, y + 9, w - 6, 2, chosen ? "#b9a068" : "#3a3350");
+    s.rect(x + 3, y + 9, Math.round(((w - 6) * Math.min(progress.done, progress.total)) / progress.total), 2, chosen ? "#1f8f50" : "#4ADE80");
   }
 }
 
-// The big build: a small scaffold that fills up as pieces are placed, its name under it.
-function paintSiteOnMap(s, site, build, { k, X, Y }) {
-  const [x, y] = [X(site.x), Y(site.y)];
-  const [w, h] = [Math.round(SITE.w * k), Math.round(SITE.h * k)];
+const AFLOAT = new Set(["boat", "speedboat", "jetski", "raft", "sailboat", "rowboat", "canoe"]);
+function paintRide(s, x, y, kind) {
+  if (AFLOAT.has(kind)) return paintBoat(s, x, y, false);
+  // two wheels and a body: something to ride stands here
+  s.rect(x - 2, y - 2, 5, 4, OUTLINE);
+  s.rect(x - 1, y - 1, 3, 1, "#ff9a3c");
+  s.px(x - 1, y, "#c9d2de");
+  s.px(x + 1, y, "#c9d2de");
+}
+function paintBoat(s, x, y, sails) {
+  s.rect(x - 3, y, 7, 3, OUTLINE);
+  s.rect(x - 2, y + 1, 5, 1, "#a5522e");
+  s.rect(x - 2, y, 5, 1, "#d8804a");
+  if (!sails) return;
+  s.rect(x - 1, y - 5, 4, 5, OUTLINE);
+  s.rect(x, y - 4, 1, 4, "#ffffff");
+  s.rect(x + 1, y - 2, 1, 2, "#ffffff");
+}
+
+// A pin that hops where the owner stands.
+function paintOwner(s, px, py, t) {
+  const up = Math.floor(t * 3) % 2;
+  s.rect(px - 2, py, 5, 1, withAlpha(OUTLINE, 0.45));
+  box(s, px - 3, py - 10 - up, 7, 7, "#e2443f", OUTLINE);
+  s.rect(px - 1, py - 8 - up, 3, 3, "#ffffff");
+  s.rect(px - 1, py - 4 - up, 3, 1, OUTLINE);
+  s.rect(px, py - 4 - up, 1, 3, OUTLINE);
+  outlinedText(s, "YOU", px - 5, py - 17 - up, "#ffffff", OUTLINE, { font: "3x5" });
+}
+
+// ---- the big build: a small scaffold that fills up as pieces are placed, its name under it
+
+function siteBox(site, build, { k, X, Y }) {
+  const b = { x: X(site.x), y: Y(site.y), w: Math.round(SITE.w * k), h: Math.round(SITE.h * k) };
+  if (!build) return { box: b, plate: null };
+  const total = Math.max(0, Number(build.total) || 0);
+  const count = `${Math.max(0, Math.min(total, Number(build.placed) || 0))}/${total}`;
+  const label = String(build.name ?? "The build");
+  const w = Math.min(96, textWidth(label, "3x5")) + textWidth(count, "3x5") + 10;
+  return { box: b, label, count, plate: { x: Math.max(2, Math.min(VIEW.w - w - 2, b.x + ((b.w - w) >> 1))), y: b.y + b.h + 1, w, h: 9 } };
+}
+
+function paintSiteOnMap(s, { box: { x, y, w, h }, plate, label, count }, build) {
   for (let i = 0; i < w; i += 1) for (const yy of [y, y + h - 1]) s.px(x + i, yy, (i >> 1) & 1 ? "#ffcf4d" : OUTLINE);
   for (let i = 0; i < h; i += 1) for (const xx of [x, x + w - 1]) s.px(xx, y + i, (i >> 1) & 1 ? "#ffcf4d" : OUTLINE);
   const total = Math.max(0, Number(build?.total) || 0);
   const placed = Math.max(0, Math.min(total, Number(build?.placed) || 0));
   const [cols, rows] = [7, 4];
-  const [cw, ch] = [Math.max(2, Math.floor((w - 16) / cols)), Math.max(2, Math.floor((h - 14) / rows))];
-  const [bx, by] = [x + ((w - cols * cw) >> 1), y + h - 6 - rows * ch];
+  const [cw, ch] = [Math.max(2, Math.floor((w - 10) / cols)), Math.max(2, Math.floor((h - 10) / rows))];
+  const [bx, by] = [x + ((w - cols * cw) >> 1), y + h - 5 - rows * ch];
   // the build grows from the bottom up; what's still missing is only scaffolding
   const full = total ? Math.round((placed / total) * cols * rows) : 0;
-  s.rect(bx - 3, by + rows * ch, cols * cw + 6, 3, "#fff1d0");
-  s.rect(bx - 3, by + rows * ch + 3, cols * cw + 6, 1, OUTLINE);
+  s.rect(bx - 2, by + rows * ch, cols * cw + 4, 2, "#fff1d0");
+  s.rect(bx - 2, by + rows * ch + 2, cols * cw + 4, 1, OUTLINE);
   for (let i = 0; i < cols * rows; i += 1) {
     const cx = bx + (i % cols) * cw;
     const cy = by + (rows - 1 - Math.floor(i / cols)) * ch;
-    if (i < full) box(s, cx, cy, cw, ch, ["#ffcf4d", "#e0862a", "#f2b23c"][(i + Math.floor(i / cols)) % 3], "#8a4a1a");
-    else {
+    if (i < full) {
+      const brick = ["#ffcf4d", "#e0862a", "#f2b23c"][(i + Math.floor(i / cols)) % 3];
+      if (cw > 2 && ch > 2) box(s, cx, cy, cw, ch, brick, "#8a4a1a");
+      else s.rect(cx, cy, cw, ch, brick);
+    } else {
       s.rect(cx, cy, cw, 1, withAlpha("#6b4226", 0.55));
       s.rect(cx, cy, 1, ch, withAlpha("#6b4226", 0.55));
     }
   }
-  if (!build) return [{ x, y, w, h }];
-  const label = String(build.name ?? "The build");
-  const count = `${placed}/${total}`;
-  const room = 96;
-  const lw = Math.min(room, textWidth(label, "3x5")) + textWidth(count, "3x5") + 10;
-  const plate = { x: Math.max(2, Math.min(VIEW.w - lw - 2, x + ((w - lw) >> 1))), y: y + h + 1, w: lw, h: 9 };
+  if (!plate) return;
   box(s, plate.x, plate.y, plate.w, plate.h, "#ffcf4d", OUTLINE);
-  text(s, label, plate.x + 3, plate.y + 2, OUTLINE, { font: "3x5", maxWidth: room + 1, maxLines: 1 });
-  text(s, count, plate.x + lw - 3 - textWidth(count, "3x5"), plate.y + 2, "#7a3a12", { font: "3x5" });
-  return [{ x, y, w, h }, plate];
+  text(s, label, plate.x + 3, plate.y + 2, OUTLINE, { font: "3x5", maxWidth: 97, maxLines: 1 });
+  text(s, count, plate.x + plate.w - 3 - textWidth(count, "3x5"), plate.y + 2, "#7a3a12", { font: "3x5" });
+}
+
+// ---- around the map
+
+// The whole place, small, with a frame around what the closer map shows.
+const INSET = 5;
+function insetBox({ land }) {
+  const small = land.k / CLOSER / INSET;
+  const [w, h] = [Math.round((land.wide / land.k) * small), Math.round((land.tall / land.k) * small)];
+  return { x: VIEW.w - w - 8, y: VIEW.h - MAP_FOOT - h - 6, w: w + 4, h: h + 4 };
+}
+function paintInset(s, world, view) {
+  const whole = landOf(world, 1);
+  const b = insetBox(view);
+  box(s, b.x, b.y, b.w, b.h, "#e8d5a4", OUTLINE);
+  const [w, h] = [b.w - 4, b.h - 4];
+  const { data } = whole.picture;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const at = Math.floor(whole.oy + ((y + 0.5) / h) * whole.tall) * whole.w + Math.floor(whole.ox + ((x + 0.5) / w) * whole.wide);
+    const v = data[at];
+    s.px(b.x + 2 + x, b.y + 2 + y, `#${(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255) | 0x1000000).toString(16).slice(1)}`);
+  }
+  const [fx, fy] = [w / view.land.wide, h / view.land.tall];
+  const high = VIEW.h - MAP_TOP - MAP_FOOT;
+  const x0 = Math.max(0, Math.round((view.sx - view.land.ox) * fx));
+  const y0 = Math.max(0, Math.round((view.sy - view.land.oy) * fy));
+  box(s, b.x + 2 + x0, b.y + 2 + y0, Math.min(w - x0, Math.round(VIEW.w * fx)), Math.min(h - y0, Math.round(high * fy)), null, "#ffffff");
+}
+
+// North is up. On the other side the needle can't decide.
+function paintCompass(s, cx, cy, lost) {
+  for (let y = -11; y <= 11; y += 1) for (let x = -11; x <= 11; x += 1) {
+    const d = x * x + y * y;
+    if (d <= 125) s.px(cx + x, cy + y, d > 104 ? OUTLINE : d > 82 ? "#c9a96a" : d > 68 ? "#8a6a3a" : "#efdfba");
+  }
+  const a = lost === null ? 0 : lost * 1.7 + Math.sin(lost * 3.1) * 1.4;
+  for (let i = -7; i <= 7; i += 0.5) {
+    const wide = Math.max(0, 2.2 - Math.abs(i) * 0.32);
+    for (let j = -wide; j <= wide; j += 0.5) s.px(Math.round(cx + Math.sin(a) * i + Math.cos(a) * j), Math.round(cy - Math.cos(a) * i + Math.sin(a) * j), i > 0 ? (j < 0 ? "#e2513f" : "#a5302a") : j < 0 ? "#8b90a6" : "#565b72");
+  }
+  s.px(cx, cy, "#fff1a8");
+  outlinedText(s, lost === null ? "N" : "?", cx - 1, cy - 20, "#efdfba", OUTLINE, { font: "3x5" });
+}
+
+const inWords = (place) => {
+  const label = String(BIOMES[place]?.label ?? place).replace(/^The /, "");
+  return `the ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+};
+
+// Where it lies, seen from the middle of the town.
+function whereabouts(world, { x, y }) {
+  const { site, plot } = world;
+  const from = site ? { x: site.x + SITE.w / 2, y: site.y + SITE.h / 2 } : plot?.w ? { x: plot.x + plot.w / 2, y: plot.y + plot.h / 2 } : world.spawn ?? { x: 0, y: 0 };
+  const [dx, dy] = [(x - from.x) / TILE, (y - from.y) / TILE];
+  const far = Math.hypot(dx, dy);
+  const turn = Math.round((Math.atan2(dy, dx) * 4) / Math.PI + 8) % 8;
+  const side = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][turn];
+  return far < 26 ? "close to the square" : far < 70 ? `on the ${side} side of town` : `out in the ${side}`;
+}
+
+function wordsFor(world, stop, info) {
+  if (!stop) return "";
+  if (stop.kind === "signpost") return "The road out of town: the signpost asks where you want to go.";
+  if (stop.kind === "exit") return `${stop.label}: the way to ${inWords(stop.to)}.`;
+  if (stop.kind === "spot") return `${stop.label}, ${whereabouts(world, stop)}.`;
+  const p = info?.progress?.get?.(stop.id) ?? { done: 0, total: 0 };
+  return `${stop.label}${p.total ? `: ${p.done} of ${p.total} built and checked` : ": no tasks yet"}`;
 }
 
 // The strips above and below, and what the colours mean.
-const LEGEND_W = 62;
-function paintMapFrame(s, world, info, legend, t) {
+function paintFrame(s, world, info, { legend, stops, t }) {
   const night = "#12162a";
-  s.rect(0, 0, VIEW.w, MAP_TOP - 2, withAlpha(night, 0.88));
-  s.rect(0, MAP_TOP - 2, VIEW.w, 1, "#3a3266");
+  s.rect(0, 0, VIEW.w, MAP_TOP - 1, night);
+  s.rect(0, MAP_TOP - 1, VIEW.w, 1, "#3a3266");
   text(s, info?.visiting ? "1 MAP" : "1 MILESTONES", 8, 6, "#fff1a8", { font: "3x5" });
-  const help = "ARROWS CHOOSE · ENTER GO THERE · 3 WALK";
+  const help = `ARROWS CHOOSE${info?.zoom ? (info.zoom === 2 ? " · Z WHOLE MAP" : " · Z CLOSER") : ""} · ENTER GO THERE · 3 WALK`;
   const helpX = VIEW.w - 8 - textWidth(help, "3x5");
   text(s, help, helpX, 6, "#93a1b2", { font: "3x5" });
   if (info?.title) text(s, String(info?.visiting?.here ?? info.title), 62, 5, INK, { maxWidth: helpX - 72, maxLines: 1 });
@@ -424,23 +503,17 @@ function paintMapFrame(s, world, info, legend, t) {
     box(s, VIEW.w - 6 - w, MAP_TOP + 2, w, 11, "#d9a13a", OUTLINE);
     text(s, label, VIEW.w - 2 - w, MAP_TOP + 5, OUTLINE, { font: "3x5" });
   }
-  const y = VIEW.h - MAP_FOOT + 2;
-  s.rect(0, y - 1, VIEW.w, 1, "#3a3266");
-  s.rect(0, y, VIEW.w, VIEW.h - y, withAlpha(night, 0.88));
+  const y = VIEW.h - MAP_FOOT;
+  s.rect(0, y, VIEW.w, 1, "#3a3266");
+  s.rect(0, y + 1, VIEW.w, MAP_FOOT - 1, night);
+  if (legend.length) s.rect(4, MAP_TOP + 2, LEGEND_W, legend.length * 9 + 5, withAlpha(night, 0.8));
   legend.forEach((status, i) => {
-    if (!i) s.rect(4, MAP_TOP + 2, LEGEND_W, legend.length * 9 + 5, withAlpha(night, 0.8));
     box(s, 8, MAP_TOP + 5 + i * 9, 6, 7, STATUS_COLOR[status], OUTLINE);
     text(s, status === "QA" ? "QA" : STATUS_LABEL[status] ?? status, 17, MAP_TOP + 6 + i * 9, "#c9d2de", { font: "3x5", maxWidth: LEGEND_W - 14, maxLines: 1 });
   });
-  const yard = world.yards?.[info?.cursor];
-  const p = (yard && info?.progress?.get?.(yard.milestoneId)) || { done: 0, total: 0 };
-  const way = world.wayout && info?.cursor === (world.yards?.length ?? 0);
-  const line = info?.visiting
-    ? `Your build is ${info.visiting.home}. The signpost takes you there, or on.`
-    : yard ? `${yard.milestoneId} ${yard.title ?? ""}${p.total ? `: ${p.done} of ${p.total} built and checked` : ": no tasks yet"}`
-      : world.yards?.length ? (way ? "The road out of town: the signpost asks where you want to go." : "") : "No milestones yet. Sveta knows what comes first.";
-  if (line) {
-    if (yard || way) s.rect(8, y + 4, 3, 9, Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d");
-    text(s, line, yard || way ? 15 : 8, y + 5, "#fff1a8", { maxWidth: VIEW.w - 24, maxLines: 1 });
-  }
+  const chosen = stops[info?.cursor];
+  const line = wordsFor(world, chosen, info) || (info?.visiting ? `Your build is ${info.visiting.home}. The signpost takes you there, or on.` : world.yards?.length ? "" : "No milestones yet. Sveta knows what comes first.");
+  if (!line) return;
+  if (chosen) s.rect(8, y + 6, 3, 9, Math.floor(t * 4) % 2 ? "#ffffff" : "#ffcf4d");
+  text(s, line, chosen ? 15 : 8, y + 7, "#fff1a8", { maxWidth: VIEW.w - 24, maxLines: 1 });
 }

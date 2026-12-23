@@ -60,10 +60,12 @@ export function cleanLine(text, { name = "", most = 200 } = {}) {
 }
 
 const RULES = "Speak plainly and warmly, like a real person in the street. No emojis, no stage directions, no lists, no quotation marks. You know only what is written here about the building work: never make up anything else about it, and say that you don't know when you don't.";
-const describe = (p) => `${p.name}, ${p.job} in a small pixel-art town (${p.nature}). About the work ${p.name} says: "${p.about}"`;
+// Who it is comes right after the name: a small model otherwise guesses from the name, and gets it wrong.
+const describe = (p) => `${p.name}, ${p.who ? `${p.who}, ` : ""}${p.job} in a small pixel-art town (${p.nature}). About the work ${p.name} says: "${p.about}"`;
+const asWho = (p) => (!p.who ? "" : /^a (girl|boy) of/.test(p.who) ? ` Talk like the child you are: ${p.who}.` : ` You are ${p.who}: whatever you say about yourself agrees with that.`);
 
 export function talkPrompt({ person, facts, owner }) {
-  return `You are ${describe(person)}\nYou are talking to ${owner}, who has just stopped to speak to you.\nWhat you know:\n- ${facts.join("\n- ")}\n${RULES} Answer in one or two short sentences, 30 words at most, in the language ${owner} speaks to you.`;
+  return `You are ${describe(person)}\nYou are talking to ${owner}, who has just stopped to speak to you.\nWhat you know:\n- ${facts.join("\n- ")}\n${RULES} Answer in one or two short sentences, 30 words at most, in the language ${owner} speaks to you.${asWho(person)}`;
 }
 
 export class FolkError extends Error {

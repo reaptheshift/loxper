@@ -291,6 +291,7 @@ export function buildWorld(state, docsModel, { seed = null, biome = null, bluepr
     plot: city.plot,
     mask: city.mask ?? null,
     sea: city.sea ?? null,
+    high: city.high ?? null, // how high each tile lies (the terraces of a mountain)
     exits,
     drive: city.drive ?? { nodes: [], edges: [] },
     stops: city.stops ?? [],

@@ -1,5 +1,6 @@
 // Loxper world: the songs. They're too big for a project, so they live once per computer, in ~/.loxper/music (or where
-// LOXPER_MUSIC says), named for when they play: meadow-calm-1.mp3, meadow-work-1.mp3, title-1.mp3, finale-1.mp3.
+// LOXPER_MUSIC says), named for when they play: meadow-calm-1.mp3, meadow-work-1.mp3, neon-city-1.mp3, journey-1.mp3,
+// title-1.mp3, finale-1.mp3.
 // This file only reads that folder, and only files with such a name.
 
 import { constants } from "node:fs";

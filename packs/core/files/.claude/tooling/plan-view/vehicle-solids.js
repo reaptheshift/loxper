@@ -66,6 +66,54 @@ export const drum = (axis, c, r, from, to, paint, options = {}) => {
 };
 export const mirrored = (make) => [make(1), make(-1)];
 
+// A straight limb from one point to another, square in section, ra thick (half) at the first and rb at the second: legs,
+// necks, poles, spokes, anything that stands at an angle.
+export function beam(a, b, ra, rb, paint, options) {
+  const u = b.map((v, i) => v - a[i]);
+  const long = Math.hypot(...u) || 1e-6;
+  for (let i = 0; i < 3; i += 1) u[i] /= long;
+  const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const unit = (p) => {
+    const len = Math.hypot(...p) || 1;
+    return p.map((v) => v / len);
+  };
+  const v = unit(Math.abs(u[1]) > 0.9 ? cross(u, [0, 0, 1]) : cross(u, [0, 1, 0]));
+  const w = unit(cross(u, v));
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const planes = [{ n: u, d: dot(u, b) }, { n: u.map((k) => -k), d: -dot(u, a) }];
+  const corners = [];
+  for (const side of [v, w]) for (const s of [1, -1]) {
+    const n = unit(side.map((k, i) => k * s * long + u[i] * (ra - rb)));
+    planes.push({ n, d: dot(n, a.map((k, i) => k + side[i] * s * ra)) });
+  }
+  for (const [p, r] of [[a, ra], [b, rb]]) for (const s of [1, -1]) for (const q of [1, -1]) corners.push(p.map((k, i) => k + v[i] * s * r + w[i] * q * r));
+  return solid(planes, null, corners, paint, options);
+}
+
+// A thin plate between three or four corners (in order, lying in one plane or nearly): wings, sails, fins, flaps.
+export function slab(points, thick, paint, options) {
+  const minus = (p, q) => p.map((v, i) => v - q[i]);
+  const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const unit = (p) => p.map((v) => v / (Math.hypot(...p) || 1));
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  const middle = [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length);
+  const n = unit(cross(minus(points[1], points[0]), minus(points[2], points[0])));
+  const planes = [{ n, d: dot(n, middle) + thick / 2 }, { n: n.map((v) => -v), d: thick / 2 - dot(n, middle) }];
+  points.forEach((p, i) => {
+    let out = unit(cross(minus(points[(i + 1) % points.length], p), n));
+    if (dot(out, minus(middle, p)) > 0) out = out.map((v) => -v);
+    planes.push({ n: out, d: dot(out, p) });
+  });
+  return solid(planes, null, points.flatMap((p) => [1, -1].map((s) => p.map((v, i) => v + (n[i] * s * thick) / 2))), paint, options);
+}
+// The joint between a hip and a foot (each [x, z]) of a leg with these two lengths; bend: 1 or -1, which way it folds.
+export function jointOf([hx, hz], [fx, fz], upper, lower, bend) {
+  const d = Math.max(Math.abs(upper - lower) + 0.01, Math.min(upper + lower - 0.01, Math.hypot(fx - hx, fz - hz)));
+  const a = Math.acos(Math.max(-1, Math.min(1, (upper * upper + d * d - lower * lower) / (2 * upper * d))));
+  const base = Math.atan2(fz - hz, fx - hx) + bend * a;
+  return [hx + Math.cos(base) * upper, hz + Math.sin(base) * upper];
+}
+
 // ---------------------------------------------------------------- paint
 
 // A paint gives a cell its colour from its tone (1 dark … 5 light) and place: (tone, x, y, z, n, frame) → colour.
@@ -121,28 +169,40 @@ function toneOf(nx, ny, nz) {
   return light > 0.97 ? 5 : light > 0.7 ? 4 : light > 0.22 ? 3 : light > -0.22 ? 2 : 1;
 }
 
-// solids seen at `angle` → a picture: { w, h, ox, oy (the origin in it), color[], near[] (how close to the viewer) }.
-function cast(solids, angle, frame, { w, h, ox, oy }) {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
+// Which way a vehicle's own axes point in the world: forward, to its right, up. tilt: roll leans it to its right, pitch
+// lifts its nose (radians), both about the ground under its middle.
+function axesOf(angle, tilt) {
+  const { roll = 0, pitch = 0 } = tilt ?? {};
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [cp, sp, cr, sr] = [Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+  const f = [cos * cp, sin * cp, sp];
+  const u = [-cos * sp, -sin * sp, cp];
+  const r = [-sin, cos, 0];
+  return { f, r: r.map((v, i) => v * cr - u[i] * sr), u: u.map((v, i) => v * cr + r[i] * sr) };
+}
+
+// solids seen at `angle` → a picture: { w, h, ox, oy (the origin in it), color[], near[] (how close to the viewer), axes }.
+function cast(solids, angle, frame, { w, h, ox, oy }, tilt) {
+  const axes = axesOf(angle, tilt);
+  const { f, r: right, u } = axes;
   const color = new Array(w * h).fill(null);
   const near = new Float32Array(w * h).fill(-Infinity);
   const group = new Array(w * h).fill(null);
   const glass = new Array(w * h).fill(null);
   // towards the viewer: (0, UP, GROUND), in the vehicle's own axes
-  const v = [UP * sin, UP * cos, GROUND];
+  const v = [f, right, u].map((axis) => axis[1] * UP + axis[2] * GROUND);
   for (const item of solids) {
     let [x0, x1, y0, y1] = [w, 0, h, 0];
     for (const [x, y, z] of item.corners) {
-      const sx = x * cos - y * sin + ox;
-      const sy = (x * sin + y * cos) * GROUND - z * UP + oy;
+      const sx = x * f[0] + y * right[0] + z * u[0] + ox;
+      const sy = (x * f[1] + y * right[1] + z * u[1]) * GROUND - (x * f[2] + y * right[2] + z * u[2]) * UP + oy;
       [x0, x1, y0, y1] = [Math.min(x0, sx), Math.max(x1, sx), Math.min(y0, sy), Math.max(y1, sy)];
     }
     for (let py = Math.max(0, Math.floor(y0)); py < Math.min(h, Math.ceil(y1) + 1); py += 1)
       for (let px = Math.max(0, Math.floor(x0)); px < Math.min(w, Math.ceil(x1) + 1); px += 1) {
         const wx = px + 0.5 - ox;
         const wy = (py + 0.5 - oy) / GROUND;
-        const o = [wx * cos + wy * sin, -wx * sin + wy * cos, 0];
+        const o = [wx * f[0] + wy * f[1], wx * right[0] + wy * right[1], wx * u[0] + wy * u[1]];
         const at = py * w + px;
         let lo = -1e9;
         let hi = 1e9;
@@ -199,7 +259,8 @@ function cast(solids, angle, frame, { w, h, ox, oy }) {
         if (hi <= near[at]) continue;
         near[at] = hi;
         group[at] = item.group ?? item;
-        const tone = toneOf(normal[0] * cos - normal[1] * sin, normal[0] * sin + normal[1] * cos, normal[2]);
+        const [nx, ny, nz] = normal;
+        const tone = toneOf(nx * f[0] + ny * right[0] + nz * u[0], nx * f[1] + ny * right[1] + nz * u[1], nx * f[2] + ny * right[2] + nz * u[2]);
         color[at] = item.paint(tone, x, y, z, normal, frame);
       }
   }
@@ -215,7 +276,7 @@ function cast(solids, angle, frame, { w, h, ox, oy }) {
       }
   }
   for (const at of lines) color[at] = mix(color[at], OUTLINE, 0.62);
-  return { w, h, ox, oy, color, near, glass };
+  return { w, h, ox, oy, color, near, glass, axes };
 }
 
 export const CHROME = "#c9ced8";
@@ -239,39 +300,54 @@ export const VIEWS = 16;
 export const seenAngle = (view) => viewOf((view * TAU) / VIEWS);
 export const unviewOf = (view) => Math.atan2(Math.sin(view) * LEAN, Math.cos(view));
 
-// The pictures of a set of models. Casting is the slow part (a few ms), and the same view comes back with every blink: the
-// last ones are kept. model(kind, look) → { solids() }; frames: each kind's picture box and where the ground under the
-// middle is in it.
+// The pictures of a set of models. Casting is the slow part (a fraction of a ms), and the same view comes back with every
+// blink: the last ones are kept. model(kind, look) → { solids(frame), cycle?, box? }; frames: each kind's picture box and where
+// the ground under the middle is in it. cycle: how many pictures its movement has, when its solids themselves move (legs,
+// wings); wheels only turn their paint, in three pictures. lean: the name of a tilt { roll, pitch }, from leanOf.
 const WHEEL_TURN = 2.6; // px of road per wheel picture
 export const blinkOf = (wheel) => Math.floor(wheel / WHEEL_TURN) % 3;
 export function pictureBook(model, frames, most = 320) {
   const casts = new Map();
   const same = new Map();
-  function castOf(kind, look, view, frame) {
-    const key = `${kind}:${look}:${view}:${frame}`;
+  const seen = new Map();
+  const tilts = new Map([[0, null]]);
+  function castOf(kind, look, view, frame, lean = 0) {
+    const key = `${kind}:${look}:${view}:${frame}:${lean}`;
     let picture = casts.get(key);
-    if (!picture) {
+    if (picture) casts.delete(key); // the ones in use stay
+    else {
       const it = model(kind, look);
-      it.parts ??= it.solids();
-      picture = cast(it.parts, seenAngle(view), frame, frames[kind]);
+      it.parts ??= [];
+      const parts = (it.parts[it.cycle ? frame : 0] ??= it.solids(frame));
+      picture = cast(parts, seenAngle(view), frame, it.box ?? frames[kind], tilts.get(lean));
       if (casts.size > most) casts.delete(casts.keys().next().value);
-      casts.set(key, picture);
     }
+    casts.set(key, picture);
     return picture;
   }
-  // Some views don't show the wheels turn: those frames are the first one, so one picture has one key.
-  function frameOf(kind, look, view, wheel) {
-    const frame = blinkOf(wheel);
-    const key = `${kind}:${look}:${view}:${frame}`;
-    if (!same.has(key)) {
-      const { color } = castOf(kind, look, view, frame);
-      let first = 0;
-      while (first < frame && !castOf(kind, look, view, first).color.every((cell, i) => cell === color[i])) first += 1;
+  // Some views don't show the wheels turn: such a frame is the first one that looked the same, so one picture has one key.
+  function frameOf(kind, look, view, frame, lean = 0) {
+    const place = `${kind}:${look}:${view}:${lean}`;
+    const key = `${place}:${frame}`;
+    let first = same.get(key);
+    if (first === undefined) {
+      const looks = castOf(kind, look, view, frame, lean).color.join();
+      let known = seen.get(place);
+      if (!known) seen.set(place, (known = new Map()));
+      first = known.get(looks) ?? frame;
+      known.set(looks, first);
       same.set(key, first);
     }
-    return same.get(key);
+    return first;
   }
-  return { castOf, frameOf };
+  // A tilt as a whole number, in steps small enough that nobody sees them. 0: upright.
+  function leanOf(tilt) {
+    const [roll, pitch] = [Math.round((tilt?.roll ?? 0) * 25), Math.round((tilt?.pitch ?? 0) * 25)];
+    const name = roll * 100 + pitch;
+    if (!tilts.has(name)) tilts.set(name, { roll: roll / 25, pitch: pitch / 25 });
+    return name;
+  }
+  return { castOf, frameOf, leanOf };
 }
 
 // The vehicle, what stands on it (each hidden where the vehicle is in front), the outline and the shadow.
@@ -281,12 +357,14 @@ export function compose(s, picture, angle, items, { lift = 0, shadow = null } = 
   const out = picture.color.slice();
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const placed = items.map((item) => ({ ...item, wx: item.x * cos - (item.y ?? 0) * sin, wy: item.x * sin + (item.y ?? 0) * cos })).sort((a, b) => a.wy - b.wy || a.z - b.z);
+  const { f, r, u } = picture.axes;
+  const on = ({ x, y = 0, z }, i) => x * f[i] + y * r[i] + z * u[i];
+  const placed = items.map((item) => ({ ...item, wx: on(item, 0), wy: on(item, 1), wz: on(item, 2) })).sort((a, b) => a.wy - b.wy || a.wz - b.wz);
   const front = new Float32Array(w * h).fill(-Infinity);
   const owned = new Uint8Array(w * h);
   for (const item of placed) {
     const left = Math.round(ox + item.wx) - item.ax;
-    const top = Math.round(oy + item.wy * GROUND - item.z * UP) - item.ay;
+    const top = Math.round(oy + item.wy * GROUND - item.wz * UP) - item.ay;
     for (let y = 0; y < item.cells.h; y += 1)
       for (let x = 0; x < item.cells.w; x += 1) {
         const color = item.cells.get(x, y);
@@ -329,8 +407,11 @@ export function compose(s, picture, angle, items, { lift = 0, shadow = null } = 
 // Which way the rider is drawn in each view.
 const RIDER_DIR = ["right", "right", "right", "down", "down", "down", "left", "left", "left", "left", "up", "up", "up", "up", "up", "right"];
 
+// model.pose: "ride" (sits, the hands on something) or "stand" (across the board, as on a skateboard; with `ahead`: looking
+// where it goes).
 export function riderItem(rider, model, view, { step, bounce }) {
   const cells = gridSurface(PERSON.w, PERSON.h);
-  paintCharacter(cells, rider, { dir: RIDER_DIR[view], pose: "ride", step });
-  return { cells, ax: RIDE_SEAT.x, ay: RIDE_SEAT.y - bounce, x: model.seat.x, y: 0, z: model.seat.z, bias: 4.6 };
+  const stands = model.pose === "stand";
+  paintCharacter(cells, rider, { dir: RIDER_DIR[stands && !model.ahead ? (view + 4) % VIEWS : view], pose: stands ? "stand" : "ride", step });
+  return { cells, ax: RIDE_SEAT.x, ay: (stands ? PERSON.h - 1 : RIDE_SEAT.y) - bounce, x: model.seat.x, y: model.seat.y ?? 0, z: model.seat.z, bias: model.seat.bias ?? 4.6 };
 }
