@@ -136,6 +136,7 @@ const DEFAULTS = {
   shoes: "#6b4226",
   build: "regular",
 };
+const COVERINGS = new Set(["headscarf", "turban"]); // worn for more than the weather: they come off for nothing
 const HAT_COLOR = { crown: "#f2c53d", hardhat: "#f7b928", sunhat: "#e6c878", fedora: "#7a5a3c", headscarf: "#1f8f80", turban: "#e07a2a", beanie: "#8b55c9", helmet: "#e2443f", cap: "#e2443f", furhat: "#7a4a2c", flatcap: "#7d7360", bowler: "#33303c", souwester: "#f2b92e", goggles: "#6b4a30", bubble: "#c9d2de" };
 
 // What an agent may write instead of our words.
@@ -190,6 +191,7 @@ export function normalizeCharacter(any) {
   const hair = { style: cleanStyle("hair", hairIn.style, DEFAULTS.hair.style), color: cleanColor(hairIn.color, DEFAULTS.hair.color) };
   const hat = { style: cleanStyle("hat", hatIn.style, "none"), color: DEFAULTS.hat.color };
   hat.color = cleanColor(hatIn.color, HAT_COLOR[hat.style] ?? DEFAULTS.hat.color);
+  if (hatIn.glass === true && COVERINGS.has(hat.style)) hat.glass = true; // a spacesuit's helmet over it
   // a head covering named as the hair is a head covering
   const covering = typeof hairIn.style === "string" ? /hijab|headscarf|turban|dastar/i.exec(hairIn.style)?.[0].toLowerCase() : null;
   if (covering && hat.style === "none") {
@@ -573,7 +575,7 @@ const HATS = {
   bubble: { cut: 0, front: [], back: [], side: [] }, // glass: paintGlass
 };
 
-const COVERS_HAIR = new Set(["headscarf", "turban", "helmet"]);
+const COVERS_HAIR = new Set([...COVERINGS, "helmet"]);
 
 // The colours of everything on one person, worked out once.
 const LOOKS = new Map();
@@ -601,7 +603,8 @@ function lookOf(character) {
     hands: c.top.style === "parka" || c.top.style === "spacesuit" ? ramp(c.top.accent) : skin,
     pack: c.top.style === "spacesuit" ? ramp(mix(c.top.color, "#8d95a8", 0.45)) : c.extras.includes("backpack") ? ramp("#8a5a34") : null,
     glass: c.glasses.color,
-    helmet: c.hat.style === "bubble",
+    helmet: c.hat.style === "bubble" || c.hat.glass === true,
+    collar: ramp(c.hat.glass ? HAT_COLOR.bubble : c.hat.color), // of the glass helmet
     has: (extra) => c.extras.includes(extra),
   };
   if (LOOKS.size > 400) LOOKS.clear();
@@ -719,7 +722,7 @@ function paintGlass(pic, look, dy) {
   for (let x = GLASS[0][0]; x <= GLASS[0][1]; x += 1) if (dy >= 0) pic[dy * W + x] = OUTLINE;
   for (const [x, y] of [[4, 3], [3, 4], [3, 5]]) pic[(y + dy) * W + x] = mix(pic[(y + dy) * W + x] ?? "#bfe6f5", "#ffffff", 0.78);
   const collar = newPart();
-  const metal = ramp(look.c.hat.color);
+  const metal = look.collar;
   for (let x = 4; x < 12; x += 1) put(collar, x, 12 + dy, metal[x < 6 ? 5 : x > 9 ? 2 : 4]);
   lay(pic, collar, 0.6, 12 + dy);
 }
@@ -1330,7 +1333,7 @@ function portraitGlass(pic, look) {
       else pic[at] = pic[at] ? mix(pic[at], "#a8dcf4", 0.12) : mix("#2b3a52", "#a8dcf4", x + y < 22 ? 0.3 : 0.12);
     }
   for (const [x, y] of [[9, 7], [8, 8], [8, 9], [7, 10], [7, 11], [10, 6], [24, 19], [23, 20]]) pic[y * PW + x] = mix(pic[y * PW + x] ?? "#a8dcf4", "#ffffff", 0.72);
-  const metal = ramp(look.c.hat.color);
+  const metal = look.collar;
   lay(pic, paintArea(area([["p", 7.6, 24, 24.4, 24, 25.4, 27, 6.6, 27]]), (x, y, edge) => metal[edge.up ? 5 : edge.down || x > 21 ? 2 : x < 11 ? 4 : 3]), 0.62);
 }
 

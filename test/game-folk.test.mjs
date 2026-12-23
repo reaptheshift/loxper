@@ -13,7 +13,7 @@ const { chooseModel, cleanLine, createFolk, ollamaAddress, talkPrompt } = await 
 const { buildWorld } = await import(join(PV, "world-model.js"));
 const { BIOME_NAMES, SURFACE, TILE } = await import(join(PV, "city-kit.js"));
 const { gridSurface } = await import(join(PV, "world-art.js"));
-const { paintCharacter } = await import(join(PV, "player-art.js"));
+const { normalizeCharacter, paintCharacter, randomCharacter } = await import(join(PV, "player-art.js"));
 
 const PLAN = { plan: { title: "Test" }, milestones: [1, 2, 3].map((m) => ({ id: `M${m}`, title: `Milestone ${m}`, tasks: Array.from({ length: 6 }, (_, i) => ({ id: `T${m}0${i}`, title: `Task ${i}`, status: "TODO", wave: 1 + (i >> 1), dependsOn: [] })) })) };
 const FACTS = { owner: "Ana", build: "The Night Courier", what: "a delivery van", placed: 3, total: 14, done: { id: "T001", title: "Board page" }, doing: { robot: "Rade", id: "T002", title: "Sign-in form" }, waiting: 2, biome: "meadow" };
@@ -174,6 +174,26 @@ test("a place decides the clothes, never who may live there", () => {
   }
   assert.deepEqual(wear.dress("rust", "welder", 5), wear.dress("rust", "welder", 5));
   assert.equal(wear.dress("nowhere", "nothing", 1).character.version, 1);
+});
+
+test("the owner dresses for the place too, and stays who they are", () => {
+  const same = (c) => JSON.stringify([c.skin, c.eyes, c.hair, c.beard, c.glasses, c.build]);
+  for (let i = 0; i < 300; i += 1) {
+    const own = randomCharacter(i * 31);
+    const before = JSON.stringify(own);
+    assert.deepEqual(wear.dressFor("meadow", own), own, "at home they wear their own things");
+    for (const biome of wear.PLACES) {
+      const worn = wear.dressFor(biome, own);
+      assert.equal(same(worn), same(own), `${biome}: another face`);
+      assert.deepEqual(normalizeCharacter(worn), worn, `${biome}: not a whole character`);
+      if (biome === "orbit") assert.ok(worn.top.style === "spacesuit" && (worn.hat.style === "bubble" || worn.hat.glass), "no air");
+      if (biome === "snow") assert.ok(worn.top.style === "parka" && worn.hat.style !== "none" && worn.bottom.style === "trousers", "cold");
+      if (["headscarf", "turban"].includes(own.hat.style)) assert.equal(worn.hat.style, own.hat.style, `${biome}: the head covering came off`);
+    }
+    assert.equal(JSON.stringify(own), before, "their own clothes were changed");
+  }
+  assert.equal(wear.dressFor("snow", { top: { style: "tee", color: "#4aa84e" } }).top.color, "#4aa84e", "the coat is in their colour");
+  assert.deepEqual(wear.dressFor(undefined, null), normalizeCharacter(null));
 });
 
 test("the trade shows: every job has its clothes, and everything carried is drawn at the hand", () => {

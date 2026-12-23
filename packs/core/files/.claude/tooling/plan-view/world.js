@@ -16,6 +16,7 @@ import { paintBuild, paintBuildOverlay, buildKey, paintBlueprintSheet, paintBlue
 import { normalizeCharacter, randomCharacter, characterFromLook, paintCharacter, paintCharacterPortrait, idleStep, newGait, standStill, walkOn } from "./player-art.js";
 import { newSave, readSave, buildOrigin, SNAP, placeDistance } from "./game-state.js";
 import { DRIVE } from "./vehicles.js";
+import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { createFolk } from "./world-folk.js";
 import { createSound } from "./world-sound.js";
@@ -36,6 +37,7 @@ const OLD_PLAYER_KEY = "loxper.world.player"; // where the character lived befor
 const SOUND_KEY = "loxper.world.sound";
 const LEVELS_KEY = "loxper.world.levels"; // how loud each kind of sound is
 const FOLK_KEY = "loxper.world.folk"; // "on" when the townspeople may use the small model on this computer
+const DRESS_KEY = "loxper.world.dress"; // "off" when the owner wears the same clothes everywhere
 const FULL_KEY = "loxper.world.full"; // "off" when the owner plays in a window
 const TALK = { seconds: 2.5, max: 6 };
 const WALK_SPEED = 72;
@@ -76,6 +78,7 @@ const el = {
   restart: $("demo-restart"),
   youLine: $("you-line"),
   youChange: $("you-change"),
+  dress: $("dress-toggle"),
   crew: $("crew-settings"),
   sound: $("sound-toggle"),
   full: $("full-toggle"),
@@ -119,8 +122,9 @@ const app = {
   laneCursor: 0,
   sheetCursor: 0,
   player: null,
-  character: normalizeCharacter(null),
-  characterKey: "",
+  character: normalizeCharacter(null), // as the owner made it
+  worn: normalizeCharacter(null), // as they go out here: the same person, dressed for the place
+  wornKey: "",
   name: "friend",
   actors: new Map(),
   bubbles: [],
@@ -193,7 +197,7 @@ const play = createPlay({
   world: () => app.world,
   state: () => shown(),
   player: () => app.player,
-  character: () => app.character,
+  character: () => app.worn,
   time: () => app.t,
   reduced: () => app.reduced,
   blocked: (x, y) => blocked(x, y),
@@ -249,9 +253,18 @@ function folkFacts() {
 function useCharacter(name, character) {
   app.name = name || "Owner";
   app.character = normalizeCharacter(character);
-  app.characterKey = art.hashString(JSON.stringify(app.character)).toString(36);
-  app.portrait = null;
+  dressUp();
   el.youLine.textContent = `${app.name}.`;
+}
+
+// A coat in the snow, a spacesuit in orbit; the face and the hair stay (folk-wear.js).
+function dressUp() {
+  const on = readLocal(DRESS_KEY) !== "off";
+  app.worn = on ? dressFor(app.world?.biome, app.character) : app.character;
+  app.wornKey = art.hashString(JSON.stringify(app.worn)).toString(36);
+  app.portrait = null;
+  el.dress.textContent = on ? "Clothes for the place on" : "Clothes for the place off";
+  el.dress.setAttribute("aria-pressed", String(on));
 }
 
 // The character the server keeps; one made before that (in this browser only) is moved over.
@@ -430,6 +443,7 @@ function refreshWorld() {
   const next = buildWorld(app.plan, app.model, { biome, blueprint: app.drawn });
   app.worldKey = key;
   app.world = next;
+  dressUp();
   app.blueprint = next.site ? app.drawn ?? randomBlueprint(Number(params.get("seed")) || next.seed, { kind: params.get("build") ?? undefined, scene: next.biome }) : null;
   play.setBuild(app.blueprint, app.plan);
   app.cache.clear();
@@ -582,6 +596,10 @@ el.agents.addEventListener("input", () => {
 el.speed.addEventListener("change", andPlay(() => (app.speed = Number(el.speed.value) || 1)));
 el.restart.addEventListener("click", andPlay(() => setMode("demo")));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", andPlay(() => setView(Number(button.dataset.view))));
+el.dress.addEventListener("click", () => {
+  writeLocal(DRESS_KEY, readLocal(DRESS_KEY) === "off" ? "on" : "off");
+  dressUp();
+});
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", andPlay(toggleSound));
@@ -1673,9 +1691,9 @@ function drawablesOf(scene, target, cx, cy) {
   }
   if (p && !play.riding) {
     const look = pose();
-    out.push({ key: `you:${app.characterKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
+    out.push({ key: `you:${app.wornKey}:${look.pose}:${look.dir}:${look.step}`, x: Math.round(p.x) - 12, y: Math.round(p.y) - 32, w: 24, h: 34, sortY: p.y, layer: 1, show: true, paint: (s) => {
       if (look.pose !== "climb") s.rect(7, 31, 10, 2, art.withAlpha(art.OUTLINE, 0.35));
-      paintCharacter(s, app.character, look, 4, 8);
+      paintCharacter(s, app.worn, look, 4, 8);
     } });
   }
   add(play.drawables(app.t));
@@ -1837,7 +1855,7 @@ function promptFor(target) {
 }
 
 // The owner's face in the dialogue box: { rows, colors }, as paintDialogue wants it.
-function portraitPicture(character = app.character) {
+function portraitPicture(character = app.worn) {
   const g = art.gridSurface(24, 24);
   paintCharacterPortrait(g, normalizeCharacter(character), 0, 0, 24);
   const colors = {};

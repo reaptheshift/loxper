@@ -212,6 +212,58 @@ export function dress(biome, job, seed) {
   return { character, holds: trade.holds ?? null };
 }
 
+// ---------------------------------------------------------------- the owner's clothes
+
+// What the owner puts on in a place, over the character they made. Their colours go with them, so it's still them. top: the
+// coat, the robe, the suit; hat: when theirs doesn't suit the place. The meadow is where they wear their own things.
+const OUTFIT = {
+  sand: { top: "robe", hat: "sunhat", drop: ["scarf", "headphones"] },
+  snow: { top: "parka", hat: "beanie", legs: "#3b4468", shoes: "#4a3426", accent: "#f4ecdc", drop: ["headphones", "apron"] },
+  neon: { top: "glowjacket", hat: "none", legs: "#2f3050", drop: ["scarf", "apron"] },
+  rust: { top: "overalls", hat: "goggles", shoes: "#3a2a22", drop: [] },
+  harbor: { top: "raincoat", hat: "none", shoes: "#f2c53d", drop: ["scarf", "apron"] },
+  orbit: { top: "spacesuit", hat: "bubble", legs: "#d5dbe6", shoes: "#8d95a8", drop: ["scarf", "headphones", "backpack", "tie", "apron"] },
+};
+const COVERS = ["headscarf", "turban"];
+const lightness = (color) => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(color.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0);
+
+// The owner's character as it goes out in this place: the face, the hair, the beard, the glasses and the build stay.
+export function dressFor(biome, character) {
+  const own = normalizeCharacter(character);
+  const outfit = OUTFIT[biome];
+  if (!outfit) return own;
+  const color = own.top.color;
+  const top = { style: outfit.top, color, accent: outfit.accent ?? own.top.accent };
+  if (own.top.style !== outfit.top) {
+    if (biome === "neon") Object.assign(top, { color: mix(color, "#1b1a2c", 0.78), accent: glowOf(color) });
+    if (biome === "rust") Object.assign(top, { color: "#5a4a3c", accent: color });
+    if (biome === "orbit") Object.assign(top, { color: "#f4f6fa", accent: lightness(color) > 200 ? "#ff9a1a" : color });
+  } else top.accent = own.top.accent;
+  const suits = own.hat.style !== "none" && (WARDROBE[biome].hat[own.hat.style] || (own.hat.style === "crown" && biome !== "orbit"));
+  let hat = suits ? own.hat : { style: outfit.hat };
+  if (!suits && outfit.hat === "beanie") hat = { style: "beanie", color: lightness(own.top.accent) > 215 || own.top.accent === color ? "#f2b92e" : own.top.accent };
+  if (biome === "orbit" && COVERS.includes(own.hat.style)) hat = { ...own.hat, glass: true };
+  const bare = own.bottom.style === "shorts" || own.bottom.style === "skirt";
+  return normalizeCharacter({
+    ...own,
+    top,
+    hat,
+    bottom: WARDROBE[biome].outdoors ? { style: "trousers", color: outfit.legs } : biome === "neon" ? { ...own.bottom, color: mix(own.bottom.color, outfit.legs, 0.5) } : biome === "sand" && bare ? { ...own.bottom, style: "trousers" } : own.bottom,
+    shoes: outfit.shoes ?? own.shoes,
+    extras: own.extras.filter((name) => !outfit.drop.includes(name)),
+  });
+}
+
+// The light on a night jacket that's nearest to a colour of the owner's.
+function glowOf(color) {
+  const hue = (c) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    return Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b);
+  };
+  const apart = (c) => Math.abs(Math.atan2(Math.sin(hue(c) - hue(color)), Math.cos(hue(c) - hue(color))));
+  return [...WARDROBE.neon.accent].sort((a, b) => apart(a) - apart(b))[0];
+}
+
 // ---------------------------------------------------------------- what's in the hand
 
 // Small drawings: a letter is a colour, "." is nothing. grip: the cell the hand holds. The outline is drawn around them.
