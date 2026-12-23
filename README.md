@@ -269,9 +269,9 @@ Your project opens as an 8-bit city, with you in it. Make your own character, or
 - **The crew at work.** While a run is live, Rade stands at the lots being built, Toma at the ones being checked, Spasa at the ones being mended, and Vida walks a finished yard trying to break it, numbered when several work at once.
 - **They call you.** Anything that waits for you (a plan to approve, a missing key, a blocked task, your tour) puts a "!" over the robot or the building, and the robot calls you by name when you come near.
 - **Three views:** `1` milestones (the whole map), `2` objectives (one yard), `3` tasks (walking height).
-- **Each project looks and sounds different:** a meadow, a desert, snow, a neon city, a rust yard, a harbor or a station in orbit.
+- **One connected world.** Nine places, each a whole town with its own people, animals, vehicles and sounds: a river town, a desert bazaar, a mountain village, a night city, a foundry town, a port, a moon base, the caves of the underworld, and one that isn't on any map until you find it. Drive the highway, climb the mountain path, sail to the port, take the night train, or fly to the moon from the night city.
 - **Sveta shows you how,** in about two minutes: each step ends when you've done it. `H` hides him and brings him back.
-- **You choose the place.** A river town, a desert bazaar, a mountain village, a night city, a foundry town, a port or a moon base: build where you like it. A road leads out of each to the others, with cars, buses and motorbikes on it: drive to its end, or press `P`, and choose where to.
+- **You choose where to build.** Every project gets a place of its own, and you can visit the others: follow a way out of town, or press `P` and choose where to. `M` is the map.
 - **Your collection.** `C` shows every build you've finished, across all your projects, with who built it and on which models. It stays when a project is deleted, and every picture can be saved as a file.
 - **Full screen, with sound.** Press Space on the title and you're in. `F` switches full screen, `N` the sound, and the menu (`Tab`) has a volume for everything. Music is up to you: put songs in `~/.loxper/music/`, and the game picks them by place and by whether the crew is working.
 

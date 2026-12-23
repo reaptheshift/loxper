@@ -2,7 +2,7 @@
 
 The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place.
 
-**Scope of the game:** the idea is complete. Tasks 3 to 8, 14 and 15 finish and polish it; new game ideas go to the owner first (14 and 15 are the owner's, from 2026-12-23).
+**Scope of the game:** the idea is complete. Tasks 3 to 8 and 14 to 17 finish and polish it; new game ideas go to the owner first (14 to 17 are the owner's, from 2026-12-23).
 
 | # | Task | Waits for | Release |
 |---|------|-----------|---------|
@@ -15,7 +15,8 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **7** | Game: achievements screen | the owner looks at it | 0.7.0 |
 | **14** | Game: townspeople | the owner tries them | 0.7.0 |
 | **15** | Game: how to play | the owner plays it through | 0.7.0 |
-| **8** | Game: test everything, then join `main` | 3–7, 14, 15 | 0.7.0 |
+| **17** | Game: one connected world | the owner walks through it | 0.7.0 |
+| **8** | Game: test everything, then join `main` | 3–7, 14–17 | 0.7.0 |
 | **9** | Design module: web apps first, then websites | the owner's principles | 0.8.0 |
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
@@ -84,20 +85,20 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] **Songs, the player:** plays what's in `~/.loxper/music/` by place and by whether the crew works, with a finale.
 - [x] **Songs, the first 16:** title, finale, one calm and one work song for each environment (made in Suno 2026-12-23).
 - [ ] **A second calm song** for each environment: already made in Suno, not downloaded (7 downloads).
-- [ ] **The owner listens** to all seven environments, the new steps and engines first; what's too loud, too quiet or annoying is changed.
+- [ ] **The owner listens** to all nine places, the new steps and engines first; what's too loud, too quiet or annoying is changed.
 - [ ] **A music pack** other people can get: attached to a GitHub release, downloaded once per computer after a yes. First ask Suno whether that's allowed.
 
 **Done when**
 - Every action above is heard, and the settings are remembered.
 - Nothing plays before the first key press, nothing clicks or cuts off, and the game stays smooth.
-- The owner has listened to all seven environments and approved them.
+- The owner has listened to all nine places and approved them.
 
 ### 5. Every visual flow checked, then improved
 
 **Why:** the parts were checked one by one, never all of it as one experience.
 
 - [ ] **List** every flow: first visit, character by hand and from a photo, walking, talking and writing with attachments, a piece by hand, by trailer and by crane, blueprint, map, yard, a piece returned to rework, a finished milestone, the finished build, a plan that grows, a lost server, a missing key.
-- [ ] **Go through each one** in all seven environments, with pictures. Write down what's unclear, ugly or slow, worst first.
+- [ ] **Go through each one** in all nine places, with pictures. Write down what's unclear, ugly or slow, worst first.
 - [ ] **Check the old list too** (`notes/loxper-world.md`): robots small and easy to miss, bubbles covering what's above them, robots fading out instead of walking, a robot's number changing during a run.
 - [ ] **Show the owner the findings,** then improve: look, movement, feedback, what's clickable.
 - [ ] Take the same pictures again and put them side by side.
@@ -162,7 +163,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** the owner wants to visit the other environments, and to choose where a project is built (2026-12-23).
 
-- [x] A window with the seven places, each with your build in it, from the menu and with `P`.
+- [x] A window with the places, each with your build in it, from the menu and with `P`.
 - [x] Visit one: a ride there, the same pieces, and home exactly as you left it.
 - [x] Build there from now on; asked once, before the first walk in.
 - [x] A road out of every place, on the map too, with a signpost that asks where to; cars, buses and motorbikes on it and in the ride, each place its own (the owner, 2026-12-23).
@@ -172,6 +173,24 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [ ] **Later, only an idea (the owner's):** start another build in another place. To decide first: which project or plan it belongs to, and what the free plot on a visit does until then.
 
 **Done when** the owner has moved a project and gone on building in the new place.
+
+### 17. One connected world
+
+**Why:** "it doesn't make a lot of sense to travel to the moon with a motorbike" (the owner, 2026-12-23). The places become one world, much larger, each with a life of its own. Rules and contracts: `notes/connected-world.md`.
+
+- [x] Nine places on one map: the underworld and the other side are new. Two hidden portals.
+- [x] Each way in its own way: road, mountain path, sea, night train, rocket, ice cave, mine lift, portals, each with its own scenery on the trip.
+- [x] Every place more than four times as big: a town with streets, yards and houses that differ, walls that stop you where you see them, and land round it.
+- [x] Places to find in every one: graveyards, woods, pyramids and tombs, stadium, wrecks, temples.
+- [x] 50 species of animals, each only where it would live.
+- [x] Vehicles of each place, and other ways of moving in orbit and on the other side.
+- [x] The night city: up to 380 people, more traffic, and three monuments one helps to build.
+- [x] A voice for everybody, names that fit the person, from many languages.
+- [ ] **Songs** for the underworld and the other side are in; the trip's song and the night city's third wait in Suno until 2027-01-09 (no downloads left).
+- [ ] **The owner walks through all nine** and says what's missing or wrong.
+- [ ] **Later:** mini games in the places to find (the owner's idea; to be chosen with them first).
+
+**Done when** the owner has travelled every way once and says it's one world.
 
 ### 8. Test everything, then join `main`
 
@@ -264,7 +283,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
 | 13 | One setting on GitHub |
-| 4 | Your ears on the seven environments, the new steps and engines first |
+| 4 | Your ears on the nine places, the new steps and engines first |
 | 14 | An hour in the city: how many people, what they say, whether free talk stays |
 | 15 | The first two minutes with Sveta, as if you had never seen the game |
 | 9 | The design principles, web apps first |

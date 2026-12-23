@@ -8,6 +8,7 @@ const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", 
 const { ROBOTS } = await import(join(PV, "world-sprites.js"));
 const art = await import(join(PV, "world-art.js"));
 const model = await import(join(PV, "world-model.js"));
+const { routesFrom } = await import(join(PV, "world-map.js"));
 const { createSim } = await import(join(PV, "world-sim.js"));
 const hud = await import(join(PV, "world-hud.js"));
 const { paintYardView } = await import(join(PV, "world-yard.js"));
@@ -196,7 +197,9 @@ test("no plan is an empty field with the Gate, the road out and Sveta, who names
   for (const state of [{ plan: null, milestones: [], inFlight: [] }, null, {}]) {
     const world = model.buildWorld(state, null);
     assert.ok(world.empty);
-    assert.deepEqual(world.things.map((t) => t.kind).filter((kind) => kind !== "busstop").sort(), ["gate", "stand", "wayout"]);
+    const ways = world.exits.map((exit) => exit.thing);
+    assert.deepEqual(world.exits.map((exit) => exit.route).sort(), routesFrom(world.biome).map(({ route }) => route.id).sort(), "the ways out are there before the plan");
+    assert.deepEqual(world.things.filter((t) => t.kind !== "busstop" && !ways.includes(t.id)).map((t) => t.kind).sort(), ["gate", "stand", "wayout"]);
     assert.equal(world.yards.length, 0);
     assert.equal(world.site, null, "nothing is being built yet");
     assert.equal(world.parking, null);

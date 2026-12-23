@@ -1,6 +1,6 @@
 # Notes: the game (design and contracts)
 
-Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../specpilot-game`).
+Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../specpilot-game`). Since 2026-12-23 the places are one connected world, much larger: `notes/connected-world.md` has its rules, contracts and files, and wins where the two differ.
 
 ## The idea, in the owner's words
 
@@ -65,8 +65,8 @@ All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure wher
 | `world-folk.js` | the townspeople on the page: drawn, heard, spoken to |
 | `game-folk.mjs` | the server's side of free talk: a small model in Ollama on this computer, never another one |
 | `game-builds.mjs` | the server's side of the collection: one record per project in `~/.loxper/builds`, and the PNG |
-| `world-collection.js`, `build-scenes.js` | the collection's screen, its pictures, and the seven places behind a finished build |
-| `world-places.js` | the window with the seven places, their words, and the ride between them |
+| `world-collection.js`, `build-scenes.js` | the collection's screen, its pictures, and the nine places behind a finished build |
+| `world-places.js` | the window with the nine places and their words (the trip between them is `journey.js`) |
 | `traffic.js`, `traffic-art.js`, `vehicle-solids.js` | pure: who drives on the road out, what they look like in each place, and the drawing of every vehicle from small solids |
 | `world-howto.js` | Sveta's round: the steps, what to practise with, the card |
 | `game-music.mjs` | the server's side of the songs folder (`~/.loxper/music` or `LOXPER_MUSIC`): lists and sends, never writes |
