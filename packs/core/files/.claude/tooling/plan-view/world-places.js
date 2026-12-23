@@ -1,17 +1,17 @@
-// Loxper world: the seven places and the way between them. createPlaces() is the window that asks where to, each place as
-// a picture, and the build stands in one of them only: go there for a look, or build there from now on. createJourney()
-// is the ride, with everybody else who is on the road; it also covers the moment the new city is made in. What moving
-// does to the game is in world.js.
+// Loxper world: where the project is built, and where one goes. createPlaces() is the window "Where to?": a map of the
+// whole world (atlas-art.js) with its nine places and the ways between them (world-map.js), who builds where, and how one
+// gets there. The build stands in one of them only: go there for a look, or build there from now on. Every place is another
+// project's home, as long as there are free ones. The way there is journey.js, what moving does to the game is in world.js.
 
 import { BIOMES, BIOME_NAMES } from "./city-kit.js";
-import { OUTLINE, createRandom, gridSurface, hashString, mix, noise } from "./world-art.js";
-import { paintScene } from "./build-scenes.js";
+import { gridSurface } from "./world-art.js";
 import { finishedPicture } from "./build-blueprint.js";
+import { P, blend } from "./pixel-kit.js";
+import { ICON, atlasBuild, atlasLand, atlasTown, atlasUnknown, boxOf, nextPlace, paintAtlas, paintWay, spotOf, wayIcon } from "./atlas-art.js";
+import { ROUTES, otherEnd, pathBetween, routeOf, routesFrom, verbOf } from "./world-map.js";
 import { paintSmall } from "./world-collection.js";
-import { DRIVE, createVehicle, stepVehicle, vehicleDrawables, vehicleSkin } from "./vehicles.js";
-import { LENGTH, trafficDrawables } from "./traffic-art.js";
-import { kindsInTurn, trafficVehicle } from "./traffic.js";
-import { describeError, fill, h, hintNodes, pixelIcon, pixelText, trapFocus } from "./world-chat.js";
+import { vehicleSkin } from "./vehicles.js";
+import { describeError, fill, h, hintNodes, pixelIcon, pixelText, reducedMotion, trapFocus } from "./world-chat.js";
 
 // ================================================================ pure: words
 
@@ -23,13 +23,20 @@ const ABOUT = {
   rust: "Steam, pipes and old iron. Nothing is ever thrown away.",
   harbor: "Boats, gulls and a lighthouse. The sea decides what kind of day it is.",
   orbit: "A base on the moon, with the Earth in the sky. Nobody goes out without a suit.",
+  cave: "Houses cut into the rock and mushrooms that glow. Nobody misses the sun.",
+  rift: "Islands in the air and doors that stand alone. Nothing here comes from here.",
 };
+const UNKNOWN = { title: "Somewhere else", about: "People talk about a hidden door, up where hardly anybody goes. Nobody says what's behind it." };
+// One more of the same, for the project that comes after all places are taken.
+const ANOTHER = { rift: "another world behind the door", cave: "another town under the mountain" };
 const lower = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 
 /** "sand" → "Desert bazaar", and inside a sentence "the desert bazaar", "in the desert bazaar". */
 export const placeTitle = (place) => BIOMES[place].label;
 export const placeName = (place) => `the ${lower(BIOMES[place].label.replace(/^The /, ""))}`;
-export const inPlace = (place) => `${["harbor", "orbit"].includes(place) ? "at" : "in"} ${placeName(place)}`;
+const AT = { harbor: "at", orbit: "at", rift: "on" };
+export const inPlace = (place) => `${AT[place] ?? "in"} ${placeName(place)}`;
+export const anotherPlace = (place) => ANOTHER[place] ?? `another ${lower(BIOMES[place].label.replace(/^The /, ""))}`;
 
 /** What a place is like, and what you'd ride there. */
 export function placeWords(place) {
@@ -37,139 +44,136 @@ export function placeWords(place) {
   return { about: ABOUT[place], ride: `Yours to ride: ${lower(vehicleSkin(place, "bike").name)}, and ${lower(hauler.name)} with ${lower(hauler.trailer)}.` };
 }
 
+/** What the button says to somebody who stands at a way: "Sail to the port", "Climb to the mountain village". */
+export function wayLabel(route, from) {
+  const to = otherEnd(route, from);
+  return `${verbOf(route, from)} to ${placeName(to)}`;
+}
+
+const BY = { road: "by road", sea: "by boat", rail: "by train", rocket: "by rocket", mine: "through the old mine", portal: "through a door that shouldn't be there" };
+const byWay = ({ route, from }) => {
+  const down = Object.keys(route.ends)[0] !== from;
+  if (route.kind === "climb") return down ? "down the mountain" : "up the mountain";
+  if (route.kind === "cave") return down ? "up through the ice cave" : "down through the ice cave";
+  return BY[route.kind];
+};
+/** How one gets there: "By boat, then by train and by rocket." Twice the same in a row is said once. */
+export function wayWords(legs) {
+  const said = legs.map((leg) => byWay(leg)).filter((words, i, all) => words !== all[i - 1]);
+  if (!said.length) return "";
+  const [one, ...rest] = said;
+  const list = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}` : rest[0];
+  return `${one.charAt(0).toUpperCase()}${one.slice(1)}${list ? `, then ${list}` : ""}.`;
+}
+
+// ---------------------------------------------------------------- pure: who builds where
+
+/** The places the owner knows: all but the other side, until they have found a door to it (or are there, or build there). */
+export function knownPlaces({ found = new Set(), here = null, home = null } = {}) {
+  return BIOME_NAMES.filter((place) => place === here || place === home || routesFrom(place).some(({ route }) => !route.hidden || found.has(route.id)));
+}
+
+/**
+ * May the project be built there? taken: Map place → another project's build. A place with another project in it is only
+ * free for one more when no other place is left.
+ */
+export function mayBuild(place, { home = null, taken = new Map(), known = BIOME_NAMES } = {}) {
+  if (!known.includes(place)) return false;
+  return place === home || !taken.has(place) || known.every((one) => taken.has(one) || one === home);
+}
+
+/** Where a new project is suggested: where it would stand by itself, or else a free place, or that same one again. */
+export function suggestPlace({ home, taken = new Map(), known = BIOME_NAMES }) {
+  if (known.includes(home) && !taken.has(home)) return home;
+  const from = BIOME_NAMES.indexOf(home);
+  const others = BIOME_NAMES.map((_, i) => BIOME_NAMES[(from + 1 + i) % BIOME_NAMES.length]);
+  return others.find((place) => known.includes(place) && !taken.has(place)) ?? home;
+}
+
+/** What another project does there, in a sentence. */
+export function takenWords(build) {
+  if (build.finishedAt) return ` built ${build.name} here, all ${build.total} pieces of it.`;
+  return build.placed ? ` is building ${build.name} here: ${build.placed} of ${build.total} pieces are in.` : ` will build ${build.name} here. No piece is in yet.`;
+}
+
 /**
  * What can be done with the selected place. here: where the owner is; home: where the project is built; first: the
- * question before the first walk in. → { go, stay } (labels, or null) and which of them Enter means.
+ * question before the first walk in; free: whether it may be built there. → { go, stay } (labels, or null) and which of
+ * them Enter means.
  */
-export function choicesFor({ selected, here, home, first = false }) {
-  if (first) return { go: null, stay: "Build here", main: "stay" };
+export function choicesFor({ selected, here, home, first = false, free = true, known = true }) {
+  if (!known) return { go: null, stay: null, main: null };
+  if (first) return { go: null, stay: free ? "Build here" : null, main: free ? "stay" : null };
   const go = selected === here ? null : selected === home ? "Go home" : "Go there";
-  const stay = selected === home ? null : "Build here";
+  const stay = selected === home || !free ? null : "Build here";
   return { go, stay, main: go ? "go" : stay ? "stay" : null };
-}
-
-// ================================================================ the ride
-
-const LASTS = 2.4;
-const OPENS = 0.35; // s: at its end the picture opens like blinds
-const SLAT = 16;
-
-const ROAD = 48; // px: three lanes
-// Where each lane's vehicles stand (their feet, px below the road's top edge): the ones that come towards you, the ones
-// you overtake, and yours, in front of them all so nobody hides you.
-const LANES = { towards: 11, along: 26, own: 41 };
-const roadOf = (height) => Math.round(height * 0.66);
-
-/** The view of a place from the road, as big as the screen. */
-export function journeyScene(place, w, height) {
-  const g = gridSurface(w, height);
-  const ground = roadOf(height);
-  paintScene(g, place, ground);
-  const [a, b, edge] = BIOMES[place].road;
-  const top = ground + 8;
-  g.rect(0, top, w, ROAD, a);
-  for (const y of [top - 1, top + ROAD]) g.rect(0, y, w, 1, mix(edge, OUTLINE, 0.3));
-  for (let y = top + 1; y < top + ROAD - 1; y += 1) for (let x = 0; x < w; x += 1) if (noise(x >> 2, y, 9) > 0.86) g.px(x, y, b);
-  // a whole line between the two directions, a broken one where you may overtake
-  g.rect(0, top + 14, w, 1, edge);
-  for (let x = 6; x < w; x += 34) g.rect(x, top + 30, 14, 1, edge);
-  return g;
-}
-
-/**
- * rider: the character, dressed for the place · vehicle: what they came on ("bike" or "hauler"), load: the pieces on its
- * trailer · seed: who else is on the road · still: nothing moves, and it's shorter.
- */
-export function createJourney({ place, w, h: height, rider, vehicle = "bike", load = [], seed = 1, still = false }) {
-  const lasts = still ? 1.1 : LASTS;
-  const top = roadOf(height) + 8;
-  const fast = w > 520;
-  const start = { bike: -24, hauler: Math.round(w * 0.12) }[vehicle];
-  let own = createVehicle(vehicle, { x: still ? Math.round(w / 2) : start, y: top + LANES.own, dir: 0 });
-  if (!still && vehicle === "hauler") own = { ...own, vx: DRIVE.hauler.top, speed: DRIVE.hauler.top }; // it has been on the road for a while
-  let age = 0;
-
-  // Who else is going somewhere: a bus, a car and a motorcycle each way.
-  const random = createRandom(hashString(`${place}|${seed}|ride`));
-  const next = kindsInTurn(random);
-  const others = [];
-  const queue = (lane, count, from, speed, angle) => {
-    let x = from;
-    for (let k = 0; k < count; k += 1) {
-      const kind = next();
-      x += LENGTH[kind] / 2;
-      others.push(Object.assign(trafficVehicle(place, kind, `${seed}:${lane}:${k}`, { x, y: top + LANES[lane], angle }), { speed: still ? 0 : speed }));
-      x += LENGTH[kind] / 2 + 22 + random() * 46;
-    }
-  };
-  queue("along", w > 420 ? 4 : 3, w * 0.16, fast ? 74 : 58, 0);
-  queue("towards", w > 420 ? 6 : 4, w * 0.3, fast ? 150 : 118, Math.PI);
-
-  return {
-    place,
-    kind: vehicle,
-    lasts,
-    step(dt) {
-      age += dt;
-      if (still) return;
-      own = stepVehicle(own, { dx: 1, dy: 0, boost: fast }, dt, () => false, { load: load.length });
-      for (const v of others) {
-        v.x += (v.angle ? -1 : 1) * v.speed * dt;
-        v.wheel += v.speed * dt;
-      }
-    },
-    // to its end; only the blinds are left
-    skip: () => (age = Math.max(age, lasts - OPENS)),
-    age: () => age,
-    // the engine, as world-sound.js wants it: 0 to 1
-    speed: () => (still || age > lasts - OPENS ? null : Math.min(1, Math.hypot(own.vx ?? 0, own.vy ?? 0) / DRIVE[vehicle].top)),
-    over: () => age >= lasts,
-    // 0: the picture covers everything · up to 1: the city is seen
-    opening: () => (still ? 0 : Math.max(0, Math.min(1, 1 - (lasts - age) / OPENS))),
-    slats(open) {
-      const wide = Math.ceil(SLAT * (1 - open));
-      return Array.from({ length: Math.ceil(w / SLAT) }, (_, i) => ({ x: i * SLAT, w: wide }));
-    },
-    others: () => others,
-    drawables: (t) => [...others.filter((v) => v.x > -50 && v.x < w + 50).flatMap((v) => trafficDrawables(v, { biome: place, t, still })), ...vehicleDrawables(own, { biome: place, t, rider: rider(), load, reducedMotion: still })],
-  };
 }
 
 // ================================================================ the window
 
-const PICTURE = { w: 104, h: 70 };
+// A build that's on its way: what's in place as it is, what's missing as a dark shape.
+function asFarAs({ blueprint, picture }) {
+  const whole = finishedPicture(blueprint);
+  if (whole.data.length !== picture.data.length) return picture;
+  const night = P("#22345c");
+  return { w: whole.w, h: whole.h, data: whole.data.map((color, i) => (color && picture.data[i] !== color ? blend(color, night, 0.7) : color)) };
+}
+
+const PICTURE = { w: 104, h: 62 };
+const MOST = { w: 620, h: 300 };
+const RATE = 24; // pictures a second
+
+/** How the map fits into a box (css px): as large as it can be with the big towns, else with the small ones. */
+export function fitMap(wide, high, ratio = 1) {
+  const sharp = [3, 2.5, 2, 1.5, 1.25, 1].filter((scale) => Number.isInteger(scale * ratio) || Number.isInteger(scale));
+  const fits = (w, tall, least) => sharp.find((scale) => scale >= least && wide / scale >= w && high / scale >= tall);
+  const scale = fits(430, 196, 1.5) ?? fits(300, 140, 1) ?? 1;
+  return { scale, w: Math.max(200, Math.min(MOST.w, Math.floor(wide / scale))), h: Math.max(140, Math.min(MOST.h, Math.floor(high / scale))) };
+}
 
 /**
- * createPlaces(root, hooks) → { open({ first }), close(), isOpen() }
- * hooks: here() · home() · preview(place) → the blueprint that stands or would stand there, or null · locked() → why nothing can
- * be kept, or null · note() → what's said under the pictures, or "" · go(place) · stay(place) → a promise · sound(name) ·
- * onClose()
+ * createPlaces(root, hooks) → { open({ first, route }), close(), isOpen() }
+ * route: the way they stand at (its ID): where it leads is chosen already.
+ * hooks: here() · home() · found() → Set of the hidden ways they know · taken() → Map place → another project's build
+ * ({ id, name, project, placed, total, finishedAt }) · drawing(build) → a promise of what's drawn of it (drawingOf in
+ * world-collection.js), or null; without it the map shows only their names · preview(place) → the blueprint that stands or
+ * would stand there, or null · locked() → why nothing can be kept, or null · note() → what's said beside the buttons, or
+ * "" · go(place, { route }) · stay(place) → a promise · sound(name) · onClose()
  */
 export function createPlaces(root, hooks) {
   let selected = null;
   let first = false;
+  let route = null;
   let wanted = null; // the place they looked at last time
+  let touched = false; // they chose one themselves
   let trap = null;
-  let painting = 0; // counts the openings: a painting that is no longer asked for stops
+  let turn = 0; // counts the openings: a loop that is no longer asked for stops
   let busy = false;
+  let map = null; // { w, h, scale, land, frame, ready, ways }
+  let seen = null; // what taken() said last
 
   const uid = `lx-places-${Math.random().toString(36).slice(2, 7)}`;
   const heading = h("h2", { id: `${uid}-title` });
   const closeButton = h("button", { type: "button", class: "lx-icon-button", "aria-label": "Close", title: "Close (Esc)", onclick: () => close() }, pixelIcon("close"));
+  const canvas = h("canvas", { class: "lx-atlas-picture", "aria-hidden": "true" });
+  const cards = new Map(BIOME_NAMES.map((place) => {
+    const input = h("input", { type: "radio", name: uid, value: place });
+    const name = h("span", { class: "lx-place-name" });
+    const tag = h("span", { class: "lx-place-tag" });
+    input.addEventListener("change", () => choose(place));
+    const card = h("label", { class: "lx-place" }, input, h("span", { class: "lx-place-sign" }, name, tag));
+    card.addEventListener("dblclick", () => run(choices().main));
+    return [place, { card, input, name, tag }];
+  }));
+  const atlas = h("div", { class: "lx-atlas-map", role: "radiogroup", "aria-labelledby": `${uid}-title` }, canvas, [...cards.values()].map((c) => c.card));
+  const box = h("div", { class: "lx-atlas" }, atlas);
+  const scene = h("canvas", { class: "lx-place-scene", width: PICTURE.w, height: PICTURE.h, "aria-hidden": "true" });
   const about = h("div", { class: "lx-place-about", "aria-live": "polite" });
+  const way = h("div", { class: "lx-place-way" });
   const problem = h("p", { class: "lx-field-error", role: "alert" });
   const note = h("p", { class: "lx-note" });
   const goButton = h("button", { type: "button", class: "lx-button is-big", onclick: () => run("go") });
   const stayButton = h("button", { type: "button", class: "lx-button is-big", onclick: () => run("stay") });
-  const cards = new Map(BIOME_NAMES.map((place) => {
-    const input = h("input", { type: "radio", name: uid, value: place });
-    const canvas = h("canvas", { width: PICTURE.w, height: PICTURE.h, "aria-hidden": "true" });
-    const tag = h("span", { class: "lx-place-tag" });
-    input.addEventListener("change", () => select(place));
-    const card = h("label", { class: "lx-place" }, input, canvas, h("span", { class: "lx-place-name" }, pixelText(placeTitle(place), { scale: 2 })), tag);
-    card.addEventListener("dblclick", () => run(choices().main));
-    return [place, { card, input, canvas, tag }];
-  }));
   const form = h(
     "form",
     { class: "lx-card lx-places", role: "dialog", "aria-modal": "true", "aria-labelledby": `${uid}-title`, novalidate: true },
@@ -177,8 +181,8 @@ export function createPlaces(root, hooks) {
       "div",
       { class: "lx-frame" },
       h("header", { class: "lx-card-head" }, heading, closeButton),
-      h("div", { class: "lx-places-body" }, h("div", { class: "lx-places-grid", role: "radiogroup", "aria-labelledby": `${uid}-title` }, [...cards.values()].map((c) => c.card), about)),
-      h("footer", { class: "lx-card-foot" }, h("div", { class: "lx-places-words" }, problem, note), h("div", { class: "lx-row" }, goButton, stayButton)),
+      h("div", { class: "lx-places-body" }, box, h("div", { class: "lx-places-words" }, scene, about, way)),
+      h("footer", { class: "lx-card-foot" }, h("div", { class: "lx-places-note" }, problem, note), h("div", { class: "lx-row" }, goButton, stayButton)),
     ),
   );
   const layer = h("div", { class: "lx-layer is-card", hidden: true }, form);
@@ -187,62 +191,236 @@ export function createPlaces(root, hooks) {
     event.preventDefault();
     run(choices().main);
   });
-  // Enter on a picture does what the bright button says.
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
   form.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.target.type !== "radio") return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Enter on a place does what the bright button says.
+    if (event.key === "Enter" && event.target.type === "radio") {
+      event.preventDefault();
+      return run(choices().main);
+    }
+    const to = ARROWS[event.code] ?? ARROWS[event.key];
+    if (!to || event.target === closeButton) return;
     event.preventDefault();
-    run(choices().main);
+    const next = nextPlace(selected, ...to);
+    if (!next) return;
+    choose(next);
+    cards.get(next).input.focus({ preventScroll: true });
+    hooks.sound("tick");
   });
+  addEventListener("resize", () => layer.hidden || measure());
 
-  const choices = () => choicesFor({ selected, here: hooks.here(), home: hooks.home(), first });
+  const NOBODY = new Map();
+  const taken = () => hooks.taken?.() ?? NOBODY;
+  const found = () => hooks.found?.() ?? new Set();
+  // The way they stand at is no secret any more, whatever was found.
+  const ways = () => (route ? new Set([...found(), route.id]) : found());
+  const facts = () => ({ here: hooks.here(), home: hooks.home(), taken: taken(), known: knownPlaces({ found: ways(), here: hooks.here(), home: hooks.home() }) });
+  const choices = () => {
+    const now = facts();
+    const what = choicesFor({ ...now, selected, first, free: mayBuild(selected, now), known: now.known.includes(selected) });
+    return byRoute() && what.go ? { ...what, go: wayLabel(route, now.here) } : what;
+  };
+  const byRoute = () => Boolean(route && selected === otherEnd(route, hooks.here()));
+  // What they'd travel: the way they stand at, or the shortest one they know.
+  const legs = () => {
+    const { here, known } = facts();
+    if (first || selected === here || !known.includes(selected)) return [];
+    return byRoute() ? [{ route, from: here, to: selected }] : pathBetween(here, selected, ways());
+  };
 
-  function select(place) {
-    const before = selected;
+  function choose(place) {
+    touched = true;
     selected = place;
     problem.textContent = "";
     render();
-    if (first && before !== place) {
-      painting += 1;
-      paint(painting, [place, ...BIOME_NAMES.filter((other) => other !== place)]); // the build stands where they'd build
+  }
+
+  // ---------------------------------------------------------------- what is drawn
+
+  const small = new Map(); // a build's picture on the map, by what it's made from
+  const drawings = new Map(); // another project's build → what's drawn of it, or null while it's on its way
+  const ownPictures = new WeakMap(); // blueprint → its picture
+  const pictureOf = (blueprint) => {
+    if (!ownPictures.has(blueprint)) ownPictures.set(blueprint, finishedPicture(blueprint));
+    return ownPictures.get(blueprint);
+  };
+  // What stands in a place: { picture, own }, or null.
+  function standsIn(place) {
+    const { home, taken: others } = facts();
+    if (place === (first ? selected : home) && !(first && others.has(place) && !mayBuild(place, facts()))) {
+      const blueprint = hooks.preview(place);
+      if (blueprint) return { id: "own", picture: pictureOf(blueprint), own: true };
+    }
+    const build = others.get(place);
+    if (!build) return null;
+    const id = `${build.id}:${build.updatedAt ?? build.placed}`;
+    if (!drawings.has(id)) {
+      drawings.set(id, null);
+      const now = turn;
+      Promise.resolve(hooks.drawing?.(build) ?? null).then((drawing) => {
+        drawings.set(id, !drawing?.picture ? null : drawing.finished ? drawing.picture : asFarAs(drawing));
+        if (now === turn && drawing) paintScene();
+      }, () => {}); // it can't be read right now: its name is enough
+    }
+    const picture = drawings.get(id);
+    return picture ? { id, picture, own: false } : null;
+  }
+
+  function measure() {
+    const wide = Math.floor(box.clientWidth);
+    const high = Math.floor(box.clientHeight);
+    if (!wide || !high) return;
+    const size = fitMap(wide, high, globalThis.devicePixelRatio || 1);
+    if (map && map.w === size.w && map.h === size.h && map.scale === size.scale) return;
+    map = { ...size, land: null, ways: null, ready: [], frame: gridSurface(size.w, size.h) };
+    small.clear();
+    Object.assign(canvas, { width: size.w, height: size.h });
+    Object.assign(atlas.style, { width: `${size.w * size.scale}px`, height: `${size.h * size.scale}px` });
+    atlas.classList.toggle("is-tight", size.w * size.scale < 560);
+    for (const [place, { card }] of cards) {
+      const area = boxOf(place, size.w, size.h);
+      Object.assign(card.style, { left: `${area.x * size.scale}px`, top: `${area.y * size.scale}px`, width: `${area.w * size.scale}px`, height: `${area.h * size.scale}px`, zIndex: String(1 + spotOf(place, size.w, size.h).y) });
     }
   }
 
+  // A town a frame, so the window is there at once; then only what moves.
+  function frame(now, time, last) {
+    if (now !== turn) return;
+    const still = reducedMotion();
+    if (time - last < 1000 / RATE - 2) return requestAnimationFrame((next) => frame(now, next, last));
+    if (map) {
+      const known = facts().known;
+      const routes = ROUTES.filter((one) => !one.hidden || ways().has(one.id));
+      const key = routes.map((one) => one.id).join();
+      if (!map.bare) map.bare = atlasLand(map.w, map.h);
+      if (map.ways !== key) {
+        map.ways = key;
+        map.land = gridSurface(map.w, map.h);
+        map.land.data.set(map.bare.data);
+        for (const one of routes) paintWay(map.land, one.id, map.w, map.h);
+      }
+      const next = [selected, ...BIOME_NAMES].find((place) => !map.ready.includes(place));
+      if (next) {
+        if (known.includes(next)) atlasTown(next, map.w, map.h);
+        map.ready.push(next);
+      }
+      if (seen !== taken()) {
+        seen = taken();
+        if (first && !touched) selected = suggestPlace(facts());
+        render();
+      }
+      const builds = new Map();
+      for (const place of map.ready) {
+        const stands = standsIn(place);
+        if (!stands) continue;
+        const name = stands.own ? stands.picture : stands.id;
+        if (!small.has(name)) small.set(name, atlasBuild(stands.picture, map.w, map.h));
+        builds.set(place, { picture: small.get(name), own: stands.own });
+      }
+      paintAtlas(map.frame, { land: map.land, t: time / 1000, still, towns: map.ready, known: new Set(known), builds, here: first ? null : hooks.here(), selected, legs: legs(), routes });
+      put(canvas, map.frame);
+    }
+    requestAnimationFrame((next) => frame(now, next, time));
+  }
+  const put = (target, g) => target.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(g.data.buffer, g.data.byteOffset, g.data.byteLength), g.w, g.h), 0, 0);
+
+  let painted = null;
+  function paintScene() {
+    const known = facts().known.includes(selected);
+    const stands = known ? standsIn(selected) : null;
+    const name = `${selected}:${known}:${stands?.id ?? ""}`;
+    if (painted?.name === name && painted.picture === stands?.picture) return;
+    painted = { name, picture: stands?.picture };
+    put(scene, known ? paintSmall({ finished: true, place: selected, picture: stands?.picture ?? null }, PICTURE.w, PICTURE.h, 9) : atlasUnknown(PICTURE.w, PICTURE.h));
+  }
+
+  // ---------------------------------------------------------------- what is said
+
+  function tagOf(place, { here, home, taken: others, known }) {
+    if (!known.includes(place)) return null;
+    if (first && place === suggestPlace({ home, taken: others, known })) return { label: "Suggested", own: true };
+    if (!first && place === home && hooks.preview(home)) return { label: "Your build", own: true };
+    if (!first && place === home) return { label: "You build here", own: true };
+    if (others.has(place)) return { label: short(others.get(place).project, 20), own: false };
+    return !first && place === here ? { label: "You are here", own: true } : null;
+  }
+
   function render() {
-    const [here, home] = [hooks.here(), hooks.home()];
-    const planned = Boolean(hooks.preview(home)); // before the plan nothing stands there yet
-    for (const [place, { card, input, tag }] of cards) {
+    const now = facts();
+    const { here, home, taken: others, known } = now;
+    for (const [place, { card, input, name, tag }] of cards) {
       input.checked = place === selected;
       card.classList.toggle("is-on", place === selected);
-      const label = first ? (place === home ? "Suggested" : "") : place === home && planned ? "Your build is here" : place === here ? "You are here" : place === home ? "You build here" : "";
-      fill(tag, label ? pixelText(label.toUpperCase(), { scale: 2, small: true }) : "");
+      card.classList.toggle("is-here", !first && place === here);
+      const label = tagOf(place, now);
+      const title = known.includes(place) ? placeTitle(place) : UNKNOWN.title;
+      card.classList.toggle("is-secret", !known.includes(place)); // a question mark is all there is to see
+      if (name.dataset.said !== title) (name.dataset.said = title), fill(name, pixelText(title.toUpperCase(), { scale: 2, small: true, hidden: true }), h("span", { class: "lx-sr", text: title }));
+      const said = label ? `${label.label}:${label.own}` : "";
+      if (tag.dataset.said !== said) {
+        tag.dataset.said = said;
+        fill(tag, label ? [pixelText(label.label.toUpperCase(), { scale: 2, small: true, hidden: true }), h("span", { class: "lx-sr", text: `. ${label.own ? label.label : `${others.get(place)?.project} is built here`}` })] : "");
+        tag.classList.toggle("is-own", Boolean(label?.own));
+      }
       tag.hidden = !label;
     }
-    const words = placeWords(selected);
-    const blueprint = hooks.preview(selected);
+
+    const known2 = known.includes(selected);
+    const free = mayBuild(selected, now);
+    const other = known2 && selected !== home ? others.get(selected) : first ? others.get(selected) : null;
+    const blueprint = known2 && !(other && !free) ? hooks.preview(selected) : null;
     fill(
       about,
-      h("strong", { text: placeTitle(selected) }),
-      h("p", { text: words.about }),
-      blueprint ? h("p", { text: `${first ? "You'd build" : selected === home ? "What stands there:" : "Build here, and it's"} ${blueprint.name}, ${blueprint.what}.` }) : null,
-      h("p", { class: "lx-note", text: words.ride }),
+      h("strong", { class: "lx-place-title" }, known2 ? placeTitle(selected) : UNKNOWN.title),
+      h("p", { text: known2 ? ABOUT[selected] : UNKNOWN.about }),
+      other ? h("p", {}, h("b", { text: other.project }), takenWords(other)) : null,
+      blueprint && (first || selected === home || free) ? h("p", { text: `${first ? "You'd build" : selected === home ? "What stands there:" : "Build here, and it's"} ${blueprint.name}, ${blueprint.what}.` }) : null,
     );
+
+    const trip = legs();
+    const icons = trip.flatMap((leg, i) => [i ? h("span", { class: "lx-way-then", "aria-hidden": "true" }, pixelIcon("right")) : null, iconOf(leg.route.kind)]);
+    fill(
+      way,
+      trip.length ? [h("div", { class: "lx-way-icons" }, icons), h("p", {}, trip.length === 1 && !(trip[0].route.hidden && !found().has(trip[0].route.id)) ? h("b", { text: `${trip[0].route.name}. ` }) : null, wayWords(trip))]
+        : !known2 ? h("p", { text: "It will be on the map once you've found the way." })
+        : first ? h("p", { text: placeWords(selected).ride })
+        : [h("p", {}, h("b", { text: "You are here." })), h("p", { class: "lx-note", text: placeWords(selected).ride })],
+    );
+
     const { go, stay, main } = choices();
     const locked = hooks.locked();
     for (const [button, label, id] of [[goButton, go, "go"], [stayButton, stay, "stay"]]) {
       button.hidden = !label;
-      if (label) fill(button, pixelText(label, { scale: 2 }));
+      if (label && button.dataset.said !== label) (button.dataset.said = label), fill(button, pixelText(label, { scale: 2 }));
       button.classList.toggle("is-primary", main === id);
       button.disabled = busy || (id === "stay" && Boolean(locked));
     }
-    note.textContent = first ? "You can change it at any time, in the menu." : !go && !stay ? "This is where you are, and where you build." : !stay ? "" : locked ? locked : hooks.note();
+    const full = other && free; // every place is somebody's: this one gets a second project
+    note.textContent = !known2 ? ""
+      : other && !free ? `One project in each place while there are free ones.${first ? " Pick another." : selected === here ? "" : " You can visit it."}`
+      : full && stay ? `Every place has a project by now, so yours gets ${anotherPlace(selected)}.`
+      : first ? "You can change it at any time, with P."
+      : !go && !stay ? "This is where you are, and where you build."
+      : !stay ? "" : locked ? locked : hooks.note();
+    paintScene();
   }
+
+  function iconOf(kind) {
+    const icon = h("canvas", { width: ICON.w, height: ICON.h, class: "lx-way-icon", "aria-hidden": "true" });
+    put(icon, wayIcon(kind));
+    return icon;
+  }
+
+  // ---------------------------------------------------------------- what is done
 
   async function run(what) {
     if (!what || busy) return;
     const place = selected;
     if (what === "go") {
+      const by = byRoute() ? { route: route.id } : {};
       close();
-      return hooks.go(place);
+      return hooks.go(place, by);
     }
     if (hooks.locked()) return;
     busy = true;
@@ -259,37 +437,31 @@ export function createPlaces(root, hooks) {
     }
   }
 
-  // One picture a frame, so the window is there at once.
-  function paint(turn, list = [...BIOME_NAMES]) {
-    const place = list.shift();
-    if (!place || turn !== painting) return;
-    const blueprint = place === (first ? selected : hooks.home()) ? hooks.preview(place) : null; // it stands in one place
-    const g = paintSmall(blueprint ? { finished: true, place, picture: finishedPicture(blueprint) } : { finished: true, place, picture: null }, PICTURE.w, PICTURE.h, 9);
-    cards.get(place).canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(g.data.buffer), g.w, g.h), 0, 0);
-    requestAnimationFrame(() => paint(turn, list));
-  }
-
   function open(options = {}) {
     if (!layer.hidden) return;
     first = Boolean(options.first);
-    busy = false;
-    problem.textContent = "";
     const here = hooks.here();
-    // Enter goes: home from a visit, else to the place they were looking at, else to the next one
-    selected = first ? here : here !== hooks.home() ? hooks.home() : wanted && wanted !== here ? wanted : BIOME_NAMES[(BIOME_NAMES.indexOf(here) + 1) % BIOME_NAMES.length];
+    const at = options.route ? routeOf(typeof options.route === "string" ? options.route : options.route.id) : null;
+    route = at && here in at.ends ? at : null;
+    [busy, touched, seen, painted] = [false, false, taken(), null];
+    problem.textContent = "";
+    // Enter goes: by the way they stand at, home from a visit, else to the place they were looking at, else to the next one
+    selected = first ? suggestPlace(facts()) : route ? otherEnd(route, here) : here !== hooks.home() ? hooks.home() : wanted && wanted !== here ? wanted : routesFrom(here)[0].to;
     fill(heading, pixelText(first ? "Where do we build?" : "Where to?", { scale: 3 }));
     layer.hidden = false;
+    measure();
     render();
-    painting += 1;
-    paint(painting, [selected, ...BIOME_NAMES.filter((place) => place !== selected)]);
+    turn += 1;
+    const now = turn;
+    requestAnimationFrame((time) => frame(now, time, 0));
     trap = trapFocus(form, { onEscape: () => close() });
-    cards.get(selected).input.focus();
+    cards.get(selected).input.focus({ preventScroll: true });
     hooks.sound("open");
   }
 
   function close() {
     if (layer.hidden || busy) return;
-    painting += 1;
+    turn += 1;
     wanted = selected;
     layer.hidden = true;
     trap?.release();
@@ -298,3 +470,5 @@ export function createPlaces(root, hooks) {
 
   return { open, close, isOpen: () => !layer.hidden };
 }
+
+const short = (words, most) => (words.length > most ? `${words.slice(0, most - 1).trimEnd()}…` : words);

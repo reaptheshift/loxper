@@ -1886,8 +1886,10 @@ function mudHut(g, b, spec, st) {
         for (let j = y; j < h - 1; j += 1) l.px(i, j, (j - y) < 2 ? reed[2] : (weave === 1 ? (i + j) % 5 === 0 || (i - j + 99) % 5 === 0 : weave === 2 ? (((i >> 2) + (j >> 1)) & 1) && i % 4 < 3 : (i + (j >> 2)) % 3 === 0) ? reed[0] : (j + row) % 14 < 2 && weave !== 1 ? thread : (j % 7) < 1 ? mix(reed[1], reed[0], 0.6) : reed[1]);
       }
     });
-    for (const [k, r] of [[0, cx - 3], [1, cx - 7]]) ring(g, cx, h * 0.5, r, h * 0.5 - top - 1 - k * 4, k ? reed[0] : reed[2], 1.6);
-    for (const px of [2, w - 6]) g.part((l) => { tube(l, px, Math.round(h * 0.4), 4, h - 1 - Math.round(h * 0.4), reed); for (let y = Math.round(h * 0.44); y < h - 3; y += 5) l.rect(px, y, 4, 1, "#6b4a20"); });
+    const ties = spec.pick(["#6b4a20", "#6b4a20", cloth[0], "#2d6f7e", "#a34f2a"]);
+    const apart = spec.int(4, 6);
+    for (const [k, r] of spec.pick([[[0, cx - 3], [1, cx - 7]], [[0, cx - 3]], [[0, cx - 3], [1, cx - 6], [2, cx - 9]]])) ring(g, cx, h * 0.5, r, h * 0.5 - top - 1 - k * 4, k ? reed[0] : reed[2], 1.6);
+    for (const px of [2, w - 6]) g.part((l) => { tube(l, px, Math.round(h * 0.4), 4, h - 1 - Math.round(h * 0.4), reed); for (let y = Math.round(h * 0.44); y < h - 3; y += apart) l.rect(px, y, 4, 1, ties); });
     g.rect(door.x - 1, door.y - 1, door.w + 2, door.h + 1, reed[0]);
     g.rect(door.x, door.y, door.w, door.h, "#3a2418");
     g.rect(door.x, door.y, door.w, 6, cloth[0]);
@@ -2025,13 +2027,21 @@ function neonPlan(d) {
 // ---------------------------------------------------------------- writing nobody here can read
 
 // Signs in three scripts: strokes on a grid of 3 × 3 points, picked by dice. 0: beams, 1: slanted, 2: boxes and dots.
-function glyph(g, x, y, size, seed, style, color) {
+export function glyph(g, x, y, size, seed, style, color) {
   const m = (size - 1) >> 1;
   const e = size - 1;
   const bit = (n) => hash8(seed, n, style + 5) & 1;
   const row = (at, from, to) => g.rect(x + from, y + at, to - from + 1, 1, color);
   const col = (at, from, to) => g.rect(x + at, y + from, 1, to - from + 1, color);
   if (style === 0) {
+    if (bit(2) && bit(4)) {
+      // A sign with a cross in it is the same left and right: with arms bent one way round it could become a swastika.
+      row(m, 0, e); col(m, 0, e);
+      if (bit(1)) row(0, 0, e);
+      if (bit(3) || !bit(1)) row(e, 0, e);
+      if (bit(5)) { col(0, m, e); col(e, m, e); } else if (bit(6)) { col(0, 0, m); col(e, 0, m); }
+      return;
+    }
     row(0, bit(1) ? 0 : m, e);
     if (bit(2)) row(m, 0, e);
     if (bit(3)) row(e, 0, e); else row(e, 0, m);
@@ -2041,7 +2051,7 @@ function glyph(g, x, y, size, seed, style, color) {
   } else if (style === 1) {
     if (bit(1)) stroke(g, x, y + e, x + e, y, color); else stroke(g, x, y, x + e, y + e, color);
     if (bit(2)) row(0, 0, e); else col(0, 0, m);
-    if (bit(3)) row(m, m, e);
+    if (bit(3) && bit(2) === bit(4)) row(m, m, e); // no bar through a Z or an N: that is a sign of its own, and a bad one
     if (bit(4)) col(e, m, e); else row(e, 0, m);
   } else {
     const side = bit(1) ? e : m;
@@ -4264,7 +4274,7 @@ function portHut(g, b, spec, st) {
   const mark = spec.int(0, 3);
   const my = Math.round(top + rise * 0.72);
   if (mark < 2) g.part((l) => ball(l, cx, my, 2.6, 2.6, ["#3f6f8a", "#58b0c8", "#dff2fa"]), { outline: white });
-  else if (mark === 2) { const n = String(1 + (salt % 29)); g.rect(Math.round(cx - textWidth(n) / 2) - 1, my - 2, textWidth(n) + 2, 7, white); text(g, Math.round(cx - textWidth(n) / 2), my - 1, n, "#2b3a5a"); }
+  else if (mark === 2) { const n = String(1 + (salt % 12)); g.rect(Math.round(cx - textWidth(n) / 2) - 1, my - 2, textWidth(n) + 2, 7, white); text(g, Math.round(cx - textWidth(n) / 2), my - 1, n, "#2b3a5a"); }
   else { for (const [dx, dy] of [[0, -3], [0, -2], [-3, -1], [-2, -1], [2, -1], [3, -1], [-1, 1], [-2, 2], [1, 1], [2, 2]]) g.px(Math.round(cx) + dx, my + dy, "#ff9a5a"); g.rect(Math.round(cx) - 1, my - 1, 3, 2, "#ffb870"); } // a star of the sea
   g.flip(Math.round(cx), 2, 9, 7, 4, (k) => { g.rect(Math.round(cx), 2, 1, 6, "#4a5560"); for (let i = 0; i < 6; i += 1) g.rect(Math.round(cx) + 1 + i, 2 + Math.round(Math.sin((i + k * 1.6) * 1.1) * 0.6 + 0.4), 1, 3 - (i >> 2), flag); });
 }

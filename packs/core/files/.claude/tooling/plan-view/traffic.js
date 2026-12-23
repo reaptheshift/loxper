@@ -26,11 +26,11 @@ const DRIVEN = {
 };
 // How many of each there are, in a place with this many px of lanes; more in a bigger one.
 const MIX = {
-  meadow: { lanes: 38000, kinds: { car: 9, bike: 4, van: 3, truck: 2, bus: 3, tractor: 2, cart: 2 } },
-  sand: { lanes: 34000, kinds: { car: 4, bike: 3, truck: 2, bus: 2, cart: 3, camels: 2 } },
+  meadow: { lanes: 33000, kinds: { car: 9, bike: 4, van: 3, truck: 2, bus: 3, tractor: 2, cart: 2 } },
+  sand: { lanes: 32000, kinds: { car: 4, bike: 3, truck: 2, bus: 2, cart: 3, camels: 2 } },
   snow: { lanes: 24000, kinds: { car: 5, bike: 3, plow: 2, sleigh: 4, bus: 2 } },
-  neon: { lanes: 70000, kinds: { car: 25, taxi: 13, bike: 12, van: 8, bus: 6, tram: 6 } },
-  rust: { lanes: 52000, kinds: { truck: 8, car: 7, tanker: 4, bike: 4, tractor: 4, bus: 3 } },
+  neon: { lanes: 57000, kinds: { car: 25, taxi: 13, bike: 12, van: 8, bus: 6, tram: 6 } },
+  rust: { lanes: 47000, kinds: { truck: 8, car: 7, tanker: 4, bike: 4, tractor: 4, bus: 3 } },
   harbor: { lanes: 41000, kinds: { car: 9, truck: 7, trike: 5, bike: 5, forklift: 4, bus: 4 } },
   orbit: { lanes: 31000, kinds: { car: 6, bus: 3, truck: 3, tanker: 2, bike: 2 } },
   cave: { lanes: 33000, kinds: { carts: 6, beetle: 5, bike: 3, car: 3, bus: 1 } },
@@ -46,7 +46,7 @@ export function trafficVehicle(biome, kind, seed, { x = 0, y = 0, angle = 0 } = 
   const { paints, rider, tail } = trafficSkin(biome, kind);
   const v = { kind, x, y, angle: 0, heading: 0, view: 0, speed: 0, wheel: 0, paint: paints > 1 ? Math.floor(d() * paints) : 0, rider: rider ? dress(biome, "neighbour", Math.floor(d() * 1e6)).character : null };
   if (legsOf(kind)) v.legs = legsOf(kind);
-  if (tail.length) v.tail = tail.map(({ at, long }) => ({ at, axle: long * 0.3, x, y, angle: 0, heading: 0, view: 0, wheel: 0, ...(kind === "camels" && { legs: "camel" }) }));
+  if (tail.length) v.tail = tail.map(({ at, long }) => ({ at, axle: long * 0.3, aside: 0, x, y, angle: 0, heading: 0, view: 0, wheel: 0, ...(kind === "camels" && { legs: "camel" }) }));
   if (angle) Object.assign(v, { angle, heading: Math.round((angle / Math.PI) * 4 + 8) % 8, view: Math.round((angle / Math.PI) * 8 + 16) % 16 });
   return v;
 }
@@ -213,6 +213,9 @@ function onTheRoad(it) {
     if (length > 90) stopsOn.set(near.lane, [...(stopsOn.get(near.lane) ?? []), s].sort((a, b) => a - b));
   }
 
+  // many who share one road out stay longer, or it would be empty in the middle of the town
+  const stays = Math.max(1, most / Math.max(1, net.outs.length) / 14);
+
   const F = { x: 0, y: 0 };
   const R = { x: 0, y: 0 };
   // A point on the way it takes, s px along its path; before its start and after its end on the paths before and after.
@@ -253,10 +256,10 @@ function onTheRoad(it) {
       at = part.at;
       along(v, v.s - back + part.axle, F);
       along(v, v.s - back - part.axle, R);
-      part.x = (F.x + R.x) / 2;
-      part.y = (F.y + R.y) / 2;
-      part.wheel = v.wheel;
       before = Math.atan2(F.y - R.y, F.x - R.x);
+      part.x = (F.x + R.x) / 2 + Math.sin(before) * part.aside;
+      part.y = (F.y + R.y) / 2 - Math.cos(before) * part.aside;
+      part.wheel = v.wheel;
       turnTo(part, before);
     }
     return v;
@@ -271,8 +274,8 @@ function onTheRoad(it) {
     const drive = DRIVEN[kind];
     const v = Object.assign(trafficVehicle(biome, kind, `${world.seed}:${it.made}`), {
       id: it.made, layer: "road", path: lane, s, next: -1, past: [], front: shape.long / 2, back: shape.long / 2 + shape.back, axle: shape.long * 0.3,
-      top: drive.top * (0.88 + random() * 0.24), aside: 0, swing: 0, slide: 0, goal: -1, trips: 5 + Math.floor(random() * 14), odo: 0, granted: false, asked: false, hindered: 0,
-      waited: 0, retry: 2, idle: 0, honked: -99, stop: -1, pause: 0, age: 0, spin: null, until: 0,
+      top: drive.top * (0.88 + random() * 0.24), aside: 0, swing: 0, slide: 0, goal: -1, trips: Math.floor((6 + random() * 14) * stays), odo: 0, granted: false, asked: false, hindered: 0,
+      waited: 0, retry: 2, idle: 0, honked: -99, holds: -1, stop: -1, pause: 0, age: 0, spin: null, until: 0,
     });
     v.wheel = random() * 40;
     v.speed = still ? 0 : v.top * 0.7;
@@ -287,14 +290,14 @@ function onTheRoad(it) {
     return v;
   }
   // Which kinds are missing most, against how many there should be.
-  function wanted() {
+  function wanted(fit = (kind) => fits[kind].any) {
     const have = {};
     for (const v of road) have[v.kind] = (have[v.kind] ?? 0) + 1;
     let best = null;
     let least = Infinity;
     for (const [kind, n] of Object.entries(mix)) {
       const part = ((have[kind] ?? 0) + 0.5 + random() * 0.5) / n;
-      if (part < least && fits[kind].any) [best, least] = [kind, part];
+      if (part < least && fit(kind)) [best, least] = [kind, part];
     }
     return best;
   }
@@ -369,10 +372,10 @@ function onTheRoad(it) {
 
   // How far the way is free of whoever isn't traffic, from its nose on: { d, who } into LOOK.
   const LOOK = { d: Infinity, who: null };
-  function look(v, reach, aside) {
+  function look(v, reach, aside, more = 0) {
     LOOK.d = Infinity;
     LOOK.who = null;
-    const half = SHAPE[v.kind].wide + 3;
+    const half = SHAPE[v.kind].wide + 3 + more;
     for (let d = 0; d <= reach; d += 9) {
       along(v, v.s + v.front + d, F);
       let { x, y } = F;
@@ -397,10 +400,11 @@ function onTheRoad(it) {
     const nose = v.s + v.front;
     const p = paths[v.path];
     let room = Infinity;
-    for (let k = list.indexOf(v) - 1; k >= 0; k -= 1) if (Math.abs(list[k].aside - v.aside) < 17) {
-      room = list[k].s - list[k].back - nose - GAP;
+    // nobody passes on the inside of somebody who is just getting past something
+    const first = list[list.indexOf(v) - 1];
+    if (first) {
+      room = first.s - first.back - nose - GAP;
       if (p.at === undefined) return room;
-      break;
     }
     let rest = p.length - nose;
     let way = p;
@@ -426,9 +430,18 @@ function onTheRoad(it) {
     const n = crossing.ways.length;
     for (const e of inside[at]) {
       if (e.v === v) break; // whoever was let in later drives behind it
-      if (e.way === way.id || paths[e.way].from !== way.from) continue;
+      if (e.way === way.id) continue;
       const tail = e.v.odo - e.start - e.v.back;
-      if (tail <= crossing.last[paths[e.way].slot * n + way.slot]) room = Math.min(room, rest + tail - GAP);
+      if (paths[e.way].from !== way.from) {
+        // it was let in before the other one was through, and waits short of its way
+        if (tail <= crossing.last[paths[e.way].slot * n + way.slot]) room = Math.min(room, rest + Math.max(0, crossing.first[way.slot * n + paths[e.way].slot]) - 5);
+        continue;
+      }
+      if (tail <= crossing.last[paths[e.way].slot * n + way.slot]) {
+        // one of them may cut the corner: as the crow flies counts too
+        const back = e.v.tail ? e.v.tail.at(-1) : e.v;
+        room = Math.min(room, rest + tail - GAP, Math.max(0, Math.hypot(back.x - v.x, back.y - v.y) - v.front * 0.8 - e.v.front * 0.8 - 4));
+      }
     }
     const beyond = on[way.to];
     if (beyond.length) room = Math.min(room, rest + way.length + beyond.at(-1).s - beyond.at(-1).back - GAP);
@@ -457,6 +470,9 @@ function onTheRoad(it) {
   }
   const crosses = (crossing, a, b) => crossing.last[paths[a].slot * crossing.ways.length + paths[b].slot] >= 0;
 
+  // Whoever has waited long keeps the crossing clear for itself, even while there's no room behind it yet; only not for ever.
+  const patient = (v) => clock - v.since > 6 && (clock - v.since) % 15 > 5;
+
   function takeTurns(crossing, dt) {
     const queue = asking[crossing.id];
     const now = inside[crossing.id];
@@ -476,7 +492,7 @@ function onTheRoad(it) {
       }
       const list = on[v.path];
       const at = list.indexOf(v);
-      if ((at > 0 && !list[at - 1].granted) || v.hindered > 0 || crossing.lock) continue;
+      if ((at > 0 && !list[at - 1].granted) || v.hindered > 0 || crossing.lock || crossing.wait > clock) continue;
       const way = paths[v.next];
       const room = roomBehind(way.to, v.next) >= v.front + v.back + GAP + way.mouth;
       const blocked = v.idle > 1 && standsIn(v.next);
@@ -492,12 +508,12 @@ function onTheRoad(it) {
       }
       v.held = 0;
       let free = true;
-      for (const e of now) if (e.way !== v.next && paths[e.way].from !== way.from && e.v.odo - e.start - e.v.back <= last[paths[e.way].slot * n + way.slot]) {
+      for (const e of now) if (e.way !== v.next && paths[e.way].from !== way.from && e.v.odo - e.start - e.v.back <= last[paths[e.way].slot * n + way.slot] && crossing.first[way.slot * n + paths[e.way].slot] < v.front + 34) {
         free = false;
         break;
       }
       // nobody jumps the queue in front of somebody who only waits for the crossing, or for room in the same street
-      if (free) for (let j = 0; j < k; j += 1) if (!queue[j].hindered && paths[queue[j].next].from !== way.from && (paths[queue[j].next].to === way.to || (!queue[j].held && (crosses(crossing, v.next, queue[j].next) || crosses(crossing, queue[j].next, v.next))))) {
+      if (free) for (let j = 0; j < k; j += 1) if (!queue[j].hindered && paths[queue[j].next].from !== way.from && (paths[queue[j].next].to === way.to || ((!queue[j].held || patient(queue[j])) && (crosses(crossing, v.next, queue[j].next) || crosses(crossing, queue[j].next, v.next))))) {
         free = false;
         break;
       }
@@ -513,14 +529,19 @@ function onTheRoad(it) {
   // ---- getting past what stands in the way
 
   const across = (lane, s) => paths[lane.twin].length * (1 - s / lane.length); // the same place on the lane beside it
+  // It doesn't need the other lane any more.
+  function lets(v) {
+    if (v.holds >= 0) held[v.holds] = Infinity;
+    v.holds = -1;
+  }
   // Out into the other lane, past it and back, when that's free for long enough. Whoever comes there waits meanwhile.
   function overtakes(v) {
     const lane = paths[v.path];
     const own = v.front + v.back;
-    if (own > 70 || held[lane.twin] !== Infinity || v.aside || v.granted) return false;
+    if (own > 150 || held[lane.twin] !== Infinity || v.aside || v.granted) return false;
     let last = 0;
     for (let d = 0; d < last + own + 24; d += 8) {
-      if (d > 190) return false;
+      if (d > 260) return false;
       along(v, v.s + v.front + d, F);
       if (grid.at(F.x, F.y, SHAPE[v.kind].wide + 3, v.id)) last = d;
     }
@@ -529,19 +550,50 @@ function onTheRoad(it) {
     for (const o of on[v.path]) if (o !== v && o.s > v.s && o.s - o.back < until + v.front + 12) return false;
     const [from, to] = [across(lane, until + v.front + 8), across(lane, v.s - v.back)];
     for (const o of on[lane.twin]) if (o.s + o.front + (o.speed * o.speed) / 200 > from - 16 && o.s - o.back < to + 12) return false;
-    if (look(v, last + own + 10, BESIDE).who) return false;
+    for (const e of inside[lane.to]) if (paths[e.way].to === lane.twin && e.v.path !== lane.twin && e.v.odo - e.start - paths[e.way].length + e.v.front + (e.v.speed * e.v.speed) / 200 > from - 16) return false;
+    const swing = [BESIDE, BESIDE + 7].find((aside) => !look(v, last + own + 10, aside).who);
+    if (!swing) return false;
     held[lane.twin] = from;
-    Object.assign(v, { swing: BESIDE, until });
+    Object.assign(v, { swing, until, holds: lane.twin });
     return true;
   }
-  // Round what stands in a crossing, a little to one side, alone.
+  // Round what stands in a crossing or right in front of it, a little to one side, alone.
   function swerves(v) {
-    const crossing = net.crossings[paths[v.path].at];
-    if (inside[crossing.id].length > 1 || crossing.lock) return false;
-    for (const aside of [11, -11, 17, -17, 23]) if (!look(v, 54, aside).who) {
+    const crossing = net.crossings[paths[v.path].at ?? paths[v.path].to];
+    if (!crossing || (crossing.lock && crossing.lock !== v.id)) return false;
+    const lane = paths[v.path].at === undefined;
+    const way = paths[v.next];
+    // it takes its turn right away, when it's the first in its lane and there's room behind the crossing
+    const early = lane && !v.granted;
+    if (early && (!way || on[v.path][0] !== v || paths[v.path].length - v.s - v.front > 130 || roomBehind(way.to, v.next) < v.front + v.back + GAP + way.mouth)) return false;
+    if (inside[crossing.id].some(({ v: o }) => o !== v && o.idle < 1)) {
+      crossing.wait = clock + 1.5; // the others first, and nobody new
+      return false;
+    }
+    const reach = 54 + v.back;
+    for (const aside of [11, -11, 17, -17, 24, 30, -23]) if (aside !== v.swing && !look(v, reach, aside, v.waited > 5 ? 0 : 4).who && !meetsOne(v, reach, aside)) {
       crossing.lock = v.id;
       v.swing = aside;
+      v.until = v.s + 40;
+      if (early) {
+        v.granted = true;
+        inside[crossing.id].push({ v, way: v.next, start: v.odo + paths[v.path].length - v.s });
+      }
       return true;
+    }
+    return false;
+  }
+  // Does somebody else who drives stand where it would go?
+  function meetsOne(v, reach, aside) {
+    const around = road.filter((o) => o !== v && Math.abs(o.x - v.x) < 190 && Math.abs(o.y - v.y) < 190);
+    if (!around.length) return false;
+    const half = SHAPE[v.kind].wide + 3;
+    for (let d = 8; d <= reach; d += 8) {
+      along(v, v.s + v.front + d, F);
+      along(v, v.s + v.front + d - 8, R);
+      const far = Math.hypot(F.x - R.x, F.y - R.y) || 1;
+      const [x, y] = [F.x + ((F.y - R.y) / far) * aside, F.y - ((F.x - R.x) / far) * aside];
+      for (const o of around) if (touches(o, SHAPE[o.kind].long, SHAPE[o.kind].wide, x, y, half) || o.tail?.some((part, k) => touches(part, SHAPE[o.kind].tail[k].long, SHAPE[o.kind].wide, x, y, half))) return true;
     }
     return false;
   }
@@ -612,8 +664,9 @@ function onTheRoad(it) {
     v.room = room;
 
     // asks for its turn in time to drive on without stopping
-    if (lane && !p.out && !v.granted && !v.asked && !v.swing && Math.abs(v.aside) < 1 && p.line - nose < (v.speed * v.speed) / 240 + 48) {
+    if (lane && !p.out && !v.granted && !v.asked && !v.swing && v.stop < 0 && v.pause < 0.6 && Math.abs(v.aside) < 1 && p.line - nose < (v.speed * v.speed) / 240 + 48) {
       v.asked = true;
+      v.since = clock;
       v.held = 0;
       asking[p.to].push(v);
     }
@@ -627,8 +680,9 @@ function onTheRoad(it) {
       }
       if (v.waited > v.retry) {
         v.retry = v.waited + 0.6;
-        if (lane && !v.swing) overtakes(v) || (v.waited > 11 && turnsRound(v));
-        else if (!lane && !v.swing) swerves(v);
+        if (!lane || v.granted) swerves(v);
+        else if (v.swing) v.retry += 1;
+        else overtakes(v) || (v.waited > 4 && swerves(v)) || (v.waited > 11 && turnsRound(v));
       }
     } else if (!v.swing) {
       v.waited = 0;
@@ -671,11 +725,9 @@ function onTheRoad(it) {
       v.aside += side;
       const lean = Math.max(-0.6, Math.min(0.6, Math.atan2(side, Math.max(gone, 0.3))));
       v.slide += (lean - v.slide) * Math.min(1, dt * 8);
-      if (v.aside === 0 && v.swing === 0) {
-        const { twin } = paths[v.path];
-        if (twin !== undefined) held[twin] = Infinity;
-      }
+      if (v.aside === 0 && v.swing === 0) lets(v);
     } else if (v.slide) v.slide = Math.abs(v.slide) < 0.02 ? 0 : v.slide * Math.max(0, 1 - dt * 8);
+    if (v.tail) for (const part of v.tail) if (part.aside !== v.aside) part.aside += Math.sign(v.aside - part.aside) * Math.min(Math.abs(v.aside - part.aside), gone * 0.8);
     if (!gone && !v.aside && !v.slide) return;
     v.s += gone;
     v.odo += gone;
@@ -692,6 +744,7 @@ function onTheRoad(it) {
       v.past.unshift(v.path);
       if (v.past.length > 5) v.past.pop();
       v.s -= p.length;
+      v.until -= p.length;
       const lane = p.at === undefined;
       v.path = lane ? v.next : p.to;
       on[v.path].push(v);
@@ -711,7 +764,7 @@ function onTheRoad(it) {
     on[v.path].splice(on[v.path].indexOf(v), 1);
     road.splice(road.indexOf(v), 1);
     all.splice(all.indexOf(v), 1);
-    if (v.aside && paths[v.path].twin !== undefined) held[paths[v.path].twin] = Infinity;
+    lets(v);
     for (const e of inside) for (let k = e.length - 1; k >= 0; k -= 1) if (e[k].v === v) e.splice(k, 1);
   }
 
@@ -732,15 +785,16 @@ function onTheRoad(it) {
     // others come in for those who left
     if (road.length < most) for (let k = 0; k < Math.max(1, comes.length); k += 1) {
       if (!comes.length) {
-        settle(wanted(), [{ ...it.seen, r: 520 }]);
+        const kind = wanted();
+        if (kind) settle(kind, [{ ...it.seen, r: 520 }]);
         break;
       }
       comes[k] -= dt;
       if (comes[k] > 0) continue;
       const lane = net.outs[k].comes;
       const last = on[lane].at(-1);
-      const kind = wanted();
-      if (road.length < most && fits[kind].ok[lane] && (!last || last.s - last.back > SHAPE[kind].long + 30)) {
+      const kind = wanted((one) => fits[one].ok[lane]);
+      if (road.length < most && kind && (!last || last.s - last.back > SHAPE[kind].long + 30)) {
         make(kind, lane, 0);
         comes[k] = (most - road.length > 5 ? 1 : 2.5) + random() * 3;
       } else comes[k] = 0.8;

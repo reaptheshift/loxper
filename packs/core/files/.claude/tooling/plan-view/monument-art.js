@@ -2,8 +2,8 @@
 // painted by code and set in place by the crane; its lamps, and what moves on it once it's finished. Also what is
 // carried to it, the scaffolding, the crane and its crew. The rules of building: monument.js. Pure: no DOM.
 
-import { gridSurface, mix, OUTLINE, withAlpha } from "./world-art.js";
-import { BAYER, blit, hash8, P, picture, poly, ramp, stroke } from "./pixel-kit.js";
+import { mix, OUTLINE, withAlpha } from "./world-art.js";
+import { BAYER, blit, hash8, P, picture, ramp, stroke } from "./pixel-kit.js";
 
 // A monument's own sheet: its middle is x 108, the front edge of its foot stands on y 350.
 export const SHEET = { w: 216, h: 360, middle: 108, ground: 350 };
@@ -693,7 +693,7 @@ export function paintGlow(s, radius, color) {
     const d = Math.hypot(x + 0.5 - radius, y + 0.5 - radius) / radius;
     if (d >= 1) continue;
     const step = Math.floor((1 - d) * 6 + BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.3);
-    if (step > 0) s.rect(x, y, 1, 1, withAlpha(color, step * 0.085));
+    if (step > 0) s.rect(x, y, 1, 1, withAlpha(color, step * 0.1));
   }
 }
 
@@ -732,6 +732,19 @@ export const LOADS = {
     for (const y of [12, 9, 6]) orb(l, 12, y, 10, 4, y === 9 ? five("#2f8a78") : JADE, { lift: 0.15 });
   }) },
 };
+
+const onWheels = new Map();
+/** The same load for a trailer: a loose piece like those of a build (vehicles.js paints them). */
+export function loadPiece(kind) {
+  let piece = onWheels.get(kind);
+  if (!piece) {
+    const g = picture(24, 18);
+    LOADS[kind].paint(g);
+    const drawn = { w: 24, h: 18, data: g.data };
+    onWheels.set(kind, (piece = { taskId: `load:${kind}`, picture: drawn, carry: drawn, lights: [] }));
+  }
+  return piece;
+}
 
 // ---------------------------------------------------------------- what helps to build it
 

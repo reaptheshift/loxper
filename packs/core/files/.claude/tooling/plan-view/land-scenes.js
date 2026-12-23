@@ -384,6 +384,20 @@ export const SCENES = {
       k.gate(18, 11, 0);
     },
   },
+  // the same with a small yard, where the bank is narrow
+  smallmill: {
+    size: [12, 9], kind: "mill", road: 2, name: names("watermill"), wheel: [1, 2, 3, 4, 5, 6],
+    draw(k) {
+      k.wild = 0.4;
+      k.turned = false;
+      k.sight("watermill", 0, 5);
+      k.patch(6, 7.5, 5, 1.6, ALLEY, 0.2);
+      k.put("pile", 8, 5);
+      k.put("crates", 9, 3);
+      k.way([[12, 7], [5, 7]], 2);
+      k.gate(12, 7, 0);
+    },
+  },
 
   lighthouse: {
     size: [16, 12], kind: "lighthouse", road: 2, name: ["The lighthouse", "The old light"],
@@ -1527,7 +1541,7 @@ export const PASSAGES = {
     draw(k) {
       k.patch(12, 9.5, 8, 5, GROUND, 0.4);
       k.passage("portal", 9, 2);
-      for (const [x, y] of [[4, 8], [18, 7]]) k.sight("door", x, y);
+      for (const [x, y] of [[5, 9], [18, 9]]) k.sight("monolith", x, y); // the same stones as on the moon
       k.put("lamp", 7, 11);
       k.put("lamp", 16, 11);
       k.strew(["flowers", "bush", "rock"], 5, [3, 8, 18, 6]);

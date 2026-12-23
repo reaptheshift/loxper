@@ -7,7 +7,6 @@ import { mix, OUTLINE, withAlpha } from "./world-art.js";
 import { DARKWOOD, SNOW, ball, block, groundShadow, halo, hash8, poly, ramp, ring, stroke, tube } from "./pixel-kit.js";
 import { CAVE, HUES, area, cog, crow, shard, shroom } from "./sight-art.js";
 
-const INK = "#1c1236";
 const PALE = ["#8f7cc4", "#d8ccf4", "#ffffff"];
 const HULLS = ["#8f95a6", "#c9cdd8", "#ffffff"];
 
@@ -42,8 +41,9 @@ function leafTree(g, { cx, feet, crown, rx, ry, leaves, trunk = DARKWOOD, trunkW
 // A conifer: tiers of branches, each hanging over the next, snow on them where it snows.
 function pineTree(g, { cx, feet, top, half, tiers, needles, snow = false, lean = 0, trunk = DARKWOOD }) {
   groundShadow(g, cx + 1, feet - 2, half * 0.8, 3.2);
-  g.part((l) => tube(l, cx - 2, feet - 8, 4, 7, trunk));
-  const height = feet - 6 - top;
+  const wide = feet > 45 ? 7 : 4;
+  g.part((l) => tube(l, Math.round(cx - wide / 2), feet - 12, wide, 11, trunk));
+  const height = feet - (feet > 45 ? 9.5 : 6) - top;
   for (let i = tiers - 1; i >= 0; i -= 1) {
     const from = top + (height * i * 0.8) / tiers;
     const to = top + (height * (i + 1.25)) / (tiers + 0.25);
@@ -74,7 +74,7 @@ function palmTree(g, { cx, feet, top, lean, reach, leaves, dates = true }) {
     for (let y = top; y < feet - 1; y += 1) {
       const k = (y - top) / (feet - top);
       const x = Math.round(at(k));
-      const w = k > 0.86 ? 5 : 4;
+      const w = (k > 0.86 ? 5 : 4) + (feet > 45 ? 2 : 0);
       l.rect(x - 2, y, w, 1, (y - top) % 4 === 3 ? "#5f3f28" : "#a5743f");
       l.px(x - 2, y, "#c99355");
       l.px(x + w - 3, y, "#7a5230");
@@ -120,7 +120,7 @@ function willow(g, { cx, feet, crown, rx, ry, leaves, trunkW, seed = 1 }) {
     for (let x = Math.round(cx - rx); x < cx + rx; x += 1) {
       const k = (x + 0.5 - cx) / rx;
       const from = Math.round(crown + 1 - Math.sqrt(Math.max(0, 1 - k * k)) * ry * 0.3);
-      const long = (0.45 + 0.55 * Math.abs(k)) * (feet - 4 - from) * (0.72 + (hash8(x >> 1, 1, seed) / 255) * 0.3);
+      const long = (0.45 + 0.55 * Math.abs(k)) * ((feet > 45 ? feet - 11 : feet - 5) - from) * (0.72 + (hash8(x >> 1, 1, seed) / 255) * 0.3);
       if (hash8(x, 2, seed) < 60 && Math.abs(k) < 0.8) continue;
       for (let y = from; y < from + long; y += 1) l.px(x, y, (y + x * 3) % 7 === 0 ? leaves[2] : k > 0.35 || x % 3 === 0 ? leaves[0] : leaves[1]);
     }
@@ -206,7 +206,7 @@ const TREES = {
       case 8: palmTree(g, { cx: cx + 1, feet, top: Math.round(15 * k), lean: 7 * k, reach: 9 * k, leaves: ramp("#6f9a42"), dates: false }); return palmTree(g, { cx: cx - 1, feet, top: Math.round(9 * k), lean: -6 * k, reach: 10 * k, leaves: ramp("#5f8f3a") });
       case 9: return bareTree(g, { cx, feet, top: big ? 10 : 5, bark: ramp("#c9b08a") });
       case 10: return saguaro(g, { cx, feet, top: big ? 14 : 13, w: big ? 11 : 8, color: "#7f9a4a", arms: big ? [[11, 24, 37]] : [[8, 18, 26]] });
-      default: return palmTree(g, { cx: cx + (look & 1 ? 2 : -1), feet, top: Math.round((9 + (look & 1) * 3) * k), lean: [-3, 3, -5, 2][look] * k, reach: (13 + (look >> 1)) * k, leaves: ramp(["#5f8f3a", "#6f9a42", "#4f8540", "#7a9a45"][look]), dates: look !== 2 });
+      default: return palmTree(g, { cx: cx + (look & 1 && !big ? 1 : -1), feet, top: Math.round((9 + (look & 1) * 3) * k), lean: [-3, 3, -5, 2][look] * k, reach: (13 + (look >> 1)) * k, leaves: ramp(["#5f8f3a", "#6f9a42", "#4f8540", "#7a9a45"][look]), dates: look !== 2 });
     }
   },
   snow(g, { cx, feet, k, big }, look) {
@@ -292,7 +292,7 @@ const TREES = {
     switch (look) {
       case 3: case 4: return leafTree(g, { cx, feet, crown: 14 * k, rx: 12 * k, ry: 10 * k, leaves: ramp(look === 3 ? "#5f9a5a" : "#7a9f4f"), trunk: ramp("#a89a84"), trunkW: big ? 6 : 4, seed: look * 3 });
       case 5: return umbrella(g, { cx, feet, top: 5 * k, reach: 14 * k, leaves: ramp("#4a8058"), trunk: ramp("#8f6a50"), trunkW: big ? 6 : 4, lean: 1 });
-      case 6: return palmTree(g, { cx, feet, top: Math.round(9 * k), lean: 5 * k, reach: 12 * k, leaves: ramp("#5f9a62"), dates: false });
+      case 6: return palmTree(g, { cx: cx - (big ? 1 : 0), feet, top: Math.round(9 * k), lean: 5 * k, reach: 12 * k, leaves: ramp("#5f9a62"), dates: false });
       case 7: bareTree(g, { cx, feet, top: big ? 10 : 5, bark: ramp("#b8b0a4") }); return g.part((l) => { l.rect(cx - 8, big ? 21 : 16, 4, 1, "#ff9a1a"); ball(l, cx - 6, big ? 24 : 19, 2.4, 2.4, ramp("#ff9a1a")); });
       case 8: return leafTree(g, { cx, feet, crown: 13 * k, rx: 11 * k, ry: 11 * k, leaves: ramp("#d08aa8"), trunk: ramp("#a89a84"), trunkW: big ? 6 : 4, seed: 7 }); // tamarisk in flower
       default: { // a shore pine: the wind has pushed its flat crown to one side
@@ -371,7 +371,7 @@ const TREES = {
       const bud = look === 7 ? HUES.amber : HUES.teal;
       groundShadow(g, cx, feet - 2, 8 * k, 3);
       const tips = [];
-      g.part((l) => { forked(l, cx, feet - 2, -Math.PI / 2 + (look === 7 ? 0.08 : -0.1), 12 * k, big ? 4 : 3, c, { thick: big ? 6 : 4, spread: look === 7 ? 0.6 : 0.8, seed: look * 3, shrink: 0.72, tip: (_, x, y) => tips.push([x, y]) }); });
+      g.part((l) => { l.rect(cx - 2 - 2 * k, feet - 4, 3 + 4 * k, 3, c[1]); l.rect(cx - 2 - 2 * k, feet - 4, 1, 3, c[2]); forked(l, cx, feet - 2, -Math.PI / 2 + (look === 7 ? 0.08 : -0.1), 12 * k, big ? 4 : 3, c, { thick: big ? 6 : 4, spread: look === 7 ? 0.6 : 0.8, seed: look * 3, shrink: 0.72, tip: (_, x, y) => tips.push([x, y]) }); });
       tips.forEach(([x, y], i) => { const on = (i + frame) % 3 === 0; g.part((l) => ball(l, x, y + 1, on ? 2 : 1.6, on ? 2.2 : 1.8, bud)); if (on) halo(g, x, y + 1, 5, bud[1], 0.3); });
       return g;
     }
@@ -393,10 +393,10 @@ const TREES = {
     const bob = [0, 1, 2, 1][frame];
     const coral = [["#a83a78", "#ff7ac0", "#ffd0ea"], ["#1f8f88", "#3fd6c8", "#c0fff4"], ["#b5782a", "#ffcf4d", "#fff4c0"]];
     groundShadow(g, cx, feet - 2, 8 * k, 3);
-    if (look < 3) { const c = coral[look]; return g.part((l) => forked(l, cx, feet - 2, -Math.PI / 2, 10 * k, big ? 5 : 4, c, { thick: big ? 6 : 4, spread: [0.5, 0.78, 0.62][look], seed: 3 + look * 5, shrink: 0.76, tip: (ll, x, y) => ball(ll, x, y, 1.5 * k, 1.5 * k, [c[1], c[2], "#ffffff"]) })); }
+    if (look < 3) { const c = coral[look]; return g.part((l) => { l.rect(cx - 2 - 2 * k, feet - 4, 3 + 4 * k, 3, c[1]); l.rect(cx - 2 - 2 * k, feet - 4, 1, 3, c[2]); forked(l, cx, feet - 2, -Math.PI / 2, 10 * k, big ? 5 : 4, c, { thick: big ? 6 : 4, spread: [0.5, 0.78, 0.62][look], seed: 3 + look * 5, shrink: 0.76, tip: (ll, x, y) => ball(ll, x, y, 1.5 * k, 1.5 * k, [c[1], c[2], "#ffffff"]) }); }); }
     if (look === 3 || look === 4) { // its leaves have come loose and don't mind
       const c = look === 3 ? coral[0] : HUES.teal;
-      g.part((l) => { forked(l, cx, feet - 2, -Math.PI / 2, 9 * k, 2, PALE, { thick: big ? 5 : 3, spread: 0.55, seed: 4, shrink: 0.7 }); });
+      g.part((l) => { l.rect(cx - 2 - 2 * k, feet - 4, 3 + 4 * k, 3, PALE[1]); forked(l, cx, feet - 2, -Math.PI / 2, 9 * k, 2, PALE, { thick: big ? 5 : 3, spread: 0.55, seed: 4, shrink: 0.7 }); });
       for (const [i, [x, y, r]] of [[-8, 17, 3.4], [8, 15, 3.8], [0, 11, 6.4], [-6, 7, 4], [7, 6, 3], [1, 2.6, 2.4]].entries()) g.part((l) => ball(l, cx + x * k, y * k + ((bob + i) % 3) - 0.5, r * k, r * k * 0.92, i % 3 === 1 ? HUES.sun : c));
       return g;
     }
@@ -435,8 +435,8 @@ const TREES = {
   },
 };
 const LOOKS = { meadow: 12, sand: 11, snow: 11, neon: 9, rust: 8, harbor: 9, orbit: 9, cave: 11, rift: 10 };
-const MOVES = { neon: 3, orbit: (look) => (look === 4 || look === 5 ? 3 : 1), cave: (look) => (look === 7 || look === 8 ? 3 : 1), rift: (look) => ([3, 4, 8, 9].includes(look) ? 4 : 1) };
-const moves = (place, look) => { const n = MOVES[place]; return typeof n === "function" ? n(look) : n ?? 1; };
+const MOVES = { neon: (look) => (look === 7 ? 1 : 3), orbit: (look) => (look === 4 || look === 5 ? 3 : 1), cave: (look) => (look === 7 || look === 8 ? 3 : 1), rift: (look, big) => (look === 3 || look === 4 || (look === 9 && big) ? [0, 1, 2, 1] : look === 9 ? [0, 0, 2, 0] : look === 8 ? 4 : 1) };
+const moves = (big) => (place, look) => MOVES[place]?.(look, big) ?? 1;
 function treeArt(g, b, look, frame, big) {
   TREES[b.name](g, { cx: g.w / 2, feet: g.h - 1, k: big ? 1.5 : 1, big, h: g.h }, look, frame);
   return g;
@@ -476,7 +476,7 @@ function rock(g, b, look) {
 }
 
 export const WOOD_ART = {
-  tree: { looks: LOOKS, frames: moves, slow: 1.5, draw: (g, b, look, frame) => treeArt(g, b, look, frame, false) },
-  bigtree: { looks: LOOKS, frames: moves, slow: 1.5, draw: (g, b, look, frame) => treeArt(g, b, look, frame, true) },
+  tree: { looks: LOOKS, frames: moves(false), slow: 1.5, draw: (g, b, look, frame) => treeArt(g, b, look, frame, false) },
+  bigtree: { looks: LOOKS, frames: moves(true), slow: 1.5, draw: (g, b, look, frame) => treeArt(g, b, look, frame, true) },
   rock: { looks: 8, draw: rock },
 };

@@ -59,7 +59,7 @@ export function buildersOf(record) {
 // ---------------------------------------------------------------- pictures
 
 const shownOf = (record) => record.finished ?? record.now;
-const placeOf = (snapshot) => (Object.hasOwn(BIOMES, snapshot.biome ?? "") ? snapshot.biome : "meadow");
+const placeOf = (record, snapshot) => [record.place, snapshot.biome].find((place) => Object.hasOwn(BIOMES, place ?? "")) ?? "meadow";
 
 // What's needed to draw a record, worked out once: { finished, blueprint, place, picture, cut, status } or null when this
 // version can't read the drawing. The page puts another project's build on the free plot with it.
@@ -69,10 +69,10 @@ export function drawingOf(record) {
   const { blueprint, errors } = validateBlueprint(snapshot.blueprint);
   if (!blueprint || errors.length) return null;
   const finished = Boolean(record.finished);
-  if (finished) return { finished, blueprint, place: placeOf(snapshot), picture: finishedPicture(blueprint) };
+  if (finished) return { finished, blueprint, place: placeOf(record, snapshot), picture: finishedPicture(blueprint) };
   const cut = cutPieces(blueprint, snapshot.plan);
   const status = (id) => ({ d: "done", p: "primer" })[snapshot.pieces[id]] ?? "missing";
-  return { finished, blueprint, place: placeOf(snapshot), picture: buildPicture(cut, { status }), cut, status };
+  return { finished, blueprint, place: placeOf(record, snapshot), picture: buildPicture(cut, { status }), cut, status };
 }
 
 // A frame's inside: the build in its place (or the place alone, without a picture), or its blueprint. floor: how much

@@ -2,7 +2,7 @@
 // out what nobody walks through (mask, solid), where a boat goes (sea) and where one drives (drive). Pure.
 
 import { LOT, PROPS, SITE, SURFACE, THING_SIZES, TILE } from "./city-kit.js";
-import { houseFoot } from "./city-houses.js";
+import { doorOf, houseFoot } from "./city-houses.js";
 import { THING_OF_ROUTE, routeOf } from "./world-map.js";
 import { hashString } from "./world-art.js";
 import { BUILT, DRESS, FREE, KEEP, WAY, WET, YARD, blockedTiles, corners, dice, unite } from "./city-board.js";
@@ -49,6 +49,41 @@ function besides(feet) {
   return out;
 }
 
+// Whether somebody who came on foot stands within a step of (x, y) px.
+function nearSeen(seen, tilesW, x, y) {
+  for (let ty = Math.floor((y - 14) / TILE); ty <= Math.floor((y + 14) / TILE); ty += 1) for (let tx = Math.floor((x - 14) / TILE); tx <= Math.floor((x + 14) / TILE); tx += 1) {
+    if (seen[ty * tilesW + tx] && Math.hypot(tx * TILE + 8 - x, ty * TILE + 8 - y) <= 14) return true;
+  }
+  return false;
+}
+
+// The furniture on the shortest way from a door to where people get to. bare: solid also without any furniture.
+function wayOut(bare, solid, seen, tilesW, start, props) {
+  const from = new Map([[start, -1]]);
+  const queues = [[start], []]; // over open ground first
+  for (let n = 0; n < 900 && (queues[0].length || queues[1].length); n += 1) {
+    if (!queues[0].length) queues.reverse();
+    const j = queues[0].shift();
+    if (seen[j]) {
+      const way = new Set();
+      for (let k = j; k >= 0; k = from.get(k)) way.add(k);
+      return props.filter((p) => {
+        const { solid: one, solids } = PROPS[p.kind];
+        let on = false;
+        for (const r of one ? solids ?? [one] : []) blockedTiles({ x: p.x + r.x, y: p.y + r.y, w: r.w, h: r.h }, (tx, ty) => (on ||= way.has(ty * tilesW + tx)));
+        return on;
+      });
+    }
+    for (const step of [1, -1, tilesW, -tilesW]) {
+      const to = j + step;
+      if (to < 0 || to >= bare.length || bare[to] || from.has(to)) continue;
+      from.set(to, j);
+      queues[solid[to] ? 1 : 0].push(to);
+    }
+  }
+  return [];
+}
+
 /**
  * board: the town and its land · world: which part of it, in tiles · found: what the land has added, in px on the board
  * ({ exits, spots, habitats, rides, stops, high }). → what planCity returns.
@@ -89,74 +124,104 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
   const exits = (found.exits ?? []).map((exit) => ({ ...exit, at: moved(exit.at), ask: moved(exit.ask), arrive: moved(exit.arrive), boat: moved(exit.boat), out: exit.out ? exit.out.map(([x, y]) => [x - ox, y - oy]) : null }));
 
   // ---- what nobody walks through, in cells of 4 px
-  const cw = tilesW * PER;
-  const ch = tilesH * PER;
-  const mask = new Uint8Array(cw * ch);
-  const solid = new Uint8Array(tilesW * tilesH);
-  const fillTile = (tx, ty) => {
-    for (let y = ty * PER; y < ty * PER + PER; y += 1) mask.fill(1, y * cw + tx * PER, y * cw + tx * PER + PER);
-    solid[ty * tilesW + tx] = 1;
-  };
-  for (let ty = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1) {
-    const s = surface[ty * tilesW + tx];
-    if (s === WATER || s === EDGE || s === CLIFF || !tx || !ty || tx === tilesW - 1 || ty === tilesH - 1) fillTile(tx, ty);
-  }
-  const wall = (item, rects, post = false) => {
-    for (const r of rects) {
-      const at = { x: item.x + r.x, y: item.y + r.y, w: r.w, h: r.h };
-      const [x0, y0, x1, y1] = cellsOf(at);
-      for (let y = Math.max(0, y0); y < Math.min(ch, y1); y += 1) mask.fill(1, y * cw + Math.max(0, x0), y * cw + Math.max(0, Math.min(cw, x1)));
-      if (post) blockedTiles(at, (tx, ty) => {
-        if (tx >= 0 && ty >= 0 && tx < tilesW && ty < tilesH) solid[ty * tilesW + tx] = 1;
-      });
-    }
-  };
-  const none = { x: 0, y: 0 };
-  for (const t of things) wall(t, THING_SIZES[t.kind].solids, true);
-  for (const exit of exits) wall(exit.at, THING_SIZES[THING_OF_ROUTE[routeOf(exit.route).kind]].solids, true);
-  for (const district of districts) {
-    for (const lane of district.lanes) if (lane.id && !district.staked) wall({ x: lane.sign.x, y: lane.sign.y + 8 }, THING_SIZES.lanesign.solids, true);
-    for (const lot of district.lots) if (lot.taskId) wall(lot, LOT.solids, true);
-  }
-  const feet = buildings.flatMap((b) => houseFoot(b, biome));
-  wall(none, feet, false);
-  // houses that stand wall to wall have nothing between them, whatever their eaves do
-  for (const [a, b] of besides(feet)) wall(none, [{ x: a.x + a.w, y: Math.max(a.y, b.y), w: b.x - a.x - a.w, h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) }], false);
-  for (const p of props) {
-    const { solid: one, solids } = PROPS[p.kind];
-    if (one) wall(p, solids ?? [one], true);
-  }
-  if (!plot && hauler) wall(site, [...SITE.solids, SITE.crane.solid, SITE.plans.solid], true);
-  // a tile is solid when nobody can stand in its middle
-  for (let ty = 0, j = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1, j += 1) {
-    if (solid[j]) continue;
-    const c = (ty * PER + 1) * cw + tx * PER + 1;
-    if (mask[c] || mask[c + 1] || mask[c + cw] || mask[c + cw + 1]) solid[j] = 1;
-  }
-  // and what looks like a way from one tile's middle to the next one's is one
-  for (let ty = 0, j = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1, j += 1) {
-    if (solid[j]) continue;
-    const c = (ty * PER + 1) * cw + tx * PER + 1;
-    if (tx + 1 < tilesW && !solid[j + 1] && (mask[c + 2] || mask[c + 3] || mask[c + cw + 2] || mask[c + cw + 3])) solid[mask[c + 2] || mask[c + cw + 2] ? j : j + 1] = 1;
-    if (!solid[j] && ty + 1 < tilesH && !solid[j + tilesW]) {
-      const [p, q] = [c + cw * 2, c + cw * 3];
-      if (mask[p] || mask[p + 1] || mask[q] || mask[q + 1]) solid[mask[p] || mask[p + 1] ? j : j + tilesW] = 1;
-    }
-  }
-
   const gate = things.find((t) => t.kind === "gate");
   const spawn = { x: gate.x + 32, y: gate.y + 58 };
-  // pockets nobody can get to count as built up, so nothing is ever put there
-  const seen = new Uint8Array(tilesW * tilesH);
-  const queue = [Math.floor((spawn.y - 1) / TILE) * tilesW + Math.floor(spawn.x / TILE)];
-  seen[queue[0]] = 1;
-  for (let k = 0; k < queue.length; k += 1) for (const step of [1, -1, tilesW, -tilesW]) {
-    const j = queue[k] + step;
-    if (seen[j] || solid[j]) continue;
-    seen[j] = 1;
-    queue.push(j);
+  const feet = buildings.flatMap((b) => houseFoot(b, biome));
+  const walk = (list) => {
+    const mask = new Uint8Array(tilesW * PER * tilesH * PER);
+    const solid = new Uint8Array(tilesW * tilesH);
+    const cw = tilesW * PER;
+    const ch = tilesH * PER;
+    const fillTile = (tx, ty) => {
+      for (let y = ty * PER; y < ty * PER + PER; y += 1) mask.fill(1, y * cw + tx * PER, y * cw + tx * PER + PER);
+      solid[ty * tilesW + tx] = 1;
+    };
+    for (let ty = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1) {
+      const s = surface[ty * tilesW + tx];
+      if (s === WATER || s === EDGE || s === CLIFF || !tx || !ty || tx === tilesW - 1 || ty === tilesH - 1) fillTile(tx, ty);
+    }
+    const wall = (item, rects, post = false) => {
+      for (const r of rects) {
+        const at = { x: item.x + r.x, y: item.y + r.y, w: r.w, h: r.h };
+        const [x0, y0, x1, y1] = cellsOf(at);
+        for (let y = Math.max(0, y0); y < Math.min(ch, y1); y += 1) mask.fill(1, y * cw + Math.max(0, x0), y * cw + Math.max(0, Math.min(cw, x1)));
+        if (post) blockedTiles(at, (tx, ty) => {
+          if (tx >= 0 && ty >= 0 && tx < tilesW && ty < tilesH) solid[ty * tilesW + tx] = 1;
+        });
+      }
+    };
+    const none = { x: 0, y: 0 };
+    for (const t of things) wall(t, THING_SIZES[t.kind].solids, true);
+    for (const exit of exits) wall(exit.at, THING_SIZES[THING_OF_ROUTE[routeOf(exit.route).kind]].solids, true);
+    for (const district of districts) {
+      for (const lane of district.lanes) if (lane.id && !district.staked) wall({ x: lane.sign.x, y: lane.sign.y + 8 }, THING_SIZES.lanesign.solids, true);
+      for (const lot of district.lots) if (lot.taskId) wall(lot, LOT.solids, true);
+    }
+    wall(none, feet, false);
+    // houses that stand wall to wall have nothing between them, whatever their eaves do
+    for (const [a, b] of besides(feet)) wall(none, [{ x: a.x + a.w, y: Math.max(a.y, b.y), w: b.x - a.x - a.w, h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) }], false);
+    for (const p of list) {
+      const { solid: one, solids } = PROPS[p.kind];
+      if (one) wall(p, solids ?? [one], true);
+    }
+    if (!plot && hauler) wall(site, [...SITE.solids, SITE.crane.solid, SITE.plans.solid], true);
+    // a tile is solid when nobody can stand in its middle
+    for (let ty = 0, j = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1, j += 1) {
+      if (solid[j]) continue;
+      const c = (ty * PER + 1) * cw + tx * PER + 1;
+      if (mask[c] || mask[c + 1] || mask[c + cw] || mask[c + cw + 1]) solid[j] = 1;
+    }
+    // and what looks like a way from one tile's middle to the next one's is one
+    for (let ty = 0, j = 0; ty < tilesH; ty += 1) for (let tx = 0; tx < tilesW; tx += 1, j += 1) {
+      if (solid[j]) continue;
+      const c = (ty * PER + 1) * cw + tx * PER + 1;
+      if (tx + 1 < tilesW && !solid[j + 1] && (mask[c + 2] || mask[c + 3] || mask[c + cw + 2] || mask[c + cw + 3])) solid[mask[c + 2] || mask[c + cw + 2] ? j : j + 1] = 1;
+      if (!solid[j] && ty + 1 < tilesH && !solid[j + tilesW]) {
+        const [p, q] = [c + cw * 2, c + cw * 3];
+        if (mask[p] || mask[p + 1] || mask[q] || mask[q + 1]) solid[mask[p] || mask[p + 1] ? j : j + tilesW] = 1;
+      }
+    }
+
+    // pockets nobody can get to count as built up, so nothing is ever put there
+    const seen = new Uint8Array(tilesW * tilesH);
+    const queue = [Math.floor((spawn.y - 1) / TILE) * tilesW + Math.floor(spawn.x / TILE)];
+    seen[queue[0]] = 1;
+    for (let k = 0; k < queue.length; k += 1) for (const step of [1, -1, tilesW, -tilesW]) {
+      const j = queue[k] + step;
+      if (seen[j] || solid[j]) continue;
+      seen[j] = 1;
+      queue.push(j);
+    }
+    for (let j = 0; j < solid.length; j += 1) if (!seen[j] && !solid[j]) fillTile(j % tilesW, Math.floor(j / tilesW));
+    return { mask, solid, seen };
+  };
+  let kept = props;
+  let { mask, solid, seen } = walk(kept);
+  // whatever stands in front of a door, so that nobody gets to it, isn't there
+  const doors = buildings.map((b) => {
+    const door = doorOf(b, biome);
+    return [b.x + door.x, b.y + door.y + 6];
+  });
+  for (let again = 0; again < 3; again += 1) {
+    const shut = doors.filter(([x, y]) => !nearSeen(seen, tilesW, x, y));
+    if (!shut.length) break;
+    const bare = walk([]).solid;
+    const gone = new Set(shut.flatMap(([x, y]) => wayOut(bare, solid, seen, tilesW, Math.floor(y / TILE) * tilesW + Math.floor(x / TILE), kept)));
+    if (!gone.size) break;
+    kept = kept.filter((p) => !gone.has(p));
+    ({ mask, solid, seen } = walk(kept));
   }
-  for (let j = 0; j < solid.length; j += 1) if (!seen[j] && !solid[j]) fillTile(j % tilesW, Math.floor(j / tilesW));
+
+  // of a yard, the part where one can stand
+  for (const b of buildings) {
+    if (!b.yard) continue;
+    let [x0, y0, x1, y1, open] = [Infinity, Infinity, -1, -1, 0];
+    for (let ty = b.yard.y / TILE; ty < (b.yard.y + b.yard.h) / TILE; ty += 1) for (let tx = b.yard.x / TILE; tx < (b.yard.x + b.yard.w) / TILE; tx += 1) {
+      if (solid[ty * tilesW + tx]) continue;
+      [x0, y0, x1, y1, open] = [Math.min(x0, tx), Math.min(y0, ty), Math.max(x1, tx), Math.max(y1, ty), open + 1];
+    }
+    b.yard = open > 2 ? { x: x0 * TILE, y: y0 * TILE, w: (x1 - x0 + 1) * TILE, h: (y1 - y0 + 1) * TILE } : null;
+  }
 
   // ---- names, streets, what one drives on
   const names = dice(seed, "names").shuffle(STREET_NAMES[biome] ?? STREET_NAMES.meadow);
@@ -185,7 +250,7 @@ export function cutOut(board, { seed, biome, door, placed, hauler, plot = null, 
   const [rx, ry] = px([ring.x, ring.y]);
   const strip = box({ ...door.strip, x: door.strip.x + door.x, y: door.strip.y + door.y });
   const city = {
-    tilesW, tilesH, surface, solid, mask, sea: seaOf(surface, tilesW, tilesH, biome), high, props, buildings, things, districts, streets, site: null, spawn, strip, parking: null,
+    tilesW, tilesH, surface, solid, mask, sea: seaOf(surface, tilesW, tilesH, biome), high, props: kept, buildings, things, districts, streets, site: null, spawn, strip, parking: null,
     wayout: { ring: { x: rx, y: ry, rx: ring.rx * TILE, ry: ring.ry * TILE } },
     exits, spots: move(found.spots), habitats: move(found.habitats), rides: move(found.rides), stops: move(found.stops).filter(passed), drive,
     worksites: worksites.map((w) => ({ ...moved(w), drop: moved(w.drop), stack: moved(w.stack) })), plot: plot && box(plot),

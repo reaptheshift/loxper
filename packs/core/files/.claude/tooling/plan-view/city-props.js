@@ -5,7 +5,7 @@
 import { BIOMES, PROPS, SURFACE, TILE } from "./city-kit.js";
 import { box, gridSurface, mix, OUTLINE, text, textWidth, withAlpha } from "./world-art.js";
 import { BEYOND } from "./beyond-art.js";
-import { SIGHT_ART } from "./sight-art.js";
+import { SIGHT_ART, backWord } from "./sight-art.js";
 import { WOOD_ART } from "./tree-art.js";
 import { YARD_ART, joinsOf, shapeOf } from "./yard-art.js";
 import { DARKWOOD, ICE, IRON, NEIGHBOURS, SNOW, STEEL, WOODEN, ball, blit, block, groundShadow, halo, hash8, picture, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
@@ -138,7 +138,7 @@ const SMALL = {
       case "sand":
         g.part((l) => {
           tube(l, 5, 4, 3, 26, post);
-          l.rect(4, 28, 5, 3, post[1]);
+          l.rect(5, 28, 4, 3, post[1]);
           l.rect(5, 4, 8, 2, post[1]);
         });
         g.part((l) => {
@@ -167,7 +167,7 @@ const SMALL = {
           tube(l, 6, 6, 3, 24, post);
           l.rect(5, 12, 5, 2, post[2]);
           l.rect(5, 22, 5, 2, post[2]);
-          l.rect(4, 28, 7, 3, post[0]);
+          l.rect(5, 28, 6, 3, post[0]);
           l.rect(6, 4, 6, 2, post[1]);
         });
         g.part((l) => {
@@ -189,7 +189,7 @@ const SMALL = {
       case "orbit":
         g.part((l) => {
           tube(l, 7, 9, 2, 21, post);
-          l.rect(4, 28, 8, 3, post[1]);
+          l.rect(5, 28, 6, 3, post[1]);
         });
         g.part((l) => ring(l, 8, 6, 5, 5, look & 1 ? "#ffd9b0" : "#c8f4ff", 1.8));
         g.rect(6, 29, 4, 1, look & 1 ? "#f08a3c" : "#3d7bd9");
@@ -611,7 +611,7 @@ const BIG = {
     const stone = { meadow: ramp("#c4b8a4"), sand: ramp("#dcc08c"), snow: ramp("#aab5c6"), neon: ramp("#544b86"), rust: ramp("#6b7079"), harbor: ramp("#b9c1c1"), orbit: ["#9a9fb0", "#d9dce6", "#ffffff"] }[b.name];
     const water = { snow: ["#cfe8f6", "#eaf6fc", "#a8cfe6"], neon: ["#15245a", "#6ff0dc", "#0f1a40"], rust: ["#ff8a1a", "#ffe07a", "#c9480c"], orbit: ["#4a3a8a", "#b9a0ff", "#3b2f6b"] }[b.name] ?? [b.water[0], mix(b.water[1], "#ffffff", 0.4), b.water[2]];
     groundShadow(g, 33, 46, 30, 16);
-    g.part((l) => drum(l, 32, 40, 29, 15, 8, stone, stone[2]));
+    g.part((l) => drum(l, 32, 40, 29, 15, 6, stone, stone[2]));
     // the basin
     for (let y = 27; y < 54; y += 1) for (let x = 5; x < 59; x += 1) {
       const d = ((x + 0.5 - 32) / 26) ** 2 + ((y + 0.5 - 40) / 12.4) ** 2;
@@ -801,6 +801,8 @@ const BIG = {
     const leg = b.name === "neon" || b.name === "rust" || b.name === "harbor" ? IRON : b.name === "orbit" ? ["#8f95a6", "#c9cdd8", "#ffffff"] : WOODEN;
     groundShadow(g, 32, 53.5, 27, 2);
     g.part((l) => { tube(l, 11, 34, 4, 21, leg); tube(l, 49, 34, 4, 21, leg); if (b.name === "rust" || b.name === "harbor") { stroke(l, 14, 53, 50, 40, leg[1]); } });
+    const foot = { sand: ramp("#cfa768"), snow: ["#8b95a5", "#dfe7ef", "#ffffff"], neon: ramp("#544b86"), orbit: leg }[b.name] ?? ramp("#8b8880");
+    g.part((l) => { for (const x of [7, 47]) block(l, x, 49, 10, 5, 2, foot); });
     const paper = { meadow: ["#f6e6c8", "#cfe3b8", "#f3d9a0"], sand: ["#f1d8a4", "#3d8fa0", "#b5482f"], snow: ["#dfeaf5", "#3d6aa8", "#f4ead8"], neon: ["#1d1440", "#0f1f3a", "#2a0f33"], rust: ["#c9a06a", "#50545c", "#8f4a1c"], harbor: ["#2f5fb3", "#f2f7f8", "#ffcf4d"], orbit: ["#10182c", "#1a1240", "#0f2a30"] }[b.name][n];
     g.part((l) => { l.rect(2, 4, 60, 34, leg[1]); l.rect(2, 4, 60, 1, leg[2]); l.rect(4, 6, 56, 30, paper); });
     const art = {
@@ -855,7 +857,7 @@ const BIG = {
         word(g, ["10:00", "DAILY", "OPEN"][n], 45, 21, ink);
       },
       orbit: () => {
-        for (let i = 0; i < 16; i += 1) g.px(6 + ((i * 23) % 52), 8 + ((i * 11) % 26), "#c9e9f8");
+        for (let i = 0; i < 16; i += 1) if (i * 23 % 52 < 25 || i * 11 % 26 < 2 || i * 11 % 26 > 23) g.px(6 + ((i * 23) % 52), 8 + ((i * 11) % 26), "#c9e9f8"); // none between the words
         ball(g, 20, 22, 9, 9, ramp(["#c8603a", "#4f80d6", "#9cc65a"][n]));
         if (n !== 1) ring(g, 20, 22, 14, 4, "#e8d8b0", 1.2);
         word(g, ["MARS", "HOME", "DOME 4"][n], 45, 13, "#8fe3ff");
@@ -879,6 +881,9 @@ const BIG = {
 Object.assign(BIG, {
   landmark(g, b, look, frame) {
     groundShadow(g, 34, 91, 26, 4.5);
+    // the step it stands on: as wide as the place it takes
+    const step = { meadow: ramp("#a8a196"), sand: ramp("#cfa768"), snow: ["#8b95a5", "#c9d4e3", "#ffffff"], neon: ramp("#3b3460") }[b.name];
+    if (step) g.part((l) => block(l, 9, 86, 46, 8, 3, step));
     switch (b.name) {
       case "sand": {
         // a tall slender tower, tiles in bands, a gallery on top
@@ -1208,7 +1213,7 @@ Object.assign(BIG, {
     }
   },
 
-  parked(g, b, look) {
+  parked(g, b, look, frame, back) {
     const n = look % 3;
     groundShadow(g, 24, 28.5, 22, 2.6);
     switch (b.name) {
@@ -1226,6 +1231,7 @@ Object.assign(BIG, {
             l.rect(39, 17, 2, 6, c[0]);
           });
           g.rect(6, 7, 1, 1, OUTLINE);
+          g.part((l) => { ball(l, 6, 25.5, 3, 3.6, ramp("#3d8fa0")); l.rect(5, 21, 2, 2, "#5fb2c2"); block(l, 39, 22, 6, 7, 2, ramp("#c07a4a")); });
           g.part((l) => { l.rect(21, 10, 12, 11, "#b5482f"); for (let y = 12; y < 20; y += 3) l.rect(21, y, 12, 1, "#f1c25a"); l.rect(21, 20, 12, 1, "#3d8fa0"); });
           return g;
         }
@@ -1345,6 +1351,7 @@ Object.assign(BIG, {
           g.part((l) => { l.rect(32, 3, 3, 23, "#4a5560"); l.rect(32, 3, 1, 23, "#8b9698"); l.rect(34, 25, 12, 2, "#4a5560"); });
           g.part((l) => { block(l, 36, 13, 11, 12, 3, ramp("#b89a6a")); });
           for (const x of [13, 27]) g.part((l) => wheel(l, x + 0.5, 25, 4, "#1f2328", "#9aa6a4"));
+          g.part((l) => block(l, 3, 22, 6, 7, 2, ramp("#2f6fb3")));
           return g;
         }
         g.part((l) => {
@@ -1357,7 +1364,7 @@ Object.assign(BIG, {
         poly(g, [[36, 9], [39, 9], [43, 15], [36, 15]], "#58b0c8");
         g.rect(37, 10, 1, 4, "#bfe6f5");
         g.part((l) => { l.rect(8, 11, 16, 7, n ? "#f2f7f8" : "#ffcf4d"); });
-        word(g, n ? "ICE" : "FISH", 16.5, 12, "#234a8e");
+        (back ? backWord : word)(g, n ? "ICE" : "FISH", 16.5, 12, "#234a8e");
         g.rect(44, 18, 2, 2, "#fff1a8");
         for (const x of [10, 37]) g.part((l) => wheel(l, x + 0.5, 25, 4.4, "#1f2328", "#aab4b6"));
         return g;
@@ -1382,6 +1389,7 @@ Object.assign(BIG, {
             }
           });
           for (const x of [13, 33]) g.part((l) => spoked(l, x + 0.5, 23.5, 5.6));
+          g.part((l) => { l.rect(3, 23, 5, 6, "#8a5a30"); l.rect(3, 23, 5, 1, "#c99355"); });
           return g;
         }
         g.part((l) => {
@@ -1422,9 +1430,9 @@ const ART = {
   billboard: { looks: 3, frames: { neon: 4 } },
   landmark: { looks: 2, frames: { meadow: 6, sand: 4, snow: 8, neon: 12, rust: 4, harbor: 6, orbit: 8 } },
   boat: { looks: 3, frames: { snow: 1 }, moving: 2, slow: 2, flips: 1, layer: 0.5 },
-  parked: { looks: 3, flips: 1 },
+  parked: { looks: 3, flips: 1, words: 1 },
 };
-const per = (value, biome, other, look) => (typeof value === "number" ? value : typeof value === "function" ? value(biome, look) : value?.[biome] ?? other);
+const per = (value, biome, other, look) => (typeof value === "number" || Array.isArray(value) ? value : typeof value === "function" ? value(biome, look) : value?.[biome] ?? other);
 export const FRAME_RATE = 4;
 const frameAt = (t, frames, slow = 1) => (frames > 1 && Number.isFinite(t) ? Math.floor((Math.max(0, t) * FRAME_RATE) / slow) % frames : 0);
 
@@ -1468,7 +1476,7 @@ export function propDrawable(prop, world, t = 0) {
   const art = PROPS[kind] && artOf(kind, biome.name);
   if (!art) return { ...base, key: `prop:none:${size.w}x${size.h}`, paint: (s) => box(s, 0, 0, size.w, size.h, "#6b7079") };
   const { look, flip } = propLook(kind, biome.name, prop);
-  const shape = art.joins ? shapeOf(kind, joinsOf(prop, world)) : "";
+  const shape = art.joins ? shapeOf(kind, joinsOf(prop, world)) : art.words && flip ? "back" : ""; // words are written backwards on what is shown mirrored
   // the frames of two neighbours run apart
   const order = per(art.frames, biome.name, art.moving ?? 1, look); // how many frames, or which ones in which order
   const frames = Array.isArray(order) ? order.length : order;

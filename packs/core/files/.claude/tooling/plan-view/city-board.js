@@ -487,7 +487,7 @@ export function setDown(board, part, ox, oy, zone = 0) {
   }
   const px = ox * TILE;
   const py = oy * TILE;
-  for (const list of ["things", "props", "buildings"]) for (const item of from[list]) board[list].push({ ...item, x: item.x + px, y: item.y + py });
+  for (const list of ["things", "props", "buildings"]) for (const item of from[list]) board[list].push({ ...item, x: item.x + px, y: item.y + py, ...(item.yard && { yard: { ...item.yard, x: item.yard.x + ox, y: item.yard.y + oy } }) });
   for (const street of from.streets) board.streets.push({ ...street, way: street.way.map(([x, y]) => [x + ox, y + oy]), ...(street.line && { line: street.line.map(([x, y]) => [x + ox, y + oy]) }) });
 }
 

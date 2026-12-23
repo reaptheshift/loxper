@@ -862,7 +862,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     if (!builder || !rules) throw new Refusal(503, "The drawing part of the game (build-blueprint.js) is missing.");
     const { blueprint, errors } = builder.validateBlueprint(given.blueprint ?? null);
     if (!blueprint || errors.length) throw new Refusal(400, "That isn't a blueprint.");
-    const [state, stored, character] = await Promise.all([readState(), store.read("save.json"), store.read("character.json")]);
+    const [state, stored, character, chosen] = await Promise.all([readState(), store.read("save.json"), store.read("character.json"), chosenPlace()]);
     const plan = builder.planOf(state);
     const save = rules.readSave(stored);
     const progress = rules.progressOfBuild(save, state, builder.cutPieces(blueprint, plan));
@@ -880,6 +880,7 @@ export function createGame({ root, example, agentsDirectory, toolDirectory, port
     }
     const facts = {
       project: nameOf(state),
+      place: chosen?.place ?? label(given.biome, 20), // nobody chose: it stands where the page put it
       owner: character ? { name: label(character.name, 40) || null, character: art ? art.normalizeCharacter(character) : null } : null,
       crew,
       complete: progress.complete,

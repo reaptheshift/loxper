@@ -10,7 +10,7 @@
 // (its back to the street, the yard before it). A street's plots end where the next street's begin.
 
 import { TILE, SURFACE, PROPS } from "./city-kit.js";
-import { doorOf } from "./city-houses.js";
+import { doorOf, houseFoot } from "./city-houses.js";
 import { hashString } from "./world-art.js";
 import { BUILT, Board, DRESS, FLOOR, FREE, KEEP, SIZES, WAY, WET, YARD, blob, building, covers, dice, footOf, pave, piece, prop, putProp, smooth } from "./city-board.js";
 
@@ -86,8 +86,6 @@ export const homeOf = (style) => HOMES[style.name] ?? HOMES.meadow;
 const MOST_TILES = { shed: "corner", tree: "corner", bigtree: "corner", pile: "wall", bed: "back", kennel: "wall", table: "wall", pot: "wall", barrel: "wall", crate: "corner", crates: "corner", vending: "wall", bin: "wall" };
 
 const doorAt = (house, style) => Math.floor((house.x + doorOf(house, style.name).x) / TILE);
-// Where a house's walls begin, seen from the north: above that is only its roof.
-const footTop = (b) => b.y + b.h * 0.36;
 // How high a house of each kind gets where the ground is dear.
 const MOST = { house: 80, shop: 84, hall: 112, tower: 176, block: 160, mega: 240 };
 
@@ -173,6 +171,13 @@ class Plots {
       board.occ[i] = YARD;
       board.surf[i] = surf;
     });
+  }
+
+  // The open ground that belongs to a house (tiles), for whoever is out in it: what's inside the fence.
+  own(house, { x, y, w, h }, fenced = false, sides = "nesw") {
+    const [n, e, s, west] = ["n", "e", "s", "w"].map((side) => (fenced && sides.includes(side) ? 1 : 0));
+    const yard = { x: x + west, y: y + n, w: w - west - e, h: h - n - s };
+    if (yard.w > 1 && yard.h > 0 && yard.w * yard.h > 3) house.yard = yard;
   }
 
   // The trodden way: nothing is put on it, no fence crosses it.
@@ -436,7 +441,6 @@ class Plots {
       this.leave(Array.from({ length: back + th + (before > 1 ? before - 1 : before) }, (_, k) => [left ? passage[1] : passage[0], foot - th + 1 - back + k]));
     }
     const look = d.weighted(home.border);
-    const box = { x, y: top, w, h: front - top + 1 };
     // a yard without a way past the house has a back gate to the next street
     if (behind >= 3 && look !== "none") {
       if (!passage) for (const door of doors) if (this.street(door, top - 1)) this.leave([[door, top]]);
@@ -454,6 +458,15 @@ class Plots {
       }
       this.enclose({ x, y: top, w, h: behind }, look, d, "new");
     }
+    // behind the house, each its own piece; or else the garden before it
+    let from = x;
+    board.buildings.slice(-houses.length).forEach((house, k) => {
+      const to = k === houses.length - 1 ? x + w : Math.floor((house.x + house.w) / TILE) + 1;
+      if (behind > 1 && !cliff) this.own(house, { x: from, y: top, w: to - from, h: behind }, look !== "none" && behind >= 3, "new");
+      else if (before > 1) this.own(house, { x: from, y: foot + 1, w: to - from, h: before }, look !== "none", "s");
+      else if (passage && side > 1 && k === (left ? 0 : houses.length - 1)) this.own(house, { x: passage[0], y: foot - th + 1, w: side, h: th });
+      from = to;
+    });
     if (look !== "none" && before >= 1) {
       this.enclose({ x, y: foot + 1, w, h: before }, look, d, "esw");
       if (passage && passage[1] > passage[0]) for (let yy = foot - th + 1; yy <= foot; yy += 1) this.rail(look === "hedge" ? "hedgev" : "fencev", left ? passage[0] : passage[1], yy, 0, left ? -1 : 1);
@@ -540,6 +553,7 @@ class Plots {
         if (side > 1) for (let yy = y; yy <= foot; yy += 1) this.rail(look === "hedge" ? "hedgev" : "fencev", left ? x : x + w - 1, yy, 0, left ? -1 : 1);
         if (gap) this.enclose({ x, y, w, h: 1 }, look, d, "n");
       }
+      this.own(board.buildings.at(-1), { x, y: foot + 1, w, h: yard }, look !== "none" && yard >= 3, "esw");
       if (yard > 1) this.furnish({ x, y: foot + 2, w, h: yard - 1 }, home.things, Math.max(1, this.many((yard - 1) * w, d)), d);
       x += w - 1;
     }
@@ -588,8 +602,9 @@ class Plots {
       const from = hand > 0 ? at : door;
       const to = hand > 0 ? door : at + w - 1;
       this.way(Array.from({ length: to - from + 1 }, (_, k) => [from + k, foot + 1]));
+      const look = yard >= 3 ? d.weighted(home.border) : "none";
+      this.own(board.buildings.at(-1), { x: at, y: foot + 1, w, h: yard }, look !== "none", "sew");
       if (yard >= 3) {
-        const look = d.weighted(home.border);
         this.enclose({ x: at, y: foot + 1, w, h: yard }, look, d, hand > 0 ? "sew" : "swe");
         this.furnish({ x: at, y: foot + 2, w, h: yard - 1 }, home.things, Math.max(1, this.many((yard - 1) * w, d)), d);
       }
@@ -608,8 +623,10 @@ export function layHomes(board, style, seed, options = {}) {
   return plots.count;
 }
 
-/** Two houses beside each other touch, or somebody fits between them: a gap that's neither goes to the one on the left. */
+/** Two houses beside each other touch, or somebody fits between them: a gap that's neither goes to one of the two. */
 export function closeGaps(board, style) {
+  // where a house's walls begin, seen from the north: above that is only its roof
+  const top = (b) => Math.min(...houseFoot(b, style.name).map((foot) => foot.y));
   const own = [...board.buildings].sort((a, b) => a.x - b.x);
   const rows = new Map();
   for (const b of own) for (let y = Math.floor(b.y / 64); y <= Math.floor((b.y + b.h) / 64); y += 1) {
@@ -620,18 +637,29 @@ export function closeGaps(board, style) {
     for (let j = k + 1; j < row.length && row[j].x < b.x + b.w + 14; j += 1) {
       const next = row[j];
       const gap = next.x - b.x - b.w;
-      if (gap < 1 || gap > 13 || footTop(next) >= b.y + b.h || footTop(b) >= next.y + next.h) continue;
-      if (row.some((c) => c !== b && c.x >= b.x + b.w && c.x < next.x && c.y < b.y + b.h && b.y < c.y + c.h)) continue;
-      // only over ground that's the house's already
-      const [x0, x1] = [b.x + b.w, next.x - 1].map((px) => Math.floor(px / TILE));
-      let own = true;
-      for (let y = Math.floor(b.y / TILE); y <= Math.floor((b.y + b.h - 1) / TILE); y += 1) for (let x = x0; x <= x1; x += 1) if (board.occAt(x, y) === DRESS) own = false;
-      if (!own) continue;
-      b.w += gap;
+      if (gap < 1 || gap > 13 || top(next) >= b.y + b.h || top(b) >= next.y + next.h) continue;
+      // one of the two takes it, over its whole height: whichever has nobody else there
+      const strip = { x: b.x + b.w, w: gap };
+      const house = [b, next].find((one) => {
+        for (let y = Math.floor(one.y / 64); y <= Math.floor((one.y + one.h) / 64); y += 1) if (rows.get(y).some((c) => c !== b && c !== next && c.x < strip.x + strip.w && strip.x < c.x + c.w && c.y < one.y + one.h && one.y < c.y + c.h)) return false;
+        return true;
+      });
+      if (!house) continue;
+      const [x0, x1] = [strip.x, strip.x + gap - 1].map((px) => Math.floor(px / TILE));
+      const [y0, y1] = [house.y, house.y + house.h - 1].map((px) => Math.floor(px / TILE));
+      // what stood in the gap goes, and nobody misses it there
+      let stands = false;
+      for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) stands ||= board.occAt(x, y) === DRESS;
+      if (stands) board.props = board.props.filter((p) => {
+        const foot = PROPS[p.kind].solid;
+        return !foot || p.x + foot.x >= strip.x + gap || p.x + foot.x + foot.w <= strip.x || p.y + foot.y >= house.y + house.h || p.y + foot.y + foot.h <= house.y;
+      });
+      house.w += gap;
+      if (house === next) house.x -= gap;
       // its door may have moved a little
-      const door = doorAt(b, style);
-      for (let y = Math.floor((b.y + b.h + 3) / TILE), k = 0; k < 3 && board.occAt(door, y) === YARD; y += 1, k += 1) board.surf[board.at(door, y)] = homeOf(style).way;
-      board.each(x0, Math.floor(b.y / TILE), x1 - x0 + 1, Math.ceil((b.y + b.h) / TILE) - Math.floor(b.y / TILE), (i) => {
+      const door = doorAt(house, style);
+      for (let y = Math.floor((house.y + house.h + 3) / TILE), k = 0; k < 3 && board.occAt(door, y) === YARD; y += 1, k += 1) board.surf[board.at(door, y)] = homeOf(style).way;
+      board.each(x0, y0, x1 - x0 + 1, y1 - y0 + 1, (i) => {
         if (board.occ[i] === WAY || board.occ[i] === FLOOR) return;
         board.occ[i] = BUILT;
         board.home[i] = 1;
@@ -686,6 +714,7 @@ const SHAPES = {
     const at = d.int(2, w - house.tw - 5);
     const door = plots.build(house, at * TILE, house.th, d);
     plots.ground(0, 0, w, h, GARDEN);
+    plots.own(board.buildings.at(-1), { x: 1, y: house.th + 1, w: w - 2, h: h - house.th - 2 });
     const gate = Math.min(w - 4, Math.max(2, door + d.int(-2, 2)));
     plots.way(Array.from({ length: h - house.th - 3 }, (_, k) => [door, house.th + 1 + k]));
     plots.way(Array.from({ length: Math.abs(door - gate) + 2 }, (_, k) => [Math.min(door, gate) + k, h - 3]));

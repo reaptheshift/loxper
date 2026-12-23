@@ -23,7 +23,7 @@ import { createTraffic } from "./traffic.js";
 import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { movesIn, settle, stepOnFoot } from "./world-walk.js";
-import { asksByItself, comesIn, endsOn, exitAt, foundNear, labelOf, legBy, legsTo, spotAt } from "./world-ways.js";
+import { asksByItself, comesIn, endsOn, exitAt, ferryAt, foundNear, labelOf, legBy, legsTo, spotAt } from "./world-ways.js";
 import { routeOf } from "./world-map.js";
 import { createAnimals } from "./animals.js";
 import { createMonuments } from "./monument.js";
@@ -245,6 +245,8 @@ const play = createPlay({
   character: () => app.worn,
   time: () => app.t,
   reduced: () => app.reduced,
+  monument: () => app.monument,
+  built: (events) => hearMonument(events),
   blocked: (x, y) => blocked(x, y),
   traffic: (x, y, radius, from) => app.traffic?.hits(x, y, radius, from),
   toast(text, tone) {
@@ -669,7 +671,7 @@ function goTo(place, kept = null, { legs = null, full = false } = {}) {
   app.journey = {
     ...createJourney({
       legs: way, w: VIEW.w, h: VIEW.h, rider: () => (readLocal(DRESS_KEY) === "off" ? app.character : dressFor(place, app.character)),
-      vehicle: riding, load: riding === "hauler" ? play.save.trailer.map(play.piece).filter(Boolean) : [], seed: app.trips, still: app.reduced, full,
+      vehicle: riding, load: riding === "hauler" ? play.loaded() : [], seed: app.trips, still: app.reduced, full,
     }),
     to: place,
     pictures: new Map(), // the scenery, by key, until they're there
@@ -800,6 +802,8 @@ function wayOut() {
   if (!p || !app.world) return null;
   const exit = exitAt(app.world, p);
   if (exit) return { label: labelOf(exit, app.found), run: () => (asksByItself(exit) ? openPlaces({ route: exit.route }) : leaveBy(exit)) };
+  const ferry = play.riding ? null : ferryAt(app.world, p);
+  if (ferry) return { label: labelOf(ferry, app.found), run: () => leaveBy(ferry) }; // it goes when you do
   const ring = app.world.wayout?.ring;
   return ring && play.riding && Math.hypot((p.x - ring.x) / (ring.rx + 14), (p.y - ring.y) / (ring.ry + 14)) < 1 ? { label: "where to?", run: () => openPlaces() } : null;
 }
@@ -2131,7 +2135,11 @@ function updateCamera(dt) {
     const middle = world.site.build.x + world.site.build.w / 2 - middleOfView();
     want.x = clamp(middle + (want.x - middle) * 0.45, world.w, VIEW.w);
   }
-  const frame = `${onSite}:${chat.isOpen()}`;
+  // the owner's own piece on its way up: the view looks up at it, as long as they stay in the picture
+  const hung = target === app.player ? app.monument?.watch() : null;
+  const looksUp = Boolean(hung && Math.hypot(hung.x - target.x, hung.y - target.y) < 420);
+  if (looksUp) want.y = clamp(Math.max(target.y - (VIEW.h - 44), Math.min(want.y, hung.y - 50)), world.h, VIEW.h);
+  const frame = `${onSite}:${looksUp}:${chat.isOpen()}`;
   if (frame !== app.frame) app.gliding = app.frame !== undefined;
   app.frame = frame;
   const far = Math.hypot(want.x - app.cam.x, want.y - app.cam.y) > VIEW.w;
@@ -2161,7 +2169,8 @@ function drawablesOf(scene, target, cx, cy) {
   for (const b of world.buildings) if (near({ x: b.x, y: b.y - 48, w: b.w, h: b.h + 48 })) add(buildingDrawable(b, world, t, { faded: Boolean(p && p.x > b.x - 6 && p.x < b.x + b.w + 6 && p.y > b.y - 4 && p.y < b.y + b.h - 16) }));
   for (const thing of world.things) if (near({ x: thing.x - 16, y: thing.y - 32, w: thing.w + 32, h: thing.h + 48 })) {
     const state = thing.kind === "board" ? scene.waiting.length : thing.kind === "stand" ? (scene.conducting ? "conducting" : "idle") : thing.state;
-    add(thingDrawable(thing, world, { state, t, extra: thing.extra }));
+    const site = thing.kind === "worksign" ? app.monument?.sites[thing.extra.site] : null;
+    add(thingDrawable(thing, world, { state, t, extra: site ? { ...thing.extra, finished: site.placed >= site.design.parts.length } : thing.extra }));
   }
   for (const yard of world.yards) for (const lot of yard.lots) if (near({ x: lot.x - 16, y: lot.y - 32, w: 96, h: 112 })) {
     add(lotDrawables(lot, world, { ...(scene.lots.get(lot.taskId) ?? { status: "TODO" }), ...play.lotLook(lot.taskId), highlight: scene.highlightTaskId === lot.taskId }, t));
@@ -2299,7 +2308,7 @@ function render(target) {
     const busy = app.dialogue || windowOpen();
     const guide = busy ? null : howto.target() ?? play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
-    const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", visiting: app.visit ? placeName(app.visit.place) : null, waiting: scene.waiting.length, ready: app.visit ? 0 : progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
+    const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", visiting: app.visit ? placeName(app.visit.place) : null, waiting: scene.waiting.length, ready: app.visit ? 0 : progress?.ready.length ?? 0, load: play.riding === "hauler" || play.loads() ? { n: play.loads(), max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     const below = !app.dialogue && !app.banner ? paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under) : 0;
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
     else if (app.place && !busy) {
@@ -2580,8 +2589,8 @@ function listen(dt) {
   const v = play.vehicles?.[play.riding] ?? null;
   const kind = v?.kind;
   const way = journey?.sound() ?? null;
-  if (journey) sound.drive(way && { kind: way.engine, biome: place, ground: footing(place, SURFACE.ROAD), pushing: true, boost: Boolean(way.boost), speed: way.speed, air: way.air, phase: way.phase, load: way.engine === "hauler" ? play.save.trailer.length / 8 : 0 }, dt);
-  else sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, steps: v.steps, gait: v.gait, load: kind === "hauler" ? play.save.trailer.length / 8 : 0 } : null, dt);
+  if (journey) sound.drive(way && { kind: way.engine, biome: place, ground: footing(place, SURFACE.ROAD), pushing: true, boost: Boolean(way.boost), speed: way.speed, air: way.air, phase: way.phase, load: way.engine === "hauler" ? play.loads() / 8 : 0 }, dt);
+  else sound.drive(v ? { kind, biome, ground: footing(biome, surfaceAt(v)), pushing: app.pushing, boost: app.boosting, speed: Math.hypot(v.vx ?? 0, v.vy ?? 0) / DRIVE[kind].top, steps: v.steps, gait: v.gait, load: kind === "hauler" ? play.loads() / 8 : 0 } : null, dt);
   if (app.reduced || app.view !== 3 || app.title || journey) return;
   for (const a of app.actors.values()) {
     if (a.mode !== "work" || a.state !== "here" || a.alert) continue;

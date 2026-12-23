@@ -61,6 +61,38 @@ const beside = (points, off) => points.map(([x, y], i) => {
   const d = Math.hypot(bx - ax, by - ay) || 1;
   return [x - ((by - ay) / d) * off, y + ((bx - ax) / d) * off];
 });
+// The same for a lane: where a bend is tighter than that, the line would fold back on itself, and that part is left out.
+const laneOf = (points) => {
+  const line = beside(points, LANE);
+  const folds = ([x, y], i) => {
+    for (let k = Math.max(0, i - 16); k < Math.min(points.length, i + 17); k += 1) if ((points[k][0] - x) ** 2 + (points[k][1] - y) ** 2 < (LANE * 0.93) ** 2) return true;
+    return false;
+  };
+  return smooth(line.filter((p, i) => i === 0 || i === line.length - 1 || !folds(p, i)), 5);
+};
+// Rounder and rounder, until nobody has to turn on the spot.
+const sharp = (line) => {
+  let most = 0;
+  for (let i = 2; i < line.length - 2; i += 1) {
+    const turn = Math.atan2(line[i + 2][1] - line[i][1], line[i + 2][0] - line[i][0]) - Math.atan2(line[i][1] - line[i - 2][1], line[i][0] - line[i - 2][0]);
+    most = Math.max(most, Math.abs(turn - Math.PI * 2 * Math.round(turn / (Math.PI * 2))));
+  }
+  return most;
+};
+// Where a line comes back to a place it has just been at, it takes the short way.
+const unhooked = (points, near = 9.5) => {
+  const line = [...points];
+  for (let i = 0; i < line.length - 10; i += 1) for (let j = Math.min(line.length - 1, i + 110); j > i + Math.max(7, near * 0.75); j -= 1) if ((line[i][0] - line[j][0]) ** 2 + (line[i][1] - line[j][1]) ** 2 < near * near) {
+    line.splice(i + 1, j - i - 1);
+    break;
+  }
+  return line;
+};
+const smooth = (points, reach) => {
+  let line = rounded(evenly(unhooked(evenly(points))), reach);
+  for (let again = 0; again < 8 && sharp(line) > 0.6; again += 1) line = rounded(evenly(line), 4);
+  return line;
+};
 const cut = (points, from, to) => {
   const total = lengthOf(points);
   const a = Math.round((from / total) * (points.length - 1));
@@ -83,16 +115,17 @@ const closest = (a, b) => {
  * (up to where one waits), out/comes (it leaves the world, it comes in there), and a way: { from, to } (lanes), at (its
  * crossing), slot, tight (the radius of its sharpest bend), turns (it goes back where it came from), mouth (how far beyond it
  * one still is in somebody's way).
- * A crossing: { id, x, y, ways, last }. last[i * ways + j]: up to where on way i one is in the way of way j, or -1.
+ * A crossing: { id, x, y, ways, first, last }. first and last[i * ways + j]: from where up to where on way i one is in the way
+ * of way j, or -1.
  */
 export function netOf(drive) {
   const net = { paths: [], lanes: [], crossings: [], outs: [] };
   if (!drive?.edges?.length) return net;
   const { nodes } = drive;
   let streets = drive.edges.map((e) => ({ a: e.a, b: e.b, points: e.points, ring: e.kind === "ring", wide: e.width ?? 48, inner: e.kind === "ring", main: e.kind === "main" || e.kind === "out" }));
-  streets = joined(nodes, streets);
+  streets = joined(nodes, single(nodes, streets));
   for (const street of streets) {
-    street.line = street.ring ? evenly(street.points) : rounded(evenly(street.points), 8);
+    street.line = street.ring ? evenly(street.points) : rounded(evenly(unhooked(evenly(street.points), 36)), 8);
     street.length = (street.line.length - 1) * STEP;
   }
 
@@ -141,7 +174,7 @@ export function netOf(drive) {
     const line = cut(street.line, street.trimA * room, street.trimB * room);
     const [ca, cb] = [clusters.get(root(street.a)), clusters.get(root(street.b))];
     const lane = (points, from, to, start, goal) => {
-      const made = path(rounded(beside(points, LANE), 5), { street: i, wide: street.wide, main: street.main, twin: -1, ways: [], line: 0, from: from.id, to: to.id, out: nodes[goal].out ?? null, comes: nodes[start].out ?? null });
+      const made = path(laneOf(points), { street: i, wide: street.wide, main: street.main, twin: -1, ways: [], line: 0, from: from.id, to: to.id, out: nodes[goal].out ?? null, comes: nodes[start].out ?? null });
       net.lanes.push(made);
       return made;
     };
@@ -149,8 +182,10 @@ export function netOf(drive) {
     const back = lane([...line].reverse(), cb, ca, street.b, street.a);
     there.twin = back.id;
     back.twin = there.id;
-    ca.arms.push({ node: street.a, away: there, home: back, line: street.line.slice(0, 40) });
-    cb.arms.push({ node: street.b, away: back, home: there, line: street.line.slice(-40) });
+    // stub: the middle of the street from where the lane ends up to its node
+    const [first, last] = [street.line.findIndex((q) => q === line[0]), street.line.lastIndexOf(line.at(-1))];
+    ca.arms.push({ node: street.a, away: there, home: back, line: street.line.slice(0, 40), stub: street.line.slice(0, first + 1).reverse() });
+    cb.arms.push({ node: street.b, away: back, home: there, line: street.line.slice(-40), stub: street.line.slice(last) });
     if (nodes[street.a].out) net.outs.push({ route: nodes[street.a].out, comes: there.id, leaves: back.id });
     if (nodes[street.b].out) net.outs.push({ route: nodes[street.b].out, comes: back.id, leaves: there.id });
   }
@@ -159,21 +194,33 @@ export function netOf(drive) {
     if (cluster.out || !cluster.arms.length) continue;
     const ways = [];
     const round = cluster.inner.some((street) => street.ring);
-    for (const arm of cluster.arms) for (const next of cluster.arms) {
-      const turns = arm === next;
-      if (turns && !round && cluster.arms.length > 1) continue;
-      const points = turns && !round ? turning(arm) : through(cluster, arm, next, nodes);
-      if (!points) continue;
-      const way = path(points, { from: arm.home.id, to: next.away.id, at: net.crossings.length, slot: ways.length, turns });
-      arm.home.ways.push(way.id);
-      ways.push(way);
+    for (const arm of cluster.arms) {
+      const lines = [];
+      for (const next of cluster.arms) {
+        const turns = arm === next;
+        if (turns && !round && cluster.arms.length > 1) continue;
+        const points = turns && !round ? turning(arm) : through(cluster, arm, next, nodes);
+        if (points) lines.push({ points, next, turns, sharp: sharp(evenly(points)) });
+      }
+      // nobody turns on the spot who can also go another way
+      const best = Math.min(...lines.map((line) => line.sharp));
+      for (const { points, next, turns, sharp: most } of lines) if (most < 1.8 || most === best) {
+        const way = path(points, { from: arm.home.id, to: next.away.id, at: net.crossings.length, slot: ways.length, turns });
+        arm.home.ways.push(way.id);
+        ways.push(way);
+      }
     }
     if (!ways.length) continue;
     const n = ways.length;
+    const first = new Float32Array(n * n).fill(-1);
     const last = new Float32Array(n * n).fill(-1);
     for (const a of ways) {
       const beyond = net.paths[a.to];
-      for (const b of ways) if (a !== b) last[a.slot * n + b.slot] = meets(a, b, a.to === b.to || a.from === b.from ? null : beyond);
+      for (const b of ways) if (a !== b) {
+        const k = a.slot * n + b.slot;
+        last[k] = meets(a, b, a.to === b.to || a.from === b.from ? null : beyond);
+        if (last[k] >= 0) first[k] = comesNear(a, b);
+      }
       a.mouth = Math.max(0, ...ways.map((b) => last[a.slot * n + b.slot] - a.length));
     }
     // whoever waits stands back far enough from those who turn past
@@ -184,10 +231,36 @@ export function netOf(drive) {
       for (const way of ways) if (way.from !== lane.id) for (let i = lane.n - 1; i >= Math.max(0, lane.n - 12); i -= 1) if (near(lane, i, way)) k = Math.min(k, i - 1);
       lane.line = Math.max(lane.length * 0.6, (k / (lane.n - 1)) * lane.length);
     }
-    net.crossings.push({ id: net.crossings.length, x: cluster.x, y: cluster.y, ways: ways.map((w) => w.id), last });
+    net.crossings.push({ id: net.crossings.length, x: cluster.x, y: cluster.y, ways: ways.map((w) => w.id), first, last });
   }
   for (const p of net.paths) caps(p);
   return net;
+}
+
+// A street that runs along another one, all the way or for long, is the same road; it stays only where nothing else leads.
+function single(nodes, streets) {
+  let list = streets.map((s) => {
+    const even = evenly(s.points, 12);
+    const [x, y] = [even.map((p) => p[0]), even.map((p) => p[1])];
+    return { ...s, even, box: [Math.min(...x) - 38, Math.min(...y) - 38, Math.max(...x) + 38, Math.max(...y) + 38] };
+  });
+  const leads = (from, to, without) => {
+    const seen = new Set([from]);
+    for (let grew = true; grew && !seen.has(to); ) {
+      grew = false;
+      for (const s of list) if (s !== without && seen.has(s.a) !== seen.has(s.b)) {
+        seen.add(s.a).add(s.b);
+        grew = true;
+      }
+    }
+    return seen.has(to);
+  };
+  for (const s of [...list].sort((a, b) => a.even.length - b.even.length)) {
+    if (s.ring || s.even.length < 7) continue;
+    const along = (o, far) => s.even.filter((p) => p[0] > o.box[0] && p[1] > o.box[1] && p[0] < o.box[2] && p[1] < o.box[3] && closest([p], o.even) < far).length;
+    if (list.some((o) => o !== s && !o.ring && o.even.length > 1 && (along(o, 38) === s.even.length || along(o, 30) > 14)) && leads(s.a, s.b, s)) list = list.filter((o) => o !== s);
+  }
+  return list;
 }
 
 // Two streets that meet where no other does are one street; short dead ends are left out.
@@ -291,14 +364,26 @@ function through(cluster, arm, next, nodes) {
     const road = [arm, next, ...cluster.inner].map((street) => street.line);
     if (line.every((p) => road.some((middle) => closest([p], middle) < 19))) return line;
   }
-  const inner = inside(cluster, arm.node, next.node, nodes);
-  if (!inner) return null;
-  const total = lengthOf(inner);
+  const parts = inside(cluster, arm.node, next.node, nodes);
+  if (!parts) return null;
+  // along the middle of the streets, and beside it on the right; the roundabout is as wide as one lane
+  const at = parts.findIndex((part) => part.ring);
+  const flat = (list) => list.flatMap((part) => part.line);
+  const out = [...next.stub].reverse();
+  const inLane = (points) => (lengthOf(points) < 2 ? [] : laneOf(rounded(evenly(points), 5)));
+  if (at < 0) {
+    const line = inLane([...arm.stub, ...flat(parts), ...out]);
+    return line.length < 3 ? direct() : smooth([start, ...line.slice(1, -1), end], 3);
+  }
+  const past = parts.findLastIndex((part) => part.ring) + 1;
+  const ring = flat(parts.slice(at, past));
+  const before = inLane([...arm.stub, ...flat(parts.slice(0, at))]);
+  const after = inLane([...flat(parts.slice(past)), ...out]);
   // one drives into the roundabout ahead of the street's middle, and leaves it before that
-  const skip = Math.min(24, total * 0.36);
-  const middle = total < 34 ? [inner[inner.length >> 1]] : cut(evenly(inner), skip, skip);
-  const line = [start, [start[0] + ax * 7, start[1] + ay * 7], ...middle, [end[0] - bx * 7, end[1] - by * 7], end];
-  return rounded(rounded(evenly(line), 6), 4);
+  const total = lengthOf(ring);
+  const skip = Math.min(26, total * 0.4);
+  const line = [start, ...before.slice(1, Math.max(1, before.length - 6)), ...cut(evenly(ring), skip, skip), ...after.slice(Math.min(after.length - 1, 6), -1), end];
+  return smooth(smooth(line, 6), 4);
 }
 
 // The shortest way from one node of a crossing to another over its own streets; the roundabout goes one way only, and all
@@ -306,30 +391,30 @@ function through(cluster, arm, next, nodes) {
 function inside(cluster, from, to, nodes) {
   const best = new Map([[from, 0]]);
   const came = new Map();
-  const steps = cluster.inner.flatMap((s) => (s.ring ? [[s.a, s.b, s.line, s.length]] : [[s.a, s.b, beside(s.line, LANE), s.length], [s.b, s.a, beside([...s.line].reverse(), LANE), s.length]]));
+  const steps = cluster.inner.flatMap((s) => (s.ring ? [{ a: s.a, b: s.b, line: s.line, length: s.length, ring: true }] : [{ a: s.a, b: s.b, line: s.line, length: s.length }, { a: s.b, b: s.a, line: [...s.line].reverse(), length: s.length }]));
   let first = null;
   if (from === to) {
-    first = steps.find(([a, , , ], i) => a === from && cluster.inner.some((s) => s.ring && s.line === steps[i][2]));
+    first = steps.find((s) => s.ring && s.a === from);
     if (!first) return null;
     best.clear();
-    best.set(first[1], first[3]);
+    best.set(first.b, first.length);
   }
   for (let again = true; again; ) {
     again = false;
-    for (const s of steps) if (best.has(s[0]) && best.get(s[0]) + s[3] < (best.get(s[1]) ?? Infinity) - 0.01) {
-      best.set(s[1], best.get(s[0]) + s[3]);
-      came.set(s[1], s);
+    for (const s of steps) if (best.has(s.a) && best.get(s.a) + s.length < (best.get(s.b) ?? Infinity) - 0.01) {
+      best.set(s.b, best.get(s.a) + s.length);
+      came.set(s.b, s);
       again = true;
     }
   }
   if (!best.has(to)) return null;
   const parts = [];
-  for (let n = to; came.has(n) && parts.length <= steps.length; n = came.get(n)[0]) {
-    parts.unshift(came.get(n)[2]);
-    if (first && came.get(n)[0] === first[1]) break;
+  for (let n = to; came.has(n) && parts.length <= steps.length; n = came.get(n).a) {
+    parts.unshift(came.get(n));
+    if (first && came.get(n).a === first.b) break;
   }
-  if (first) parts.unshift(first[2]);
-  return parts.length ? parts.flat() : [[nodes[from].x, nodes[from].y]];
+  if (first) parts.unshift(first);
+  return parts;
 }
 
 // Round at the end of a street that leads nowhere.
@@ -357,6 +442,12 @@ function meets(a, b, beyond) {
   if (beyond) for (let i = Math.min(12, beyond.n - 1); i > 0; i -= 1) if (near(beyond, i, b)) return a.length + i * beyond.step;
   for (let i = a.n - 1; i >= 0; i -= 2) if (near(a, i, b)) return Math.min(a.length, i * a.step + 4);
   return -1;
+}
+
+// From where on; the crossing's length when it's only beyond it.
+function comesNear(a, b) {
+  for (let i = 0; i < a.n; i += 2) if (near(a, i, b)) return Math.max(0, i - 2) * a.step;
+  return a.length;
 }
 
 // The radius of the sharpest bend; how fast one can be at each point is worked out from the same bends.

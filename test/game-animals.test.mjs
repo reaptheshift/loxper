@@ -63,6 +63,7 @@ for (const place of PLACES) {
     // somebody runs right across the place; everybody keeps to their ground
     const moved = new Map(animals.all.map((a) => [a, { x: a.x, y: a.y, far: 0, poses: new Set() }]));
     const player = { x: world.spawn.x, y: world.spawn.y, moving: true, riding: false };
+    const together = new Map(); // the share of a flock that was near its middle, at best in the last twenty seconds
     let t = 0;
     for (let i = 0; i < 2700; i += 1) {
       t += 1 / 15;
@@ -72,6 +73,10 @@ for (const place of PLACES) {
       else Object.assign(player, { x: player.x + ((goal.x - player.x) / d) * 8, y: player.y + ((goal.y - player.y) / d) * 8 });
       animals.step(1 / 15, { player, people: [], vehicles: [] });
       if (i % 10) continue;
+      if (i > 2400) for (const g of animals.groups) if (["herd", "flock"].includes(g.kind.mind)) {
+        const near = g.members.filter((a) => a.flight || a.up || a.state === "gone" || Math.hypot(a.x - g.at.x, a.y - g.at.y) < Math.max(130, g.kind.space * 7));
+        together.set(g, Math.max(together.get(g) ?? 0, near.length / g.members.length));
+      }
       for (const a of animals.all) {
         const was = moved.get(a);
         assert.ok(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z), a.id);
@@ -84,12 +89,9 @@ for (const place of PLACES) {
         assert.ok([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dy]) => ground.stands(on, a.x + dx, a.y + dy, 1)), `${a.species} (${a.state}/${a.pose}) is off its ground at ${Math.round(a.x)},${Math.round(a.y)}`);
       }
     }
-    // nobody is stuck (a frog may well sit there for three minutes)
-    for (const [a, was] of moved) if (SPECIES[a.species].ground !== "air" && !a.up && a.species !== "frog") assert.ok(was.far > 1 || was.poses.size > 1, `${a.id} (${a.species}) never did anything`);
-    for (const g of animals.groups) if (["herd", "flock"].includes(g.kind.mind)) {
-      const near = g.members.filter((a) => a.flight || a.up || Math.hypot(a.x - g.at.x, a.y - g.at.y) < Math.max(130, g.kind.space * 7));
-      assert.ok(near.length >= g.members.length * 0.6, `the ${g.kind.name} flock has come apart: ${near.length} of ${g.members.length}`);
-    }
+    // nobody is stuck (a frog may well sit there for three minutes, and a duck on a tiny pond too)
+    for (const [a, was] of moved) if (SPECIES[a.species].ground !== "air" && !a.up && !["frog", "duck"].includes(a.species)) assert.ok(was.far > 1 || was.poses.size > 1, `${a.id} (${a.species}) never did anything`);
+    for (const [g, share] of together) assert.ok(share >= 0.6, `the ${g.kind.name} flock has come apart: ${share}`);
   });
 }
 

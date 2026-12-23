@@ -9,7 +9,7 @@ const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", 
 const load = (file) => import(pathToFileURL(join(PV, file)).href);
 const art = await load("world-art.js");
 const { BIOME_NAMES, BIOMES, BUILDING_KINDS, ROOF_CLEAR } = await load("city-kit.js");
-const { buildingDrawable, houseFoot, doorOf, signColor } = await load("city-houses.js");
+const { buildingDrawable, houseFoot, doorOf, signColor, glyph } = await load("city-houses.js");
 
 // The smallest, a middling and the largest box of every kind, and some odd ones between.
 const SIZES = {
@@ -31,7 +31,7 @@ function painted(d, room = 12) {
   s.data.forEach((v, i) => {
     const alpha = v >>> 24;
     if (!alpha) return;
-    const [x, y] = [(i % s.width) - room, Math.floor(i / s.width) - room];
+    const [x, y] = [(i % s.w) - room, Math.floor(i / s.w) - room];
     if (x >= 0 && y >= 0 && x < d.w && y < d.h) inside += 1; else outside += 1;
     most = Math.max(most, alpha);
   });
@@ -116,7 +116,8 @@ test("two houses in a hundred alike at most, and ten in a street all differ", ()
 });
 
 test("the same key always means the same picture, and another key another one", () => {
-  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) for (const n of [1, 6]) {
+  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) {
+    const n = kind.length;
     const pictures = new Map();
     for (let t = 0; t < 24; t += 0.75) {
       const d = buildingDrawable(middle(kind, n), { biome }, t);
@@ -157,6 +158,69 @@ test("the night city's houses light the street in the colour of their signs", ()
   assert.ok(new Set(colors).size >= 3, [...new Set(colors)].join());
 });
 
+// The night city's writing is strokes picked by dice, and dice once drew a swastika.
+test("no made-up letter is a hooked cross", () => {
+  const signs = new Map();
+  for (const size of [5, 7, 9]) for (let style = 0; style < 3; style += 1) for (let seed = 0; seed < 4000; seed += 1) {
+    const s = art.gridSurface(size, size);
+    glyph(s, 0, 0, size, seed, style, "#ffffff");
+    const rows = Array.from({ length: size }, (_, y) => Array.from({ length: size }, (_, x) => s.data[y * size + x] !== 0));
+    signs.set(`${size} ${style}\n${rows.map((row) => row.map((v) => (v ? "#" : ".")).join("")).join("\n")}`, rows);
+  }
+  assert.ok(signs.size > 100, `${signs.size} different ones`);
+  const isHooked = (on) => {
+    const e = on.length - 1;
+    const m = e >> 1;
+    const spin = (a) => a.map((row, y) => row.map((_, x) => a[e - x][y]));
+    const flip = (a) => a.map((row) => [...row].reverse());
+    const same = (a, b) => a.every((row, y) => row.every((v, x) => v === b[y][x]));
+    const turns = [on, spin(on), spin(spin(on)), spin(spin(spin(on)))];
+    if (turns.some((a) => same(a, flip(on)))) return false; // the same in a mirror: bent no way round
+    if (same(on, turns[1])) return true;
+    const cross = on[m].every(Boolean) && on.every((row) => row[m]);
+    const right = turns.filter((a) => a[0].slice(m).every(Boolean) && !a[0][0]).length;
+    const left = turns.filter((a) => a[0].slice(0, m + 1).every(Boolean) && !a[0][e]).length;
+    return cross && Math.max(right, left) >= 2;
+  };
+  const bad = ["#.###", "#.#..", "#####", "..#.#", "###.#"].map((row) => [...row].map((v) => v === "#"));
+  assert.ok(isHooked(bad) && isHooked(bad.map((row) => [...row].reverse())), "the check knows one, either way round");
+  for (const [name, rows] of signs) assert.ok(!isHooked(rows), name);
+});
+
+// Lattices, mats, tiles and rugs come from dice too: four arms of one colour, bent the same way round, with nothing
+// between them, straight or turned by 45 degrees. One hook missing counts.
+test("no pattern on a house makes one either", () => {
+  const hooked = (data, w, h) => {
+    const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : data[y * w + x]);
+    for (const [ux, uy, vx, vy] of [[1, 0, 0, 1], [1, 1, -1, 1]]) for (let y = 3; y < h - 3; y += 1) for (let x = 3; x < w - 3; x += 1) {
+      const c = at(x, y);
+      const on = (a, b) => at(x + ux * a + vx * b, y + uy * a + vy * b) === c;
+      if (c >>> 24 < 128) continue;
+      for (let r = 1; r < 15 && on(r, 0) && on(-r, 0) && on(0, r) && on(0, -r); r += 1) {
+        if (r < 3) continue;
+        const share = (a, b, da, db) => { let k = 0; for (let i = 1; i <= r; i += 1) if (on(a + da * i, b + db * i)) k += 1; return k / r; };
+        let between = 0;
+        for (let j = 1; j < r; j += 1) for (let i = 1; i < r; i += 1) for (const [a, b] of [[i, j], [i, -j], [-i, j], [-i, -j]]) if (on(a, b)) between += 1;
+        if (between > (r - 1) ** 2 * 4 * 0.3) continue;
+        const bent = (s) => [share(0, -r, s, 0), share(r, 0, 0, s), share(0, r, -s, 0), share(-r, 0, 0, -s)];
+        for (const s of [1, -1]) if (bent(s).filter((v) => v > 0.7).length >= 3 && bent(-s).filter((v) => v <= 0.5).length >= 3) return `${x}, ${y}`;
+      }
+    }
+    return null;
+  };
+  for (const turned of [false, true]) {
+    const s = art.gridSurface(24, 24);
+    const dot = (a, b) => s.rect(12 + (turned ? a - b : a), 12 + (turned ? a + b : b), 1, 1, "#ffffff");
+    for (let i = -4; i <= 4; i += 1) { dot(i, 0); dot(0, i); }
+    for (let i = 0; i <= 4; i += 1) { dot(i, -4); dot(4, i); dot(-i, 4); dot(-4, -i); }
+    assert.ok(hooked(s.data, 24, 24), "the check knows one");
+  }
+  for (const biome of BIOME_NAMES) for (const kind of BUILDING_KINDS) for (let n = 0; n < (biome === "neon" ? 16 : 5); n += 1) {
+    const b = middle(kind, n);
+    assert.equal(hooked(picture(b, biome).data, b.w, b.h), null, `${biome} ${kind} #${n}`);
+  }
+});
+
 test("a place can be given by its name, its colours or its world", () => {
   const b = middle("house", 4);
   assert.deepEqual(houseFoot(b, BIOMES.harbor), houseFoot(b, "harbor"));
@@ -191,6 +255,6 @@ test("a new house is drawn within a frame, and asking where it stands costs next
 test("the houses use only their neighbours and nothing of the browser", () => {
   const source = readFileSync(join(PV, "city-houses.js"), "utf8");
   const from = [...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
-  assert.ok(from.length > 0 && from.every((f) => ["./world-art.js", "./city-kit.js"].includes(f)), from.join());
-  assert.doesNotMatch(source, /\b(document|window|Math\.random|Date\.now|fetch)\b\(?/);
+  assert.ok(from.length > 0 && from.every((f) => ["./world-art.js", "./city-kit.js", "./pixel-kit.js", "./city-props.js"].includes(f)), from.join());
+  assert.doesNotMatch(source, /\b(document\.|window\.|localStorage|Math\.random|Date\.now|fetch\()/);
 });

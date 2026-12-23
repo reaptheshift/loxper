@@ -3,7 +3,7 @@
 // grass, wings. SPECIES also says where each one lives and how it behaves; animals.js reads that. Pure: no DOM.
 
 import { OUTLINE, withAlpha } from "./world-art.js";
-import { ball, blit, halo, hash8, picture, poly, ramp } from "./pixel-kit.js";
+import { ball, halo, hash8, picture, poly, ramp } from "./pixel-kit.js";
 
 // ---------------------------------------------------------------- the sprite kit
 

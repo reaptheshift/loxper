@@ -165,11 +165,11 @@ function lengthwise(g, b, look) {
   for (let x = 0; x < 16; x += 1) g.px(x, 14, withAlpha(OUTLINE, 0.2));
   switch (b.name) {
     case "sand":
-      if (look === 2) return g.part((l) => { for (let x = 0; x < 16; x += 2) { l.rect(x, 3 + (hash8(x, 1, 4) & 1), 2, 11, c[x & 2 ? 1 : 2]); l.rect(x + 1, 5, 1, 9, c[0]); } l.rect(0, 6, 16, 1, "#e0c89a"); l.rect(0, 11, 16, 1, "#e0c89a"); });
+      if (look === 2) return g.part((l) => { for (let x = 0; x < 16; x += 2) { l.rect(x, 2 + (hash8(x, 1, 4) & 1), 2, 11, c[x & 2 ? 1 : 2]); l.rect(x + 1, 5, 1, 8, c[0]); } l.rect(0, 6, 16, 1, "#e0c89a"); l.rect(0, 11, 16, 1, "#e0c89a"); });
       return g.part((l) => { l.rect(0, 5, 16, 3, c[2]); fill(l, 0, 8, 16, 6, plaster(c, 3 + look)); l.rect(0, 13, 16, 1, c[0]); if (look) { l.rect(0, 9, 16, 1, "#3d8fa0"); for (let x = 1; x < 16; x += 4) l.rect(x, 10, 2, 1, "#3d8fa0"); } else { l.rect(3, 10, 4, 1, c[0]); l.rect(11, 11, 3, 1, c[0]); } });
     case "rust":
       if (look === 2) return g.part((l) => { posts([1, 9], 2, 12, 2)(l); for (let y = 4; y < 13; y += 1) for (let x = 0; x < 16; x += 1) if ((x + y) % 4 === 0 || (x - y + 16) % 4 === 0) l.px(x, y, "#9aa1ad"); l.rect(0, 3, 16, 1, c[2]); });
-      return g.part((l) => { for (let x = 0; x < 16; x += 1) l.rect(x, 2 + ((look + (x >> 3)) % 2), 1, 12, [c[2], c[1], c[0], c[1]][x % 4]); l.rect(0, 5, 16, 1, "#3a3f47"); if (look) l.rect(9, 7, 5, 4, "#c96a30"); else l.rect(2, 8, 4, 3, "#ffcf4d"); });
+      return g.part((l) => { for (let x = 0; x < 16; x += 1) l.rect(x, 2 + ((look + (x >> 3)) % 2), 1, 11, [c[2], c[1], c[0], c[1]][x % 4]); l.rect(0, 5, 16, 1, "#3a3f47"); if (look) l.rect(9, 7, 5, 4, "#c96a30"); else l.rect(2, 8, 4, 3, "#ffcf4d"); });
     case "neon":
       g.part((l) => { l.rect(0, 7, 16, 2, c[1]); l.rect(0, 12, 16, 1, c[0]); posts([1, 9], 4, 10)(l); });
       for (let y = 9; y < 12; y += 1) g.rect(0, y, 16, 1, withAlpha(lit(b, look), 0.18));
@@ -254,7 +254,7 @@ function gatepost(g, b, look, joins) {
     case "meadow": g.part((l) => ball(l, 8, 2.8, 2.6, 2.4, alt ? ramp("#c8663a") : c)); if (alt) { g.rect(7, 0, 2, 1, "#5fa03c"); } return g;
     case "sand": return g.part((l) => { dome(l, 8, 4, 3, 3.6, alt ? ramp("#3d8fa0") : c); });
     case "snow": g.part((l) => { l.rect(5, 2, 6, 3, c[0]); }); g.rect(5, 1, 6, 2, SNOW[2]); return alt ? (g.rect(7, 7, 2, 2, "#ffd873"), halo(g, 8, 8, 5, "#ffd873", 0.2)) : g;
-    case "neon": g.rect(7, 5, 2, 7, alt ? "#ff5fa2" : "#6ff0dc"); g.part((l) => l.rect(5, 2, 6, 2, c[2])); return halo(g, 8, 7, 6, alt ? "#ff5fa2" : "#6ff0dc", 0.18);
+    case "neon": g.rect(7, 5, 2, 7, alt ? "#ff5fa2" : "#6ff0dc"); if (look > 1) g.rect(7, 8, 2, 2, "#ffe07a"); g.part((l) => l.rect(5, 2, 6, 2, c[2])); return halo(g, 8, 7, 6, alt ? "#ff5fa2" : "#6ff0dc", 0.18);
     case "rust": g.part((l) => { ring(l, 8, 3, 3, 3, alt ? "#c96a30" : "#aab1ba", 1.6); l.px(8, 0, "#aab1ba"); }); return g;
     case "harbor": g.part((l) => { ball(l, 8, 2.8, 2.6, 2.6, alt ? ramp("#e2604d") : ramp("#ffcf4d")); }); g.rect(6, 6, 4, 2, alt ? "#2f5fb3" : "#c8402e"); return g;
     case "orbit": g.part((l) => l.rect(6, 2, 4, 2, alt ? "#f08a3c" : "#8fe3ff")); return halo(g, 8, 3, 5, alt ? "#f08a3c" : "#8fe3ff", 0.24);
@@ -514,7 +514,7 @@ const KENNEL = {
 };
 
 const WELL = {
-  meadow(g, b, look) { const st = ramp("#a8a196"); g.part((l) => round(l, 16, 20, 30, 10, 10, st, masonry(st, 4, 6, 4))); g.part((l) => { ball(l, 16, 20, 10, 4, [st[2], st[2], st[2]]); }); g.part((l) => { ball(l, 16, 20, 7, 2.4, ["#1d3a54", "#2f6a94", "#7db8e0"]); }); g.part((l) => { for (const x of [6, 23]) { l.rect(x, 8, 3, 14, WOODEN[1]); l.rect(x, 8, 1, 14, WOODEN[2]); } l.rect(8, 12, 16, 2, WOODEN[1]); }); g.rect(16, 13, 1, 4, "#d8c09a"); g.part((l) => { l.rect(14, 15, 5, 4, "#8a5a30"); l.rect(14, 16, 5, 1, "#8b919b"); }); g.part((l) => area(l, [[2, 11], [8, 2], [24, 2], [30, 11]], shingles(ramp(look ? "#5f7d8c" : "#b5482f"), 4, 5, 3))); if (look) g.part((l) => { ball(l, 6, 28, 2, 2, ramp("#4a8f38"), 0.8, 2); ball(l, 25, 28, 2, 2, ramp("#5fa03c"), 0.8, 3); }); },
+  meadow(g, b, look) { const st = ramp("#a8a196"); g.part((l) => round(l, 16, 20, 30, 10, 10, st, masonry(st, 4, 6, 4))); g.part((l) => { ball(l, 16, 20, 10, 4, [st[2], st[2], st[2]]); }); g.part((l) => { ball(l, 16, 20, 7, 2.4, ["#1d3a54", "#2f6a94", "#7db8e0"]); }); g.part((l) => { for (const x of [6, 23]) { l.rect(x, 8, 3, 14, WOODEN[1]); l.rect(x, 8, 1, 14, WOODEN[2]); } l.rect(8, 12, 16, 2, WOODEN[1]); }); g.rect(16, 13, 1, 4, "#d8c09a"); g.part((l) => { l.rect(14, 15, 5, 4, "#8a5a30"); l.rect(14, 16, 5, 1, "#8b919b"); }); g.part((l) => area(l, [[2, 11], [8, 2], [24, 2], [30, 11]], shingles(ramp(look ? "#5f7d8c" : "#b5482f"), 4, 5, 3))); if (look) g.part((l) => { ball(l, 7.5, 28, 2, 2, ramp("#4a8f38"), 0.8, 2); ball(l, 25, 28, 2, 2, ramp("#5fa03c"), 0.8, 3); }); },
   sand(g, b, look) { const c = ramp("#d8b076"); g.part((l) => round(l, 16, 20, 30, 10, 10, c, plaster(c, 3))); g.part((l) => ball(l, 16, 20, 10, 4, [c[2], c[2], c[2]])); g.part((l) => ball(l, 16, 20, 7, 2.4, ["#2c7f7a", "#3fa7a0", "#9fe0dc"])); g.rect(7, 25, 18, 1, "#3d8fa0"); g.part((l) => { l.rect(6, 5, 3, 17, "#a5743f"); l.rect(6, 5, 1, 17, "#c99355"); stroke(l, 3, 11, 25, 2, "#a5743f", 2); ball(l, 4, 11.5, 2.6, 2.4, ramp("#96938c")); }); g.rect(24, 4, 1, 11, "#d8c09a"); g.part((l) => { l.rect(22, 14, 5, 4, look ? "#3d8fa0" : "#c07a4a"); l.rect(22, 14, 5, 1, "#f1d28a"); }); },
   snow(g, b, look) { g.part((l) => { fill(l, 6, 18, 20, 12, boards(ramp("#7a5236"), 4, 5, true)); }); g.part((l) => { l.rect(6, 17, 20, 4, "#a87146"); l.rect(9, 18, 14, 2, "#1d3040"); }); g.part((l) => { for (const x of [6, 23]) { l.rect(x, 8, 3, 12, DARKWOOD[1]); l.rect(x, 8, 1, 12, DARKWOOD[2]); } tube(l, 9, 11, 14, 3, ramp("#a87146")); }); g.part((l) => { l.rect(14, 14, 5, 4, look ? "#c0392f" : "#6b7079"); }); g.part((l) => area(l, [[2, 11], [9, 1], [23, 1], [30, 11]], snowRoof(ramp("#6a5548"), 6 + look, 1, 11, 0.9))); dots(g, [[8, 21], [20, 21], [24, 21]], "#dff2fb", 1, 3); },
   neon(g, b, look, frame) { const c = look ? "#ff5fa2" : "#6ff0dc"; const m = ramp("#544b86"); g.part((l) => { block(l, 6, 24, 20, 6, 2, m); }); g.part((l) => { l.rect(9, 6, 14, 19, "#2a5a8f"); l.rect(9, 6, 3, 19, "#7db8f0"); l.rect(20, 6, 3, 19, "#1d3f6a"); }); for (let i = 0; i < 6; i += 1) g.rect(12 + ((i * 5) % 8), 22 - ((i * 5 + frame * 2) % 15), 1 + (i & 1), 1, "#dff6ff"); g.part((l) => { l.rect(8, 3, 16, 4, m[1]); l.rect(8, 3, 16, 1, m[2]); l.rect(13, 0, 6, 3, m[0]); }); g.rect(9, 6, 14, 1, c); g.rect(8, 27, 16, 1, c); g.part((l) => { l.rect(14, 25, 4, 2, "#dfe4ea"); }); halo(g, 16, 15, 12, c, 0.14); },
@@ -673,16 +673,16 @@ export const YARD_ART = {
   fence: { looks: looksOf(FENCES), joins: true, draw: (g, b, look, frame, shape) => fence(g, b, look, Number(shape)) },
   fencev: { looks: looksOf(FENCES), joins: true, draw: (g, b, look, frame, shape) => fence(g, b, look, Number(shape)) },
   gatepost: { looks: 4, joins: true, draw: (g, b, look, frame, shape) => gatepost(g, b, look, shape) },
-  shed: { looks: { meadow: 3 }, or: 2, frames: (place, look) => (place === "neon" || ((place === "sand" || place === "snow") && !look) ? 4 : 1), draw: each(SHED) },
+  shed: { looks: { meadow: 3 }, or: 2, frames: (place, look) => (place === "snow" && !look ? [0, 1, 2, 2] : place === "neon" || (place === "sand" && !look) ? 4 : 1), draw: each(SHED) },
   bed: { looks: { meadow: 4, sand: 3, snow: 2, cave: 4 }, or: 3, layer: 0.5, draw: bed },
-  line: { looks: looksOf(HANGS), frames: 4, slow: 2, draw: washing },
+  line: { looks: looksOf(HANGS), frames: [0, 1, 2, 0], slow: 2, draw: washing },
   kennel: { looks: 2, draw: each(KENNEL) },
   well: { looks: 2, frames: { neon: 4, orbit: 4, cave: 4, rift: 4 }, draw: each(WELL) },
   pile: { looks: 3, draw: pileOf },
-  play: { looks: 2, frames: 4, slow: 2, draw: play },
+  play: { looks: 2, frames: (place, look) => (place === "orbit" ? [0, 1, 2, 1] : (place === "snow" || place === "harbor") && !look ? 2 : place === "neon" || place === "rift" || (place === "cave" && look) ? 4 : [0, 1, 0, 3]), slow: 2, draw: play },
   table: { looks: 2, draw: table },
   post: { looks: 3, draw: letterbox },
   pot: { looks: 4, draw: pot },
   grave: { looks: 4, draw: grave },
-  crypt: { looks: 2, frames: { neon: 4, orbit: 4, cave: 4, rift: 4 }, slow: 2, draw: each(CRYPT) },
+  crypt: { looks: 2, frames: { neon: 4, orbit: 4, cave: 2, rift: [0, 1, 2, 1] }, slow: 2, draw: each(CRYPT) },
 };

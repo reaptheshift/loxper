@@ -22,9 +22,8 @@ import { hashString, noise } from "./world-art.js";
 import { BUILT, Board, DIRS, DRESS, FLOOR, FREE, HIDES_NOTHING, KEEP, LINE, LOT_T, SITE_H, SITE_W, SIZES, WAY, WET, YARD, blob, building, covers, dice, dress, findPlace, findWay, footOf, joinNet, nearness, pave, piece, prop, putProp, putThing, scatter, setDown, smooth, swept, tilesOf, unite } from "./city-board.js";
 import { closeGaps, homeOf, homesPiece, layHomes } from "./city-homes.js";
 import { joinStreets, layLanes, layMainStreets } from "./city-streets.js";
+import { landFrame, layLand } from "./land-plan.js";
 import { cutOut } from "./city-cut.js";
-
-const land = await import("./land-plan.js").catch(() => ({}));
 
 const { GROUND, ROAD, WALK, PLAZA, PARK, WATER, ALLEY, BRIDGE, CROSSING, EDGE, RAIL, CLIFF, FIELD } = SURFACE;
 
@@ -781,10 +780,7 @@ function stepsFromSite(board) {
 export function planCity(plan) {
   // It fits the first time but for rare cases: then on a bigger board, and after that with other luck.
   let city = null;
-  for (let k = 0; k < 7 && !city?.whole; k += 1) {
-    city = growCity({ ...plan, seed: k < 2 ? plan.seed : `${plan.seed}+${k}` }, 1 + Math.min(k, 3) * 0.18) ?? city;
-    if (globalThis.TRIES) globalThis.TRIES.push([k, city?.whole]);
-  }
+  for (let k = 0; k < 7 && !city?.whole; k += 1) city = growCity({ ...plan, seed: k < 2 ? plan.seed : `${plan.seed}+${k}` }, 1 + Math.min(k, 3) * 0.18) ?? city;
   return city;
 }
 
@@ -1155,22 +1151,24 @@ function layWorksites(town) {
     const parts = [false, true].map((mirror) => {
       const own = new Board(-8, -4, 34, 22);
       const beside = mirror ? -5 : PAD.w;
-      own.fill(0, 0, PAD.w, PAD.h, SURFACE.LOT, KEEP);
+      own.fill(0, 0, PAD.w, PAD.h, SURFACE.LOT, BUILT); // open ground, but no street goes over it
       own.fill(beside, 0, 5, PAD.h, ALLEY, KEEP);
       own.fill(Math.min(0, beside), PAD.h, PAD.w + 5, 2, PLAZA, FLOOR);
-      putThing(own, "materials", beside + (mirror ? 0 : 1), 1);
-      putThing(own, "worksign", beside + 1, PAD.h - 4);
+      putThing(own, "worksign", beside + 1, 1); // behind the stack: from the stack to the front of the pad the way is open
+      putThing(own, "materials", beside + (mirror ? 0 : 1), PAD.h - 6);
       return piece(own, [{ x: 6, y: PAD.h, dir: 1 }, { x: 1, y: PAD.h, dir: 1 }, { x: PAD.w - 3, y: PAD.h, dir: 1 }], { beside, width: 3 });
     });
     const point = around(turn + k * 1.34, 44);
-    const spot = town.place(parts, { x: Math.max(area.x + 24, Math.min(area.x + area.w - 24, point.x)), y: Math.max(area.y + 20, Math.min(area.y + area.h - 20, point.y)) }, { near: 34, reach: 3.5 });
+    const inside = { x: Math.max(area.x + 24, Math.min(area.x + area.w - 24, point.x)), y: Math.max(area.y + 20, Math.min(area.y + area.h - 20, point.y)) };
+    // a big plan's districts leave no room so close to the middle
+    const spot = town.place(parts, inside, { near: 34, reach: 3.5 }) ?? town.place(parts, inside, { near: 90, reach: 3.5, step: 2 }) ?? town.place(parts, inside, { near: 200, reach: 3.5, step: 2 });
     if (!spot) {
       town.whole = false;
       continue;
     }
     const { x, y, part } = spot;
     const px = (tx, ty) => ({ x: (x + tx) * TILE, y: (y + ty) * TILE });
-    town.worksites.push({ id: `site${k + 1}`, ...px(0, 0), w: PAD.w * TILE, h: PAD.h * TILE, drop: px(PAD.w / 2, PAD.h + 0.6), stack: px(part.beside + (part.beside < 0 ? 2 : 3), 4.5) });
+    town.worksites.push({ id: `site${k + 1}`, ...px(0, 0), w: PAD.w * TILE, h: PAD.h * TILE, drop: px(PAD.w / 2, PAD.h + 0.6), stack: px(part.beside + (part.beside < 0 ? 2 : 3), PAD.h - 2.5) });
     town.spot("worksite", ["The first monument", "The second monument", "The third monument"][k], spot);
   }
 }
@@ -1253,7 +1251,7 @@ function growCity({ seed, biome, milestones = [], archive = true, visit = false 
 function openBoard({ seed, biome, visit, style, entrance, quarters = [], d, grow = 1, reach = null }) {
   const need = 4400 + quarters.reduce((sum, q) => sum + (q.part.box.w + 8) * (q.part.box.h + 8), 0) * 1.7;
   const out = (reach ?? reachOf(style, entrance, d, [Math.sqrt(need) * 1.35, Math.sqrt(need) * 0.95])).map((r) => Math.ceil(r * grow));
-  const frame = land.landFrame?.({ biome, seed, visit }) ?? { margins: [50, 34, 50, 34] };
+  const frame = landFrame({ biome, seed, visit });
   const [east, south, west, north] = frame.margins;
   const spare = 14 + quarters.length * 5; // how much further than planned the town may grow
   const board = new Board(-out[2] - west - spare, -out[3] - north - spare, SITE_W + out[0] + out[2] + east + west + spare * 2, SITE_H + out[1] + out[3] + north + south + spare * 2);
@@ -1295,12 +1293,7 @@ function layTheLand(town, options) {
   if (style.water === "coast") own.habitats.push({ kind: "shore", ...box });
   if (style.water === "void") own.habitats.push({ kind: "void", ...box });
   if (style.water === "craters") own.habitats.push({ kind: "crater", ...box });
-  let found = {};
-  try {
-    found = land.layLand?.(town, options) ?? {};
-  } catch (error) {
-    globalThis.console?.error?.(`land: ${options.biome}: ${error.message}`);
-  }
+  const found = layLand(town, options);
   board.wayout.out = found.exits?.length ?? 0;
   return { exits: found.exits ?? [], spots: [...own.spots, ...(found.spots ?? [])], habitats: [...own.habitats, ...(found.habitats ?? [])], rides: [...own.rides, ...(found.rides ?? [])], stops: [...own.stops.map(({ x, y }) => ({ x, y })), ...(found.stops ?? [])], high: found.high ?? null };
 }

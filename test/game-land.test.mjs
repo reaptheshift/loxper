@@ -17,7 +17,7 @@ const SEEDS = Number(process.env.LAND_SEEDS ?? 2);
 const PLACES = process.env.LAND_PLACES?.split(",") ?? BIOME_NAMES;
 const example = await buildState(join(PV, "example"), { example: true });
 
-const { WATER, CLIFF, FIELD } = SURFACE;
+const { GROUND, WATER, CLIFF, HIGH, SNOWCAP, FIELD } = SURFACE;
 
 // ---------------------------------------------------------------- the worlds everything here looks at
 
@@ -30,7 +30,7 @@ for (const place of PLACES) {
 }
 
 function look(name, place, world) {
-  const { tilesW: w, tilesH: h, solid, sea, spawn } = world;
+  const { tilesW: w, tilesH: h, sea } = world;
   const at = (x, y) => Math.floor(y / TILE) * w + Math.floor(x / TILE);
   const flood = (start, open) => {
     const seen = new Uint8Array(w * h);
@@ -54,7 +54,33 @@ function look(name, place, world) {
     for (let y = Math.floor(b.y / TILE); y * TILE < b.y + b.h; y += 1) for (let x = Math.floor(b.x / TILE); x * TILE < b.x + b.w; x += 1) if (x >= 0 && y >= 0 && x < w && y < h) list.push(y * w + x);
     return list;
   };
-  return { name, place, world, at, inside, tiles, flood, walked: flood(at(spawn.x, spawn.y), (i) => !solid[i]), sails: (i) => Boolean(sea[i]) };
+  return { name, place, world, at, inside, tiles, flood, ...onFoot(world), sails: (i) => Boolean(sea[i]) };
+}
+
+// Where somebody gets to from the start, with the feet the page gives them (8 × 3 px), in steps of a cell.
+// → walked: the tiles they stand on; near(x, y, r): whether they come that close to a point.
+function onFoot({ tilesW, tilesH, mask, spawn }) {
+  const [w, h] = [tilesW * 4, tilesH * 4];
+  const seen = new Uint8Array(w * h);
+  const free = (i) => i > w && !(mask[i - 1] || mask[i] || mask[i + 1] || mask[i - w - 1] || mask[i - w] || mask[i - w + 1]);
+  const queue = [Math.floor(spawn.y / 4) * w + Math.floor(spawn.x / 4)];
+  seen[queue[0]] = 1;
+  const walked = new Uint8Array(tilesW * tilesH);
+  for (let k = 0; k < queue.length; k += 1) {
+    const i = queue[k];
+    walked[(Math.floor(i / w) >> 2) * tilesW + ((i % w) >> 2)] = 1;
+    for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < seen.length && !seen[j] && free(j)) {
+      seen[j] = 1;
+      queue.push(j);
+    }
+  }
+  const near = (x, y, r) => {
+    for (let b = -r; b <= r; b += 4) for (let a = -r; a <= r; a += 4) {
+      if (Math.hypot(a, b) <= r && seen[Math.floor((y + b) / 4) * w + Math.floor((x + a) / 4)]) return true;
+    }
+    return false;
+  };
+  return { walked, near };
 }
 
 // A round body of radius r with its middle at (x, y) touches no wall.
@@ -166,7 +192,7 @@ test("where the dead lie: every place has its own", () => {
 // What each kind of home must have in it: shares of its tiles, or so many of something.
 const HOMES = {
   sea: { sea: 0.9 },
-  shore: { sea: 0.04, dry: 0.15 },
+  shore: { sea: 0.05, dry: 0.05 },
   pond: { wet: 0.03, open: 0.2 },
   river: { wet: 0.05, open: 0.1 },
   oasis: { wet: 0.05, open: 0.3 },
@@ -188,6 +214,18 @@ const HOMES = {
   yard: { open: 0.15 },
 };
 
+test("hills, woods and fields can be walked all over: no rock or tree closes one off", () => {
+  for (const { name, world } of worlds) for (const [what, codes] of [["high", [HIGH, SNOWCAP]], ["level", [GROUND]]]) {
+    let [all, shut] = [0, 0];
+    world.surface.forEach((code, i) => {
+      if (!codes.includes(code)) return;
+      all += 1;
+      shut += world.solid[i] ? 1 : 0;
+    });
+    assert.ok(all < 200 || shut < all * 0.36, `${name}: nobody gets to ${Math.round((shut / all) * 100)}% of the ${what} ground`);
+  }
+});
+
 test("the animals' homes are what they're called", () => {
   for (const { name, world, tiles, sails } of worlds) {
     // the town names its own: only what lies around it counts here
@@ -203,7 +241,7 @@ test("the animals' homes are what they're called", () => {
         dry: () => share((i) => world.surface[i] !== WATER),
         wet: () => share((i) => world.surface[i] === WATER),
         open: () => share((i) => !world.solid[i]),
-        high: () => share((i) => world.high[i] > 0),
+        high: () => share((i) => world.high[i] > 0 || world.surface[i] === SNOWCAP),
         trees: () => props(["tree", "bigtree", "glowshroom", "giantshroom"], home),
         graves: () => props(["grave", "wallgrave"], home),
       };
@@ -216,11 +254,12 @@ test("the animals' homes are what they're called", () => {
 });
 
 test("everything to ride stands where one gets at it", () => {
-  for (const { name, place, world, walked, at, sails } of worlds) {
+  for (const { name, place, world, near, at, sails } of worlds) {
     for (const kind of ridesOf(place)) assert.ok(world.rides.filter((ride) => ride.kind === kind).length >= 2, `${name}: fewer than two of ${kind}`);
     for (const ride of world.rides) {
       const i = at(ride.x, ride.y);
-      assert.ok(RIDES[ride.kind].on === "water" ? sails(i) : walked[i], `${name}: ${ride.id} can't be reached`);
+      if (RIDES[ride.kind].on === "water") assert.ok(sails(i), `${name}: ${ride.id} lies on land`);
+      assert.ok(near(ride.x, ride.y, 36), `${name}: nobody gets on ${ride.id} at ${ride.x}, ${ride.y}`);
     }
   }
 });

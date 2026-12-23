@@ -69,6 +69,14 @@ test("the way one stands at: its words, and where one comes in", () => {
   for (const route of ROUTES) for (const place of Object.keys(route.ends)) assert.match(ways.labelOf({ route: route.id, to: otherEnd(route, place) }, new Set([route.id])), /^[a-z].*(to the|the other side)/);
 });
 
+test("the ferry takes them from the jetty, and nowhere else", () => {
+  const coast = { exits: [exit("bay", "sea", "harbor", 0), exit("highway", "road", "meadow", 200)] };
+  assert.equal(ways.ferryAt(coast, { x: 30, y: 90 })?.route, "bay");
+  assert.equal(ways.ferryAt(coast, { x: 20, y: 120 }), null, "too far from the jetty");
+  assert.equal(ways.ferryAt(coast, { x: 220, y: 80 }), null, "no ferry on the road");
+  assert.equal(ways.ferryAt(coast, null), null);
+});
+
 test("the smallest place with a name wins, and hidden doors are found close by", () => {
   assert.equal(ways.spotAt(world, { x: 70, y: 160 }).id, "tomb");
   assert.equal(ways.spotAt(world, { x: 300, y: 300 }).id, "wood");

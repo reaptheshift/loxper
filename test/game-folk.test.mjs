@@ -489,6 +489,16 @@ test("they are spread as in life: a crowd at the market, one at the lighthouse, 
   assert.ok(createTown(cities.neon).people.length > 1.8 * createTown(cities.meadow).people.length, "the night city is the full one");
 });
 
+test("a house with a yard has somebody in it now and then: grown-ups at the washing, children at play", () => {
+  const world = { ...cities.meadow, buildings: cities.meadow.buildings.map((b) => ({ ...b, yard: { x: b.x, y: b.y + b.h, w: b.w, h: 3 * TILE } })) };
+  const town = createTown(world);
+  const yards = town.places.filter((at) => at.kind === "yard");
+  const there = town.people.filter((p) => p.place?.kind === "yard");
+  assert.ok(yards.length > 40 && there.length > 5 && there.length < town.people.length * 0.3, `${there.length} people in ${yards.length} places`);
+  for (const p of town.people) if (p.act === "play") assert.equal(p.age, "child", `${p.name} plays`);
+  assert.ok(yards.every((at) => town.router.free(at.x, at.y - 1)));
+});
+
 test("where the owner goes there are people, and nobody appears before their eyes", () => {
   const town = createTown(cities.neon);
   const door = town.places.find((at) => at.kind === "door" && !at.spot);

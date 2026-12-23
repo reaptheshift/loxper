@@ -1326,7 +1326,7 @@ const DOOR = {
 // ---------------------------------------------------------------- where the monument grows
 
 const MONUMENT = {
-  sign(s, S, f) {
+  sign(s, S, f, up = false) {
     const [cyan, pink, sun] = ["#6ff0dc", "#ff5fa2", "#ffb02e"];
     shadow(s, 6, 37, 37);
     // a barrier on two feet
@@ -1338,11 +1338,11 @@ const MONUMENT = {
     box(s, 3, 4, 42, 23, "#120f24", "#4a4470");
     for (let x = 6; x < 44; x += 5) for (let y = 7; y < 26; y += 5) s.px(x, y, "#2c2749");
     const robot = [[10, 22, 9, 2], [12, 16, 5, 5], [10, 11, 9, 4], [12, 7, 5, 3]];
-    robot.forEach(([x, y, w, h], i) => { const c = i <= f % 5 ? cyan : "#2f6a6a"; hline(s, x, y, w, c); hline(s, x, y + h - 1, w, c); vline(s, x, y, h, c); vline(s, x + w - 1, y, h, c); });
+    robot.forEach(([x, y, w, h], i) => { const c = up || i <= f % 5 ? cyan : "#2f6a6a"; hline(s, x, y, w, c); hline(s, x, y + h - 1, w, c); vline(s, x, y, h, c); vline(s, x + w - 1, y, h, c); });
     s.px(14, 5, f === 3 ? "#ffffff" : pink);
-    text(s, "BUILD", 24, 7, "#ffffff", small);
-    text(s, "HERE", 24, 14, pink, small);
-    for (let i = 0; i < 5; i += 1) s.rect(24 + i * 4, 22, 3, 2, i <= f ? sun : "#3d3568");
+    text(s, up ? "IT'S" : "BUILD", 24, 7, "#ffffff", small);
+    text(s, up ? "UP!" : "HERE", 24, 14, pink, small);
+    for (let i = 0; i < 5; i += 1) s.rect(24 + i * 4, 22, 3, 2, up || i <= f ? sun : "#3d3568");
     // two lamps that blink in turn
     for (const [x, on] of [[5, f % 2 === 0], [40, f % 2 === 1]]) { box(s, x, 0, 4, 4, on ? "#ffd890" : "#8a4a1c"); if (on) glow(s, x + 2, 2, 5, sun, 0.6); }
   },
@@ -1406,7 +1406,7 @@ export const hasPassage = (kind, place) => place in (PASSAGES[kind] ?? {});
 
 /**
  * One of them, as city-things.js wants its things: { look, frames, rate, paint(s, S, f) }. extra: { to } where the way leads,
- * for the places with two of a kind. A place that has none gets another place's.
+ * for the places with two of a kind; { finished } for the sign beside a monument that stands. A place that has none gets another place's.
  */
 export function passage(kind, S, extra = {}) {
   const there = PASSAGES[kind];
@@ -1414,6 +1414,7 @@ export function passage(kind, S, extra = {}) {
   const ways = routesFrom(from.name).filter((way) => THING_OF_ROUTE[way.route.kind] === kind).map((way) => way.to);
   const to = ways.includes(extra.to) ? extra.to : ways[0];
   const { frames, rate, paint } = there[from.name];
+  if (kind === "worksign" && extra.finished) return { look: "up", frames, rate, paint: (s, _, f) => paint(s, from, f, true) };
   return { look: `${from === S ? "" : from.name}${ways.length > 1 ? to : ""}`, frames, rate, paint: (s, _, f) => paint(s, from, f, to) };
 }
 // The part of each that shows best in a 32 × 32 picture.

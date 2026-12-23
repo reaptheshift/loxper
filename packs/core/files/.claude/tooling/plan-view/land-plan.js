@@ -220,13 +220,15 @@ class Land {
   ramps({ wide = 2, apart = 36, shy = () => false } = {}) {
     const { board, world: { x: X, y: Y, w, h } } = this;
     const { occ, surf } = board;
+    // (nobody walks along the world's very edge: what only meets there needs a way up of its own)
+    const [left, upper, right, bottom] = [X - board.x0 + 2, Y - board.y0 + 2, X - board.x0 + w - 3, Y - board.y0 + h - 3];
     const open = (i) => occ[i] !== BUILT && occ[i] !== WET && occ[i] !== DRESS && occ[i] !== YARD;
     const rock = (i) => occ[i] === BUILT && surf[i] === CLIFF;
     const label = new Int16Array(board.w * board.h);
     const sizes = [0];
     const queue = [];
-    this.each((start) => {
-      if (label[start] || !open(start)) return;
+    this.each((start, sx, sy) => {
+      if (label[start] || !open(start) || sx < X + 2 || sy < Y + 2 || sx > X + w - 3 || sy > Y + h - 3) return;
       const id = sizes.length;
       sizes.push(0);
       queue.length = 0;
@@ -237,37 +239,45 @@ class Land {
         sizes[id] += 1;
         const x = i % board.w;
         const y = (i - x) / board.w;
-        if (x > X - board.x0 && !label[i - 1] && open(i - 1)) label[i - 1] = id, queue.push(i - 1);
-        if (x < X - board.x0 + w - 1 && !label[i + 1] && open(i + 1)) label[i + 1] = id, queue.push(i + 1);
-        if (y > Y - board.y0 && !label[i - board.w] && open(i - board.w)) label[i - board.w] = id, queue.push(i - board.w);
-        if (y < Y - board.y0 + h - 1 && !label[i + board.w] && open(i + board.w)) label[i + board.w] = id, queue.push(i + board.w);
+        if (x > left && !label[i - 1] && open(i - 1)) label[i - 1] = id, queue.push(i - 1);
+        if (x < right && !label[i + 1] && open(i + 1)) label[i + 1] = id, queue.push(i + 1);
+        if (y > upper && !label[i - board.w] && open(i - board.w)) label[i - board.w] = id, queue.push(i - board.w);
+        if (y < bottom && !label[i + board.w] && open(i + board.w)) label[i + board.w] = id, queue.push(i + board.w);
       }
     });
     const found = [];
-    const look = (x, y, dx, dy) => {
-      // `wide` columns of rock, up to five deep, with the same rock on both sides; from the foot (x, y) towards (dx, dy)
+    // `wide` columns of rock, up to five deep, with the same rock on both sides; from the foot (x, y) towards (dx, dy).
+    // crooked: the rock may be deeper on one side, for a terrace that has no straight edge at all
+    const look = (x, y, dx, dy, crooked) => {
       const i = board.at(x, y);
       const step = dx + dy * board.w;
       const side = dy ? 1 : board.w;
       if (!label[i] || !rock(i + step)) return;
-      let deep = 1;
-      while (deep < 6 && rock(i + step * (deep + 1))) deep += 1;
-      if (deep > 5 || !label[i + step * (deep + 1)]) return;
+      let deep = 0;
+      let least = 9;
       for (let q = 0; q < wide; q += 1) {
-        if (!label[i + side * q] || !label[i + side * q + step * (deep + 1)]) return;
-        for (let k = 1; k <= deep; k += 1) if (!rock(i + side * q + step * k)) return;
+        if (!label[i + side * q] || !rock(i + side * q + step)) return;
+        let k = 1;
+        while (k < 6 && rock(i + side * q + step * (k + 1))) k += 1;
+        deep = Math.max(deep, k);
+        least = Math.min(least, k);
       }
-      if (!rock(i - side + step) || !rock(i + side * wide + step)) return;
+      if (deep > 5 || deep - least > (crooked ? 2 : 0)) return;
       const [a, b] = [label[i], label[i + step * (deep + 1)]];
-      if (a === b && !dy) return;
+      for (let q = 0; q < wide; q += 1) if (label[i + side * q + step * (deep + 1)] !== b) return;
+      if (!b || (a === b && (crooked || !dy))) return;
+      const wall = (at) => rock(at + step) || (crooked && rock(at + step * 2));
+      if (!wall(i - side) || !wall(i + side * wide)) return;
       if (Math.min(sizes[a], sizes[b]) < 24) return;
       let even = 0; // how straight the edge runs here
       for (const q of [-3, -2, wide + 1, wide + 2]) if (rock(i + side * q + step) && label[i + side * q]) even += 1;
-      const last = shy(x, y);
-      found.push({ x, y, dx, dy, deep, a, b, last, rank: (last ? 100 : 0) + (dy ? 0 : 9) - even * 1.4 + noise(x, y, this.s) * 6 });
+      const last = crooked || shy(x, y);
+      found.push({ x, y, dx, dy, deep, a, b, last, rank: (last ? 100 : 0) + (crooked ? 100 : 0) + (dy ? 0 : 9) - even * 1.4 + noise(x, y, this.s) * 6 });
     };
-    for (let y = Y + 8; y < Y + h - 3; y += 1) for (let x = X + 4; x < X + w - 6; x += 2) look(x, y, 0, -1);
-    for (let y = Y + 4; y < Y + h - 6; y += 2) for (let x = X + 8; x < X + w - 8; x += 1) for (const dx of [-1, 1]) look(x, y, dx, 0);
+    for (const crooked of [false, true]) {
+      for (let y = Y + 8; y < Y + h - 3; y += 1) for (let x = X + 4; x < X + w - 6; x += 2) look(x, y, 0, -1, crooked);
+      for (let y = Y + 4; y < Y + h - 6; y += 2) for (let x = X + 8; x < X + w - 8; x += 1) for (const dx of [-1, 1]) look(x, y, dx, 0, crooked);
+    }
     found.sort((p, q) => p.rank - q.rank);
     const root = sizes.map((_, k) => k);
     const top = (k) => (root[k] === k ? k : (root[k] = top(root[k])));
@@ -380,6 +390,12 @@ class Land {
     const { w, h } = sketch;
     setDown(board, { board: sketch.board, box: { x: 0, y: 0, w, h } }, x, y);
     if (id) this.claimed({ x, y, w, h });
+    // and the ground before its gates, or the next place stands in the road
+    if (id) for (const gate of sketch.gates) {
+      const [dx, dy] = DIRS[gate.dir];
+      const [gx, gy] = [Math.floor(x + gate.x + dx * 3.5), Math.floor(y + gate.y + dy * 3.5)];
+      this.claimed({ x: gx - (dx ? 3 : 2), y: gy - (dy ? 3 : 2), w: dx ? 6 : 5, h: dy ? 6 : 5 });
+    }
     board.each(x, y, w, h, (i, tx, ty) => {
       const open = sketch.board.occ[(ty - y) * w + tx - x];
       if (open === FREE) wild[i] = Math.round(sketch.wild * 10) + 1;
@@ -559,13 +575,13 @@ class Land {
     });
   }
 
-  // The fields of the people in the villages, close together, a tile between them.
+  // The fields of the people in the villages, close together, with room to walk between them.
   fields(each = 2) {
     const { d } = this;
     this.touch();
     for (const site of this.sites.filter((s) => s.hamlet || s.id === "farm")) for (let k = 0; k < each + d.int(0, 1); k += 1) {
       const [w, h] = [d.int(5, 8) * 2, d.int(4, 5) * 2];
-      const spot = this.room(w, h, { x: site.x + site.w / 2, y: site.y + site.h / 2, far: 30, clear: 1, gap: 0, level: 0 });
+      const spot = this.room(w, h, { x: site.x + site.w / 2, y: site.y + site.h / 2, far: 30, clear: 1, gap: 1, level: 0 });
       if (!spot) continue;
       const sketch = new Sketch(this.seed, `field-${site.id}-${k}`, w, h);
       fieldPlot(sketch, d);
@@ -620,35 +636,38 @@ class Land {
   }
 
   // Something with a wheel in the river: on its right bank, where that runs straight enough.
-  onRiver(key) {
+  onRiver(key, id = key) {
     const { board, water, near, high, home, world: W } = this;
     const scene = SCENES[key];
     const [w, h] = scene.size;
-    const bank = Array.from({ length: W.h }, (_, k) => {
-      for (let x = W.x + W.w - w - 4; x > W.x + 6; x -= 1) {
+    // where water ends towards the east, row by row
+    const banks = Array.from({ length: W.h }, (_, k) => {
+      const list = [];
+      for (let x = W.x + 6; x < W.x + W.w - w - 4; x += 1) {
         const i = board.at(x, W.y + k);
-        if (board.occ[i] === WET && !water[i]) return x;
+        if (board.occ[i] === WET && board.occ[i + 1] !== WET && !water[i]) list.push(x);
       }
-      return null;
+      return list;
     });
     const { taken } = this.hard();
+    const wheel = scene.wheel.length + 1;
     let best = null;
-    for (let y = W.y + 6; y + h < W.y + W.h - 6; y += 1) {
-      const rows = bank.slice(y - W.y, y - W.y + h);
-      if (rows.some((x) => x === null)) continue;
+    for (let y = W.y + 6; y + h < W.y + W.h - 6; y += 1) for (const x0 of banks[y - W.y + 1]) {
+      const rows = banks.slice(y - W.y, y - W.y + wheel).map((list) => list.find((x) => Math.abs(x - x0) < 7));
+      if (rows.some((x) => x === undefined)) continue;
       const x = Math.max(...rows) + 1;
       const middle = board.at(x + (w >> 1), y + (h >> 1));
       if (taken(x, y, w, h) || near[middle] < 8 || high[middle]) continue;
       const off = Math.max(...scene.wheel.map((row) => x - 1 - rows[row]));
       const value = off * 9 + Math.min(Math.abs(y - home.y), Math.abs(y - home.y - home.h));
-      if (off < 6 && (!best || value < best.value)) best = { x, y, rows, value };
+      if (off < 7 && (!best || value < best.value)) best = { x, y, rows, value };
     }
     if (!best) return null;
     const { x, y, rows } = best;
     for (const row of scene.wheel) for (let tx = rows[row]; tx < x; tx += 1) board.fill(tx, y + row, 1, 1, WATER, WET);
     const sketch = new Sketch(this.seed, key, w, h, { mirror: false });
     scene.draw(sketch);
-    return this.settle(sketch, x, y, { id: key, kind: scene.kind, name: sketch.d.pick(scene.name), road: scene.road });
+    return this.settle(sketch, x, y, { id, kind: scene.kind, name: sketch.d.pick(scene.name), road: scene.road });
   }
 
   // A few houses together, with a name.
@@ -680,7 +699,6 @@ class Land {
   know(points, width, own) {
     if (points.length < 2) return;
     const { board, core } = this;
-    const mark = (own ? 2 : 1) | (width >= 3 ? 4 : 0);
     const dense = [];
     for (let k = 0; k < points.length; k += 1) {
       const [bx, by] = points[k];
@@ -688,8 +706,17 @@ class Land {
       const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
       for (let j = k ? 1 : 0; j <= (k ? steps : 0); j += 1) dense.push([ax + ((bx - ax) * j) / steps, ay + ((by - ay) * j) / steps]);
     }
-    for (const [x, y] of dense) for (const [tx, ty] of [[Math.floor(x), Math.floor(y)], [Math.floor(x - 0.6), Math.floor(y - 0.6)]]) if (board.has(tx, ty)) core[board.at(tx, ty)] |= mark;
-    this.lines.push({ width, own, points: dense });
+    // where a square lies over a street nobody drives, so no road may end there
+    const driven = ([x, y]) => {
+      const i = width >= 3 && board.has(Math.floor(x), Math.floor(y)) ? board.at(Math.floor(x), Math.floor(y)) : -1;
+      return i < 0 || board.occ[i] === WAY || [BRIDGE, RAIL].includes(board.surf[i]) || (board.occ[i] !== FLOOR && board.surf[i] === ROAD);
+    };
+    for (const [part, wide] of [[dense.filter(driven), width], [dense.filter((p) => !driven(p)), Math.min(width, 2)]]) {
+      if (!part.length) continue;
+      const mark = (own ? 2 : 1) | (wide >= 3 ? 4 : 0);
+      for (const [x, y] of part) for (const [tx, ty] of [[Math.floor(x), Math.floor(y)], [Math.floor(x - 0.6), Math.floor(y - 0.6)]]) if (board.has(tx, ty)) core[board.at(tx, ty)] |= mark;
+      this.lines.push({ width: wide, own, points: part });
+    }
   }
 
   // The nearest point in the middle of a street, for cars or for anybody.
@@ -1096,20 +1123,23 @@ function harbour(land, route, t, { half = 14, name, id = "port", asks = null, ho
     const at = spot(0, deep);
     if (put(d.pick(kinds), at.x + (k++ % 2), y)) left -= 1;
   }
-  // what lies about on a quay
+  // what lies about on a quay, never before a house: its door may be anywhere in its front
+  const doorless = (x, y, wide) => board.every(x - 1, y - 1, wide + 2, 1, (occ) => occ !== BUILT);
   const goods = land.biome === "harbor" ? ["fishracks", "crates", "barrel", "crate", "bollard"] : ["crates", "barrel", "crate", "crates", "bench"];
   for (let k = 0, tries = 0; k < 7 && tries < 60; tries += 1) {
-    const r = box(d.int(t - half, t + half - 3), d.pick([-4, -1]), 2, 1);
+    const a = d.int(t - half, t + half - 3);
+    if ([t - small - 1, t - 0.5, t + small].some((jetty) => Math.abs(a - jetty) < 3)) continue; // the way onto the jetties
+    const r = box(a, d.pick([-4, -1]), 2, 1);
     const kind = d.pick(goods);
     const foot = footOf(kind);
-    if (!board.every(r.x, r.y, foot.w, foot.h, (occ, i) => occ === FLOOR && board.surf[i] === WALK) || !board.every(r.x - 1, r.y, foot.w + 2, 1, (occ) => occ !== DRESS)) continue;
+    if (!board.every(r.x, r.y, foot.w, foot.h, (occ, i) => occ === FLOOR && board.surf[i] === WALK) || !board.every(r.x - 1, r.y, foot.w + 2, 1, (occ) => occ !== DRESS) || !doorless(r.x, r.y, foot.w)) continue;
     board.fill(r.x, r.y, foot.w, foot.h, null, DRESS);
     putProp(board, kind, r.x, r.y, d);
     k += 1;
   }
   for (const a of [t - half + 1, t - 4, t + 5, t + half - 2]) {
     const r = box(a, -4, 1, 1);
-    if (board.occAt(r.x, r.y) !== FLOOR) continue;
+    if (board.occAt(r.x, r.y) !== FLOOR || !doorless(r.x, r.y, 1)) continue;
     board.fill(r.x, r.y, 1, 1, null, DRESS);
     putProp(board, "lamp", r.x, r.y, d);
   }
@@ -1123,8 +1153,13 @@ function harbour(land, route, t, { half = 14, name, id = "port", asks = null, ho
     const r = box(a, b, 4, 3);
     if (board.every(r.x, r.y, 4, 3, (occ) => occ === WET)) board.props.push(prop("boat", r.x * TILE, (r.y + 2) * TILE + 8 - PROPS.boat.h, d));
   }
-  land.rides.push({ kind: "boat", ...px(t - 3.2, 5), dir: seaward }, { kind: "boat", ...px(t + small + 4, 3), dir: seaward });
-  if (ridesOf(land.biome).includes("jetski")) land.rides.push({ kind: "jetski", ...px(t - small - 3, 3), dir: seaward }, { kind: "jetski", ...px(t - small - 5, 4.5), dir: seaward });
+  land.rides.push({ kind: "boat", ...px(t - 2.8, 5), dir: seaward }, { kind: "boat", ...px(t + small + 3.7, 3), dir: seaward });
+  if (ridesOf(land.biome).includes("jetski")) for (const b of [1.6, 4.6]) land.rides.push({ kind: "jetski", ...px(t - small - 2, b), dir: seaward }); // beside the jetty, in reach of it
+  // what shows the way in and out
+  for (const [a, b] of [[t - 7, 14], [t + 9, 14], [t - 8, 21], [t + 10, 21]]) {
+    const r = spot(a, b);
+    if (land.inside(r.x, r.y, 2) && board.occAt(r.x, r.y) === WET && water[board.at(r.x, r.y)]) board.props.push(prop("buoy", r.x * TILE, (r.y + 1) * TILE - PROPS.buoy.h, d));
+  }
   const arrive = px(t + 0.5, 2.5);
   const boat = px(t + 4.6, 5);
   land.leave(route, { at: hut, ask: asks, arrive: { ...arrive, dir: (seaward + 4) % 8 }, boat: { ...boat, dir: seaward }, out: null });
@@ -1232,8 +1267,15 @@ function closeIn(land, { surf, occ, hall = 4, way = 2.4 }) {
   const rooms = farFrom(board, (i) => taken[i] !== FREE && taken[i] !== WAY && taken[i] !== WET && !(taken[i] === BUILT && board.surf[i] === CLIFF), 40);
   const ways = farFrom(board, (i) => taken[i] === WAY, 40);
   const open = (i, x, y) => rooms[i] <= 1.4 + smooth(x, y, 6, s + 31) * hall || (way > 0 && ways[i] <= 0.6 + smooth(x, y, 5, s + 32) * way) || (wild[i] > 0 && rooms[i] <= 6 && surf !== WATER);
+  // the way in from a gate stays, however far from everything its place lies
+  const door = new Set();
+  for (const { gates } of land.sites) for (const gate of gates) {
+    const [dx, dy] = DIRS[gate.dir];
+    for (let k = -2; k < 6; k += 1) for (const q of [-1, 0]) door.add(board.at(Math.floor(gate.x - dx * k + (dy ? q : 0)), Math.floor(gate.y - dy * k + (dx ? q : 0))));
+  }
   const shut = [];
   land.each((i, x, y) => {
+    if (door.has(i)) return;
     if ((taken[i] === FREE || (taken[i] === WET && surf === CLIFF && rooms[i] > 5 && ways[i] > 4)) && !open(i, x, y)) shut.push(i);
   });
   for (const i of shut) {
@@ -1263,6 +1305,26 @@ const PLANTS = {
   cave: { woods: 0.5, thick: 0.15, open: 0.06, wood: ["glowshroom", "stalagmite", "glowshroom", "bush", "rock"], field: ["stalagmite", "rock", "rock", "flowers"], high: ["rock"], top: ["rock"], shore: ["rock"], thin: { high: 0.06, top: 0.06, shore: 0.05 } },
   rift: { woods: 0.55, thick: 0.16, open: 0.06, wood: ["tree", "glowshroom", "tendril", "tree", "bush"], field: ["flowers", "bush", "rock", "flowers", "tree"], high: ["rock"], top: ["rock"], shore: ["rock"], thin: { high: 0.06, top: 0.06, shore: 0.05 } },
 };
+
+// Can one still get round it? The open tiles around a thing's foot must be one piece, or it closes a passage between two
+// rocks. Only asked where there's a wall beside it, or `always` (a terrace is narrow everywhere).
+function passable(board, x, y, foot, always) {
+  const shut = (o) => o === BUILT || o === WET || o === DRESS || o === YARD;
+  const ring = [];
+  for (let k = -1; k < foot.w; k += 1) ring.push([k, -1]);
+  for (let k = -1; k < foot.h; k += 1) ring.push([foot.w, k]);
+  for (let k = foot.w; k >= 0; k -= 1) ring.push([k, foot.h]);
+  for (let k = foot.h; k >= 0; k -= 1) ring.push([-1, k]);
+  let [walls, pieces] = [0, 0];
+  let before = shut(board.occAt(x - 1, y));
+  for (const [dx, dy] of ring) {
+    const o = board.occAt(x + dx, y + dy);
+    if (o === BUILT || o === WET) walls += 1;
+    if (before && !shut(o)) pieces += 1;
+    before = shut(o);
+  }
+  return pieces < 2 || !(always || walls);
+}
 
 function grow(land) {
   const { board, near, wild, biome, s, home } = land;
@@ -1302,6 +1364,7 @@ function grow(land) {
     if (foot.w > 1 && !board.every(x, y, foot.w, foot.h, (o) => o === FREE)) kind = table.field[0];
     if (PROPS[kind].h > 16 ? !covers(board, kind, x, y, free) : occ[i + 1] === DRESS) return;
     if (occ[i - W] === DRESS && PROPS[kind].solid) return;
+    if (PROPS[kind].solid && !passable(board, x, y, footOf(kind), ground === HIGH || ground === SNOWCAP)) return;
     if (PROPS[kind].solid) board.fill(x, y, footOf(kind).w, footOf(kind).h, null, DRESS);
     putProp(board, kind, x, y, d, { dx: d.int(-4, 4), dy: d.int(-3, 3) });
     count += 1;
@@ -1333,7 +1396,14 @@ function parked(land) {
     const [tx, ty] = [Math.round(ride.x / TILE), Math.round(ride.y / TILE)];
     const sails = RIDES[ride.kind].on === "water";
     const fits = (occ, i) => (sails ? occ === WET && water[i] === DEEP : occ === FREE || occ === FLOOR || occ === KEEP || (occ === WAY && land.core[i] < 4));
-    const step = steps.find(([x, y]) => land.inside(tx + x, ty + y, 3) && board.every(tx + x - 1, ty + y - 1, 2, 2, fits) && !set.some((o) => Math.hypot(o.x / TILE - tx - x, o.y / TILE - ty - y) < 3));
+    // what floats lies beside a jetty, close enough to step over to
+    const moored = (x, y) => {
+      for (let j = -3; j < 3; j += 1) for (let i = -3; i < 3; i += 1) {
+        if ([WAY, FLOOR].includes(board.occAt(x + i, y + j)) && Math.hypot(Math.max(i, 0, -i - 1), Math.max(j, 0, -j - 1)) < 1.8) return true;
+      }
+      return false;
+    };
+    const step = steps.find(([x, y]) => land.inside(tx + x, ty + y, 3) && (!sails || moored(tx + x, ty + y)) && board.every(tx + x - 1, ty + y - 1, 2, 2, fits) && !set.some((o) => Math.hypot(o.x / TILE - tx - x, o.y / TILE - ty - y) < 3));
     if (!step) continue;
     const still = step[0] === 0 && step[1] === 0;
     set.push({ ...ride, x: still ? Math.round(ride.x) : (tx + step[0]) * TILE, y: still ? Math.round(ride.y) : (ty + step[1]) * TILE });
@@ -1349,7 +1419,7 @@ function animalsHomes(land) {
   const { board, biome, water, near, world: { x: X, y: Y, w, h }, habitats } = land;
   const [bw, bh] = [15, 9];
   const trees = new Uint8Array(board.w * board.h);
-  for (const p of board.props) if (p.kind === "tree" || p.kind === "bigtree" || p.kind === "glowshroom" || p.kind === "giantshroom") {
+  for (const p of board.props) if (TREES.has(p.kind)) {
     const tx = Math.floor((p.x + p.w / 2) / TILE);
     const ty = Math.floor((p.y + p.h - 4) / TILE);
     if (board.has(tx, ty)) trees[board.at(tx, ty)] = 1;
@@ -1395,6 +1465,39 @@ function animalsHomes(land) {
   }
 }
 
+const TREES = new Set(["tree", "bigtree", "glowshroom", "giantshroom"]);
+const trees = (board, b) => board.props.filter((p) => {
+  if (!TREES.has(p.kind)) return false;
+  const [x, y] = [(p.x + p.w / 2) / TILE, (p.y + p.h - 4) / TILE];
+  return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+}).length;
+
+// The ground one can get around on: the biggest piece of it.
+function mainland(land) {
+  const { board } = land;
+  const label = new Int32Array(board.w * board.h);
+  const shut = new Uint8Array(board.w * board.h).fill(1);
+  land.each((i) => {
+    if (![BUILT, WET, DRESS, YARD].includes(board.occ[i])) shut[i] = 0;
+  });
+  let [best, most] = [0, 0];
+  let id = 0;
+  land.each((start) => {
+    if (label[start] || shut[start]) return;
+    id += 1;
+    const queue = [start];
+    label[start] = id;
+    for (let k = 0; k < queue.length; k += 1) for (const step of [1, -1, board.w, -board.w]) {
+      const i = queue[k] + step;
+      if (label[i] || shut[i]) continue;
+      label[i] = id;
+      queue.push(i);
+    }
+    if (queue.length > most) [best, most] = [id, queue.length];
+  });
+  return label.map((k) => (k === best ? 1 : 0));
+}
+
 // A home keeps what its name promises: a shore reaches into the sea, and what lives by water has some.
 function trueHomes(land) {
   const { board, water, world: { x: X, y: Y, w, h } } = land;
@@ -1403,21 +1506,26 @@ function trueHomes(land) {
     board.each(b.x, b.y, b.w, b.h, (i) => { if (test(i)) n += 1; });
     return n / (b.w * b.h);
   };
+  // the part of a box that's in the world
+  const clip = (b) => {
+    const [x, y] = [Math.max(X, b.x), Math.max(Y, b.y)];
+    return { ...b, x, y, w: Math.min(X + w, b.x + b.w) - x, h: Math.min(Y + h, b.y + b.h) - y };
+  };
+  const main = mainland(land);
   const REACH = 10;
-  land.habitats = land.habitats.map((home) => {
-    if (home.kind === "shore" && share(home, (i) => water[i]) < 0.12) {
-      // the side with the most sea beside it
-      const [b] = [
-        { ...home, w: home.w + REACH }, { ...home, h: home.h + REACH }, { ...home, x: home.x - REACH, w: home.w + REACH }, { ...home, y: home.y - REACH, h: home.h + REACH },
-      ].map((box) => {
-        const x = Math.max(X, box.x);
-        const y = Math.max(Y, box.y);
-        return { ...box, x, y, w: Math.min(X + w, box.x + box.w) - x, h: Math.min(Y + h, box.y + box.h) - y };
-      }).map((box) => [box, share(box, (i) => water[i])]).sort((p, q) => q[1] - p[1])[0];
-      return share(b, (i) => water[i]) >= 0.05 ? b : { ...home, kind: "rocks" };
-    }
-    return home;
-  }).filter((home) => !["pond", "river", "oasis", "cavelake"].includes(home.kind) || share(home, (i) => board.surf[i] === WATER) >= 0.03);
+  land.habitats = land.habitats.map(clip).filter((home) => home.w > 2 && home.h > 2).map((home) => {
+    const sea = (b) => share(b, (i) => water[i] && board.surf[i] === WATER);
+    if (home.kind === "wood" && trees(board, home) < 5) return { ...home, kind: land.biome === "meadow" ? "pasture" : "rocks" };
+    if (home.kind !== "shore" || sea(home) >= 0.12) return home;
+    // the side with the most sea beside it
+    const [best] = [{ w: home.w + REACH }, { h: home.h + REACH }, { x: home.x - REACH, w: home.w + REACH }, { y: home.y - REACH, h: home.h + REACH }]
+      .map((more) => clip({ ...home, ...more })).sort((p, q) => sea(q) - sea(p));
+    return sea(best) >= 0.05 ? best : { ...home, kind: "rocks" };
+  }).filter((home) => {
+    if (["pond", "river", "oasis", "cavelake"].includes(home.kind) && share(home, (i) => board.surf[i] === WATER) < 0.04) return false;
+    // what got walled in, or hangs in the void on its own, is nobody's home
+    return ["sea", "void", "shore", "roof", "street"].includes(home.kind) || share(home, (i) => main[i]) >= 0.2;
+  });
 }
 
 // ---------------------------------------------------------------- each place's own land
@@ -1500,7 +1608,7 @@ const LANDS = {
     pathOut(land, "mountain-path", pass, true, empty);
     land.island("islet", isle.x, isle.y);
     land.place("lighthouse", { x: cape, y: land.edgeOf(cape) - 8 }, { far: 16, clear: 1 });
-    land.onRiver("watermill");
+    land.onRiver("watermill") ?? land.onRiver("smallmill", "watermill");
     const zones = d.shuffle([[0.1, 0.38], [0.1, 0.64], [0.91, 0.38], [0.91, 0.68]]);
     ["farm", "oldwood", "stones", "orchard"].forEach((key, k) => land.place(key, land.at(...zones[k])));
     land.place("churchyard", land.at(...d.pick([[0.2, 0.76], [0.8, 0.76]])));
@@ -1597,7 +1705,7 @@ const LANDS = {
     const { d, home, world: W } = land;
     const port = land.at(0, 0.4 + d.next() * 0.22).y;
     const south = d.chance(0.5);
-    const kings = { x: south ? W.x + W.w - 48 : W.x + d.int(44, 60), y: home.y - 23, w: 30, h: 15 };
+    const kings = { x: south ? W.x + W.w - 48 : W.x + d.int(62, 74), y: home.y - 23, w: 30, h: 15 }; // (clear of the beach)
     const rocks = [[0.4, 0.04, 14, 7], [0.93, 0.44, 11, 8], [0.3, 0.97, 13, 6]].map(([u, v, rx, ry]) => mesa(land, { ...land.at(u, v), rx, ry, level: 1 + d.int(0, 1), rough: 0.7 }));
     land.hills(either(valley(land, kings), ...rocks), { tall: 3 });
     land.shore(2, { reach: 31, sand: 5.4, quays: [{ t: port, half: 15, reach: 31 }] });

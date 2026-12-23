@@ -1748,47 +1748,47 @@
 
 /* ---------------------------------------------------------------- small screens: the window is the page */
 
-/* Where do we build? (world-places.js) */
+/* Where to? The map of the world (world-places.js) */
 .lx-places {
-  width: min(928px, 100%);
+  width: min(1160px, 100%);
+  height: min(860px, 100%);
+}
+
+.lx-places .lx-card-head {
+  padding-bottom: 10px;
 }
 
 .lx-places-body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: 4px 24px 20px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--edge) transparent;
 }
 
-.lx-places-grid {
+/* the map takes what's left; its size in the game's pixels is world-places.js's */
+.lx-atlas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 208px);
-  justify-content: space-between;
-  gap: 14px 6px;
+  flex: 1;
+  place-items: center;
+  min-height: 150px;
+  overflow: hidden;
+  background: var(--night);
+}
+
+.lx-atlas-map {
+  position: relative;
+}
+
+.lx-atlas-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
 .lx-place {
-  position: relative;
-  display: block;
-  background: var(--floor);
-  box-shadow: 0 0 0 var(--u) #000;
+  position: absolute;
   cursor: pointer;
-}
-
-.lx-place:hover {
-  box-shadow: 0 0 0 var(--u) var(--edge);
-}
-
-.lx-place.is-on {
-  background: var(--raised);
-  box-shadow: 0 0 0 var(--u) var(--gold);
-}
-
-.lx-place:focus-within {
-  outline: 3px solid var(--focus);
-  outline-offset: 4px;
 }
 
 .lx-place input {
@@ -1801,67 +1801,157 @@
   cursor: inherit;
 }
 
-.lx-place canvas {
-  display: block;
-  width: 208px;
-  height: 140px;
-  background: var(--night);
-  image-rendering: pixelated;
+.lx-place input:focus-visible {
+  outline: 0;
 }
 
-.lx-place-name {
-  display: block;
-  height: 34px;
-  padding: 9px 10px 0;
-  color: var(--soft);
-}
-
-.lx-place.is-on .lx-place-name {
-  color: #fff1a8;
-}
-
-.lx-place-tag {
+.lx-place-sign {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 5px 6px;
-  color: var(--ink);
-  background: var(--gold);
+  top: calc(100% - 11px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.lx-place-name,
+.lx-place-tag {
+  position: relative;
+  width: max-content;
+  line-height: 0;
+  color: var(--text);
+  background: var(--ink);
   box-shadow: 0 0 0 2px #000;
 }
 
-.lx-place-about {
+.lx-place-name {
+  padding: 5px 7px;
+}
+
+.lx-place-tag {
+  margin-top: 2px;
+  padding: 4px 6px;
+  color: #05262a;
+  background: var(--cyan);
+}
+
+.lx-place-tag.is-own {
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.lx-place:hover .lx-place-name {
+  background: var(--edge);
+}
+
+.lx-place.is-on .lx-place-name {
+  color: var(--ink);
+  background: #fff1a8;
+}
+
+.lx-place input:focus-visible + .lx-place-sign .lx-place-name {
+  box-shadow: 0 0 0 2px #000, 0 0 0 5px var(--focus);
+}
+
+.lx-places-words {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 300px);
+  gap: 20px;
+  min-height: 148px;
+  padding: 12px 24px;
+}
+
+.lx-place-scene {
+  display: block;
+  width: 208px;
+  height: 124px;
+  background: var(--night);
+  box-shadow: 0 0 0 2px #000;
+  image-rendering: pixelated;
+}
+
+.lx-place-about,
+.lx-place-way {
   font-size: 14px;
   line-height: 1.4;
 }
 
-.lx-place-about strong {
+.lx-place-title {
+  font-size: 16px;
   color: #fff1a8;
 }
 
-.lx-place-about p {
-  margin: 4px 0 0;
+.lx-place-about p,
+.lx-place-way p {
+  margin: 3px 0 0;
+}
+
+.lx-place-about b,
+.lx-place-way b {
+  font-weight: 600;
+  color: var(--cyan);
+}
+
+.lx-place-way b {
+  color: #fff1a8;
+}
+
+.lx-way-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 5px;
+}
+
+.lx-way-icon {
+  display: block;
+  width: 40px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+.lx-way-then {
+  color: var(--gold);
 }
 
 .lx-places .lx-card-foot {
   min-height: 74px;
 }
 
-.lx-places-words {
+.lx-places-note {
   flex: 1;
   min-width: 0;
 }
 
-.lx-places-words .lx-field-error {
+.lx-places-note .lx-field-error {
   display: block;
 }
 
-.lx-places-words .lx-field-error:empty {
+.lx-places-note .lx-field-error:empty {
   display: none;
 }
 
-.lx-places-words .lx-field-error:not(:empty) + .lx-note {
+.lx-places-note .lx-field-error:not(:empty) + .lx-note {
   display: none;
+}
+
+/* on a phone only the place that's looked at has its name on the map; a place nobody knows never shouts its name */
+.lx-place.is-secret:not(.is-on) .lx-place-sign,
+.lx-atlas-map.is-tight .lx-place:not(.is-on, .is-here) .lx-place-sign {
+  clip-path: inset(50%);
+}
+
+@media (max-width: 1000px) {
+  .lx-places-words {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+  }
+
+  .lx-place-scene {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1870,9 +1960,21 @@
     background: var(--night);
   }
 
-  .lx-places-grid {
-    justify-content: center;
+  .lx-places-words {
     gap: 14px;
+    min-height: 92px;
+    padding: 6px 14px;
+    line-height: 1.3;
+  }
+
+  .lx-places .lx-card-head {
+    padding-bottom: 8px;
+  }
+
+  .lx-places .lx-card-foot {
+    min-height: 0;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 
   .lx-chat {

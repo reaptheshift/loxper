@@ -5,9 +5,8 @@
 
 import { mix, OUTLINE, withAlpha } from "./world-art.js";
 import { IRON, STEEL, ball, block, groundShadow, halo, hash8, poly, ramp, ring, smooth, stroke, tube } from "./pixel-kit.js";
-import { CAVE, HUES, area, candle, cat, dome, drum, fill, gate, glass, masonry, patches, rocky, shard, shroom, skull, word } from "./sight-art.js";
+import { CAVE, HUES, area, backWord, candle, cat, dome, drum, fill, gate, glass, masonry, patches, rocky, shard, shroom, skull, word } from "./sight-art.js";
 
-const INK = "#1c1236";
 const PALE = ["#8f7cc4", "#d8ccf4", "#ffffff"];
 const STONES = [CAVE[1], "#75678a", "#9a8bb0"];
 const PROP = ramp("#8a6242"); // the timber that holds the roof up
@@ -186,7 +185,7 @@ const cave = {
     g.part((l) => stroke(l, 10, 2 + frame, 14, y + 1, "#a07850", 1)); if (look === 0) g.part((l) => { l.rect(24, y - 7, 7, 6, "#8a6a4a"); l.rect(24, y - 7, 7, 2, "#c09a6a"); }); if (look === 1) for (const x of [25, 29, 34]) g.part((l) => shard(l, x, y - 1, 5, 9, x > 28 ? 1 : -1, HUES.teal)); if (look === 2) { g.part((l) => { ball(l, 30, y - 4, 6, 4, ramp("#8a5a7a")); }); g.rect(26, y - 5, 9, 1, "#d8a0c0"); }
     halo(g, 53, 34, 9, "#ffb54d", 0.12); return g;
   } },
-  parked: { looks: 3, flips: 1, draw(g, b, look) {
+  parked: { looks: 3, flips: 1, words: 1, draw(g, b, look, frame, back) {
     groundShadow(g, 24, 28.5, 22, 2.6);
     if (look === 1) { // a snail that carries the shopping; it isn't in a hurry
       const s = ["#6a3f5a", "#a8628a", "#e0a0c0"]; const f = ramp("#b8a878"); g.part((l) => { area(l, [[2, 30], [5, 25], [32, 24], [38, 14], [42, 13], [45, 17], [44, 24], [46, 30]], (x, y) => (y > 27 ? f[0] : y < 18 || y < 26 ? f[2] : f[1])); stroke(l, 41, 14, 40, 7, f[1], 1); stroke(l, 43, 14, 46, 8, f[1], 1); }); g.part((l) => { ball(l, 40, 6.6, 1.6, 1.6, ["#fff6dc", "#fff6dc", "#ffffff"]); ball(l, 46, 7.6, 1.6, 1.6, ["#fff6dc", "#fff6dc", "#ffffff"]); });
@@ -195,7 +194,7 @@ const cave = {
     if (look === 2) { // the crawler that dug the high street
       const c = ramp("#d89a2a"); g.part((l) => { l.rect(3, 21, 30, 9, "#2b2b36"); for (let x = 5; x < 32; x += 5) ball(l, x + 1, 25.5, 2.2, 2.6, STEEL); l.rect(3, 21, 30, 1, "#6b7079"); }); g.part((l) => { l.rect(4, 11, 26, 10, c[1]); l.rect(4, 11, 26, 2, c[2]); l.rect(4, 19, 26, 2, c[0]); l.rect(8, 4, 13, 8, c[1]); l.rect(8, 4, 13, 1, c[2]); }); g.rect(10, 6, 9, 5, "#5a4a50"); g.rect(10, 6, 4, 2, "#c4a8a0"); g.part((l) => { area(l, [[31, 12], [46, 20], [31, 28]], (x, y) => ((x + y) % 5 < 2 ? STEEL[0] : y < 18 ? STEEL[2] : STEEL[1])); l.rect(29, 11, 3, 18, "#6b7079"); }); g.part((l) => { l.rect(24, 1, 2, 10, IRON[1]); }); lantern(g, 26, 5, "#ffe07a", 8); for (let x = 5; x < 29; x += 6) g.rect(x, 16, 3, 1, OUTLINE); return g;
     }
-    g.part((l) => { for (const x of [5, 35]) l.rect(x, 29, 9, 1, "#8b919b"); area(l, [[2, 10], [46, 10], [41, 25], [7, 25]], (x, y) => (y < 12 ? IRON[2] : x < 9 ? IRON[2] : x > 38 ? IRON[0] : (x - 2) % 9 === 0 ? IRON[0] : IRON[1])); }); g.part((l) => { ball(l, 13, 9, 7, 5, CAVE.slice(2, 5), 1, 3); ball(l, 24, 7, 8, 5.4, CAVE.slice(2, 5), 1, 4); ball(l, 36, 9, 7, 5, CAVE.slice(2, 5), 1, 5); }); for (const [x, y, h, n] of [[14, 8, 7, 0], [25, 5, 5, 1], [34, 8, 7, 0]]) g.part((l) => shard(l, x, y, 4, h - 1, x > 20 ? 1 : -1, n ? HUES.amber : HUES.teal)); g.part((l) => { l.rect(1, 11, 46, 3, IRON[1]); l.rect(1, 11, 46, 1, IRON[2]); }); g.rect(19, 17, 10, 6, "#ffcf4d"); word(g, "12", 24, 18, OUTLINE); for (const x of [13, 35]) g.part((l) => wheelOf(l, x + 0.5, 25.5, 4.4)); return patches(g, 4, 14, 40, 10, ["#a8501e", "#8a4a26"], 4, 0.26, 4);
+    g.part((l) => { for (const x of [5, 35]) l.rect(x, 29, 9, 1, "#8b919b"); area(l, [[2, 10], [46, 10], [41, 25], [7, 25]], (x, y) => (y < 12 ? IRON[2] : x < 9 ? IRON[2] : x > 38 ? IRON[0] : (x - 2) % 9 === 0 ? IRON[0] : IRON[1])); }); g.part((l) => { ball(l, 13, 9, 7, 5, CAVE.slice(2, 5), 1, 3); ball(l, 24, 7, 8, 5.4, CAVE.slice(2, 5), 1, 4); ball(l, 36, 9, 7, 5, CAVE.slice(2, 5), 1, 5); }); for (const [x, y, h, n] of [[14, 8, 7, 0], [25, 5, 5, 1], [34, 8, 7, 0]]) g.part((l) => shard(l, x, y, 4, h - 1, x > 20 ? 1 : -1, n ? HUES.amber : HUES.teal)); g.part((l) => { l.rect(1, 11, 46, 3, IRON[1]); l.rect(1, 11, 46, 1, IRON[2]); }); g.rect(19, 17, 10, 6, "#ffcf4d"); (back ? backWord : word)(g, "12", 24, 18, OUTLINE); for (const x of [13, 35]) g.part((l) => wheelOf(l, x + 0.5, 25.5, 4.4)); return patches(g, 4, 14, 40, 10, ["#a8501e", "#8a4a26"], 4, 0.26, 4);
   } },
 };
 
@@ -210,7 +209,7 @@ const rift = {
     if (look === 2) { g.part((l) => { for (const [x, h, d] of [[3, 7, -1], [5, 11, 0], [8, 13, 1], [10, 10, 0], [12, 8, 1]]) stroke(l, x, 13, x + d, 14 - h, x & 1 ? "#3fd6c8" : "#27a89e", 2); l.rect(2, 12, 12, 2, "#1f7f7a"); }); for (const [x, y] of [[2, 6], [5, 2], [9, 1], [10, 4], [13, 6]]) { g.px(x, y, "#ffffff"); g.px(x + 1, y, "#ffcf4d"); } return halo(g, 8, 6, 8, "#8affea", 0.16); }
     return g.part((l) => { ball(l, 5, 10, 4, 3.6, ["#d8a0d8", "#ffd0ee", "#ffffff"]); ball(l, 11, 10, 4, 3.6, ["#d8a0d8", "#ffd0ee", "#ffffff"]); ball(l, 8, 7, 4.8, 4.2, ["#d8a0d8", "#ffd0ee", "#ffffff"]); });
   } },
-  flowers: { looks: 4, layer: 0.5, frames: 4, slow: 2, draw(g, b, look, frame) {
+  flowers: { looks: 4, layer: 0.5, frames: (place, look) => (look === 2 ? 2 : look === 3 ? [0, 1, 2, 0] : 4), slow: 2, draw(g, b, look, frame) {
     for (const [i, [x, y]] of [[3, 9], [7, 6], [12, 9], [9, 13], [14, 4]].entries()) {
       const up = look === 1 ? FOLD[(frame + i) % 4] : 0;
       g.rect(x, y, 1, 3, "#3fd6c8");
@@ -221,7 +220,7 @@ const rift = {
     }
     return halo(g, 8, 8, 8, ["#ffffff", "#ffe07a", "#8affea", "#ff9ad0"][look], 0.08);
   } },
-  lamp: { looks: 3, flips: 1, frames: 4, slow: 2, draw(g, b, look, frame) {
+  lamp: { looks: 3, flips: 1, frames: (place, look) => (look === 0 ? [0, 0, 2, 0] : look === 1 ? 2 : 4), slow: 2, draw(g, b, look, frame) {
     groundShadow(g, 8, 29.5, 4, 1.8);
     const up = FOLD[frame];
     g.part((l) => { tube(l, 7, look === 0 ? 8 : 15, 2, look === 0 ? 21 : 14, PALE); l.rect(5, 28, 6, 2, PALE[1]); l.rect(5, 28, 6, 1, PALE[2]); if (look === 0) stroke(l, 8, 8, 11, 4, PALE[1], 1); });
@@ -234,20 +233,20 @@ const rift = {
     if (look === 1) return g.part((l) => { for (const [x, y, r] of [[5, 9, 4.4], [19, 9, 4.4], [12, 6, 6], [12, 11, 7]]) ball(l, x, y, r, r * 0.76, ["#d8a0d8", "#ffe0f4", "#ffffff"]); l.rect(2, 11, 20, 3, "#e8b8e0"); l.rect(2, 13, 20, 1, "#c088c0"); });
     g.part((l) => { area(l, [[1, 14], [2, 6], [6, 5], [7, 9], [17, 9], [18, 5], [22, 6], [23, 14], [18, 14], [16, 12], [8, 12], [6, 14]], (x, y) => (y < 8 ? PALE[2] : x > 18 || y > 11 ? PALE[0] : PALE[1])); }); g.part((l) => { l.rect(7, 7, 10, 3, look ? "#ffcf4d" : "#3fd6c8"); l.rect(7, 7, 10, 1, look ? "#fff1a8" : "#c0fff4"); }); if (look === 2) cat(g, 8, 1, "#c8b0f0"); return g;
   } },
-  bin: { looks: 2, frames: 4, draw(g, b, look, frame) {
+  bin: { looks: 2, frames: (place, look) => (look === 1 ? [0, 1, 2, 0] : 4), draw(g, b, look, frame) {
     groundShadow(g, 8, 13.5, 5.5, 2);
     if (look) { const open = frame === 1 ? 2 : frame === 2 ? 1 : 0; const c = HUES.rose; g.part((l) => { ball(l, 8, 9.4, 5, 5, c); l.rect(4, 11, 8, 3, c[0]); }); g.rect(5, 8, 7, 1 + open, "#3a1a3a"); g.rect(6, 8, 1, 1, "#ffffff"); g.rect(9, 8, 1, 1, "#ffffff"); g.part((l) => { l.rect(4, 4 - open, 3, 3, "#ffffff"); l.rect(9, 4 - open, 3, 3, "#ffffff"); }); g.px(5, 5 - open, OUTLINE); g.px(10, 5 - open, OUTLINE); return g; }
     g.part((l) => { l.rect(4, 9, 8, 5, PALE[1]); l.rect(4, 9, 1, 5, PALE[2]); l.rect(11, 9, 1, 5, PALE[0]); }); g.part((l) => ball(l, 8, 6, 5.6, 4, ["#0c0716", "#160c33", "#3a2266"])); for (let i = 0; i < 9; i += 1) { const a = i * 0.7 + frame * 0.4; const r = 1 + i * 0.5; g.px(Math.round(7.5 + Math.cos(a) * r), Math.round(5.5 + Math.sin(a) * r * 0.66), i > 5 ? "#ff8ad8" : "#ffffff"); } return g;
   } },
   crate: { looks: 3, draw(g, b, look) { groundShadow(g, 8.5, 13.5, 7, 2); return riftBox(g, look, 1, 1, 14, 14); } },
-  crates: { looks: 3, flips: 1, frames: 4, slow: 2, draw(g, b, look, frame) { groundShadow(g, 17, 28.5, 15, 3); riftBox(g, look, 1, 14, 17, 16); riftBox(g, look + 1, 19, 18, 12, 12); riftBox(g, look + 2, 11 - look * 2, 3 - FOLD[frame], 11, 11); return halo(g, 17, 14, 7, "#ffcf4d", 0.12); } },
+  crates: { looks: 3, flips: 1, frames: [0, 1, 2, 1], slow: 2, draw(g, b, look, frame) { groundShadow(g, 17, 28.5, 15, 3); riftBox(g, look, 1, 14, 17, 16); riftBox(g, look + 1, 19, 18, 12, 12); riftBox(g, look + 2, 11 - look * 2, 3 - FOLD[frame], 11, 11); return halo(g, 17, 14, 7, "#ffcf4d", 0.12); } },
   barrel: { looks: 3, frames: 4, slow: 2, draw(g, b, look, frame) { // jars: a small sky, a storm, the last of summer
     groundShadow(g, 8.5, 13.5, 6, 2);
     const [dk, md, lt] = [["#160c33", "#3a2266", "#6b45a0"], ["#2a4a6a", "#4a7aa0", "#8fc0d8"], ["#b5782a", "#ffb84a", "#fff1a8"]][look];
     g.part((l) => { tube(l, 3, 4, 10, 11, [dk, md, lt]); l.rect(4, 14, 8, 1, dk); }, { outline: "#d8ccf4" }); g.part((l) => { l.rect(4, 1, 8, 3, look === 2 ? "#ff7ac0" : "#ffcf4d"); });
     for (let i = 0; i < 5; i += 1) g.px(4 + ((i * 5 + (look === 1 ? frame : 0)) % 8), 6 + ((i * 3) % 8), (i + frame) % 4 ? "#ffffff" : lt); if (look === 0) g.part((l) => ball(l, 8, 9, 2, 2, HUES.sun)); if (look === 1 && frame === 1) { g.rect(8, 6, 1, 3, "#ffffff"); g.rect(7, 9, 2, 1, "#ffffff"); g.rect(7, 10, 1, 3, "#ffffff"); } g.rect(4, 5, 1, 8, withAlpha("#ffffff", 0.8)); return look === 2 ? halo(g, 8, 9, 7, "#ffcf4d", 0.2) : g;
   } },
-  hydrant: { looks: 2, frames: 4, draw(g, b, look, frame) {
+  hydrant: { looks: 2, frames: 2, draw(g, b, look, frame) {
     groundShadow(g, 8, 13.5, 4.5, 1.8); const c = look ? HUES.sun : HUES.teal;
     g.part((l) => { l.rect(6, 6, 4, 8, PALE[1]); l.rect(6, 6, 1, 8, PALE[2]); l.rect(9, 6, 1, 8, PALE[0]); l.rect(5, 12, 6, 2, PALE[1]); l.rect(5, 12, 6, 1, PALE[2]); l.rect(10, 7, 3, 2, c[1]); l.rect(12, 5, 2, 3, c[1]); ball(l, 8, 5, 2.4, 2, c); }); for (const k of [0, 2]) { const y = 4 - ((frame + k) % 4); if (y >= 0) g.rect(12, y, 2, 1, "#c8fff4"); } return g; // it drips upwards
   } },
@@ -275,7 +274,7 @@ const rift = {
     g.part((l) => { for (let i = 0; i < 40; i += 1) { const a = (i / 40) * Math.PI * 2; if (Math.sin(a) > -0.3) l.rect(Math.round(32 + Math.cos(a) * 17), Math.round(16 - up + Math.sin(a) * 4), 2, 1, "#ffcf4d"); } }); for (let i = 0; i < 6; i += 1) g.rect(10 + ((i * 17) % 46), 36 - ((i * 9 + frame * 3) % 34), 1, 2, "#c8fff4");
     for (let i = 0; i < 7; i += 1) { const x = 10 + i * 7; g.rect(x, 48 + Math.round(Math.sqrt(Math.max(0, 1 - ((x - 32) / 28) ** 2)) * 8), 3, 1, i & 1 ? "#ffcf4d" : "#ff7ac0"); } return halo(g, 32, 16, 20, "#8affea", 0.14);
   } },
-  statue: { looks: 2, frames: 4, slow: 2, draw(g, b, look, frame) {
+  statue: { looks: 2, frames: (place, look) => (look ? [0, 0, 2, 3] : [0, 1, 2, 1]), slow: 2, draw(g, b, look, frame) {
     const up = FOLD[frame]; groundShadow(g, 18, 44, 12, 2.6); g.part((l) => { block(l, 4, 33, 24, 13, 4, PALE); }); g.rect(8, 40, 16, 1, look ? "#ff7ac0" : "#ffcf4d"); g.rect(11, 42, 10, 1, look ? "#ff7ac0" : "#ffcf4d");
     if (look) { // the cat that was first
       g.part((l) => { area(l, [[8, 35], [9, 24], [13, 18], [20, 18], [23, 25], [24, 35]], (x) => (x < 13 ? PALE[2] : x > 20 ? PALE[0] : PALE[1])); stroke(l, 24, 33, 28, 28, PALE[1], 2); stroke(l, 28, 28, 26, 23, PALE[1], 2); }); g.part((l) => { ball(l, 16, 14, 6.6, 5.6, PALE); area(l, [[9, 13], [10, 5], [15, 9]], PALE[2]); area(l, [[17, 9], [22, 5], [23, 13]], PALE[1]); }); for (const x of [12, 18]) { g.rect(x, 13, 3, 2, frame === 3 ? "#8f7cc4" : "#ffcf4d"); if (frame !== 3) g.rect(x + 1, 13, 1, 2, OUTLINE); } g.part((l) => ball(l, 16, 9, 1.8, 1.4, HUES.teal)); g.rect(15, 16, 2, 1, "#ff7ac0"); ring(g, 16, 3 - (up >> 1), 6, 1.8, "#ffcf4d", 1); return halo(g, 16, 6, 9, "#ffe07a", 0.16);
@@ -287,7 +286,7 @@ const rift = {
     const up = FOLD[frame] >> 1; const c = [HUES.rose, HUES.teal, HUES.sun][look]; groundShadow(g, 33, 53, 28, 2);
     g.part((l) => { block(l, 6, 46, 52, 8, 3, PALE); }); for (let x = 10; x < 56; x += 8) g.rect(x, 51, 4, 1, c[1]); for (let y = 38; y < 46; y += 1) g.rect(14, y, 36, 1, withAlpha(c[1], (y - 34) / 26));
     g.part((l) => { l.rect(4, 5 - up, 56, 33, PALE[1]); l.rect(4, 5 - up, 56, 2, PALE[2]); l.rect(58, 7 - up, 2, 31, PALE[0]); l.rect(4, 36 - up, 56, 2, PALE[0]); }); g.part((l) => { fill(l, 8, 9 - up, 48, 25, (x, y) => { const n = smooth(x + frame * 3, y + up, 9, 5 + look); return n > 0.64 ? mix(c[0], "#160c33", 0.3) : n < 0.3 ? "#2a1656" : "#160c33"; }); });
-    for (let i = 0; i < 12; i += 1) g.px(10 + ((i * 17) % 44), 11 - up + ((i * 7) % 21), (i + frame) % 4 ? "#ffffff" : c[2]); const lines = [["YOU ARE", "HERE AGAIN"], ["TOMORROW", "WAS NICE"], ["UP IS", "OPTIONAL"]][look]; word(g, lines[0], 32, 14 - up, "#ffffff"); word(g, lines[1], 32, 23 - up, c[1]); g.part((l) => ball(l, 57, 6 - up, 3, 3, HUES.sun)); return halo(g, 32, 22, 28, c[1], 0.06);
+    [[11, 12], [15, 18], [50, 11], [54, 19], [48, 17], [12, 31], [24, 32], [39, 31], [52, 32]].forEach(([x, y], i) => g.px(x, y - up, (i + frame) % 4 ? "#ffffff" : c[2])); const lines = [["YOU ARE", "HERE AGAIN"], ["TOMORROW", "WAS NICE"], ["UP IS", "OPTIONAL"]][look]; word(g, lines[0], 32, 14 - up, "#ffffff"); word(g, lines[1], 32, 23 - up, c[1]); g.part((l) => ball(l, 57, 6 - up, 3, 3, HUES.sun)); return halo(g, 32, 22, 28, c[1], 0.06);
   } },
   landmark: { looks: 2, frames: 8, slow: 2, draw(g, b, look, frame) {
     groundShadow(g, 34, 91, 26, 3.4); const up = Math.round(Math.sin((frame / 8) * Math.PI * 2) * 1.5);
@@ -312,10 +311,10 @@ const rift = {
     // folded from a letter
     g.part((l) => { area(l, [[3, y - 8], [32, y + 1], [61, y - 8], [51, y + 10], [13, y + 10]], (x, j) => (x < 32 ? (j < y - 1 ? PALE[2] : "#f0e8ff") : PALE[1])); area(l, [[32, 1 + frame], [47, y - 3], [32, y + 1], [17, y - 3]], (x) => (x < 32 ? "#ffffff" : PALE[0])); }); for (const [x, w] of [[14, 12], [16, 9], [18, 11]]) g.rect(x + 2, y + (x - 14) * 1.5 + 2, w - 2, 1, "#8f7cc4"); g.part((l) => ball(l, 44, y + 5, 2.4, 2.4, HUES.rose)); return g;
   } },
-  parked: { looks: 3, flips: 1, frames: 4, slow: 2, draw(g, b, look, frame) {
+  parked: { looks: 3, flips: 1, words: 1, frames: (place, look) => [[0, 0, 2, 0], [0, 1, 2, 1], 4][look], slow: 2, draw(g, b, look, frame, back) {
     const up = FOLD[frame] >> 1; groundShadow(g, 24, 28.5, 22, 2.6);
     if (look === 1) { // a ray, asleep on its mat
-      g.part((l) => { block(l, 2, 24, 44, 6, 3, PALE); }); g.part((l) => { area(l, [[1, 21], [10, 14], [20, 8 - up], [30, 8 - up], [38, 14], [47, 21], [34, 23], [28, 26], [20, 26], [14, 23]], (x, y) => (y < 13 ? "#8f9ff0" : x > 30 ? "#4a4aa8" : (x * 3 + y * 5) % 17 === 0 ? "#c8d0ff" : "#6a74d8")); }); g.rect(19, 13 - up, 3, 1, OUTLINE); g.rect(27, 13 - up, 3, 1, OUTLINE); g.part((l) => stroke(l, 26, 25, 36, 28, "#4a4aa8", 1)); word(g, "Z", 37 + (frame & 1), 6 - up, "#ffffff"); word(g, "Z", 42, 1 + (frame & 1), "#c8d0ff"); g.part((l) => { l.rect(20, 17, 9, 4, "#ffcf4d"); l.rect(20, 17, 9, 1, "#fff1a8"); }); return g;
+      g.part((l) => { block(l, 2, 24, 44, 6, 3, PALE); }); g.part((l) => { area(l, [[1, 21], [10, 14], [20, 8 - up], [30, 8 - up], [38, 14], [47, 21], [34, 23], [28, 26], [20, 26], [14, 23]], (x, y) => (y < 13 ? "#8f9ff0" : x > 30 ? "#4a4aa8" : (x * 3 + y * 5) % 17 === 0 ? "#c8d0ff" : "#6a74d8")); }); g.rect(19, 13 - up, 3, 1, OUTLINE); g.rect(27, 13 - up, 3, 1, OUTLINE); g.part((l) => stroke(l, 26, 25, 36, 28, "#4a4aa8", 1)); (back ? backWord : word)(g, "Z", 37 + (frame & 1), 6 - up, "#ffffff"); (back ? backWord : word)(g, "Z", 42, 1 + (frame & 1), "#c8d0ff"); g.part((l) => { l.rect(20, 17, 9, 4, "#ffcf4d"); l.rect(20, 17, 9, 1, "#fff1a8"); }); return g;
     }
     if (look === 2) { // one wheel is enough if you believe in it
       g.part((l) => { ring(l, 24, 16, 13.6, 13.6, PALE[1], 4); ring(l, 24, 16, 13.6, 13.6, PALE[2], 1.2); }); for (let i = 0; i < 8; i += 1) { const a = i * 0.785 + 0.2; g.rect(Math.round(23 + Math.cos(a) * 11.6), Math.round(15 + Math.sin(a) * 11.6), 2, 2, (i + frame) % 4 ? "#ff7ac0" : "#ffffff"); } g.part((l) => { l.rect(15, 18, 18, 3, "#ffcf4d"); l.rect(15, 18, 18, 1, "#fff1a8"); l.rect(13, 11, 3, 9, "#ffcf4d"); }); g.part((l) => { block(l, 2, 26, 44, 4, 2, PALE); }); return halo(g, 24, 16, 15, "#ff9ad0", 0.08);

@@ -5,11 +5,12 @@ import * as game from "./game-state.js";
 import { SITE, LOT, TILE, SURFACE, PERSON, RIDES, TRAILER_CAPACITY, VEHICLE_RADIUS } from "./city-kit.js";
 import { blockedAt, noBoatAt } from "./world-model.js";
 import { buildKey, cutPieces, planOf, paintPiece } from "./build-blueprint.js";
+import { loadPiece } from "./monument-art.js";
 import { createVehicle, stepVehicle, vehicleDrawables, vehicleSkin, seat, trailerCentre, getOffSpot } from "./vehicles.js";
 
 const goesOn = (kind) => RIDES[kind]?.on ?? "land";
 const ASHORE = 44; // px a person can step from a boat to the land
-const NEAR = { vehicle: 30, trailer: 36, lever: 22, bikeLot: 60, haulerLot: 96, bay: 20 };
+const NEAR = { vehicle: 30, trailer: 36, pad: 60, lever: 22, bikeLot: 60, haulerLot: 96, bay: 20 };
 const FLIGHT = { pick: 0.22, load: 0.5, crane: 1.15 };
 const CALL_AGAIN = 1.6; // s: a second whistle this soon calls the hauler instead
 
@@ -47,6 +48,7 @@ export function createPlay(hooks) {
   // the city first.
   function parkVehicles() {
     const world = hooks.world();
+    play.cargo = null; // what didn't get to the monument lies on its stack again
     game.moveWithCity(play.save, world?.site, (x, y) => !hooks.blocked(x, y));
     if (!world?.parking) {
       play.vehicles = null;
@@ -134,9 +136,11 @@ export function createPlay(hooks) {
     const { save } = play;
     if (!p || !hooks.world() || !play.vehicles) return null;
     if (play.riding === "hauler") {
+      const cargo = cargoAction(p);
+      if (cargo) return cargo;
       if (save.trailer.length && trailerInBay() && !play.crane) return { label: `the crane places ${pieces(save.trailer.length)}`, run: startCrane };
-      const at = readyLot(p, NEAR.haulerLot);
-      const loose = at ? null : groundPiece(p, NEAR.bikeLot);
+      const at = play.cargo ? null : readyLot(p, NEAR.haulerLot);
+      const loose = at || play.cargo ? null : groundPiece(p, NEAR.bikeLot);
       const id = at?.taskId ?? loose?.taskId;
       if (id) return save.trailer.length < TRAILER_CAPACITY ? { label: `load ${id}`, run: () => loadFrom(id) } : { label: `the trailer is full (${TRAILER_CAPACITY}): take it to the build`, run: () => hooks.sound("no") };
       return { label: "get off", run: getOff };
@@ -150,7 +154,7 @@ export function createPlay(hooks) {
     const nearTrailer = away(p, trailerCentre(hauler)) < NEAR.trailer;
     if (save.hand) {
       if (play.cut && hooks.world().site && game.placeDistance(hooks.world().site, play.cut, save.hand, p) <= game.SNAP) return { label: `put ${save.hand} in its place`, run: putInPlace };
-      if (nearTrailer && save.trailer.length < TRAILER_CAPACITY) return { label: `load ${save.hand} (${save.trailer.length}/${TRAILER_CAPACITY})`, run: () => loadFrom(save.hand) };
+      if (nearTrailer && !play.cargo && save.trailer.length < TRAILER_CAPACITY) return { label: `load ${save.hand} (${save.trailer.length}/${TRAILER_CAPACITY})`, run: () => loadFrom(save.hand) };
       if (away(p, bike) < NEAR.vehicle) return { label: `ride with ${save.hand}`, run: () => ride("bike") };
       return null;
     }
@@ -167,6 +171,32 @@ export function createPlay(hooks) {
     if (other && other.d < reachOf(other.key)) return { label: rideLabel(other.key), run: () => ride(other.key) };
     return null;
   }
+
+  // The trailer also carries for the monument in the night city: from the stack beside it to the marked spot in front.
+  function cargoAction(p) {
+    const monument = hooks.monument?.();
+    if (!monument || play.save.trailer.length) return null;
+    const by = (spot) => Math.min(away(p, spot), away(trailerCentre(play.vehicles.hauler), spot)) < NEAR.pad;
+    const { cargo } = play;
+    if (cargo) {
+      const site = monument.sites.find((s) => s.id === cargo.site);
+      if (!by(site.pad.drop)) return null;
+      return { label: `hand ${cargo.loads.length === 1 ? "the load" : `all ${cargo.loads.length} loads`} to the crane`, run() {
+        play.cargo = null;
+        hooks.built(monument.unload(cargo.site, cargo.loads));
+      } };
+    }
+    const site = monument.sites.find((s) => by(s.pad.stack));
+    if (monument.near(site?.pad.stack.x, site?.pad.stack.y)?.action !== "take") return null; // all of it is built, or on the way
+    return { label: "load the trailer for the monument", run() {
+      const { loads, events } = monument.load(site.id, TRAILER_CAPACITY);
+      if (loads.length) play.cargo = { site: site.id, loads };
+      hooks.built(events);
+    } };
+  }
+  // What lies on the trailer, as pictures.
+  const loaded = () => (play.cargo ? play.cargo.loads.map(loadPiece) : play.save.trailer.filter((id) => !inAir(id) && play.crane?.taskId !== id).map(piece).filter(Boolean));
+  const loads = () => play.cargo?.loads.length ?? play.save.trailer.length;
 
   // ---------------------------------------------------------------- the moves
 
@@ -318,6 +348,10 @@ export function createPlay(hooks) {
       return false;
     }
     if (kind === "hauler" && play.save.hand) {
+      if (play.cargo) {
+        hooks.toast("The trailer is full of stone for the monument: put this piece down first (X).", "warn");
+        return false;
+      }
       if (play.save.trailer.length >= TRAILER_CAPACITY) {
         hooks.toast("The trailer is full: put this piece down first (X).", "warn");
         return false;
@@ -462,7 +496,7 @@ export function createPlay(hooks) {
       if (!mine && RIDES[v.kind] && !v.speed) continue; // it stands where the place put it
       const wall = vehicleBlocked(v.kind);
       const from = { x: v.x, y: v.y };
-      play.vehicles[key] = stepVehicle(v, mine ? input : still, dt, mine && goesOn(v.kind) !== "water" ? (x, y, radius) => wall(x, y, radius) || driven(x, y, radius, from) : wall, { load: v.kind === "hauler" ? play.save.trailer.length : 0 });
+      play.vehicles[key] = stepVehicle(v, mine ? input : still, dt, mine && goesOn(v.kind) !== "water" ? (x, y, radius) => wall(x, y, radius) || driven(x, y, radius, from) : wall, { load: v.kind === "hauler" ? loads() : 0 });
     }
     if (!play.riding) return false;
     const at = seat(play.vehicles[play.riding], hooks.world()?.biome);
@@ -510,12 +544,12 @@ export function createPlay(hooks) {
       if (p) out.push(looseDrawable("ground", p, at.x, at.y - 10, 32, at.y));
     }
     if (play.vehicles) {
-      const loaded = play.save.trailer.filter((id) => !inAir(id) && play.crane?.taskId !== id).map(piece).filter(Boolean);
+      const onTrailer = loaded();
       const hand = play.save.hand && !inAir(play.save.hand) ? piece(play.save.hand) : null;
       for (const [key, v] of Object.entries(play.vehicles)) {
         const mine = play.riding === key;
         if (!mine && near && !near({ x: v.x - 40, y: v.y - 60, w: 80, h: 90 })) continue;
-        out.push(...vehicleDrawables(v, { biome: world.biome, t, rider: mine ? hooks.character() : null, load: key === "hauler" ? loaded : [], piece: key === "bike" && mine ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (mine && d.key ? { ...d, show: true } : d)));
+        out.push(...vehicleDrawables(v, { biome: world.biome, t, rider: mine ? hooks.character() : null, load: key === "hauler" ? onTrailer : [], piece: key === "bike" && mine ? hand : null, reducedMotion: hooks.reduced?.() ?? false }).map((d) => (mine && d.key ? { ...d, show: true } : d)));
       }
     }
     if (play.save.hand && !play.riding && player && !inAir(play.save.hand)) {
@@ -564,5 +598,5 @@ export function createPlay(hooks) {
     return loose ? { ...loose.at, kind: "piece" } : null;
   }
 
-  return Object.assign(play, { setBuild, useSave, parkVehicles, sync, action, dropDown, ride, getOff, toggleRide, whistle, driveIn, halt, step, drawables, lotLook, craneLook, progress, status, guide, onSite, climbing, remember, piece, task, startCrane, loadFrom, take });
+  return Object.assign(play, { loaded, loads, setBuild, useSave, parkVehicles, sync, action, dropDown, ride, getOff, toggleRide, whistle, driveIn, halt, step, drawables, lotLook, craneLook, progress, status, guide, onSite, climbing, remember, piece, task, startCrane, loadFrom, take });
 }

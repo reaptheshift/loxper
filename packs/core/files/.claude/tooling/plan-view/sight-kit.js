@@ -1,6 +1,6 @@
 // Loxper city: the sizes of what stands in a house's yard and of the sights out on the land. Data only. Kept apart from
 // city-kit.js because there are many; the kit puts them into PROPS, so a planner sets one down like any other piece of
-// furniture. Their pictures: sight-art.js.
+// furniture. Their pictures: yard-art.js and sight-art.js.
 //
 // w, h: the picture's box, its bottom edge on the ground · solid: where nobody walks (null: you walk past or over it) ·
 // solids: the same in several boxes, where one can walk through between them (solid is then the box around all of them).
@@ -42,22 +42,22 @@ export const SIGHTS = {
   watermill: { places: ["meadow"], w: 96, h: 80, solid: { x: 4, y: 40, w: 88, h: 38 }, name: ["The watermill"] }, // its wheel hangs on the left, over the water
   treehouse: { places: ["meadow"], w: 64, h: 88, solid: { x: 22, y: 72, w: 20, h: 14 }, name: ["The tree house"] },
   // the desert
-  pyramid: { places: ["sand"], w: 256, h: 152, solid: { x: 8, y: 76, w: 240, h: 74 }, name: ["The great pyramid"] },
-  smallpyramid: { places: ["sand"], w: 96, h: 64, solid: { x: 5, y: 24, w: 86, h: 38 } },
+  pyramid: { places: ["sand"], w: 256, h: 152, solid: { x: 12, y: 76, w: 234, h: 74 }, name: ["The great pyramid"] },
+  smallpyramid: { places: ["sand"], w: 96, h: 64, solid: { x: 5, y: 24, w: 85, h: 38 } },
   sphinx: { places: ["sand"], w: 128, h: 80, solid: { x: 4, y: 40, w: 120, h: 38 }, name: ["The sleeping lion"] },
   obelisk: { places: ["sand"], w: 32, h: 80, solid: { x: 8, y: 62, w: 16, h: 16 } },
   tomb: { places: ["sand"], w: 64, h: 48, solid: { x: 3, y: 16, w: 58, h: 30 }, name: ["The king's tombs"] },
   tent: { places: ["sand"], w: 48, h: 40, solid: { x: 4, y: 18, w: 40, h: 20 }, name: ["The caravan camp"] },
   columns: { places: ["sand"], w: 112, h: 80, solid: { x: 5, y: 44, w: 102, h: 34 }, name: ["The sunken temple"] },
-  ribs: { places: ["sand", "rift"], w: 80, h: 48, solid: { x: 6, y: 34, w: 68, h: 10 }, name: ["The giant's bones"] },
+  ribs: { places: ["sand", "rift"], w: 80, h: 48, solid: { x: 5, y: 34, w: 71, h: 10 }, name: ["The giant's bones"] },
   // the mountain
   cabin: { places: ["snow"], w: 64, h: 56, solid: { x: 4, y: 24, w: 56, h: 30 }, name: ["The woodcutter's cabin"] },
   pylon: { places: ["snow"], w: 32, h: 80, solid: { x: 10, y: 66, w: 12, h: 12 }, name: ["The ski lift"] },
-  icefall: { places: ["snow"], w: 96, h: 96, solid: { x: 3, y: 46, w: 90, h: 46 }, name: ["The frozen waterfall"] },
+  icefall: { places: ["snow"], w: 96, h: 96, solid: { x: 2, y: 46, w: 92, h: 47 }, name: ["The frozen waterfall"] },
   monastery: { places: ["snow"], w: 176, h: 128, solid: { x: 5, y: 66, w: 166, h: 60 }, name: ["The monastery"] },
-  snowman: { places: ["snow"], w: 16, h: 24, solid: { x: 3, y: 14, w: 10, h: 8 } },
+  snowman: { places: ["snow"], w: 16, h: 24, solid: { x: 3, y: 14, w: 11, h: 8 } },
   igloo: { places: ["snow"], w: 48, h: 32, solid: { x: 3, y: 10, w: 42, h: 20 } },
-  observatory: { places: ["snow"], w: 80, h: 88, solid: { x: 6, y: 50, w: 68, h: 36 }, name: ["The observatory"] },
+  observatory: { places: ["snow"], w: 80, h: 88, solid: { x: 9, y: 50, w: 63, h: 36 }, name: ["The observatory"] },
   // the night city
   holo: { places: ["neon"], w: 80, h: 112, solid: { x: 16, y: 92, w: 48, h: 18 }, name: ["Hologram square"] },
   arcade: { places: ["neon"], w: 112, h: 80, solid: { x: 3, y: 24, w: 106, h: 54 }, name: ["The arcade"] },
@@ -72,22 +72,22 @@ export const SIGHTS = {
   slagheap: { places: ["rust"], w: 112, h: 72, solid: { x: 6, y: 26, w: 100, h: 44 }, name: ["The slag heaps"] },
   gantry: { places: ["rust", "harbor"], w: 128, h: 112, solid: { x: 4, y: 88, w: 120, h: 22 }, solids: [{ x: 4, y: 88, w: 18, h: 22 }, { x: 106, y: 88, w: 18, h: 22 }], name: ["The crane yard"] },
   oldtrain: { places: ["rust"], w: 128, h: 48, solid: { x: 2, y: 20, w: 124, h: 26 }, name: ["Where trains sleep"] },
-  furnace: { places: ["rust"], w: 96, h: 128, solid: { x: 6, y: 66, w: 84, h: 60 }, name: ["The great furnace"] },
+  furnace: { places: ["rust"], w: 96, h: 128, solid: { x: 5, y: 66, w: 86, h: 60 }, name: ["The great furnace"] },
   pitwheel: { places: ["rust"], w: 80, h: 112, solid: { x: 6, y: 72, w: 68, h: 38 }, name: ["The old pit"] },
   tanks: { places: ["rust", "harbor"], w: 80, h: 64, solid: { x: 3, y: 22, w: 74, h: 40 } },
   digger: { places: ["rust"], w: 176, h: 112, solid: { x: 48, y: 76, w: 88, h: 34 }, name: ["The great digger"] },
   // the port
   lighthouse: { places: ["harbor", "meadow"], w: 48, h: 128, solid: { x: 6, y: 100, w: 36, h: 26 }, name: ["The lighthouse"] },
-  wreck: { places: ["harbor", "sand"], w: 144, h: 88, solid: { x: 6, y: 50, w: 132, h: 36 }, name: ["The wreck"] },
+  wreck: { places: ["harbor", "sand"], w: 144, h: 88, solid: { x: 7, y: 50, w: 130, h: 36 }, name: ["The wreck"] },
   containers: { places: ["harbor"], w: 96, h: 72, solid: { x: 2, y: 34, w: 92, h: 36 }, name: ["The container yard"] },
-  fishracks: { places: ["harbor"], w: 48, h: 32, solid: { x: 2, y: 20, w: 44, h: 8 } },
+  fishracks: { places: ["harbor"], w: 48, h: 32, solid: { x: 2, y: 20, w: 44, h: 9 } },
   drydock: { places: ["harbor"], w: 176, h: 112, solid: { x: 4, y: 48, w: 168, h: 62 }, name: ["The dry dock"] },
   buoy: { places: ["harbor", "meadow", "sand"], w: 16, h: 24, solid: null }, // on the water
   // the moon
-  lander: { places: ["orbit"], w: 64, h: 64, solid: { x: 8, y: 36, w: 48, h: 26 }, name: ["The first landing"] },
-  crashed: { places: ["orbit"], w: 144, h: 64, solid: { x: 6, y: 24, w: 132, h: 38 }, name: ["The crash site"] },
-  bigdish: { places: ["orbit"], w: 96, h: 96, solid: { x: 24, y: 70, w: 48, h: 24 }, name: ["The big ear"] },
-  solar: { places: ["orbit"], w: 64, h: 32, solid: { x: 2, y: 18, w: 60, h: 10 }, name: ["The solar field"] },
+  lander: { places: ["orbit"], w: 64, h: 64, solid: { x: 5, y: 36, w: 54, h: 26 }, name: ["The first landing"] },
+  crashed: { places: ["orbit"], w: 144, h: 64, solid: { x: 5, y: 24, w: 135, h: 38 }, name: ["The crash site"] },
+  bigdish: { places: ["orbit"], w: 96, h: 96, solid: { x: 24, y: 70, w: 50, h: 24 }, name: ["The big ear"] },
+  solar: { places: ["orbit"], w: 64, h: 32, solid: { x: 4, y: 18, w: 57, h: 10 }, name: ["The solar field"] },
   greenhouse: { places: ["orbit"], w: 96, h: 64, solid: { x: 3, y: 20, w: 90, h: 42 }, name: ["The greenhouse"] },
   monolith: { places: ["orbit", "rift"], w: 32, h: 80, solid: { x: 5, y: 64, w: 22, h: 14 }, name: ["The black stone"] },
   moonflag: { places: ["orbit"], w: 16, h: 32, solid: { x: 6, y: 27, w: 4, h: 4 } },
@@ -95,9 +95,9 @@ export const SIGHTS = {
   oldrover: { places: ["orbit"], w: 48, h: 40, solid: { x: 4, y: 22, w: 40, h: 16 }, name: ["The rover that stayed"] },
   // under the mountain
   stalagmite: { places: ["cave"], w: 16, h: 32, solid: { x: 3, y: 22, w: 10, h: 8 } },
-  bigcrystal: { places: ["cave", "rift"], w: 48, h: 64, solid: { x: 6, y: 42, w: 36, h: 20 }, name: ["The crystal hall"] },
-  glowshroom: { places: ["cave", "rift"], w: 32, h: 40, solid: { x: 11, y: 30, w: 10, h: 8 } },
-  giantshroom: { places: ["cave"], w: 64, h: 80, solid: { x: 24, y: 64, w: 16, h: 14 }, name: ["The mushroom wood"] },
+  bigcrystal: { places: ["cave", "rift"], w: 48, h: 64, solid: { x: 5, y: 42, w: 38, h: 20 }, name: ["The crystal hall"] },
+  glowshroom: { places: ["cave", "rift"], w: 32, h: 40, solid: { x: 11, y: 30, w: 12, h: 8 } },
+  giantshroom: { places: ["cave"], w: 64, h: 80, solid: { x: 22, y: 64, w: 20, h: 14 }, name: ["The mushroom wood"] },
   idol: { places: ["cave", "sand"], w: 56, h: 72, solid: { x: 5, y: 46, w: 46, h: 24 }, name: ["The old idol"] },
   orecart: { places: ["cave", "rust"], w: 32, h: 24, solid: { x: 2, y: 10, w: 28, h: 12 } },
   wallgraves: { places: ["cave"], w: 96, h: 64, solid: { x: 3, y: 26, w: 90, h: 36 }, name: ["The sleeping wall"] },

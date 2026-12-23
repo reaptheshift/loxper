@@ -11,6 +11,9 @@ export const goesOn = (kind) => (kind === "bike" || kind === "hauler" ? "land" :
 // The way whose place to leave from the owner is in.
 export const exitAt = (world, at) => (at && world?.exits.find((exit) => exit.ask && within(at, exit.ask))) || null;
 
+// On foot nobody gets out to sea: the ferry takes them from the jetty.
+export const ferryAt = (world, at, reach = 26) => (at && world?.exits.find((exit) => exit.kind === "sea" && Math.hypot(exit.arrive.x - at.x, exit.arrive.y - at.y) < reach)) || null;
+
 // Driven or sailed into, a way asks by itself; at all the others one gets in on purpose.
 export const asksByItself = (exit) => exit.kind === "road" || exit.kind === "sea";
 

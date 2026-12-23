@@ -3,6 +3,8 @@
 //
 //   SIGHT_ART[kind] = { looks, frames, slow, flips, layer, draw(g, b, look, frame) }     city-props.js makes the drawables
 //
+// frames: how many, or which ones in which order: two moments that look the same are one picture.
+//
 // What stands is painted opaque and stands exactly on its `solid` box; what lies on the ground around it (a cat's bowl, a
 // path of footprints) goes through flat(), so the test that compares picture and box can tell the two apart.
 
@@ -163,6 +165,17 @@ export function patches(g, x, y, w, h, colors, seed, amount = 0.4, cell = 6) {
   }
 }
 export const word = (g, str, cx, y, color, options = {}) => text(g, str, Math.round(cx - textWidth(str, "3x5") / 2), y, color, { font: "3x5", ...options });
+/** The same word for a picture that will be shown mirrored: written backwards, so it reads right. */
+export function backWord(g, str, cx, y, color) {
+  const w = textWidth(str, "3x5");
+  const left = Math.round(cx - w / 2);
+  text({ w, h: 5, px: (i, j, c) => g.px(left + w - 1 - i, y + j, c), rect: (i, j, rw, rh, c) => g.rect(left + w - i - rw, y + j, rw, rh, c) }, str, 0, 0, color, { font: "3x5" });
+}
+/** Turns a finished picture to face the other way. */
+export function turned(g) {
+  for (let y = 0; y < g.h; y += 1) g.data.subarray(y * g.w, (y + 1) * g.w).reverse();
+  return g;
+}
 
 // Small stories.
 export function glass(g, x, y, w, h, light, frame = "#4a2e1a", bars = true) {
@@ -550,7 +563,7 @@ Object.assign(SIGHT_ART, {
 // ---------------------------------------------------------------- the mountain
 
 Object.assign(SIGHT_ART, {
-  cabin: { looks: 2, frames: 6, draw(g, b, look, frame) {
+  cabin: { looks: 2, frames: 2, slow: 4, draw(g, b, look, frame) {
     const logs = ramp(look ? "#8a5a34" : "#9a6a3e");
     groundShadow(g, 34, 53, 28, 2.6);
     g.part((l) => { fill(l, 6, 48, 52, 6, masonry(ramp("#8f97a5"), 4, 7, 3)); fill(l, 6, 28, 52, 21, boards(logs, 4, 3, true)); });
@@ -566,8 +579,7 @@ Object.assign(SIGHT_ART, {
     // firewood under the eaves, an axe left in its block
     g.part((l) => { for (let j = 0; j < 3; j += 1) for (let i = 0; i < 3 - (j === 2 ? 1 : 0); i += 1) { ball(l, 45 + i * 4.6 + (j & 1), 52 - j * 3.6, 2.2, 2, ramp("#d0a068")); } });
     g.part((l) => { l.rect(10, 48, 8, 6, "#8a5a34"); l.rect(10, 47, 8, 2, "#d8a870"); }); g.part((l) => { stroke(l, 14, 47, 19, 41, "#c99355"); l.rect(11, 44, 4, 3, "#aab1ba"); });
-    smoke(g, 47, 1, frame, 6, { n: 0 });
-    halo(g, 15, 38, 9, b.glow, 0.14); halo(g, 48, 38, 9, b.glow, 0.14);
+    for (const x of [15, 48]) halo(g, x, 38, 9 + frame, b.glow, 0.14 + frame * 0.05); // the fire inside
     flat(g, (l) => { ball(l, 4, 54, 5, 1.8, SNOW); ball(l, 60, 54, 5, 1.8, SNOW); }, { outline: false });
     prints(g, [[29, 54], [31, 55]], "#5f7a9a", 0.5);
     return g;
@@ -623,7 +635,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  monastery: { looks: 1, frames: 6, draw(g, b, look, frame) {
+  monastery: { looks: 1, frames: [0, 1, 1, 0, 4, 4], draw(g, b, look, frame) {
     const wall = ramp("#d8cdb8");
     const stone = ramp("#9a9aa4");
     const tile = ramp("#7a5548");
@@ -716,7 +728,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  observatory: { looks: 1, frames: 4, slow: 4, draw(g, b, look, frame) {
+  observatory: { looks: 1, frames: [0, 1, 0, 0], slow: 4, draw(g, b, look, frame) {
     const stone = ramp("#a4adba");
     const metal = ramp("#7f93a8");
     groundShadow(g, 41, 85, 34, 3);
@@ -820,11 +832,11 @@ Object.assign(SIGHT_ART, {
     area(g, [[52, 62], [92, 57], [96, 60], [94, 63]], withAlpha(INK, 0.24));
     if (look === 2) { // steep, the kind they built further south, with a chapel before it
       pyramid(g, { apex: [48, 1], left: 11, right: 86, edge: 60, base: 62, course: 4, tones, seed: 9, worn: 0, deep: 0.6 });
-      g.part((l) => { l.rect(4, 48, 20, 13, tones[1]); l.rect(3, 45, 22, 4, tones[2]); l.rect(11, 51, 7, 10, "#1d1420"); });
+      g.part((l) => { l.rect(5, 48, 20, 13, tones[1]); l.rect(4, 45, 22, 4, tones[2]); l.rect(12, 51, 7, 10, "#1d1420"); });
       g.part((l) => { block(l, 76, 50, 15, 11, 4, ramp("#b98c50")); });
       glyphs(g, 30, 42, 14, 12, "#a87c44", 4);
     } else if (look === 3) { // fallen in
-      pyramid(g, { apex: [46, 4], left: 5, right: 91, edge: 58, base: 62, course: 5, tones, seed: 21, worn: 3, deep: 0.6 });
+      pyramid(g, { apex: [46, 4], left: 5, right: 93, edge: 58, base: 62, course: 5, tones, seed: 21, worn: 3, deep: 0.6 });
       const g2 = g; for (let y = 0; y < 24; y += 1) for (let x = 0; x < 96; x += 1) if (y < 17 + ((hash8(x >> 2, 1, 3) % 7)) ) g2.data[y * 96 + x] = 0;
       g.part((l) => { for (const [x, y] of [[33, 21], [41, 18], [50, 20], [57, 23]]) block(l, x, y, 9, 7, 3, x < 50 ? SANDSTONE : ramp("#a87c44")); });
       rubble(g, [[14, 55, 4], [24, 58, 5], [77, 57, 5]], "#c99a58", 7);
@@ -881,13 +893,13 @@ Object.assign(SIGHT_ART, {
     const off = look === 2 ? (y) => (62 - y) * 0.05 : () => 0;
     g.part((l) => { for (let y = top; y < 63; y += 1) { const [r, o] = [side(y), off(y)]; for (let x = Math.round(16 + o - r); x < Math.round(16 + o + r); x += 1) l.px(x, y, x < 15 + o ? st[2] : x > 17 + o ? st[0] : st[1]); } if (look !== 1) for (let y = 2; y < 9; y += 1) for (let x = Math.round(16 + off(y) - (y - 2) * 0.45 - 0.5); x < Math.round(16 + off(y) + (y - 2) * 0.45 + 0.5); x += 1) l.px(x, y, look === 3 ? st[x < 16 ? 2 : 0] : x < 16 + off(y) ? "#ffe07a" : "#c98a2a"); });
     for (let y = top + 6; y < 58; y += 5) { const o = Math.round(off(y)); const n = hash8(y, look, 3) % 4; g.rect(15 + o, y, 3, 1, st[0]); if (n) g.rect(15 + o + (n & 1), y + 1, 1, 2, st[0]); if (n === 2) g.rect(15 + o, y + 2, 3, 1, st[0]); }
-    if (look === 1) { g.part((l) => { area(l, [[12, 32], [14, 27], [17, 30], [20, 28], [20, 33], [12, 34]], st[1]); }); g.part((l) => { area(l, [[2, 74], [5, 68], [20, 71], [24, 75], [22, 78], [6, 78]], (x, y) => (y < 72 ? st[2] : y > 75 ? st[0] : st[1])); }); }
+    if (look === 1) { g.part((l) => { area(l, [[12, 32], [14, 27], [17, 30], [20, 28], [20, 33], [12, 34]], st[1]); }); g.part((l) => { area(l, [[7, 74], [9, 69], [21, 71], [25, 75], [23, 78], [9, 78]], (x, y) => (y < 72 ? st[2] : y > 75 ? st[0] : st[1])); }); }
     else g.rect(12, 71, 8, 1, st[0]);
     drift(g, [[6, 78, 5, 1.6], [25, 78, 5, 1.6]]);
     return g;
   } },
 
-  tomb: { looks: 4, frames: 4, draw(g, b, look, frame) {
+  tomb: { looks: 4, frames: (place, look) => (look === 2 ? 1 : 4), draw(g, b, look, frame) {
     const st = ramp(["#d9b478", "#c8965a", "#e0c290", "#cfa268"][look], 0.38, 0.34);
     area(g, [[48, 46], [61, 43], [64, 46]], withAlpha(INK, 0.24));
     const slope = (y, y0) => ((46 - y) / (46 - y0)) * 5;
@@ -923,7 +935,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  tent: { looks: 5, frames: 2, slow: 3, draw(g, b, look, frame) {
+  tent: { looks: 5, frames: (place, look) => (look === 1 ? 1 : 2), slow: 3, draw(g, b, look, frame) {
     const [cloth, band] = [["#b5482f", "#f1d8a4"], ["#3a3038", "#8a6a4a"], ["#3d8fa0", "#f1d8a4"], ["#f1e2c0", "#c8663a"], ["#7a4a8a", "#f1c25a"]][look];
     const c = ramp(cloth);
     groundShadow(g, 25, 37, 21, 2.6);
@@ -981,8 +993,9 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  ribs: { looks: { sand: 2, rift: 2 }, frames: { sand: 1, rift: 4 }, slow: 2, draw(g, b, look, frame) {
+  ribs: { looks: 4, frames: { sand: 1, rift: 4 }, slow: 2, draw(g, b, pick, frame) {
     const there = b.name === "rift";
+    const look = pick & 1; // with a horn or without; from the third on it faces the other way
     const bone = there ? ["#8f7cc4", "#e4dcfb", "#ffffff"] : ["#b59c74", "#efe2c4", "#fffaf0"];
     groundShadow(g, 42, 43, 34, 3);
     // the far ribs, then the spine, then the near ones
@@ -1004,7 +1017,7 @@ Object.assign(SIGHT_ART, {
       g.part((l) => crow(l, 44, 4)); if (look) g.part((l) => crow(l, 60, 9, true));
     }
     g.part((l) => { l.rect(70, 41, 5, 3, bone[1]); ball(l, 70, 41, 1.6, 1.6, bone); ball(l, 74, 43, 1.6, 1.6, bone); });
-    return g;
+    return pick > 1 ? turned(g) : g;
   } },
 });
 
@@ -1057,7 +1070,7 @@ Object.assign(SIGHT_ART, {
       g.part((l) => { for (let i = 0; i < 9; i += 1) { const x = 56 + i * 8; stroke(l, x, 82, x + 1, 50 - (i > 6 ? 5 : 0), wood[0], 3); stroke(l, x - 1, 82, x, 50 - (i > 6 ? 5 : 0), wood[1], 2); } });
       // the planks that are left
       const skin = (x, y) => { const row = Math.floor((y + Math.sin(x * 0.03) * 5) / 5); const n = hash8(row, Math.floor(x / 26), 8); return (y + Math.sin(x * 0.03) * 5) % 5 < 1 ? wood[0] : x % 26 === row * 7 % 26 ? wood[0] : n > 180 ? wood[2] : n < 50 ? mix(wood[1], wood[0], 0.5) : wood[1]; };
-      g.part((l) => area(l, [[8, 56], [7, 34], [16, 36], [30, 44], [58, 51], [62, 58], [56, 64], [66, 68], [60, 76], [64, 84], [22, 84], [12, 72]], skin));
+      g.part((l) => area(l, [[8, 56], [7, 34], [16, 36], [30, 44], [58, 51], [62, 58], [56, 64], [66, 68], [60, 76], [64, 84], [18, 84], [9, 72]], skin));
       g.part((l) => area(l, [[104, 54], [128, 42], [138, 38], [136, 60], [130, 84], [98, 84], [102, 74], [94, 68], [108, 62]], skin));
       g.part((l) => { area(l, [[60, 74], [100, 72], [104, 84], [58, 84]], skin); });
       shadow(g, [[8, 74], [138, 74], [138, 86], [8, 86]], 0.22);
@@ -1402,7 +1415,7 @@ Object.assign(SIGHT_ART, {
     g.part((l) => { stroke(l, 94, 56, 28, 72, body[1], 4); stroke(l, 94, 66, 28, 78, body[0], 3); for (let i = 0; i < 8; i += 1) stroke(l, 34 + i * 8, 77 - i * 1.6, 38 + i * 8, 69 - i * 1.9, body[0]); });
     for (let i = 0; i < 9; i += 1) g.rect(32 + ((i * 7 + frame * 2) % 60), 69 - Math.round(((i * 7 + frame * 2) % 60) * 0.23), 3, 2, "#3a2e2c");
     // the wheel with its buckets
-    const [cx, cy, r] = [23, 76, 18];
+    const [cx, cy, r] = [23, 70, 15];
     g.part((l) => { for (let i = 0; i < 9; i += 1) { const a = ((i + frame / 8) * Math.PI * 2) / 9; const [x, y] = [cx + Math.cos(a) * (r + 1), cy + Math.sin(a) * (r + 1)]; ball(l, x, y, 3.6, 3.6, ["#4a4248", "#8b919b", "#c4cad2"]); } ring(l, cx, cy, r, r, "#a8501e", 4); ring(l, cx, cy, r - 1, r - 1, "#d08040", 1); });
     g.part((l) => { for (let i = 0; i < 9; i += 1) { const a = ((i + frame / 8) * Math.PI * 2) / 9; stroke(l, cx, cy, cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4), i & 1 ? body[1] : body[0], 2); } ball(l, cx, cy, 5, 5, dark); ball(l, cx, cy, 2, 2, ramp("#e8b83a")); });
     // the turning deck, the engine house, the cab with somebody's thermos in the window
@@ -1418,7 +1431,7 @@ Object.assign(SIGHT_ART, {
     patches(g, 4, 28, 168, 80, RUSTY, 8, 0.32, 8);
     g.rect(68, 51, 7, 10, "#8fc4d8"); g.rect(76, 51, 6, 10, "#7ab4c8"); poly(g, [[69, 52], [73, 52], [69, 57]], "#dff2fa"); g.rect(78, 57, 2, 4, "#c8402e");
     // the face it was biting into when they switched it off
-    if (frame & 1) for (let i = 0; i < 6; i += 1) g.px(6 + ((i * 13) % 30), 98 + (i % 5), "#8a5630");
+    if (frame & 1) flat(g, (l) => { for (let i = 0; i < 6; i += 1) l.px(6 + ((i * 13) % 30), 98 + (i % 5), "#8a5630"); }, { outline: false });
     g.part((l) => { l.rect(105, 4, 2, 3, frame < 4 ? "#ff5a4a" : "#8f2a20"); }); if (frame < 4) halo(g, 106, 5, 6, "#ff5a4a", 0.3);
     return g;
   } },
@@ -1616,7 +1629,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  vending: { looks: 5, frames: 4, slow: 1.5, draw(g, b, look, frame) {
+  vending: { looks: 5, frames: (place, look) => [[0, 0, 0, 3], [0, 0, 2, 3], [0, 1, 0, 3], [0, 0, 2, 3], [0, 0, 0, 3]][look], slow: 1.5, draw(g, b, look, frame) {
     const [body, light] = [["#c23a78", NEON.a], ["#2a7f88", NEON.b], ["#5a4ab0", NEON.d], ["#c8902e", NEON.c], ["#d8dce8", "#8fb4ff"]][look];
     const c = ramp(body);
     groundShadow(g, 9, 29, 7, 1.6);
@@ -1631,7 +1644,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  tramstop: { looks: 2, frames: 4, slow: 4, draw(g, b, look, frame) {
+  tramstop: { looks: 2, frames: [0, 1, 2, 0], slow: 4, draw(g, b, look, frame) {
     const c = look ? NEON.a : NEON.b;
     groundShadow(g, 33, 41, 28, 2);
     g.part((l) => { l.rect(5, 39, 54, 3, DUSK[2]); l.rect(5, 41, 54, 1, DUSK[0]); });
@@ -1681,7 +1694,7 @@ const crater = (g, x, y, rx, ry) => { flat(g, (l) => { ball(l, x, y, rx, ry, [DU
 export const cross = (g, x, y, color) => { g.rect(x + 1, y, 1, 3, color); g.rect(x, y + 1, 3, 1, color); };
 
 Object.assign(SIGHT_ART, {
-  lander: { looks: 1, frames: 4, slow: 3, draw(g, b, look, frame) {
+  lander: { looks: 1, frames: [0, 1, 1, 1], slow: 3, draw(g, b, look, frame) {
     groundShadow(g, 34, 59, 27, 4);
     crater(g, 32, 58, 13, 3);
     // the stage that stayed: gold foil on four legs
@@ -1705,7 +1718,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  crashed: { looks: 1, frames: 6, draw(g, b, look, frame) {
+  crashed: { looks: 1, frames: [0, 1, 0, 3, 4, 3], draw(g, b, look, frame) {
     // the furrow it cut, then what's left of it
     flat(g, (l) => { ball(l, 72, 57, 68, 6, [mix(DUST[0], INK, 0.3), DUST[0], DUST[0]]); }, { outline: false });
     groundShadow(g, 74, 59, 64, 3.4);
@@ -1724,7 +1737,7 @@ Object.assign(SIGHT_ART, {
     g.part((l) => { area(l, [[6, 53], [10, 42], [22, 32], [44, 26], [70, 26], [80, 32], [76, 40], [82, 46], [76, 54], [80, 61], [18, 62]], plate); });
     shadow(g, [[6, 53], [80, 50], [80, 62], [16, 62]], 0.22);
     g.part((l) => { area(l, [[17, 40], [27, 32], [40, 29], [40, 39], [24, 43]], "#1d3a5a"); }); area(g, [[19, 40], [27, 34], [31, 33], [24, 41]], "#8fe3ff"); stroke(g, 32, 31, 35, 40, "#dff6ff"); stroke(g, 35, 40, 30, 41, "#dff6ff");
-    g.part((l) => { area(l, [[44, 48], [80, 44], [81, 48], [45, 52]], "#f08a3c"); }); word(g, "LOX-1", 62, 33, "#3d7bd9");
+    g.part((l) => { area(l, [[44, 48], [80, 44], [81, 48], [45, 52]], "#f08a3c"); }); word(g, "LOX-1", 58, 31, "#3d7bd9");
     g.part((l) => { l.rect(50, 39, 10, 16, "#16121f"); l.rect(60, 38, 9, 3, HULL[2]); }); g.rect(52, 42, 6, 11, "#2b2333"); // the hatch was opened from inside
     stroke(g, 54, 50, 53, 61, "#e8d8b0"); prints(g, [[52, 61], [47, 62], [42, 61], [37, 62], [31, 61]], "#3a3d48", 0.6);
     for (const [x0, y0, x1, y1] of [[70, 28, 74, 36], [74, 36, 71, 42], [14, 46, 22, 50]]) stroke(g, x0, y0, x1, y1, "#5a5e6c");
@@ -1807,7 +1820,7 @@ Object.assign(SIGHT_ART, {
     g.part((l) => { l.rect(7, 2, 2, 28, HULL[1]); l.rect(8, 2, 1, 28, HULL[0]); l.rect(6, 28, 4, 2, HULL[0]); });
     g.part((l) => { l.rect(8, 1, 7, 1, HULL[1]); for (let x = 0; x < 6; x += 1) l.rect(9 + x, 2 + (x === 3 ? 1 : 0), 1, 9, x === 2 || x === 5 ? mix(p, INK, 0.2) : p); });
     if (look % 2) cross(g, 11, 5, q); else { g.rect(9, 5, 6, 1, q); g.rect(9, 8, 6, 1, q); }
-    if (look === 2) g.part((l) => { l.rect(10, 25, 5, 4, "#8f95a6"); l.rect(10, 25, 5, 1, HULL[2]); });
+    if (look === 2) g.part((l) => { l.rect(4, 24, 3, 4, "#8f95a6"); l.rect(4, 24, 3, 1, HULL[2]); });
     prints(g, [[2, 30], [4, 28], [1, 27]], "#3a3d48", 0.6);
     return g;
   } },
@@ -1830,7 +1843,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  oldrover: { looks: 1, frames: 4, slow: 4, draw(g, b, look, frame) {
+  oldrover: { looks: 1, frames: [0, 1, 0, 0], slow: 4, draw(g, b, look, frame) {
     groundShadow(g, 25, 36, 20, 2.6);
     for (const x of [9, 24, 39]) g.part((l) => { ball(l, x, 33, 4.6, 4.6, ["#3a3f4e", "#6d7286", "#a2a8b8"]); ball(l, x, 33, 1.6, 1.6, FOIL); });
     g.part((l) => { stroke(l, 9, 32, 17, 25, HULL[0], 2); stroke(l, 17, 25, 39, 32, HULL[0], 2); });
@@ -1902,7 +1915,7 @@ Object.assign(SIGHT_ART, {
       for (const [x, y, w, h, d] of [[11, 61, 6, 14, -2], [37, 61, 7, 17, 2], [22, 62, 5, 7, 0], [31, 62, 4, 6, 1]]) g.part((l) => shard(l, x, y, w, h, d, hue));
       for (let i = 0; i < 4; i += 1) { const a = i * 1.57 + frame * 0.39; const [x, y] = [25 + Math.cos(a) * 20, 26 + Math.sin(a) * 6 - hop]; if (g.get(Math.round(x), Math.round(y))?.length === 7) continue; g.part((l) => { l.rect(Math.round(x) - 1, Math.round(y) - 1, 3, 3, hue[i & 1 ? 1 : 2]); }); }
     } else {
-      const sets = [[[33, 58, 12, 38, 6], [13, 59, 10, 28, -5], [23, 60, 14, 53, -1], [38, 61, 8, 17, 4], [10, 61, 7, 13, -3], [28, 62, 6, 11, 1]], [[14, 58, 12, 44, -4], [32, 59, 13, 50, 3], [24, 61, 9, 24, 0], [40, 61, 6, 14, 3], [8, 61, 5, 10, -2]], [[24, 59, 16, 46, 4], [11, 60, 9, 32, -3], [38, 60, 9, 24, 3], [18, 62, 7, 14, -1], [32, 62, 8, 17, 2]], [[20, 59, 13, 40, -6], [34, 59, 12, 46, 2], [10, 61, 8, 20, -4], [26, 62, 8, 18, 2], [40, 61, 6, 11, 2]]][look];
+      const sets = [[[33, 58, 12, 38, 6], [13, 59, 10, 28, -5], [23, 60, 14, 53, -1], [38, 61, 8, 17, 4], [10, 61, 7, 13, -3], [28, 62, 6, 11, 1]], [[14, 58, 12, 44, -4], [32, 59, 13, 50, 3], [24, 61, 9, 24, 0], [39, 61, 6, 14, 3], [8, 61, 5, 10, -2]], [[24, 59, 16, 46, 4], [11, 60, 9, 32, -3], [38, 60, 9, 24, 3], [18, 62, 7, 14, -1], [32, 62, 8, 17, 2]], [[20, 59, 13, 40, -6], [34, 59, 12, 46, 2], [10, 61, 8, 20, -4], [26, 62, 8, 18, 2], [40, 61, 6, 11, 2]]][look];
       for (const [x, y, w, h, d] of sets) g.part((l) => shard(l, x, y, w, h, d, hue));
       g.part((l) => { for (let x = 7; x < 42; x += 1) l.rect(x, 59 - (hash8(x >> 2, 4, look) % 3), 1, 62 - 59 + (hash8(x >> 2, 4, look) % 3), CAVE[x < 16 ? 3 : x > 34 ? 1 : 2]); });
     }
@@ -1921,13 +1934,13 @@ Object.assign(SIGHT_ART, {
     halo(g, 16, 18, 15, glow, 0.12);
     const [w, h] = [[24, 34], [18, 37], [27, 25], [20, 30], [22, 36], [25, 21]][look] ?? [22, 30];
     if (there && look % 2) { // a bell on a bent stalk
-      g.part((l) => { for (let k = 0; k <= 30; k += 1) { const a = k / 30; l.rect(Math.round(16 + Math.sin(a * 3.1) * 7 - 1), Math.round(38 - a * 33), a < 0.3 ? 4 : 3, 2, a < 0.5 ? stem[1] : stem[2]); } });
+      g.part((l) => { for (let k = 0; k <= 30; k += 1) { const a = k / 30; l.rect(Math.round(15 + Math.sin(a * 3.1) * 8 - 1), Math.round(38 - a * 33), a < 0.3 ? 4 : 3, 2, a < 0.5 ? stem[1] : stem[2]); } });
       g.part((l) => { dome(l, 15, 17, 10, 12, hue); for (let x = 5; x < 25; x += 1) l.rect(x, 16, 1, 2 + ((x >> 1) & 1), hue[x > 18 ? 0 : 1]); }); g.rect(13, 19, 1, 4, glow); g.rect(17, 19, 1, 3, glow); g.px(13, 24, "#ffffff"); g.px(17, 23, "#ffffff");
-      shroom(g, { x: 19, base: 38, w: 9, h: 9, tones: hue, stem, glow, seed: 3, sw: 3 });
+      shroom(g, { x: 18, base: 38, w: 9, h: 9, tones: hue, stem, glow, seed: 3, sw: 3 }); shroom(g, { x: 13, base: 38, w: 5, h: 5, tones: hue, stem, glow, seed: 5, sw: 2 });
       return g;
     }
     shroom(g, { x: 16, base: 38, w, h, tones: hue, stem, glow, lean: look & 1 ? -2 : 1, seed: look + 2, sw: 5, spots: mix(glow, "#ffffff", 0.4) });
-    shroom(g, { x: 20, base: 38, w: 8, h: look & 1 ? 9 : 12, tones: hue, stem, glow, lean: 2, seed: 4, sw: 2 });
+    shroom(g, { x: 19, base: 38, w: 8, h: look & 1 ? 9 : 12, tones: hue, stem, glow, lean: 2, seed: 4, sw: 2 });
     if (look % 3 === 0) shroom(g, { x: 13, base: 38, w: 6, h: 6, tones: hue, stem, glow, seed: 9, sw: 2 });
     for (const [x, y] of [[5, 12], [27, 20], [8, 27], [25, 7]]) g.px(x, y, withAlpha(glow, 0.9));
     return g;
@@ -1947,12 +1960,12 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  idol: { looks: { cave: 2, sand: 2 }, frames: { cave: 4, sand: 1 }, slow: 1.5, draw(g, b, look, frame) {
+  idol: { looks: { cave: 2, sand: 2 }, frames: { cave: [0, 1, 0, 3], sand: 1 }, slow: 1.5, draw(g, b, look, frame) {
     if (b.name === "sand") { // a head of stone, the rest of the king is somewhere below
       const st = ramp(look ? "#b98a6a" : "#d3a662", 0.38, 0.36);
       area(g, [[40, 70], [54, 67], [56, 70]], withAlpha(INK, 0.24));
       const tip = look ? 0 : 0.1;
-      g.part((l) => { for (let y = 3; y < 70; y += 1) for (let x = 2; x < 54; x += 1) { const u = x + (y - 40) * tip; const crown = y < 24; const half = crown ? 13 + (24 - y) * -0.14 : 19 - Math.max(0, y - 48) * 0.1 + (y > 58 ? (y - 58) * 0.5 : 0); if (Math.abs(u - 28) < half) l.px(x, y, crown ? (Math.floor(y / 4) & 1 ? mix(st[1], st[0], 0.28) : u < 21 ? st[2] : u > 36 ? st[0] : st[1]) : Math.floor((y + Math.abs(u - 28) * 0.3) / 3) & 1 && Math.abs(u - 28) > 12 ? st[0] : u < 14 ? st[2] : u > 41 ? st[0] : st[1]); } });
+      g.part((l) => { for (let y = 3; y < 70; y += 1) for (let x = 2; x < 54; x += 1) { const u = x + (y - 40) * tip; const crown = y < 24; const half = crown ? 13 + (24 - y) * -0.14 : 19 - Math.max(0, y - 48) * 0.1 + (y > 58 ? (y - 58) * 0.36 : 0); if (Math.abs(u - 28) < half) l.px(x, y, crown ? (Math.floor(y / 4) & 1 ? mix(st[1], st[0], 0.28) : u < 21 ? st[2] : u > 36 ? st[0] : st[1]) : Math.floor((y + Math.abs(u - 28) * 0.3) / 3) & 1 && Math.abs(u - 28) > 12 ? st[0] : u < 14 ? st[2] : u > 41 ? st[0] : st[1]); } });
       const at = (x, y) => Math.round(x - (y - 40) * tip);
       g.part((l) => { for (let y = 24; y < 56; y += 1) { const half = 12 - Math.max(0, y - 46) * 0.6; for (let x = Math.round(28 - half); x < 28 + half; x += 1) l.px(at(x, y), y, x < 21 ? st[2] : x > 34 ? st[0] : st[1]); } });
       for (const x of [19, 30]) { g.rect(at(x, 34), 34, 8, 3, st[0]); g.rect(at(x + 1, 34), 35, 6, 2, "#4a3020"); g.rect(at(x, 32), 31, 8, 1, st[0]); }
@@ -1960,7 +1973,7 @@ Object.assign(SIGHT_ART, {
       if (!look) g.part((l) => { area(l, [[33, 26], [42, 24], [39, 34]], "#1d1420"); }); g.part((l) => { area(l, [[25, 23], [28, 15], [31, 23]], "#e8b83a"); });
       for (const [x0, y0, x1, y1] of [[14, 40, 19, 52], [19, 52, 17, 60], [38, 10, 35, 22]]) stroke(g, x0, y0, x1, y1, st[0]);
       g.part((l) => crow(l, look ? 24 : 30, 0));
-      g.part((l) => { l.rect(6, 62, 7, 8, st[1]); l.rect(6, 62, 7, 2, st[2]); ball(l, 47, 66, 5, 4, st, 0.3, 3); });
+      g.part((l) => { l.rect(7, 62, 7, 8, st[1]); l.rect(7, 62, 7, 2, st[2]); ball(l, 47, 66, 5, 4, st, 0.3, 3); });
       drift(g, [[12, 70, 10, 2.2], [32, 71, 14, 2], [48, 70, 8, 2]]);
       return g;
     }
@@ -1982,7 +1995,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  wallgraves: { looks: 2, frames: 4, slow: 1.5, draw(g, b, look, frame) {
+  wallgraves: { looks: 2, frames: 2, slow: 1.5, draw(g, b, look, frame) {
     groundShadow(g, 50, 60, 45, 3);
     const edge = (x) => Math.round(5 + smooth(x, 1, 10, 6 + look) * 9 + (x < 9 ? (9 - x) * 1.6 : x > 86 ? (x - 86) * 1.8 : 0));
     g.part((l) => { for (let x = 3; x < 93; x += 1) for (let y = edge(x); y < 62; y += 1) l.px(x, y, rocky(CAVE, 9 + look, 9, 3.4, (i, j) => (j < 16 ? 0.3 : 0) - (i > 80 ? 0.4 : 0))(x, y)); });
@@ -2096,7 +2109,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  mirror: { looks: 4, frames: 4, slow: 3, draw(g, b, look, frame) {
+  mirror: { looks: 4, frames: (place, look) => (look === 1 ? [0, 1, 2, 0] : 4), slow: 3, draw(g, b, look, frame) {
     const frameTone = [ramp("#e8b83a"), ["#8f7cc4", "#d8ccf4", "#ffffff"], ramp("#ff7ac0"), ramp("#3fd6c8")][look];
     groundShadow(g, 17, 44, 12, 2.4);
     const round = look & 1;
@@ -2163,7 +2176,7 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 
-  door: { looks: 5, frames: 4, slow: 3, draw(g, b, look, frame) {
+  door: { looks: 5, frames: (place, look) => (look === 0 ? 2 : look === 4 ? [0, 1, 2, 1] : 4), slow: 3, draw(g, b, look, frame) {
     const wood = [ramp("#c8402e"), ramp("#2f7fb3"), ramp("#e8b83a"), ramp("#3f8a5a"), ["#8f7cc4", "#d8ccf4", "#ffffff"]][look];
     const jamb = ["#8f7cc4", "#e0d4fa", "#ffffff"];
     groundShadow(g, 17, 45, 13, 2.2);
@@ -2183,5 +2196,3 @@ Object.assign(SIGHT_ART, {
     return g;
   } },
 });
-
-// ---- helpers used above and below

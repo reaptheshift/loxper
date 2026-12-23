@@ -8,7 +8,7 @@ import { hashString } from "./world-art.js";
 import { BUILT, FLOOR, FREE, LINE, WAY, WET, along, dice, findWay, pave, paveLine, smooth, soften } from "./city-board.js";
 import { homeOf } from "./city-homes.js";
 
-const { ROAD, WALK, ALLEY, BRIDGE, RAIL } = SURFACE;
+const { ROAD, WALK, ALLEY, BRIDGE, RAIL, PARK } = SURFACE;
 
 // ---------------------------------------------------------------- the main streets
 
@@ -541,6 +541,7 @@ function rounded(points, reach = 3) {
     }
     return [x / (2 * r + 1), y / (2 * r + 1)];
   });
+  [out[0], out[out.length - 1]] = [points[0], points.at(-1)];
   // straight pieces need no points in between
   return out.filter((p, i) => {
     if (!i || i === out.length - 1) return true;
@@ -567,7 +568,9 @@ export function driveGraph(board, ring) {
   };
   const street = (x, y) => {
     const [bx, by] = [Math.floor(x), Math.floor(y)];
-    return !board.has(bx, by) || occ[board.at(bx, by)] === WAY || occ[board.at(bx, by)] === FLOOR || occ[board.at(bx, by)] === LINE;
+    if (!board.has(bx, by)) return true;
+    const i = board.at(bx, by);
+    return occ[i] === WAY || occ[i] === LINE || (occ[i] === FLOOR && surf[i] !== PARK);
   };
   // whether a car stays on the street from one point straight to another
   const clear = (ax, ay, bx, by) => {
@@ -633,23 +636,25 @@ export function driveGraph(board, ring) {
   const wide = board.streets.filter((street) => street.width >= 3 && street.kind !== "rail" && (street.line ?? street.way).length > 1);
   const rank = { main: 0, out: 0, road: 1 };
   wide.sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
-  for (const street of wide) {
-    const points = middle(street);
+  for (const one of wide) {
+    const points = middle(one);
     // the parts of it that no other street has yet, and that aren't a square
     let part = [];
     const flush = (last) => {
       if (part.length > 2) {
-        const id = add(part, street);
-        if (id !== undefined && last && street.out) lines[id].out = street.out;
+        const id = add(part, one);
+        if (id !== undefined && last && one.out) lines[id].out = one.out;
       }
       part = [];
     };
     points.forEach((p, k) => {
       const taken = nearest(p, 1.45);
       if (taken || !open(p)) {
-        if (taken && part.length > 2) part.push(p);
+        // it starts and ends on the other street, also when its own first steps are over somebody's fence
+        const from = taken && (street(...p) ? p : lines[taken.line].points[taken.k]);
+        if (taken && part.length > 2) part.push(from);
         flush(false);
-        part = taken ? [p] : [];
+        part = taken ? [from] : [];
         return;
       }
       part.push(p);
@@ -714,11 +719,12 @@ export function driveGraph(board, ring) {
       edges.push({ a: p.node, b: q.node, width: line.width, kind: line.kind, soft: line.soft, points: line.points.slice(p.at, q.at + 1) });
     }
   }
-  return tidy(nodes, edges);
+  return tidy(nodes, edges, street);
 }
 
 // The same place counts once, an edge starts and ends exactly on its nodes, and what hangs on nothing is left out.
-function tidy(nodes, edges) {
+// street: whether a car may be there.
+function tidy(nodes, edges, street) {
   const seen = new Set();
   let list = edges.filter((e) => {
     const key = `${Math.min(e.a, e.b)}|${Math.max(e.a, e.b)}|${Math.round(e.points.length / 6)}`;
@@ -753,6 +759,14 @@ function tidy(nodes, edges) {
     if (!best || part.size > best.size) best = part;
   }
   list = list.filter((e) => best?.has(e.a));
+  // a sharp corner is cut only as far as the street is wide
+  const curve = (points, reach) => {
+    for (let r = reach; r > 0; r -= 1) {
+      const line = rounded(points, r);
+      if (line.every(([x, y]) => street(x, y))) return line;
+    }
+    return points;
+  };
   const used = [...new Set(list.flatMap((e) => [e.a, e.b]))].sort((a, b) => a - b);
   const index = new Map(used.map((n, i) => [n, i]));
   return {
@@ -761,7 +775,7 @@ function tidy(nodes, edges) {
       const points = e.points.map((p) => [...p]);
       points[0] = [nodes[e.a].x, nodes[e.a].y];
       points[points.length - 1] = [nodes[e.b].x, nodes[e.b].y];
-      return { a: index.get(e.a), b: index.get(e.b), width: e.width, kind: e.kind, points: e.kind === "ring" ? points : rounded(points, e.soft ? 1 : 3) };
+      return { a: index.get(e.a), b: index.get(e.b), width: e.width, kind: e.kind, points: e.kind === "ring" ? points : curve(points, e.soft ? 1 : 3) };
     }),
   };
 }

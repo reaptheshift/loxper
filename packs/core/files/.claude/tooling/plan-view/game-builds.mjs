@@ -1,6 +1,7 @@
 // Loxper world: the collection. What you built, across projects, lives once per computer in ~/.loxper/builds (or where
 // LOXPER_BUILDS says), so it's there from every project and stays when a project is deleted. One project is one file,
-// <id>.json, and a finished one also has its picture, <id>.png. A project that isn't finished keeps how far it is.
+// <id>.json, and a finished one also has its picture, <id>.png. A project that isn't finished keeps how far it is. `place`
+// is where in the world it's built: every place can be another project's home.
 //
 // Which file is this project's: the id it was given (.loxper/world/build.json), else the same first commit and name (a
 // clone, or a second copy of the folder), else the same folder and name. So no project is in here twice.
@@ -24,6 +25,11 @@ const isDate = (value) => typeof value === "string" && !Number.isNaN(Date.parse(
 
 const cleanSnapshot = (value) => (isObject(value) && isObject(value.blueprint) && Array.isArray(value.plan) && isObject(value.pieces) && Number.isInteger(value.placed) && Number.isInteger(value.total) && Array.isArray(value.milestones) ? value : null);
 
+// Where it's built now. Records from before the places were connected only know it from their drawings; the page checks
+// that there is such a place.
+const isPlace = (value) => typeof value === "string" && /^[a-z]{2,20}$/.test(value);
+const placeOf = ({ place, now, finished }) => [place, now?.biome, finished?.biome].find(isPlace) ?? null;
+
 // A file's text → its record, or null. Another version of Loxper, or a hand, may have written it.
 export function readRecord(text, id) {
   let value;
@@ -36,7 +42,7 @@ export function readRecord(text, id) {
   const finished = cleanSnapshot(value.finished);
   const now = cleanSnapshot(value.now);
   if (!finished && !now) return null;
-  return { ...value, finished: finished && { ...finished, at: isDate(finished.at) ? finished.at : value.updatedAt }, now, crew: isObject(value.crew) ? value.crew : {} };
+  return { ...value, place: placeOf({ place: value.place, now, finished }), finished: finished && { ...finished, at: isDate(finished.at) ? finished.at : value.updatedAt }, now, crew: isObject(value.crew) ? value.crew : {} };
 }
 
 // Which record is this project's? here: { id, commit, project, folder }. copied: another folder still has the same id.
@@ -62,13 +68,14 @@ function mergeCrew(before, crew) {
 
 // The record after what's true now. A finished build stays as it was finished, also when the plan grows after it; it
 // changes only when every piece of the bigger plan is in place again.
-export function nextRecord(before, { id, project, commit, folder, owner, crew, snapshot, complete, at }) {
+export function nextRecord(before, { id, project, commit, folder, place = null, owner, crew, snapshot, complete, at }) {
   const record = {
     version: 1,
     id,
     project,
     commit: commit ?? before?.commit ?? null,
     folder,
+    place: isPlace(place) ? place : placeOf({ now: snapshot }) ?? before?.place ?? null,
     owner: owner ?? before?.owner ?? null,
     crew: mergeCrew(before?.crew, crew),
     startedAt: before?.startedAt ?? snapshot.since ?? at,
@@ -94,7 +101,8 @@ export function summaryOf(record, here = null) {
     name: String(blueprint.name ?? "The build").slice(0, 48),
     what: String(blueprint.what ?? "").slice(0, 160),
     kind: blueprint.kind ?? null,
-    biome: shown.biome,
+    place: placeOf(record),
+    biome: placeOf(record), // the same: what the page asked for before there was a place
     startedAt: record.startedAt,
     updatedAt: record.updatedAt,
     finishedAt: record.finished?.at ?? null,
@@ -204,10 +212,10 @@ export function createBuilds({ folder = buildsFolder(), root, writeAtomic, readI
     async get(id) {
       const record = isBuildId(id) ? (await readAll()).find((r) => r.id === id) : null;
       if (!record) return null;
-      const { commit: _, folder: place, ...open } = record; // where it was on the disk is nobody's business
-      return { ...open, gone: !(await exists(place)) };
+      const { commit: _, folder: where, ...open } = record; // where it was on the disk is nobody's business
+      return { ...open, gone: !(await exists(where)) };
     },
-    // facts: { project, owner, crew, snapshot, complete } → { id, finished, fresh }
+    // facts: { project, place, owner, crew, snapshot, complete } → { id, finished, fresh }
     record: (facts, picture) => inOrder(async () => {
       const records = await readAll();
       const { here, id: found } = await whoIsHere(records, facts.project);

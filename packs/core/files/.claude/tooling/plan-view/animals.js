@@ -28,7 +28,9 @@ export function createGround({ tilesW: W, tilesH: H, surface, solid, mask, sea }
   // Can one of this kind have its feet here? half: how wide it is to each side.
   function stands(kind, x, y, half = 3) {
     const wet = kind === "water" || kind === "sea";
-    for (const px of [x - half, x + half]) {
+    const steps = half > 4 ? 4 : 2; // a post is thinner than a camel
+    for (let k = 0; k <= steps; k += 1) {
+      const px = x - half + (half * 2 * k) / steps;
       const i = at(px, y - 1);
       if (i < 0 || !GROUNDS[kind].has(surface[i])) return false;
       if (kind === "sea" && sea && !sea[i]) return false;
@@ -326,6 +328,17 @@ export function createAnimals(world, { count = null, still = false } = {}) {
     }
     return null;
   }
+  // Some way nearer to a goal it can't walk to straight: round a tree, a pond, a corner.
+  function towards(a, goal) {
+    let best = null;
+    let least = Math.hypot(goal.x - a.x, goal.y - a.y) - 6;
+    for (let k = 0; k < 5; k += 1) {
+      const to = roam(a, 16, 90);
+      const left = to ? Math.hypot(goal.x - to.x, goal.y - to.y) : Infinity;
+      if (left < least) [best, least] = [to, left];
+    }
+    return best;
+  }
   // As far from what frightens it as the home allows.
   function awayFrom(a, threat, reach) {
     const base = Math.atan2(a.y - threat.y, a.x - threat.x);
@@ -524,7 +537,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
             return;
           }
           const far = Math.hypot(at.x - a.x, at.y - a.y);
-          if (a.held || far < 3 || Math.hypot(lead.x - a.x, lead.y - a.y) < (i + 1) * 9) return;
+          if (a.held || far < 3 || Math.hypot(lead.x - a.x, lead.y - a.y) < Math.min(32, (i + 1) * 9)) return;
           a.to = at;
           if (far > 5) face(a, at.x - a.x, 0);
           go(a, dt, Math.min(kind.run * 1.3, kind.pace + far * 1.1));
@@ -839,12 +852,17 @@ export function createAnimals(world, { count = null, still = false } = {}) {
         return stay(a, kind.id === "cat" ? "sit" : "stand", 6 + random() * 9);
       }
     }
+    // whoever has lost the others goes back to them first
+    if (seconds === null && !a.up && (kind.mind === "herd" || kind.mind === "flock") && Math.hypot(a.x - at.x, a.y - at.y) > Math.max(46, kind.space * 3.4)) {
+      if (kind.mind === "flock") return take(a, landing(a, a), { height: kind.height * 0.5 });
+      const back = roam(a, 0, kind.space * 1.6, at) ?? towards(a, at) ?? roam(a, 16, 90);
+      if (back) return send(a, back);
+    }
     if (kind.mind === "herd" && kind.pecks) return goes(0.24, 5, 24, at) || stay(a, roll < 0.72 ? "eat" : roll < 0.94 ? "stand" : "rest", seconds ?? 2 + random() * 6);
     if (kind.mind === "herd") {
       const rests = kind.rests ?? 0.3;
       if (roll < rests) return stay(a, random() < 0.3 ? "sleep" : "rest", seconds ?? 18 + random() * 40);
-      const strays = Math.hypot(a.x - at.x, a.y - at.y) > kind.space * 2.6;
-      return goes(rests + 0.16, 6, 20, strays ? at : a) || stay(a, roll < 0.88 ? "eat" : "stand", seconds ?? 7 + random() * 16);
+      return goes(rests + 0.16, 6, 20) || stay(a, roll < 0.88 ? "eat" : "stand", seconds ?? 7 + random() * 16);
     }
     if (kind.mind === "flock") {
       if (a.up) return stay(a, roll < 0.7 ? "stand" : "rest", seconds ?? 6 + random() * 20);
@@ -893,7 +911,7 @@ export function createAnimals(world, { count = null, still = false } = {}) {
       a.bored += dt;
       if (!player || a.bored > 13 || Math.hypot(a.x - a.home.x, a.y - a.home.y) > 210) {
         a.bored = 70; // it takes a while until it comes again
-        const back = straight(a, a.home) ? a.home : roam(a, 20, 90);
+        const back = straight(a, a.home) ? a.home : towards(a, a.home) ?? roam(a, 20, 90);
         if (back) send(a, back);
         else idle(a, 3, "sit");
       } else if (d > (a.near ? 30 : 19)) {
