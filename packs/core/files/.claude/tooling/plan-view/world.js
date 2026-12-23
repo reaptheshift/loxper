@@ -5,7 +5,7 @@
 
 import { buildOverviewModel } from "./overview-model.js";
 import * as art from "./world-art.js";
-import { SITE, CHUNK } from "./city-kit.js";
+import { LOT, SITE, CHUNK } from "./city-kit.js";
 import { buildWorld, worldSignature, waitingForYou, nextCommand, crewNames, displayStatus, findLot, findTask, progressOf, workSpot, lookSpot, TILE, ROBOT_BY_ROLE, WORKER_ROLES } from "./world-model.js";
 import { createSim, withDemoTasks } from "./world-sim.js";
 import { conversation, line, summonLine, CREW, callLine } from "./world-voice.js";
@@ -20,6 +20,7 @@ import { dressFor } from "./folk-wear.js";
 import { createPlay } from "./world-play.js";
 import { createFolk } from "./world-folk.js";
 import { createCollection } from "./world-collection.js";
+import { createHowTo, readKept } from "./world-howto.js";
 import { createSound } from "./world-sound.js";
 import { engineOf, footing } from "./sound-recipes.js";
 import { paintYardView } from "./world-yard.js";
@@ -39,6 +40,7 @@ const SOUND_KEY = "loxper.world.sound";
 const LEVELS_KEY = "loxper.world.levels"; // how loud each kind of sound is
 const FOLK_KEY = "loxper.world.folk"; // "on" when the townspeople may use the small model on this computer
 const DRESS_KEY = "loxper.world.dress"; // "off" when the owner wears the same clothes everywhere
+const HOWTO_KEY = "loxper.world.howto"; // how far the owner is with learning the game, and whether they hid it
 const FULL_KEY = "loxper.world.full"; // "off" when the owner plays in a window
 const TALK = { seconds: 2.5, max: 6 };
 const WALK_SPEED = 72;
@@ -80,6 +82,8 @@ const el = {
   youLine: $("you-line"),
   youChange: $("you-change"),
   dress: $("dress-toggle"),
+  howto: $("howto-toggle"),
+  howtoLine: $("howto-line"),
   crew: $("crew-settings"),
   sound: $("sound-toggle"),
   full: $("full-toggle"),
@@ -202,7 +206,9 @@ const play = createPlay({
   time: () => app.t,
   reduced: () => app.reduced,
   blocked: (x, y) => blocked(x, y),
-  toast,
+  toast(text, tone) {
+    if (tone !== "tip" || !howto.covers()) toast(text, tone); // Sveta is saying it already
+  },
   banner(title, sub) {
     app.banner = { title, sub, born: app.t, life: 3.6 };
     el.live.textContent = `${title}: ${sub}.`;
@@ -253,6 +259,48 @@ async function savePicture(surface, scale, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
+
+// Learning the game: what's true now, for Sveta's card (world-howto.js).
+function howToFacts() {
+  const { player: p, world } = app;
+  if (!p || !world) return null;
+  const progress = play.cut ? play.progress() : null;
+  return {
+    owner: app.name,
+    plan: Boolean(app.real?.plan),
+    build: progress && app.blueprint ? { name: app.blueprint.name, total: progress.total } : null,
+    ready: progress?.ready.length ?? 0,
+    save: play.save,
+    placed: Object.keys(play.save.placed).length,
+    hand: play.save.hand,
+    trailer: play.save.trailer.length,
+    vehicles: Boolean(play.vehicles),
+    riding: play.riding,
+    x: p.x,
+    y: p.y,
+    view: app.view,
+    panel: !el.panel.hidden,
+    chat: chat.isOpen(),
+    talking: app.dialogue?.target.type ?? null,
+    locked: Boolean(app.locked),
+    workshops: world.yards.some((yard) => yard.lots.length),
+    lots: () => world.yards.flatMap((yard) => yard.lots.map((lot) => ({ x: lot.x + LOT.look.x, y: lot.y + LOT.look.y, ready: play.lotLook(lot.taskId).at === "bench" }))),
+    sveta: app.actors.get("mira") ?? { x: world.stand.x, y: world.stand.y },
+  };
+}
+const howto = createHowTo({
+  facts: howToFacts,
+  world: () => app.world,
+  blocked: (x, y) => blocked(x, y),
+  time: () => app.t,
+  reduced: () => app.reduced,
+  sound: (name) => sound.play(name),
+  speak: (words) => sound.talk("mira", words, { loud: 0.7 }),
+  say: (text) => (el.live.textContent = text),
+  note: (text) => toast(text, "tip"),
+  fx: (fx) => app.fx.push({ ...fx, born: app.t }),
+  keep: (state) => writeLocal(HOWTO_KEY, JSON.stringify(state)),
+}, readKept(readLocal(HOWTO_KEY)));
 
 // Tells the server how far this project's build is, once for each change; it keeps the collection (game-builds.mjs).
 // Only the real game counts, and only after the save it's based on has arrived.
@@ -647,6 +695,7 @@ el.dress.addEventListener("click", () => {
   writeLocal(DRESS_KEY, readLocal(DRESS_KEY) === "off" ? "on" : "off");
   dressUp();
 });
+el.howto.addEventListener("click", andPlay(showHowTo));
 el.youChange.addEventListener("click", () => (app.keys.clear(), card.open({ name: app.name, character: app.character })));
 el.askCopy.addEventListener("click", () => copyPrompt(el.askPrompt.value));
 el.sound.addEventListener("click", andPlay(toggleSound));
@@ -1052,7 +1101,7 @@ function movePlayer(dt, { dx, dy, boost }) {
   if (!p) return;
   p.moving = Boolean(dx || dy);
   const climbing = play.climbing(p);
-  const carrying = Boolean(play.save.hand);
+  const carrying = Boolean(play.save.hand) || howto.holding();
   // every footstep is heard as the foot comes down in the picture
   const land = (soft) => p.gait.foot !== null && sound.step(footing(app.world.biome, surfaceAt(p), { climbing }), { gait: carrying ? "heavy" : boost ? "run" : "walk", foot: p.gait.foot, soft });
   if (!p.moving) {
@@ -1080,7 +1129,7 @@ const surfaceAt = ({ x, y }) => app.world.surface?.[Math.floor((y - 1) / TILE) *
 
 function pose() {
   const p = app.player;
-  const carrying = Boolean(play.save.hand);
+  const carrying = Boolean(play.save.hand) || howto.holding();
   if (play.cheerUntil > app.t && !p.moving) return { pose: "cheer", dir: "down", step: app.reduced ? 0 : Math.floor(app.t * 6) % 4 };
   const climbing = play.climbing(p);
   if (carrying) return { pose: p.moving ? "carrywalk" : "carry", dir: climbing ? "up" : p.dir, step: p.moving ? p.step : idle() };
@@ -1134,7 +1183,8 @@ function nearestTarget() {
       if (px < x0 || px > x1 || py < y0 || py > y1) continue;
       const dx = Math.max(thing.x + r.x - px, 0, px - (thing.x + r.x + r.w));
       const dy = Math.max(thing.y + r.y - py, 0, py - (thing.y + r.y + r.h));
-      consider({ type: "thing", id: thing.id }, Math.hypot(dx, dy) + 6);
+      // whoever walks up to Sveta's stand has come to her
+      consider(thing.kind === "stand" ? { type: "robot", robot: "mira", taskId: null, name: CREW.mira.name, actorId: "mira" } : { type: "thing", id: thing.id }, Math.hypot(dx, dy) + 6);
     }
   }
   return best;
@@ -1434,6 +1484,7 @@ window.addEventListener("keydown", (event) => {
   if (code === "KeyB") return setView(app.view === 4 ? 3 : 4);
   if (code === "KeyM") return setView(app.view === 1 ? 3 : 1);
   if (code === "KeyC") return setView(app.view === 5 ? 3 : 5);
+  if (code === "KeyH") return showHowTo();
   if (code === "KeyG") {
     app.follow = !app.follow;
     return;
@@ -1473,7 +1524,11 @@ window.addEventListener("keydown", (event) => {
   }
   if (code === "KeyR") return play.toggleRide();
   if (code === "KeyV") return play.whistle();
-  if (code === "KeyX") return play.dropDown();
+  if (code === "KeyX") return howto.drop() || play.dropDown();
+  if (code === "Space" || code === "Enter") {
+    const lesson = howto.action();
+    if (lesson && (code === "Space" || lesson.quiet)) return lesson.run();
+  }
   if (code === "Space") {
     const action = play.action();
     if (action) return action.run();
@@ -1748,6 +1803,7 @@ function drawablesOf(scene, target, cx, cy) {
     } });
   }
   add(play.drawables(app.t));
+  add(howto.drawables(app.t));
   add(folk.drawables(near));
   for (const fx of scene.fx) if (!app.reduced) out.push({ key: null, x: fx.x - 24, y: fx.y - 96, w: 48, h: 110, sortY: fx.y + 2, layer: 2, paint: (s) => art.paintFx(s, fx.kind, fx.x, fx.y, fx.t, fx.color) });
   // behind a roof the owner still shows through: the same picture once more, faint, over everything that stands
@@ -1807,12 +1863,14 @@ function render(target) {
       return show();
     }
     paintOverlays(scene, cx, cy);
-    const guide = app.dialogue || windowOpen() ? null : play.guide();
+    const busy = app.dialogue || windowOpen();
+    const guide = busy ? null : howto.target() ?? play.guide();
     if (guide) paintGuide(ui, guide, { x: cx, y: cy }, app.t, app.reduced);
     const under = paintHud(ui, { title: hudTitle(), demo: app.mode === "demo", waiting: scene.waiting.length, ready: progress?.ready.length ?? 0, load: play.riding === "hauler" || play.save.trailer.length ? { n: play.save.trailer.length, max: 8 } : null, build, view: 3, connection: app.connection, t: app.t, ...promptFor(target) });
     if (!app.dialogue && !app.banner) paintNotes(ui, app.notes.map((n) => ({ ...n, age: app.t - n.born })), under);
     if (app.banner) paintBanner(ui, { ...app.banner, age: app.t - app.banner.born }, app.t);
-    collection.paintArrival(ui, app.t, !app.banner && !app.dialogue && !windowOpen());
+    if (!busy && !app.banner && !collection.arriving()) howto.paint(ui, app.t, { x: cx, y: cy });
+    collection.paintArrival(ui, app.t, !app.banner && !busy);
   } else if (app.view === 5) {
     collection.paint(ui, app.t);
   } else if (app.view === 1) {
@@ -1898,14 +1956,17 @@ function paintThinking(s, x, y) {
 // What the bottom line says: where the owner is, and what each key does there.
 function promptFor(target) {
   if (app.dialogue || windowOpen()) return { near: null, keys: [] };
-  const action = play.action();
+  const lesson = howto.action();
+  if (lesson?.quiet) return { near: null, keys: [] }; // Sveta's card says it
+  const action = lesson ?? play.action();
   const keys = [];
   if (action) keys.push(["SPACE", action.label]);
   if (play.riding) return { near: null, keys: action?.label === "get off" ? [["ARROWS", "drive"], ["SPACE", "get off"]] : [...keys, ["R", "get off"]] };
   if (target) keys.push([action ? "E" : "SPACE", ["robot", "folk"].includes(target.type) ? "talk" : target.spot === "plans" ? "read" : "look"]);
   if (target?.type === "robot") keys.push(["T", "write"]);
-  if (play.save.hand) keys.push(["X", "put down"]);
-  return { near: target && !play.save.hand ? targetLabel(target) : null, keys };
+  const holding = play.save.hand || howto.holding();
+  if (holding) keys.push(["X", "put down"]);
+  return { near: target && !holding ? targetLabel(target) : null, keys };
 }
 
 // The owner's face in the dialogue box: { rows, colors }, as paintDialogue wants it.
@@ -1967,6 +2028,9 @@ function renderPanel(force = false) {
   el.connection.textContent = app.connection === "error" ? "Server not reachable, retrying" : app.connection === "ok" ? `Repo read ${new Date().toLocaleTimeString()}${app.locked ? " · not saved: opened without your key" : ""}` : "Connecting…";
   const progress = play.cut ? play.progress() : null;
   el.buildLine.textContent = progress ? `${app.blueprint.name}: ${progress.placed} of ${progress.total} pieces in place${progress.ready.length ? `, ${progress.ready.length} finished and waiting at the workshops` : ""}.` : "What you build here comes with the plan.";
+  const learned = howto.progress();
+  el.howtoLine.textContent = learned.on ? `Sveta is showing you round: ${learned.done} of ${learned.total}.` : learned.total && learned.done === learned.total ? "You've done it all. Sveta can show you again." : "Sveta shows you round the city: walking, pieces, the trailer, the crew. About two minutes.";
+  el.howto.textContent = learned.on ? "Hide it (H)" : "Show me (H)";
   const waiting = waitingForYou(real, app.model);
   el.waiting.replaceChildren(
     ...(waiting.length
@@ -2022,6 +2086,14 @@ function arrive() {
   const owner = app.name;
   const text = !app.real?.plan ? line("mira", "welcome-empty", { owner }) : waiting.length ? line("mira", "welcome-waiting", { owner, count: `${waiting.length} thing${waiting.length === 1 ? "" : "s"}` }) : line("mira", "welcome", { owner });
   setTimeout(() => say("mira", text), app.reduced ? 0 : 700);
+  if (params.get("howto") !== "off") setTimeout(() => howto.wake(params.get("howto")), app.reduced ? 0 : 1600);
+}
+
+// H and the menu's button: Sveta shows how to play, or leaves it.
+function showHowTo() {
+  if (app.view !== 3) setView(3);
+  el.panel.hidden = true;
+  howto.toggle();
 }
 
 function checkCalls() {
@@ -2087,7 +2159,7 @@ function showLevels() {
 
 // For screenshots and trying things out: ?talk= opens a conversation (mira, bram, a thing ID such as charter, a task
 // ID), ?chat= the chat with a robot, ?at= puts the owner somewhere (a task, a thing, site, bay), ?placed= puts that
-// many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?view= (1 map, 2 district, 3 walk, 4 blueprint, 5 collection), ?ff= seconds
+// many pieces on the build, ?hold= a piece in the hands, ?ride= the owner on the bike or hauler, ?howto= (a step of Sveta's round to begin with, or off), ?view= (1 map, 2 district, 3 walk, 4 blueprint, 5 collection), ?ff= seconds
 // of the Demo ahead, ?folk= (how many townspeople; 0 for none; ?talk=folk speaks to one), ?biome=, ?build= (a kind of build), ?seed=, ?player= (a name), ?nocard, ?notitle, ?title, ?nosound.
 function placeAt(ref) {
   const world = app.world;
@@ -2231,6 +2303,7 @@ function frame(now) {
   if (app.banner && app.t - app.banner.born >= app.banner.life) app.banner = null;
   if (app.dialogue && app.dialogue.typed !== Infinity) app.dialogue.typed += dt * 70;
   if (!app.title) checkCalls();
+  if (!app.title) howto.update();
   updateCamera(dt);
   listen(dt);
   render(app.view === 3 && !app.dialogue ? nearestTarget() : app.dialogue?.target ?? null);
@@ -2250,6 +2323,7 @@ window.loxperWorld = {
   sound,
   folk,
   collection,
+  howto,
   setView,
   setMode,
   talkTo,

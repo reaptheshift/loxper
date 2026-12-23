@@ -32,6 +32,9 @@ export const EFFECTS = {
     hiss("highpass", 4200, 8000, 1.3, 1.5, 0.09),
   ],
 
+  // something new is learned (world-howto.js)
+  learned: [...run("triangle", [784, 1175], 0.08, 0.2, 0.2), tone("sine", 1568, 1568, 0.16, 0.26, 0.07)],
+
   // a finished build goes into the collection: a flourish down onto the wall, then a shimmer
   collect: [...run("triangle", [1568, 1319, 1047, 784], 0.08, 0.16, 0.16), tone("sine", 110, 48, 0.42, 0.22, 0.6), hiss("lowpass", 1300, 300, 0.42, 0.1, 0.4), ...run("triangle", [1047, 1319, 1568, 2093], 0.07, 0.5, 0.1).map((p) => ({ ...p, at: p.at + 0.56 })), hiss("highpass", 5200, 8200, 0.56, 0.9, 0.06)],
 

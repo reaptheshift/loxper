@@ -106,7 +106,8 @@ export function paintPrompt(s, near, keys) {
   }
 }
 
-// Where to go: a bobbing arrow over the spot when it's on screen, at the screen's edge pointing to it when it isn't.
+// Where to go: a bobbing arrow at the screen's edge that points to it. target: { x, y, kind: "place" | "piece", label?, up? };
+// up: how high over the spot an arrow points down at it once it's in the picture.
 export function paintGuide(s, target, cam, t, still = false) {
   const color = target.kind === "place" ? "#6ff0dc" : "#c9b8ff";
   const sx = Math.round(target.x - cam.x);
@@ -114,14 +115,17 @@ export function paintGuide(s, target, cam, t, still = false) {
   const bob = still ? 0 : Math.round(Math.sin(t * 5) * 2);
   const m = 16;
   // in the picture already: the glowing place and the arrow over a ready piece say it better
-  if (sx > m && sx < VIEW.w - m && sy > 40 && sy < VIEW.h - 30) return;
+  if (sx > m && sx < VIEW.w - m && sy > 40 && sy < VIEW.h - 30) {
+    if (target.up) pointer(s, sx, sy - target.up + bob, Math.PI / 2, color);
+    return;
+  }
   const cx = VIEW.w / 2;
   const cy = VIEW.h / 2;
   const angle = Math.atan2(sy - cy, sx - cx);
   const k = Math.min((cx - m) / Math.max(0.001, Math.abs(Math.cos(angle))), (cy - 40) / Math.max(0.001, Math.abs(Math.sin(angle))));
   pointer(s, Math.round(cx + Math.cos(angle) * (k + bob)), Math.round(cy + Math.sin(angle) * (k + bob)), angle, color);
   const steps = Math.round(Math.hypot(target.x - cam.x - cx, target.y - cam.y - cy) / 16);
-  const label = `${target.kind === "place" ? "BUILD" : "PIECE"} ${steps}M`;
+  const label = `${target.label ?? (target.kind === "place" ? "BUILD" : "PIECE")} ${steps}M`;
   const half = textWidth(label, "3x5") / 2;
   const back = 13 + half * Math.abs(Math.cos(angle));
   const lx = Math.max(4, Math.min(VIEW.w - 4 - half * 2, Math.round(cx + Math.cos(angle) * (k - back) - half)));
