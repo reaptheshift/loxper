@@ -272,7 +272,7 @@ function runSim(seconds, options) {
   return { sim, events, maxActive, schemaOverlap };
 }
 
-test("the Demo follows the 3D page's rules and loops", () => {
+test("the Demo follows the crew's rules and loops", () => {
   const { sim, events, maxActive, schemaOverlap } = runSim(500, { agents: 10, seed: 7 });
   for (const e of events) assert.ok(ALLOWED_EVENTS.has(e.type), e.type);
   const count = (type) => events.filter((e) => e.type === type).length;

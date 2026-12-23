@@ -12,7 +12,7 @@
 
 **Spec-driven agentic development.** A crew of five robots in Claude Code talks your idea through with you, plans it, then builds, checks and tries to break it, milestone by milestone.
 
-[Quick start](#quick-start) · [Meet the crew](#meet-the-crew) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [The world](#the-world) · [Roadmap](#roadmap) · [Creator](#created-by)
+[Quick start](#quick-start) · [Meet the crew](#meet-the-crew) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [The game](#the-game) · [Roadmap](#roadmap) · [Creator](#created-by)
 
 </div>
 
@@ -224,7 +224,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
-| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view: the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams) and a live 3D view of the crew building your milestone, and **the world**: your plan as an 8-bit map you walk through ([below](#the-world)) |
+| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams), and **the game**: your plan as an 8-bit city, with the crew at work in it ([below](#the-game)) |
 | **MCP** | the Next.js MCP (version-matched docs, the running app's errors) from the start; the Supabase MCP, scoped to your staging project and read-only, once you provide it |
 | **VS Code** | Claude Code for VS Code, Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
@@ -248,13 +248,19 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | `/verify-milestone M01` · `/qa M01` | The milestone checked as a whole, then manual QA in one sitting |
 | `/plan-status` | Where the plan stands and the next command |
 
-To see the plan and watch the crew build: `node .claude/tooling/plan-view/server.mjs`. It prints three addresses: **the world**, a game you play in; the **Plan overview**, your plan drawn from the docs; and the 3D view, with the build order and the crew at work.
+To watch the crew build, and play: `npx create-loxper game`. The **Plan overview**, your plan drawn from the docs, is in the game's menu.
 
 Each project also includes the full guide in `docs/agents/loxper/README.md`.
 
-## The world
+## The game
 
-The same server prints an address that ends in `/world#k=…` (the last part is your key). It opens your project as an 8-bit city and puts you in it. Make your own character, or add a photo and let one of your tools draw it: the card says which company sees the picture before you send it.
+```sh
+npx create-loxper game
+```
+
+Run it in your project and open the link it prints (keep the link to yourself: it holds your key). In a folder without a project you get a sample one. Play often? `npm install -g create-loxper` once, then it's `loxper game`.
+
+Your project opens as an 8-bit city, with you in it. Make your own character, or add a photo and let one of your tools draw it: the card says which company sees the picture before you send it.
 
 - **It starts as an empty field.** Sveta stands at his post and tells you what to do first. As the plan is written, it appears on the map: the PRD, Tech and DB as buildings in the archive, each milestone as a yard of its own, each task as a lot in its yard, laid out in the order it will be built.
 - **The big build.** Every project builds one big thing: a ship, a windmill, a rocket, a coffee machine. The crew designs it from your plan, and `B` shows the blueprint. Milestones are its major parts, tasks its pieces.
@@ -287,7 +293,7 @@ Playing never changes your project; only a message you send as **Work** can. The
 - [x] Website: Astro or Next.js, without a starter app
 - [ ] A website built with the template from idea to launch
 - [ ] An editor for clients: change text, pictures and translations on the site itself
-- [x] The plan as a page: the Plan overview in plan-view
+- [x] The plan as a page: the Plan overview
 - [x] The QA agent: real usage and trying to break each finished milestone
 - [ ] Projects without a template, stress-tested (a CLI, a Python tool)
 - [ ] Adopting an existing project in the new flow, with git and database backups first

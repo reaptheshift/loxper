@@ -151,7 +151,7 @@ _Planned with `/plan-milestone M02`._
 
 Present, in this order: the foundation in a few lines (what it's made of, where it runs, the layout and why), the docs you filled (a short summary per file), the remaining `TBD`s, the default mode and why, the milestone list with dependencies, the coverage table, the prerequisites (Start now first, then the plans and costs that need my decision), and your assumptions. Then tell me:
 
-> Review it in the plan viewer: `node .claude/tooling/plan-view/server.mjs`, then open the **Plan overview** page (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
+> Review it as a page: `node .claude/tooling/plan-view/server.mjs`, then open the **plan overview** address it prints (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,

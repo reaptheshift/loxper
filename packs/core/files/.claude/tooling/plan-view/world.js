@@ -1,5 +1,5 @@
 // Loxper world: the plan as a city the owner walks and drives through, and the game in it: finished tasks give pieces,
-// the pieces go on the project's big build. Same data as the 3D page (/state.json, /docs.json). Boot, input, camera,
+// the pieces go on the project's big build. Its data: /state.json and /docs.json. Boot, input, camera,
 // the crew, talk, the views and the panel live here; the rules are game-state.js, what Space does is world-play.js, the
 // layout world-model.js and city-plan.js, the painting city-*.js and world-art.js, the chat world-chat.js.
 
@@ -350,7 +350,7 @@ async function pollState() {
     renderPanel();
   } catch (error) {
     app.connection = "error";
-    if (!app.real) el.message.textContent = `Could not read /state.json (${error.message}). Is the plan-view server running?`;
+    if (!app.real) el.message.textContent = `Could not read /state.json (${error.message}). Is the game still running in the terminal?`;
     else console.warn("world:", error);
     renderPanel();
   }
@@ -510,7 +510,7 @@ function setMode(mode) {
   el.modeDemo.setAttribute("aria-pressed", String(demo));
   el.demoControls.hidden = !demo;
   canvas.classList.toggle("is-demo", demo);
-  document.title = demo ? "DEMO · World · plan-view" : "World · plan-view";
+  document.title = demo ? "DEMO · Loxper" : "Loxper";
   app.sim = null;
   app.actors.clear();
   app.bubbles = [];

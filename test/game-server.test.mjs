@@ -177,7 +177,7 @@ async function startServer({ name, args, tools = ["claude", "codex"], env = {}, 
     },
   };
   servers.add(server);
-  server.key = await until(() => output.match(/\/world#k=([\w-]+)/)?.[1], "the key in the address");
+  server.key = await until(() => output.match(/\/#k=([\w-]+)/)?.[1], "the key in the address");
   server.session = await (await fetch(`${server.url}/api/session`, { headers: { "x-loxper-key": server.key } })).json();
   server.call = (method, path, body, headers = {}) =>
     fetch(server.url + path, { method, headers: { "x-loxper-key": server.key, "x-loxper-token": server.session.token, ...headers }, body: body === undefined || Buffer.isBuffer(body) || typeof body === "string" ? body : JSON.stringify(body) });
@@ -231,20 +231,21 @@ test("only the game's own page can ask: address, origin and token", async () => 
 });
 
 test("no answer opens the door to other sites, and the world can't be framed by one", async () => {
-  for (const path of ["/api/session", "/state.json", "/world", "/blueprint.json"]) {
+  for (const path of ["/api/session", "/state.json", "/", "/world", "/blueprint.json"]) {
     const { headers } = await raw(main, { path, headers: { host: `127.0.0.1:${main.port}` } });
     assert.equal(Object.keys(headers).find((name) => name.startsWith("access-control-")), undefined, path);
   }
   const preflight = await raw(main, { method: "OPTIONS", path: "/api/chat", headers: { host: `127.0.0.1:${main.port}`, origin: "http://evil.example", "access-control-request-method": "POST" } });
   assert.equal(preflight.status, 403);
-  const world = (await fetch(`${main.url}/world`)).headers.get("content-security-policy");
-  assert.match(world, /frame-ancestors vscode-webview: vscode-file:$/);
-  assert.match(world, /default-src 'none'; script-src 'self';/);
-  // the pages that take libraries from a CDN can't reach the side that writes
-  for (const path of ["/", "/overview"]) {
-    const connect = (await fetch(main.url + path)).headers.get("content-security-policy").match(/connect-src ([^;]+)/)[1];
-    assert.ok(!connect.includes("'self'") && !connect.includes("/api"), connect);
+  // the game is the first page; /world is its earlier address
+  for (const path of ["/", "/world"]) {
+    const world = (await fetch(main.url + path)).headers.get("content-security-policy");
+    assert.match(world, /frame-ancestors vscode-webview: vscode-file:$/);
+    assert.match(world, /default-src 'none'; script-src 'self';/);
   }
+  // the overview takes libraries from a CDN, so it can't reach the side that writes
+  const connect = (await fetch(`${main.url}/overview`)).headers.get("content-security-policy").match(/connect-src ([^;]+)/)[1];
+  assert.ok(!connect.includes("'self'") && !connect.includes("/api"), connect);
   for (const path of ["/state.json", "/docs.json", "/blueprint.json"]) assert.equal((await raw(main, { path, headers: { host: `127.0.0.1:${main.port}`, "sec-fetch-site": "cross-site" } })).status, 403, path);
 });
 

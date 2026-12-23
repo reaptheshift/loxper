@@ -26,7 +26,7 @@ The spec-driven workflow's rulebook is `AGENTS.md` § **Spec-driven workflow** (
 
 Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. The constitution states what is true and decided and rarely changes. Guide: `docs/agents/loxper/README.md`.
 
-To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs` (a local 3D view of the task graph and the agents at work; `--example` plays a simulated run).
+To watch a milestone being built, and play: `npx create-loxper game` (the project as a game, with the agents at work in it; `--example` plays a sample).
 
 Staging's Supabase backend (migrations, Edge Functions, their secrets): `node .claude/tooling/supabase-staging.mjs`, the only way agents change it (`project-setup` skill, § 8).
 

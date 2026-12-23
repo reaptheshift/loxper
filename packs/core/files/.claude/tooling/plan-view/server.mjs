@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// plan-view: a local server that turns docs/plan/ and git into /state.json and serves the 3D page next to it, plus
-// the plan overview (/overview, from /docs.json) and the world (/world). This file only reads; what the world saves
-// and the agents it talks to are in game-server.mjs (/api/*). Node 20+, built-in modules only.
+// plan-view: a local server that turns docs/plan/ and git into /state.json and serves the game (/), plus the plan
+// overview (/overview, from /docs.json). This file only reads; what the game saves and the agents it talks to are in
+// game-server.mjs (/api/*). Node 20+, built-in modules only.
 //
-//   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root>]
+//   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root> | --example]
+//
+// People start it with `npx create-loxper game`, which calls startServer().
 
-import { createHash } from "node:crypto";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
@@ -19,7 +20,6 @@ import { listSongs, musicFolder, sendSong } from "./game-music.mjs";
 
 const execFileAsync = promisify(execFile);
 const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
-const ASSETS_DIR = path.join(TOOL_DIR, "assets");
 
 const TASK_STATUSES = ["TODO", "REVIEW", "REWORK", "QA", "DONE", "BLOCKED"];
 const TASK_FILE_PATTERN = new RegExp(`^(T\\d{3,})_(.+)\\.(${TASK_STATUSES.join("|")})\\.md$`);
@@ -40,8 +40,7 @@ const SHARED_AGENT_ROLES = ["implementer", "verifier", "reworker"];
 const SHARED_AGENTS_STALE_MS = 3 * 60 * 60 * 1000;
 
 const STATIC_FILES = {
-  "/": ["index.html", "text/html; charset=utf-8"],
-  "/index.html": ["index.html", "text/html; charset=utf-8"],
+  "/": ["world.html", "text/html; charset=utf-8"],
   "/overview": ["overview.html", "text/html; charset=utf-8"],
   "/overview.html": ["overview.html", "text/html; charset=utf-8"],
   "/world": ["world.html", "text/html; charset=utf-8"],
@@ -60,13 +59,6 @@ const OVERVIEW_DOCS = [
   "docs/constitution/Tech.md",
   "docs/constitution/DB.md",
 ];
-const ASSET_TYPES = {
-  ".glb": "model/gltf-binary",
-  ".gltf": "model/gltf+json",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-};
 
 // ---------------------------------------------------------------- arguments
 
@@ -204,8 +196,7 @@ function touchesMigration(markdown) {
   return Boolean(touchesLine && /migration/i.test(touchesLine));
 }
 
-// What the page draws the finished task as: a database for schema changes, a panel for UI tasks,
-// a lens for research, and some other piece for the rest.
+// What sort of work a task is: a schema change, a UI task, research, or some other piece.
 function taskKind({ schemaChange, markdown, title }) {
   if (schemaChange) return "schema";
   const uiTask = readHeaderFields(markdown, "UI task")?.["ui task"] ?? "";
@@ -481,28 +472,6 @@ async function readSharedAgents(root, warnings) {
   return inFlight;
 }
 
-async function readGitSummary(root, warnings) {
-  const summary = { branch: null, commits: [] };
-  try {
-    summary.branch = (await runGit(root, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
-  } catch (error) {
-    warnings.push(`git branch unknown: ${error.message.split("\n")[0]}`);
-  }
-  try {
-    const log = await runGit(root, ["log", "--format=%h%x09%s", "-15"]);
-    summary.commits = log
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => {
-        const [hash, ...subject] = line.split("\t");
-        return { hash, subject: subject.join("\t") };
-      });
-  } catch (error) {
-    warnings.push(`git log failed: ${error.message.split("\n")[0]}`);
-  }
-  return summary;
-}
-
 // ---------------------------------------------------------------- graph
 
 function resolveDependencyTargets(entry, lookup) {
@@ -533,15 +502,7 @@ function buildMilestoneGraph(milestone, lookup, warnings) {
           continue;
         }
         internalDependencies.get(task.id).add(targetId);
-        const edgeKey = `${targetId}>${task.id}`;
-        const existing = edgesByKey.get(edgeKey);
-        const via = entry.kind === "task" ? null : entry.reference;
-        if (existing) {
-          if (entry.label && !existing.label) existing.label = entry.label;
-          if (!via) existing.via = null;
-        } else {
-          edgesByKey.set(edgeKey, { from: targetId, to: task.id, label: entry.label, via, redundant: false });
-        }
+        edgesByKey.set(`${targetId}>${task.id}`, { from: targetId, to: task.id });
       }
     }
   }
@@ -576,26 +537,6 @@ function buildMilestoneGraph(milestone, lookup, warnings) {
   for (const task of milestone.tasks) {
     while (waves.length < task.wave) waves.push([]);
     waves[task.wave - 1].push(task.id);
-  }
-
-  // An edge is redundant when the target also reaches the source through another dependency.
-  const ancestorsCache = new Map();
-  function ancestorsOf(taskId, trail = new Set()) {
-    if (ancestorsCache.has(taskId)) return ancestorsCache.get(taskId);
-    if (trail.has(taskId)) return new Set();
-    trail.add(taskId);
-    const ancestors = new Set();
-    for (const dependencyId of internalDependencies.get(taskId)) {
-      ancestors.add(dependencyId);
-      for (const ancestorId of ancestorsOf(dependencyId, trail)) ancestors.add(ancestorId);
-    }
-    trail.delete(taskId);
-    ancestorsCache.set(taskId, ancestors);
-    return ancestors;
-  }
-  for (const edge of edgesByKey.values()) {
-    const otherDependencies = [...internalDependencies.get(edge.to)].filter((dependencyId) => dependencyId !== edge.from);
-    edge.redundant = otherDependencies.some((dependencyId) => ancestorsOf(dependencyId).has(edge.from));
   }
 
   // Longest chain: walk back from the task in the last wave.
@@ -661,13 +602,6 @@ async function readQaRun(root, milestoneId) {
   return { state: "working", runId: latest.runId };
 }
 
-async function listAssets() {
-  const entries = await listDirectory(ASSETS_DIR);
-  return entries
-    .filter((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() in ASSET_TYPES)
-    .map((entry) => entry.name);
-}
-
 // Tasks in their own copies, plus the agents the shared checkout reports; a task's own copy wins. Each entry says
 // what its agent runs on: as reported, else as its agent file says.
 async function readAllInFlight(root, agentModels, warnings) {
@@ -690,11 +624,7 @@ const agentsDirectoryOf = (root, example) => (example ? path.join(TOOL_DIR, ".."
 export async function buildState(root, { example = false, savedCrew = null } = {}) {
   const warnings = [];
   const [{ plan, milestones }, agentModels] = await Promise.all([readPlan(root, warnings), readAgentModels(agentsDirectoryOf(root, example))]);
-  const [gitSummary, inFlight, assets] = await Promise.all([
-    example ? { branch: null, commits: [] } : readGitSummary(root, warnings),
-    example ? [] : readAllInFlight(root, agentModels, warnings),
-    listAssets(),
-  ]);
+  const inFlight = example ? [] : await readAllInFlight(root, agentModels, warnings);
 
   const lookup = { tasksById: new Map(), taskIdsByObjective: new Map(), taskIdsByMilestone: new Map() };
   for (const milestone of milestones) {
@@ -738,8 +668,6 @@ export async function buildState(root, { example = false, savedCrew = null } = {
     milestones,
     inFlight: inFlight.filter((copy) => copy.milestone),
     crew: crewModels(agentModels, savedCrew),
-    git: gitSummary,
-    assets,
     warnings,
   };
 }
@@ -751,12 +679,12 @@ function sendJson(response, statusCode, body) {
   response.end(JSON.stringify(body, null, 2));
 }
 
-// What each page may load and ask. The world can start agents: it runs only the scripts in this folder, and no page may
+// What each page may load and ask. The game can start agents: it runs only the scripts in this folder, and no page may
 // show it in a frame and trick the owner into clicking there (VS Code's own browser is a frame too, and stays allowed).
-// The other two take libraries from a CDN, so they can't reach the world's side of the server at all.
+// The overview takes libraries from a CDN, so it can't reach the game's side of the server at all.
 const FRAMES = "frame-ancestors vscode-webview: vscode-file:";
 const CDN = "https://cdn.jsdelivr.net";
-function pageHeaders(fileName, body, port) {
+function pageHeaders(fileName, port) {
   if (!fileName.endsWith(".html")) return {};
   if (fileName === "world.html") {
     return {
@@ -765,10 +693,9 @@ function pageHeaders(fileName, body, port) {
       "referrer-policy": "no-referrer",
     };
   }
-  const own = ["127.0.0.1", "localhost"].flatMap((name) => ["state.json", "docs.json", "assets/"].map((file) => `http://${name}:${port}/${file}`)).join(" ");
-  const inline = [...body.toString("utf8").matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)].map(([, text]) => ` 'sha256-${createHash("sha256").update(text).digest("base64")}'`).join("");
+  const own = ["127.0.0.1", "localhost"].flatMap((name) => ["state.json", "docs.json"].map((file) => `http://${name}:${port}/${file}`)).join(" ");
   return {
-    "content-security-policy": `default-src 'none'; script-src 'self' ${CDN}${inline}; style-src 'self' 'unsafe-inline' ${CDN}; img-src 'self' data: blob: https: http:; font-src 'self' data: ${CDN}; connect-src ${own} ${CDN} blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' vscode-webview: vscode-file:`,
+    "content-security-policy": `default-src 'none'; script-src 'self' ${CDN}; style-src 'self' 'unsafe-inline' ${CDN}; img-src 'self' data: blob: https: http:; font-src 'self' data: ${CDN}; connect-src ${own} ${CDN} blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' vscode-webview: vscode-file:`,
   };
 }
 
@@ -808,15 +735,7 @@ function createRequestHandler(root, example, game) {
       if (fileName && (await pathExists(path.join(TOOL_DIR, fileName)))) {
         if (fileName === "world.html" && game.isOwnPage(request)) game.warmUp(); // looks for the agents' tools while the page loads
         const body = await readFile(path.join(TOOL_DIR, fileName));
-        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store", "x-content-type-options": "nosniff", ...pageHeaders(fileName, body, request.socket.localPort) });
-        response.end(request.method === "HEAD" ? undefined : body);
-        return;
-      }
-      const assetMatch = pathname.match(/^\/assets\/([\w.-]+)$/);
-      const assetType = assetMatch && ASSET_TYPES[path.extname(assetMatch[1]).toLowerCase()];
-      if (assetType && (await pathExists(path.join(ASSETS_DIR, assetMatch[1])))) {
-        const body = await readFile(path.join(ASSETS_DIR, assetMatch[1]));
-        response.writeHead(200, { "content-type": assetType, "cache-control": "no-store" });
+        response.writeHead(200, { "content-type": contentType, "cache-control": "no-store", "x-content-type-options": "nosniff", ...pageHeaders(fileName, request.socket.localPort) });
         response.end(request.method === "HEAD" ? undefined : body);
         return;
       }
@@ -855,31 +774,20 @@ function listenOnFreePort(server, firstPort, attempts = 30) {
   });
 }
 
-async function main() {
-  const options = parseArguments(process.argv.slice(2));
-  const root = options.example ? path.join(TOOL_DIR, "example") : await resolveRepositoryRoot(options.root);
-  if (!(await pathExists(root))) {
-    console.error(`plan-view: root ${root} does not exist`);
-    process.exit(2);
-  }
-
-  const { example } = options;
+// Starts the game for a project (or the sample one in example/) and says where it is. The key lets this computer's owner,
+// and nobody else on it, save the game and write to the agents; the page keeps it.
+export async function startServer({ root, example = false, port: firstPort = 4173 } = {}) {
+  const folder = example ? path.join(TOOL_DIR, "example") : root;
   const game = createGame({
-    root,
+    root: folder,
     example,
-    agentsDirectory: agentsDirectoryOf(root, example),
+    agentsDirectory: agentsDirectoryOf(folder, example),
     toolDirectory: TOOL_DIR,
     port: () => server.address()?.port,
-    readState: () => buildState(root, { example }),
+    readState: () => buildState(folder, { example }),
   });
-  const server = http.createServer(createRequestHandler(root, example, game));
-  const port = await listenOnFreePort(server, options.port);
-  // The key lets this computer's owner, and nobody else on it, save the game and write to the agents. The page keeps it.
-  const key = await game.key();
-  console.log(`plan-view: your world: http://127.0.0.1:${port}/world#k=${key}  (root: ${root}, pid ${process.pid})`);
-  console.log(`plan-view: the plan overview: http://127.0.0.1:${port}/overview#k=${key}`);
-  console.log(`plan-view: the task graph in 3D: http://127.0.0.1:${port}/#k=${key}`);
-  console.log("plan-view: the part after # is your key: your browser remembers it, so later the address without it will do. Don't share it.");
+  const server = http.createServer(createRequestHandler(folder, example, game));
+  const port = await listenOnFreePort(server, firstPort);
 
   // The agents go with the server, however it ends.
   function shutDown() {
@@ -888,6 +796,22 @@ async function main() {
   }
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, shutDown);
   process.on("exit", () => game.close({ now: true }));
+
+  const address = `http://127.0.0.1:${port}`;
+  return { game: `${address}/#k=${await game.key()}`, overview: `${address}/overview` };
+}
+
+async function main() {
+  const { root: requestedRoot, example, port } = parseArguments(process.argv.slice(2));
+  const root = example ? null : await resolveRepositoryRoot(requestedRoot);
+  if (root && !(await pathExists(root))) {
+    console.error(`plan-view: root ${root} does not exist`);
+    process.exit(2);
+  }
+  const links = await startServer({ root, example, port });
+  console.log(`Loxper: the game: ${links.game}`);
+  console.log(`Loxper: the plan overview: ${links.overview}`);
+  console.log(`Loxper: Ctrl+C stops it (or: kill ${process.pid}). The game's link holds your key, so don't share it.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

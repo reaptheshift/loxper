@@ -10,6 +10,8 @@ export const PROJECT_DIR = ".loxper";
 export const NPX = process.platform === "win32" ? "npx.cmd" : "npx";
 /** The run command people and agents type. */
 export const RUN = `${NPX} ${PACKAGE}@latest`;
+/** The short command that starts the game. Installed with `npm install -g create-loxper`, it's `loxper game`. */
+export const GAME = `${NPX} ${PACKAGE} game`;
 
 export const LEGACY = {
   brand: "Specpilot",

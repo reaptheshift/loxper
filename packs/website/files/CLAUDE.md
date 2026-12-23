@@ -24,7 +24,7 @@ The spec-driven workflow's rulebook is `AGENTS.md` § **Spec-driven workflow** (
 
 Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. Guide: `docs/agents/loxper/README.md`.
 
-To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs`.
+To watch a milestone being built, and play: `npx create-loxper game`.
 
 ## Branches and addresses
 

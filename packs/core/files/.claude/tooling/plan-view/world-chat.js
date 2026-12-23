@@ -203,15 +203,15 @@ export function describeError(error, { who = "mira", provider = null } = {}) {
   const said = [detail, hint].filter(Boolean).join(" ");
   switch (error?.kind) {
     case "network":
-      return { title: "The server doesn't answer", body: "plan-view isn't running any more, or it restarted. Start it again, then send this once more. Your text is still here.", action: "retry" };
+      return { title: "The server doesn't answer", body: "The game isn't running any more, or it restarted. Start it again (npx create-loxper game), then send this once more. Your text is still here.", action: "retry" };
     case "locked":
-      return { title: "This window doesn't have your key yet", body: "Open the world with the address plan-view printed in the terminal: it ends in #k=… and only you can see it. This browser remembers it from then on.", action: null };
+      return { title: "This window doesn't have your key yet", body: "Open the game with the link from the terminal: it ends in #k=… and only you can see it. This browser remembers it from then on.", action: null };
     case "stale":
       return { title: "This page is older than the server", body: "The server restarted since you opened it. Reload the page; what you've written to the crew is kept.", action: "reload" };
     case "busy":
       return { title: `${name} is still busy`, body: said || "One message at a time: wait for the answer, or stop it first.", action: "retry" };
     case "old":
-      return { title: "This server can't pass messages", body: "It's an older plan-view. Update Loxper in this project and start it again.", action: null };
+      return { title: "This server can't pass messages", body: "It's an older version of the game. Update Loxper in this project and start it again.", action: null };
     case "big":
       return { title: "Too big to send", body: said || "20 MB for one file at most.", action: null };
     case "cut":
@@ -1120,7 +1120,7 @@ export function createChat(root, options = {}) {
       const network = sessionError?.kind === "network";
       return {
         title: network ? "The server doesn't answer" : "This server can't pass messages yet",
-        body: network ? "Start plan-view again in the project's folder, then reload this page." : "It's older than this page. Stop it, start plan-view again and reload.",
+        body: network ? "Start the game again in the project's folder (npx create-loxper game), then reload this page." : "It's older than this page. Stop it, start the game again and reload.",
         tools: [],
       };
     }

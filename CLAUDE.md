@@ -28,9 +28,9 @@ packs/
     files/                  copied into the project as is: AGENTS.md, CLAUDE.md (no-template version),
                             .claude/ (agents, commands, skills, tooling, settings.json),
                             docs/ (constitution templates, guide)
-    files/.claude/tooling/plan-view/  the local server and its pages: the 3D task graph, the Plan overview, and the world
-                            (`/world`), which is a game (`world*.js`, `game-*`, `city-*`, `build-*`, `player-art.js`,
-                            `vehicles.js`, `sound-recipes.js`). No packages, no build step, no sound files. The game can write: its save, the blueprint,
+    files/.claude/tooling/plan-view/  the local server and its two pages: the game (`/`) and the Plan overview
+                            (`/overview`). The game: `world*.js`, `game-*`, `city-*`, `build-*`, `player-art.js`,
+                            `vehicles.js`, `sound-recipes.js`. No packages, no build step, no sound files. The game can write: its save, the blueprint,
                             and files when the owner sends a robot a message as Work. Contracts: notes/game.md; the
                             songs, which aren't in the repo: notes/music.md
   web-app/                  the Next.js + Supabase template, with a starter app
@@ -52,6 +52,8 @@ src/                        the CLI (TypeScript → dist/, which is generated an
   index.ts                  argument parsing; the flows: create (template or none), setup (the template's
                             starter app, after the plan is approved), add to an existing project, update
   brand.ts                  every name the CLI uses (Loxper, create-loxper, .loxper) and the old ones (LEGACY)
+  game.ts                   `create-loxper game` (`loxper game`): finds the project, starts the plan-view server that
+                            ships with this version, prints one link. Without a project: the sample one
   ui.ts                     the look: the factory palette, the animated intro (the LOXPER pixel title, the crew
                             by name, Sveta in the middle), the closing handoff (the prompt to paste into Claude
                             Code). The CLI never starts Claude Code itself
@@ -115,6 +117,7 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 - **VS Code only**: recommended extensions installed by default; no other editors. Core's general ones at create, a template's own when it's added (`extensions` in the manifest remembers the owner's yes).
 - **Windows is a first-class target.** PowerShell refuses script files by default, so printed commands use `npx.cmd` there (`NPX`/`RUN` in `src/brand.ts`) and never `&&`. `install.ps1` is served from `main` on GitHub: a change to it is live on push, without a release. Renaming the GitHub repository changes its address: update it in `install.ps1`, the README and the CHANGELOG.
 - **Supabase clients live in `src/lib/supabase/`** (the `server` rule). Global styles in `src/styles/`. `pnpm dev` fails fast with the missing env names until `.env.local` exists (the `env-vars` rule).
+- **The game is the only live view** (the owner, 2026-12-23: the 3D view is removed, don't bring it back). People start it with `create-loxper game`, which prints one link and nothing else to choose; agents run `server.mjs` in the project.
 - **No `src/features/` folders at setup**: the rules say feature names are never invented.
 - **No automatic npm publishing from GitHub** for now. The owner publishes by hand.
 - **The name is Loxper** (chosen 2026-12-15; Specpilot until 0.5.0; don't reopen it). The tagline is **spec-driven agentic development**.

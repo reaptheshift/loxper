@@ -13,7 +13,7 @@ Three things, in this order:
 
 ## 1. foundation.md
 
-Write it after the rounds, with every version, price and sign-up step checked on the web (`<!-- verified: <URL>, <date> -->`). The plan viewer (`node .claude/tooling/plan-view/server.mjs`, page "Plan overview") reads these exact headings and table columns: keep them.
+Write it after the rounds, with every version, price and sign-up step checked on the web (`<!-- verified: <URL>, <date> -->`). The plan overview (`node .claude/tooling/plan-view/server.mjs`, page `/overview`) reads these exact headings and table columns: keep them.
 
 ````markdown
 # Foundation: <Project>

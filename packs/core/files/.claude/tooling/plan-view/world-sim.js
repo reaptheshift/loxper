@@ -1,14 +1,12 @@
-// Loxper world: the Demo. Pure. A simulated run over the real plan, with the 3D page's rules (app.js createDemo /
-// stepDemo): a task starts when every dependency is built and committed, up to the "agents at once" limit; one schema
-// task at a time; building takes 6 to 9 s, a check and a rework about 4 s, landing 1.2 s; a Verify: yes task gets its
+// Loxper world: the Demo. Pure. A simulated run over the real plan: a task starts when every dependency is built and
+// committed, up to the "agents at once" limit; one schema task at a time; building takes 6 to 9 s, a check and a rework about 4 s, landing 1.2 s; a Verify: yes task gets its
 // own verifier and fails its first check one time in four; every other task is committed and waits for the milestone
 // check; then the milestone verifier walks the milestone, then the QA agent, who finds one thing to fix; 6 s after the
 // QA walk is done, the next milestone with tasks starts (after the last, the run starts over).
 //
 // The sim keeps the same shape as Live (task.status, task.inFlight, state.inFlight, milestone.qa) so the page has one
-// code path, plus state.sim with what only the demo knows (phases, progress, the walkers). Where the 3D page waited for
-// its figures (a worker reaching its task, the walkers' steps), the sim times them itself: a summon every 0.75 s, then
-// 1.6 s for the beam to land the worker, 1.2 s from one task to the next on a walk.
+// code path, plus state.sim with what only the demo knows (phases, progress, the walkers). It times the workers itself:
+// a summon every 0.75 s, then 1.6 s for the beam to land the worker, 1.2 s from one task to the next on a walk.
 
 import { crewNames } from "./world-model.js";
 import { createRandom } from "./world-art.js";
@@ -41,7 +39,7 @@ export function withDemoTasks(input) {
         next += 1;
         const id = `T${String(next).padStart(3, "0")}`;
         const needs = i > 0 ? [objective.taskIds[0]] : [];
-        for (const from of needs) milestone.edges.push({ from, to: id, redundant: false });
+        for (const from of needs) milestone.edges.push({ from, to: id });
         milestone.tasks.push({ id, title: `Not planned yet: a stand-in for the demo`, status: "TODO", milestone: milestone.id, objective: objective.id, objectiveKey: objective.key, kind: "piece", schemaChange: false, verify: i === 0, wave: i > 0 ? 2 : 1, dependsOn: needs.map((ref) => ({ kind: "task", reference: ref, label: null, resolved: [ref] })), externalDependencies: [], inFlight: null, file: "none (demo)" });
         objective.taskIds.push(id);
       }

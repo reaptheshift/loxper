@@ -71,7 +71,7 @@ async function poll() {
       await render(docs.files);
     }
   } catch (error) {
-    document.getElementById("updated").textContent = `Can't reach the plan-view server (${error.message}). Is it still running?`;
+    document.getElementById("updated").textContent = `Can't reach the server (${error.message}). Is it still running in the terminal?`;
   }
 }
 

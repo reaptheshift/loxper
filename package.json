@@ -28,7 +28,8 @@
   },
   "type": "module",
   "bin": {
-    "create-loxper": "dist/index.js"
+    "create-loxper": "dist/index.js",
+    "loxper": "dist/index.js"
   },
   "files": [
     "dist",
@@ -41,6 +42,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
+    "game": "tsc -p tsconfig.json && node dist/index.js game",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm build && node --test test/cli.test.mjs test/update.test.mjs test/language.test.mjs test/staging-tool.test.mjs test/migrate.test.mjs test/forwarder.test.mjs test/world.test.mjs test/e2e.test.mjs test/website-recipes.test.mjs test/game-build.test.mjs test/game-city.test.mjs test/game-ground.test.mjs test/game-player.test.mjs test/game-server.test.mjs test/game-sound.test.mjs test/game-state.test.mjs test/game-things.test.mjs test/game-ui.test.mjs",
     "test:e2e": "pnpm build && LOXPER_E2E=1 node --test --test-timeout=900000 test/e2e.test.mjs test/website-recipes.test.mjs",

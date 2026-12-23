@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import pc from "picocolors";
 import type { Ctx, Step } from "./context.js";
 import { findVSCode } from "./editors.js";
-import { BRAND, LEGACY, NPX, PACKAGE, PROJECT_DIR, RUN } from "./brand.js";
+import { BRAND, GAME, LEGACY, NPX, PACKAGE, PROJECT_DIR, RUN } from "./brand.js";
 import { files, hintOf, labelOf, language, LANGUAGES, noun, setLanguage, t, type Language } from "./i18n.js";
 import { confirm, multiselect, select } from "./prompts.js";
 import {
@@ -34,6 +34,7 @@ import {
 } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateMenu } from "./questions.js";
 import { AGENT_PROFILES, DEFAULT_AGENTS, machineEstimate, MAX_AGENTS, parseAgents } from "./agents.js";
+import { game, GameError, projectAround } from "./game.js";
 import { applyRemove, planRemove } from "./remove.js";
 import { commandLine, run, saveTranscript, tail, tryRunSync, which } from "./run.js";
 import { intro, mint, printHandoff, row, sky, violet, type CommandGroup } from "./ui.js";
@@ -65,6 +66,7 @@ ${violet("Usage")}
                                                  runs it once you approve the plan)
   ${sky(`${RUN} update`)} [directory] take this version's workflow into a project
   ${sky(`${RUN} remove`)} [directory] take Loxper out of a project (your code stays)
+  ${sky(GAME)} [directory]          play: your project as a game, or the sample one (--example)
 
 ${violet("Options")}
   --language <en|sr>     the language Loxper and the agents talk to you in: en (default) | sr (Serbian).
@@ -382,7 +384,8 @@ async function chooseLanguage(): Promise<void> {
 function knownLanguage(args: Args, command: string, dirArg: string | undefined): Language | null {
   if (command !== "create") {
     try {
-      const saved = findProject(resolve(dirArg ?? "."))?.manifest.language;
+      const dir = resolve(dirArg ?? ".");
+      const saved = findProject(command === "game" ? (projectAround(dir) ?? dir) : dir)?.manifest.language;
       if (saved && LANGUAGES.includes(saved)) return saved;
     } catch {
       // An unreadable manifest: the command itself says what's wrong with it.
@@ -945,7 +948,7 @@ function commandGroups(template: boolean, existing: boolean): CommandGroup[] {
         ...(template
           ? ([["pnpm dev", existing ? t("run the app", "pokreće aplikaciju") : t("run the app, once /plan-project has set it up", "pokreće aplikaciju, kad je /plan-project postavi")]] as [string, string][])
           : []),
-        ["node .claude/tooling/plan-view/server.mjs", t("watch the agents build a milestone, live", "gledaj uživo kako agenti grade etapu")],
+        [GAME, t("play: your project as a game, with the crew at work in it", "igraj: tvoj projekat kao igra, sa ekipom na poslu")],
         [`${RUN} update`, t("take a newer Loxper workflow into the project", "donosi noviji Loxper workflow u projekat")],
       ],
     },
@@ -1592,6 +1595,7 @@ async function main(): Promise<void> {
         "dry-run": { type: "boolean" },
         force: { type: "boolean" },
         questions: { type: "boolean" },
+        example: { type: "boolean" },
         version: { type: "boolean", short: "v" },
         help: { type: "boolean", short: "h" },
       },
@@ -1606,13 +1610,22 @@ async function main(): Promise<void> {
   if (args.questions) return void console.log(JSON.stringify(questionsForAgents(loadProjectTypes(), VERSION), null, 2));
 
   const interactive = !args.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const command = (["update", "remove", "setup"] as const).find((c) => c === positionals[0]) ?? "create";
+  const command = (["update", "remove", "setup", "game"] as const).find((c) => c === positionals[0]) ?? "create";
   if (args.language && !LANGUAGES.includes(args.language as Language)) fail(`Unknown language "${args.language}". Available: ${LANGUAGES.join(", ")}.`);
   const known = knownLanguage(args, command, positionals[1]);
   if (known) setLanguage(known);
   const asksLanguage = interactive && command === "create" && !known;
 
   const latest = latestVersion();
+  // Only starts the game: no questions, no git, nothing changes in the project.
+  if (command === "game") {
+    try {
+      return await game({ dir: positionals[1], example: Boolean(args.example), version: VERSION, animate: interactive, latest });
+    } catch (e) {
+      if (e instanceof GameError) fail(e.message);
+      throw e;
+    }
+  }
   const about = {
     create: () => t("Spec-driven agentic development, set up in a minute", "Spec-driven agentic development, spremno za minut"),
     setup: () => t("Build the starter app the plan was approved for", "Pravi početnu aplikaciju za odobreni plan"),

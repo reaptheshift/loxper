@@ -62,7 +62,7 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 - [x] The world fills the whole window at any size and shape: a wider window shows more city, not bars.
 - [x] **Walk in** goes to the browser's full screen; a key and a button switch it on and off. Mind that Esc always leaves full screen, and today it also closes windows.
 - [x] The chat, the character card, the panel and the blueprint look like parts of the game, not of a web page.
-- [x] The game is the first thing the server opens; the 3D graph and the Plan overview are reached from it (each in its own tab: they're web pages, so full screen ends there and the game waits).
+- [x] The game is the first thing the server opens, and `create-loxper game` starts it with one link. The Plan overview is in its menu (in its own tab: it's a web page, so full screen ends there and the game waits). The 3D view is removed.
 
 **Done when** there are no empty bars and all text is sharp at 1280×720, 1440×900, 1920×1080, 3440×1440 and in a tall, narrow window, and everything can be reached without leaving full screen.
 

@@ -9,7 +9,7 @@ export { ROBOTS };
 export const OUTLINE = "#16121f";
 export const INK = "#f6e6c8";
 
-// The 3D page's status colours (app.js STATUS), and its order.
+// The status colours, in the order a task goes through them.
 export const STATUS_COLOR = {
   TODO: "#475569",
   BUILDING: "#F59E0B",
@@ -67,7 +67,7 @@ export const withAlpha = (color, alpha) => {
   return toHex(r, g, b, alpha * 255);
 };
 
-// ---------------------------------------------------------------- seeded randomness (same as task-shapes.js)
+// ---------------------------------------------------------------- seeded randomness
 
 export function hashString(text) {
   let hash = 2166136261;

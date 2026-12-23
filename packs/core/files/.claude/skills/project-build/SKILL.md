@@ -1,11 +1,11 @@
 ---
 name: project-build
-description: Design the one big thing a project builds in its world (/world) - a machine, a house, a creature, a ship - as docs/plan/blueprint.json, where every milestone is a major part and every task a piece the owner carries and puts in place. How to choose it, draw it, check it and keep it when the plan changes. Load in /plan-project when the foundation is approved, and when the owner asks for a build, a new blueprint or a different one.
+description: Design the one big thing a project builds in its game (npx create-loxper game) - a machine, a house, a creature, a ship - as docs/plan/blueprint.json, where every milestone is a major part and every task a piece the owner carries and puts in place. How to choose it, draw it, check it and keep it when the plan changes. Load in /plan-project when the foundation is approved, and when the owner asks for a build, a new blueprint or a different one.
 ---
 
 # The project's build
 
-Every project builds one big thing on the pedestal in its world (`/world` in the live plan view). Milestones are its major parts, objectives the parts inside them, tasks the small pieces. When a task is verified, its piece waits at that task's workshop; the owner picks it up, carries it to the pedestal and puts it in place. The finished thing stands there when the project does.
+Every project builds one big thing on the pedestal in its game (`npx create-loxper game`). Milestones are its major parts, objectives the parts inside them, tasks the small pieces. When a task is verified, its piece waits at that task's workshop; the owner picks it up, carries it to the pedestal and puts it in place. The finished thing stands there when the project does.
 
 `docs/plan/blueprint.json` says what that thing is and how it's drawn. It's part of the plan: committed, one file, written by you. Without it the world picks a random build, so nothing breaks when it's missing or wrong.
 
@@ -50,7 +50,7 @@ node .claude/tooling/plan-view/blueprint.mjs preview --out .evidence/blueprint.p
 
 ## 4. Say it in one line
 
-In the message that hands over the plan, one line: what it is, why it, and where to see it. "Your project builds a cargo airship, because everything you move goes over someone's head: `/world`, key B for the blueprint."
+In the message that hands over the plan, one line: what it is, why it, and where to see it. "Your project builds a cargo airship, because everything you move goes over someone's head. To see it: `npx create-loxper game`, then B for the blueprint."
 
 ## When the plan changes
 

@@ -17,7 +17,7 @@ Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-
 
 | Question | Decision |
 |---|---|
-| The world, or a second thing? | The world (`/world`) grows into the game. One page. |
+| The world, or a second thing? | The world grows into the game. One page, the first one (`/`). |
 | Stack | Same as before: plain files served by plan-view, no packages, no build step, no CDN. |
 | When is a piece ready? | When its task is verified and landed (status QA or DONE, nobody working on it). A piece whose task is only QA is placed in **primer** (paler); your tour (DONE) gives it its full paint and turns its lights on. |
 | A placed piece's task goes back to rework? | The piece comes off the build and returns to its workshop. The build never claims more than the plan. |
@@ -184,7 +184,7 @@ Built, reviewed twice (a security review of the server, a bug hunt in the page; 
 - Codex in Talk can't change anything, but its sandbox can probably read files outside the project, `.env` files included (not checked). Claude Code in Talk can't read `.env` files.
 - A server killed with `kill -9` leaves a robot at work until it finishes.
 - Work can run next to an `/autopilot` run and touch the same files: nothing stops the owner.
-- The plan page and the overview still load three.js, marked, DOMPurify and mermaid from jsDelivr; they can't reach `/api/*`.
+- The overview still loads marked, DOMPurify and mermaid from jsDelivr; it can't reach `/api/*`.
 
 ## Screen and sound (2026-12-23)
 
