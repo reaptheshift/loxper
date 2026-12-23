@@ -433,7 +433,7 @@ export function createTown(world, { count = null, voice = () => [] } = {}) {
     }
     // those who are where their work is: in the field, by the water
     const working = (kind, share, jobs, ages) => {
-      const here = clear.filter((at) => at.kind === kind && !at.taken);
+      const here = clear.filter((at) => at.kind === kind && !at.taken && !LONELY.has(at.spot?.kind)); // the keeper is alone at the lighthouse
       for (const at of drawn(random, here, Math.min(Math.ceil(here.length * 0.5), many(share)), (p) => p.weight)) settle(at, { job: random() < 0.75 ? jobIn(jobs, biome) : null, ages, range: 260 });
     };
     working("field", 6, GROWER, [0, 0.2]);
@@ -675,12 +675,18 @@ function meet(town, events, player) {
 }
 
 const STAYS = ["sit", "fish", "warm"]; // they go on with it while they talk
+// Can one walk straight there? They go over to each other without looking for a way.
+function openLine(router, a, b) {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2);
+  for (let i = 1; i <= steps; i += 1) if (!router.free(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps - 1)) return false;
+  return true;
+}
 function startChat(town, a, b, events) {
   // the one who walks goes and stands beside the other
   const [comes, stays] = a.state === "walk" || (b.act && !a.act) ? [a, b] : [b, a];
   const seated = comes.act && STAYS.includes(comes.act) && STAYS.includes(stays.act) && Math.abs(comes.x - stays.x) < 34 && Math.abs(comes.y - stays.y) < 12; // side by side already
   const side = comes.x < stays.x ? -1 : 1;
-  const spot = seated ? { x: comes.x, y: comes.y } : [side, -side].map((s) => ({ x: stays.x + s * TALK_GAP, y: stays.y + 1 })).find((at) => town.router.free(at.x, at.y - 1) && town.router.costAt(at.x, at.y) < COST[SURFACE.GROUND] && !TRAFFIC.has(town.router.groundAt(at.x, at.y)));
+  const spot = seated ? { x: comes.x, y: comes.y } : [side, -side].map((s) => ({ x: stays.x + s * TALK_GAP, y: stays.y + 1 })).find((at) => openLine(town.router, comes, at) && town.router.costAt(at.x, at.y) < COST[SURFACE.GROUND] && !TRAFFIC.has(town.router.groundAt(at.x, at.y)));
   if (!spot) return;
   const chat = { a: comes, b: stays, spot, lines: [], at: -1, until: Infinity, says: null, began: town.t };
   for (const p of [comes, stays]) {

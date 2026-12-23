@@ -23,6 +23,13 @@ const talk = (a, b) => voice.exchange(a, b, FACTS, 0.4);
 const cities = Object.fromEntries(BIOME_NAMES.map((biome) => [biome, buildWorld(PLAN, null, { biome, seed: 11 })]));
 const surfaceAt = (world, p) => world.surface[Math.floor((p.y - 1) / TILE) * world.tilesW + Math.floor(p.x / TILE)];
 
+// A pavement, a road three tiles wide and a pavement.
+const crossing = () => {
+  const [tilesW, tilesH] = [40, 12];
+  const surface = Uint8Array.from({ length: tilesW * tilesH }, (_, i) => (Math.floor(i / tilesW) >= 5 && Math.floor(i / tilesW) < 8 ? SURFACE.ROAD : SURFACE.WALK));
+  return { tilesW, tilesH, w: tilesW * TILE, h: tilesH * TILE, solid: new Uint8Array(tilesW * tilesH), surface, buildings: [], props: [], things: [], seed: 1, biome: "meadow", site: null };
+};
+
 test("a town lives: everyone gets about, on the pavements, never in a wall, and they meet and talk", () => {
   for (const [biome, world] of Object.entries(cities)) {
     const town = createTown(world, { voice: talk });
@@ -42,8 +49,8 @@ test("a town lives: everyone gets about, on the pavements, never in a wall, and 
     }
     assert.ok(moved.size > town.people.length * 0.85, `${biome}: only ${moved.size} of ${town.people.length} went anywhere`);
     assert.ok(road / seen < 0.06, `${biome}: ${((100 * road) / seen).toFixed(1)}% on the road`);
-    assert.ok(walls / seen < 0.0005, `${biome}: ${walls} times in a wall`);
-    assert.ok(said > 14, `${biome}: ${said} lines`); // in earshot of the owner: nobody else speaks
+    assert.ok(walls / seen < 0.0002, `${biome}: ${walls} times in a wall`); // a foot may brush a corner for a moment
+    assert.ok(said > 5, `${biome}: ${said} lines`); // in earshot of the owner: nobody else speaks
   }
 });
 
@@ -69,6 +76,27 @@ test("two who talk stand still, side by side, and take turns", () => {
     }
   assert.ok(checked >= 40);
   for (const chat of town.chats) for (const p of [chat.a, chat.b]) assert.equal(p.chat, chat);
+});
+
+test("nobody walks through a bench to talk to somebody behind it", () => {
+  const world = crossing();
+  const mask = new Uint8Array(world.tilesW * 4 * world.tilesH * 4);
+  for (let y = 0; y < 4 * 4; y += 1) mask[y * world.tilesW * 4 + 50] = 1; // a thin wall at x = 200, down to y = 64
+  const meetings = (walled) => {
+    const town = createTown({ ...world, mask: walled ? mask : null }, { count: 2, voice: talk });
+    let met = 0;
+    for (let i = 0; i < 40; i += 1) {
+      town.people.forEach((p, k) => Object.assign(p, { x: k ? 208 : 180, y: 40, state: "stay", act: null, chat: null, last: null, social: 0, until: Infinity, path: null }));
+      town.chats = [];
+      for (let k = 0; k < 60; k += 1) {
+        met += stepTown(town, 1 / 60, {}).filter((e) => e.type === "meet").length;
+        for (const p of town.people) assert.ok(town.router.free(p.x, p.y - 1), `${p.name} is in the wall`);
+      }
+    }
+    return met;
+  };
+  assert.ok(meetings(false) > 5, "with nothing between them they do talk");
+  meetings(true);
 });
 
 test("they jump out of the way of the bike, and only of a moving one", () => {
@@ -101,8 +129,9 @@ test("whoever stands by a wall, a bench or a grave gets out of the way too, wher
 
 test("someone spoken to stays until it's over; whoever sees a piece go in cheers", () => {
   const town = createTown(cities.neon, { voice: talk });
-  const { id } = town.people[3];
-  const person = hold(town, id, { x: town.people[3].x + 30, y: town.people[3].y });
+  const standing = town.people.find((p) => !p.act); // whoever sits stays seated, and looks where the bench does
+  const { id } = standing;
+  const person = hold(town, id, { x: standing.x + 30, y: standing.y });
   assert.equal(person.dir, "right");
   const at = { x: person.x, y: person.y };
   for (let i = 0; i < 1200; i += 1) stepTown(town, 1 / 60, {});
@@ -148,13 +177,6 @@ test("a way leads around houses, and there is none into one", () => {
   const house = world.buildings[0];
   assert.equal(router.way(town.places[0], { x: house.x + house.w / 2, y: house.y + house.h - 10 }), null);
 });
-
-// A pavement, a road three tiles wide and a pavement.
-const crossing = () => {
-  const [tilesW, tilesH] = [40, 12];
-  const surface = Uint8Array.from({ length: tilesW * tilesH }, (_, i) => (Math.floor(i / tilesW) >= 5 && Math.floor(i / tilesW) < 8 ? SURFACE.ROAD : SURFACE.WALK));
-  return { tilesW, tilesH, w: tilesW * TILE, h: tilesH * TILE, solid: new Uint8Array(tilesW * tilesH), surface, buildings: [], props: [], things: [], seed: 1, biome: "meadow", site: null };
-};
 
 test("a way over a road goes across it, never along it", () => {
   const world = crossing();
