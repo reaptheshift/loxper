@@ -1,6 +1,6 @@
 # Notes: one connected world (design and contracts)
 
-Working note (2026-12-23). Not shipped. The owner asked for this on 2026-12-23; this turns it into rules, decisions and the interfaces the parts are built against. In `game` since the evening of 2026-12-23; day and night goes on in the branch `connected-world` (worktree `../specpilot-world`): `notes/day-and-night.md`. Read `notes/game.md` first: everything there still holds unless this note says otherwise.
+Working note (2026-12-23). Not shipped. The owner asked for this on 2026-12-23; this turns it into rules, decisions and the interfaces the parts are built against. In `game` since the evening of 2026-12-23; day and night goes on in the branch `connected-world` (worktree `../loxper-world`): `notes/day-and-night.md`. Read `notes/game.md` first: everything there still holds unless this note says otherwise.
 
 ## The idea, in the owner's words
 

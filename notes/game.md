@@ -1,6 +1,6 @@
 # Notes: the game (design and contracts)
 
-Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../specpilot-game`). Since 2026-12-23 the places are one connected world, much larger: `notes/connected-world.md` has its rules, contracts and files, and wins where the two differ.
+Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../loxper-game`). Since 2026-12-23 the places are one connected world, much larger: `notes/connected-world.md` has its rules, contracts and files, and wins where the two differ.
 
 ## The idea, in the owner's words
 

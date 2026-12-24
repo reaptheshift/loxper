@@ -56,7 +56,7 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 ## Game
 
-Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/game.md` there.
+Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.md` there.
 
 ### 3. Full screen
 
