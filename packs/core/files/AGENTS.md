@@ -50,7 +50,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **QA** (Sveta, with you) | `/qa M02` · `/qa all` | Walks you through your tour, one sitting per milestone (or one objective when you ask), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, parallel runs, the crew).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, copywriting, marketing, parallel runs, the crew).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
@@ -315,7 +315,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 **Git**
 
 - **The working branch: <`main`>.** Every project starts locally on one branch. Until the product's first public release, everything happens on <`main`>: the plan, the starter project, and every finished task as its own commit. That's the saved progress, and `/autopilot` records each run's start revision as the point to go back to.
-- **After the first public release** (change this line when it happens; the release task says so. The website template works this way from setup on, with the branch named `staging`): <`main`> is what's live, and work continues on <`stage`>, which deploys to the staging environment. A release is a merge of <`stage`> into <`main`>, done by you. An internal tool or anything without a public release stays on <`main`>.
+- **After the first public release** (change this line when it happens; the release task says so. The website template works this way from setup on, with the branch named `staging`; so does an adopted project that was already live, with the branch you chose in `/adopt-project`): <`main`> is what's live, and work continues on <`stage`>, which deploys to the staging environment. A release is a merge of <`stage`> into <`main`>, done by you. An internal tool or anything without a public release stays on <`main`>.
 - **No branch without a reason:** none per milestone or per feature. The `task/<ID>` branches of separate copies are temporary and gone when the task lands. A branch for a risky experiment only when you ask for one.
 - **Environments aren't branches.** A staging environment (its own database, a preview deploy) can exist before the release, to show the work; a <`stage`> branch only makes sense once a live <`main`> needs protecting.
 - **Merging and pushing are yours.** No agent merges or pushes, unless a line here allows one exact push (the website template: `git push origin staging`, for a verified milestone, once you've approved it as a standing rule).
@@ -324,4 +324,4 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and ten skills listed in § 1, and `.claude/tooling/`) come from the Loxper pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and twelve skills listed in § 1, and `.claude/tooling/`) come from the Loxper pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.

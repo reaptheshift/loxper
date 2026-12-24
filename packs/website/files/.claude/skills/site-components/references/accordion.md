@@ -6,6 +6,7 @@
 
 - **CSS animates both opening and closing**, with the grid trick: a row that goes from `0fr` to `1fr`. The script only flips `aria-expanded`.
 - A `<button>` inside a heading, not `<details>`: Safari jumps when a `<details>` closes, and Chromium doesn't animate the grid inside it (tested in Chromium and WebKit, 2026-12-22).
+- **No lines** between the questions, above the first or below the last. Space separates them. Lines only when the design has them, and then only between.
 - The whole row is the button, at least 44 px high, with an icon that turns.
 - Answers are always in the HTML, so search engines, AI agents and find-in-page read them. **With scripts off, every answer is open**: the closed state sits inside `@media (scripting: enabled)`.
 - Several can be open at once. One at a time only when the design asks for it.
@@ -27,7 +28,7 @@ interface Props {
 const { items, level: Heading = 'h3', id } = Astro.props;
 ---
 
-<div class="divide-y divide-line border-y border-line" data-accordion>
+<div data-accordion>
   {items.map((item, index) => (
     <div>
       <Heading class="text-title">

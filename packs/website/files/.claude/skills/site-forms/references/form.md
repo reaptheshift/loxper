@@ -152,7 +152,7 @@ interface Props {
 }
 
 const { lang, text } = Astro.props;
-const field = 'mt-2 w-full rounded-control border border-line bg-page px-4 py-3 text-body';
+const field = 'mt-2 w-full rounded-control border border-ink-muted bg-page px-4 py-3 text-body';
 ---
 
 <div data-contact>
@@ -174,7 +174,7 @@ const field = 'mt-2 w-full rounded-control border border-line bg-page px-4 py-3 
       <label for="contact-message">{text.message}</label>
       <textarea id="contact-message" name="message" required maxlength="5000" rows="5" class={field}></textarea>
     </div>
-    <p class="text-small text-ink-soft">
+    <p class="text-ink-soft">
       <a class="inline-flex min-h-11 items-center underline" href={text.privacyHref}>
         {text.privacy}
       </a>

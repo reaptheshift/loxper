@@ -37,7 +37,8 @@ Also FAIL:
 - violations of the coding conventions in `docs/constitution/Tech.md`,
 - tests that only mirror the implementation instead of checking the behavior in the criterion (each testable criterion needs a test named after it that checks the criterion's wording and its negative sibling; one that only restates the code's own logic doesn't count),
 - a Decision (full) or Build/Notes instruction (light) that the code doesn't follow,
-- for UI tasks, a clear breach of the `design-quality` rules (Minor unless a criterion covers it).
+- for UI tasks, a clear breach of the `design-quality` rules or a sign from its `references/signs.md` (Minor unless a criterion covers it),
+- for text people read, a breach of the `copywriting` skill (Minor), except an invented fact, number, review or customer: that is **Major**.
 
 **What a user sees or uses:** prove it with the rung-2 tool `docs/constitution/Tech.md` § How changes are proven lists for that interface (`proof-ladder` skill), and look at the evidence it captures. For web pages: run the UI check with `--base-url <URL> --routes <task routes> --set core --out .evidence/<run ID>/<ID>`, then look at every screenshot (visual checks 10–14 in the `ui-verification` skill). Walk through the interaction checklist or the Done-when items with one throwaway script (for web pages `scripts/verify-<ID>.ts` with Playwright; otherwise in the project's language and test tools), which you delete afterward. If a listed tool isn't set up, those criteria are NOT VERIFIED and go to manual QA; if the interface has no row at all, say so under OUT OF PLAN.
 

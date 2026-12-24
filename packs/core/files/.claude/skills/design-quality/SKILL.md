@@ -1,38 +1,45 @@
 ---
 name: design-quality
-description: Miksadev design rules for client UI - how to avoid the generated "AI design" look (edge accent bars, borders everywhere, lazy gradients, default fonts, oversized type) and what to do instead. Load in the implementer and rework agent for every UI task, and in verifiers when judging UI.
+description: How anything people look at should look and work - space, color, type, buttons, shape, icons, pictures, composition, how people use a screen, and the signs that give away a generated design. Also how a look is made when there is no design - the briefing, the brand personality, the brand sheet the owner approves. Load for every UI task, in verifiers when judging UI, and in /plan-project when there's no design.
 ---
 
 # Design quality
 
-Generated pages have a recognizable look, and the client's audience recognizes it too. It costs trust. These rules come from client feedback on a first build that "looked AI-made"; the fix took a whole redesign task. Follow them from the first build instead.
+Generated pages have a recognizable look, and the client's audience recognizes it too. It costs trust. These rules hold from the first build.
 
-The project's own design reference (Figma, a brand guide, screenshots in the task) always wins over these rules. Where the reference is silent, these apply.
+**The project's own design wins** (Figma, a brand guide, the approved brand sheet, the design system). Where it's silent, these apply. How people use a screen (`references/ux.md`) holds with a design too. A template's own design skill comes on top: `site-design` for websites, `app-design` for web apps. Where they differ, the template wins.
 
-## Don't
+## Which file
 
-- **Edge accent bars:** no colored bar on the left or top edge of cards, callouts or list items.
-- **Borders everywhere:** no border on every box. Separate with spacing and background contrast; use a border only where it carries meaning (an input, a table, a selected state).
-- **Lazy gradients:** no purple/blue or generic diagonal gradients, no gradient text, no gradient "blob" buttons.
-- **Icon-in-a-circle grids** and emoji as decoration. No identical three-card rows repeated down the page.
-- **Default fonts:** not Inter, Roboto, Poppins, Open Sans, Montserrat or the framework default, unless the brand uses one.
-- **Oversized type:** headings that fill a phone screen; everything bold; every section centered.
-- **Glassmorphism, glow and "✨" highlights** by default.
-- **Stock filler:** abstract 3D shapes, generic illustrations, or placeholder imagery where the real product could be.
+| Now | Read |
+|---|---|
+| **Building or judging any screen** | `references/look.md` for the values, then `references/signs.md` before you hand over |
+| A form, a menu, a list, a flow, anything people do | `references/ux.md` |
+| **There's no design,** and the look has to be made | `references/brand.md` (planning), with `references/brand-questions.md` |
+| Choosing fonts | `references/fonts.md` |
+| Any text people read | `copywriting` skill |
 
-## Do
+## The short form
 
-- **A modest type scale.** Body 16–18 px, headings clearly larger but not dominant on a 360 px screen. Real hierarchy from size, weight and spacing together, not from bold alone. Form inputs stay ≥ 16 px (no iOS zoom).
-- **A distinctive font pairing** that fits the brand: a refined serif or a characterful grotesk for headings, a highly readable text face for body. Self-host it, keep the character sets the language needs (for example Latin Extended for č ć ž š đ), and keep the weight count small.
-- **A small palette with purpose:** a base, a text color (warm near-black often reads better than pure black), one accent taken from the brand or the product, a soft section background, a muted line color. Check contrast: accent text on white ≥ 4.5:1, or use a deeper shade of the accent for small text.
-- **One memorable detail on the primary button**: a pressed state, a subtle sheen or edge light, an arrow that moves. Solid, tactile, ≥ 44 px tall. The secondary button matches its language.
-- **The real product in the hero**: the ebook, the app screen, the physical product, the person. Make it the visual anchor, and on phones keep the promise and the primary action on the first screen.
-- **Asymmetry and rhythm:** vary section layouts; align to a grid; let some sections breathe.
-- **Motion with restraint:** one or two meaningful animations (entry of the hero product, a state change), all off with `prefers-reduced-motion`.
+1. **The look comes from who it's for,** never from habit. Swap the product's name for another one: if the screen still fits, it isn't designed yet.
+2. **Space:** everything divides by 4. Less space inside a group than between groups. Start with plenty.
+3. **Color:** 60% leading, 30% second, 10% accent. Contrast first: 4.5:1 for text, 3:1 for large text. Three steps of text color. No gradients by default.
+4. **Type:** two typefaces at most, body always sans serif, normal and bold. What's meant to be read is at least 16 px. Never justified, never italic in headings.
+5. **No borders on cards and sections, no dividers by default.** Space and background separate. Form fields and tables may have lines.
+6. **Buttons:** the main one filled, the second one filled too, only quieter. Hover goes darker. Every state exists.
+7. **Corners follow the style.** Rounded isn't the default.
+8. **One icon pack** that fits the style. No emoji as icons.
+9. **One thing stands out per screen.** When everything is important, nothing is.
+10. **The product working beats a picture of it:** a film first, an animation in code second, a still picture last.
+11. **Follow the recipe that exists.** Before building a header, a menu, an accordion, a dialog, a form or an animation, open the template's reference for it, and run its own test list after. Written from memory, they come out wrong.
 
 ## How to apply
 
-1. Before writing markup for a new page or a visual pass, search the web for current writing on "AI design slop" or tells of AI-generated web design (sources from the last two years), and list in the implementation report the rules you follow, with links.
-2. Put every color, font and spacing value in the project's design tokens, not in components.
-3. Check the result in the UI check screenshots at the phone and desktop sizes, and compare it against this list before handing over.
-4. If the task's design reference conflicts with a rule here, follow the reference and note it in the report.
+1. Read the project's design reference and tokens, then `references/look.md`.
+2. Put every color, font, size, space, corner and duration in the design tokens, not in components.
+3. Look at the UI check's screenshots on a phone and on a desktop. Go through `references/signs.md` line by line. Fix what you find before handing over.
+4. A rule that has to be broken for this brand: break it on purpose, and say why in the report.
+
+Verifiers: a breach is **Minor** unless a criterion covers it. Contrast, text that can't be read and controls that are too small are judged by the UI check's severity.
+
+<!-- Sources, in our own words: Miksadev's design rules; the list of signs builds on unslop by Damir Sokolovsky (github.com/heydamir/unslop, CC BY 4.0, changed and extended) and the pixelslop catalog (github.com/gabelul/pixelslop, Apache-2.0); references/ux.md is organized by the laws collected at lawsofux.com. -->

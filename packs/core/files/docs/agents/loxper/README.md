@@ -25,7 +25,7 @@ When several of one kind work at once they carry their bay's number: Rade 1, Rad
 
 ## Getting started
 
-**Added to an existing project?** Run `/adopt-project` first: it reads the code, whatever it's built with, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align. Then `/plan-project <what you want to build next>`.
+**Added to an existing project?** Run `/adopt-project` first: it tags the project as it was (`before-loxper`), finds out what is live and which commands could touch real data before it runs any, reads the code, whatever it's built with, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align and on which branch to work. Then `/plan-project <what you want to build next>`.
 
 **A new project:** open it in VS Code with Claude Code and run `/plan-project <your description>`. It talks the idea through with you, says what kind of thing it is and recommends what to start from (one of our templates or none, with the reasons; you decide), asks two rounds of questions, and hands you one plan to approve: the foundation (what it's made of, where it runs, the code layout), PRD, Tech, DB, the milestones and the prerequisites. Read it in the **Plan overview** page (`node .claude/tooling/plan-view/server.mjs`). Once you approve, it sets up the starter project, collects every account and key with you, and asks whether to plan every milestone now or one at a time.
 
@@ -49,7 +49,7 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 | `CLAUDE.md` | template | The stack guidance and a pointer to `AGENTS.md` |
 | `.claude/commands/` | both | The slash commands below |
 | `.claude/agents/` | both | Core, the crew: `implementer` (Rade), `reworker` (Spasa), `task-verifier`, `objective-verifier` and `milestone-verifier` (Toma), `qa-tester` (Vida); Sveta is the main session of every command. Web app: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator`. The website template adds none |
-| `.claude/skills/` | both | Core: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `qa-testing`, `ui-verification`, `verification-orchestration`, `design-quality`, `parallel-runs`, `crew`. Web app: `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Website: `website-planning`, `project-setup` and the `site-…` skills (`design`, `components`, `motion`, `content`, `seo`, `agents`, `forms`, `services`, `admin`, `testing`). Vendor skills, installed fresh with the web app template (the website template installs the last two): `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
+| `.claude/skills/` | both | Core: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `qa-testing`, `ui-verification`, `verification-orchestration`, `design-quality`, `copywriting`, `marketing`, `parallel-runs`, `crew`. Web app: `app-design`, `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Website: `website-planning`, `project-setup` and the `site-…` skills (`design`, `components`, `motion`, `content`, `seo`, `agents`, `forms`, `services`, `admin`, `testing`). Vendor skills, installed fresh with the web app template (the website template installs the last two): `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
 | `.claude/rules/`, `conventions.md`, `validation-preferences.yaml` | template | Website: `design-system`, `markup`, `interaction`, `content`, `site-code`, `delivery`. Web app: always-on coding rules (code writing, simplicity, folder structure, backend placement, env vars, workflow), frontend/server/test rules, staged-agent conventions and validation preferences |
 | `.claude/settings.json` | core | Guard rails: force pushes refused, `git push` and PR merges ask. A template brings its own: web app refuses raw Supabase pushes and deploys, website lets agents push only `staging` |
 | `.claude/tooling/` | core | A ready `ui-check` (Playwright + axe, screenshots at 6 or 21 viewports, JSON report); M01 copies it into `scripts/` |
@@ -121,7 +121,8 @@ you: description
 - `AGENTS.md`: the project line at the top, and **Project-specific notes** at the bottom (dev server command, framework docs, machine quirks).
 - `docs/constitution/Tech.md` § 5 **Checks**: the real commands. Every agent runs what's listed there, so this is where the stack plugs in.
 - `.claude/skills/discovery-questions`: the intake checklist and the question banks, one file per kind of project (`references/kinds/`) and product (`references/products/`).
-- `.claude/skills/design-quality`: your design rules.
+- `.claude/skills/design-quality`: the design rules, and how a look is made with you when there's no design (a conversation, then a brand sheet you approve).
+- `.claude/skills/copywriting` and `marketing`: how texts are written and cleaned, and what a page or a sign-up has to say. Text that isn't in English waits for your word.
 - Model choice per agent: the `model:` and `effort:` lines in `.claude/agents/*.md` (Opus at medium effort by default) and the table in `AGENTS.md` § 1.
 
 ## Requirements

@@ -31,7 +31,7 @@ Each step runs as a separate agent with fresh context, so no agent judges its ow
 | **New web app with the Next.js + Supabase template** | Ready: the path this release is built and tested for |
 | **New website with the website template** (Astro or Next.js) | New: every recipe in it is tested on real Astro and Next.js builds; a whole site from idea to launch hasn't been run with it yet |
 | New project without a template (any language) | Early: planning works the same way; setting up the chosen technology is done by the agents and not yet stress-tested |
-| Adding Loxper to an existing project (`/adopt-project`) | Early: not yet aligned with the new planning flow or tested on a real codebase. Commit everything and back up your database first |
+| Adding Loxper to an existing project (`/adopt-project`) | Early: tried on a small sample project, not yet on a large real one. Commit everything and back up your database first |
 
 > **Loxper was called Specpilot until 0.5.** Projects made with it keep working: `npx create-loxper@latest update` brings one over ([below](#coming-from-specpilot)).
 
@@ -135,7 +135,7 @@ Either way you get the same spec-driven workflow: milestones, objectives and tas
 
 For landing pages, company sites, portfolios, blogs and campaign pages. You describe the site; Sveta recommends **Astro** (people read it) or **Next.js** (people use it) and says why. Then the crew builds it:
 
-- **From your design** (Figma, HTML and CSS, or pictures), including the phone and tablet versions it doesn't have. No design? The crew makes one from your answers and shows you one finished page before the rest. Either way a small **design system** comes first, and nothing is built outside it.
+- **From your design** (Figma, HTML and CSS, or pictures), including the phone and tablet versions it doesn't have. No design? A short conversation about your business, a brand sheet you approve with the plan, then the first screen and a section or two for your yes before the rest. Either way a small **design system** comes first, and nothing is built outside it.
 - **Components with rules:** a header that hides when you scroll down and comes back when you scroll up, a phone menu that locks the page behind it, accordions that open in plain CSS, dialogs, forms. Hover effects never stick on touch screens.
 - **In every language you need,** each at its own address, with its own titles, descriptions and share images.
 - **Every message is saved,** then emailed, so a failed email never loses one.
@@ -191,7 +191,7 @@ It deletes the workflow files Loxper added that you haven't changed, and `.loxpe
 
 ### Already have a project?
 
-> **Early.** Adopting an existing project hasn't been aligned with the new planning flow or tested on a real codebase yet. Commit everything, tag the commit, and back up your database before you try it.
+> **Early.** Adopting an existing project has been tried on a small sample project, not yet on a large real one. Commit everything and back up your database before you try it.
 
 Any project, in any language. From inside its folder (a git repository with everything committed):
 
@@ -199,9 +199,9 @@ Any project, in any language. From inside its folder (a git repository with ever
 npx create-loxper@latest .
 ```
 
-It adds the workflow, keeps every file you have, changes no code and commits nothing, so `git status` shows exactly what it added. It doesn't try to work out your stack: that's `/adopt-project`'s job. By default it adds no template; for a Next.js app you can add the Next.js + Supabase template's rules and skills (`--type web-app`), never its starter code. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Loxper's version goes next to it as `AGENTS.loxper.md` or `CLAUDE.loxper.md` for you to merge.
+It adds the workflow, keeps every file you have, changes no code and commits nothing, so `git status` shows exactly what it added. It doesn't try to work out your stack: that's `/adopt-project`'s job. By default it adds no template; for a Next.js app you can add the Next.js + Supabase template's rules and skills (`--type web-app`), never its starter code. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Loxper's version goes next to it as `AGENTS.loxper.md` or `CLAUDE.loxper.md` for `/adopt-project` to merge into yours.
 
-Then run **`/adopt-project`** in Claude Code. It reads the code, writes the PRD, Tech and DB docs as the project is today, reports what's missing (checks, tests, structure) and where the code differs from the rules, and lets you choose: adopt as-is, align in a dedicated milestone, or align as you go. It never rewrites code by itself. After that, `/plan-project` plans what comes next.
+Then run **`/adopt-project`** in Claude Code. It first tags the project as it was (`before-loxper`) and works out what is live and which commands could touch real data, before it runs any of them. Then it reads the code, writes the PRD, Tech and DB docs as the project is today, reports what's missing (checks, tests, structure) and where the code differs from the rules, and lets you choose: adopt as-is, align in a dedicated milestone, or align as you go. It never rewrites code by itself. After that, `/plan-project` plans what comes next.
 
 Or let your agent do it:
 
@@ -220,7 +220,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | **Starter code** | Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, `.env.example` |
 | **22 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
 | **13 agents** | the crew (Rade the implementer; Toma the task, objective and milestone verifier; Vida the QA agent; Spasa the reworker; Sveta is the main session) and the template's agents for single features: planner, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
-| **26 skills** | 20 Loxper skills (the crew, discovery questions, project foundation, prerequisites, the proof ladder, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
+| **29 skills** | 23 Loxper skills (the crew, discovery questions, project foundation, prerequisites, the proof ladder, design quality, app design, copywriting, marketing, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
@@ -287,7 +287,8 @@ It only reads your plan; it never changes your project. The map can't talk to a 
 - [x] The plan as a page: the Plan overview in plan-view
 - [x] The QA agent: real usage and trying to break each finished milestone
 - [ ] Projects without a template, stress-tested (a CLI, a Python tool)
-- [ ] Adopting an existing project in the new flow, with git and database backups first
+- [x] Adopting an existing project in the new flow, with git and database backups first
+- [ ] Adopting, tried on a large real project
 - [ ] Design in the workflow: when to ask, design systems from Figma or HTML
 - [ ] A prepared code review per milestone, for people who read the code
 - [ ] Visual planner: plan milestones and tasks in a local web page instead of the terminal

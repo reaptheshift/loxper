@@ -108,7 +108,7 @@ describe("the Astro recipes build a real site", { skip, concurrency: true }, () 
     scripts["db:local"] = scripts["db:local"].replace("<staging database id>", databaseId);
     addScripts(app, scripts);
     // Only the shipped code's format is under test: the fixtures and the files other tools wrote are formatted here.
-    const fixtures = readdirSync(join(FIXTURES, "astro"), { recursive: true }).map(String).filter((f) => /\.\w+$/.test(f));
+    const fixtures = readdirSync(join(FIXTURES, "astro"), { recursive: true }).map(String).filter((f) => /\.(astro|ts)$/.test(f));
     await ok(app, `pnpm prettier --write package.json tsconfig.json ${fixtures.join(" ")}`);
     await ok(app, "pnpm build --mode staging");
   });

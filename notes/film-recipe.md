@@ -1,6 +1,6 @@
 # Notes: the film component (draft)
 
-For `design-principles.md`, section 12: a film of the product that loads when it comes near, plays only while it's seen, has chapters, and stops with one pause button for the whole page. It worked in Chromium and WebKit on the test page of 2026-12-24. It becomes a recipe in the website template (task 9). Not shipped.
+For `design-principles.md`, section 12: a film of the product that loads when it comes near, plays only while it's seen, has chapters, and stops with one pause button for the whole page. It worked in Chromium and WebKit on the test page of 2026-12-24. **Built on 2026-12-24** as `site-motion` → `film.md`, tested in both; change it there. Not shipped.
 
 ## HTML
 

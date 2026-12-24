@@ -29,7 +29,8 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 - Keep the accepted requirements intact. If implementation reveals a product decision or an architectural conflict, explain it before changing the agreement: stop, describe the conflict and the options, and wait for my answer.
 - **Do all setup yourself:** installs, configuration, wiring, env variables in the env example file. Only ask me for credentials or decisions, never to run a command.
 - **Check versions before adding anything:** before installing a dependency or writing a setup command, check the current version and usage in the official docs or package registry. Record it in `docs/constitution/Tech.md` with `<!-- verified: <URL>, <date> -->`.
-- **UI tasks:** load the `design-quality` skill before writing markup or styles, and follow it.
+- **UI tasks:** load the `design-quality` skill before writing markup or styles, and follow it, with the template's own design skill when it has one. **Open the recipe of every component you build** (a header, a menu, an accordion, a dialog, a form, a table) before writing it, and run its test list after.
+- **Text people read** (a page, a label, an error, an email): load the `copywriting` skill; for a page that has to convince, or a sign-up, also `marketing`. Text that isn't in English is a draft: list the lines you're least sure about in the report.
 - If another agent may be working in the same tree, follow the `parallel-runs` skill.
 
 ## 3. Check your own work

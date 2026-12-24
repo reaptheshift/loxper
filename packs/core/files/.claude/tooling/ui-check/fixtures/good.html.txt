@@ -48,6 +48,9 @@
       <h1>Every check passes here</h1>
       <p>This paragraph is set at 16 pixels.</p>
       <button type="button" id="good-button">Go</button>
+      <button type="button" id="small-button" style="font-size: 14px">
+        Small
+      </button>
       <img
         id="good-image"
         alt="A red rectangle"

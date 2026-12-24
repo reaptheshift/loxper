@@ -11,6 +11,7 @@
 - A sticky element stops working inside an ancestor with `overflow: hidden` or `auto`: use `overflow-x: clip` on the body.
 
 **Links**
+- **No line under the header or between the menu's items.** Space does it. The links and the button in the desktop header are 14 px, in the phone menu they're large.
 - One list feeds the header, the phone menu and the footer: the route table, with each language's own addresses and labels.
 - At most about six links and one main action. The current page has `aria-current="page"`.
 - A dropdown is a `<button aria-expanded>` that opens by click and keyboard. Hover may open it too, never only hover. No `role="menu"`: that's for application menus.
@@ -43,7 +44,7 @@ const { links, action, labels, homeHref, siteName } = Astro.props;
 const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/') === (href.replace(/\/$/, '') || '/');
 ---
 
-<header class="c-header sticky top-0 z-10 border-b border-line bg-page" data-site-header>
+<header class="c-header sticky top-0 z-10 bg-page" data-site-header>
   <div class="wrap flex h-(--header-height) items-center justify-between gap-6">
     <a href={homeHref} class="flex min-h-11 items-center font-display text-title" aria-label={labels.home}>
       {siteName}
@@ -56,7 +57,7 @@ const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/
             <a
               href={link.href}
               aria-current={isCurrent(link.href) ? 'page' : undefined}
-              class="flex min-h-11 items-center whitespace-nowrap underline-offset-8 transition-colors duration-hover hover:text-accent aria-[current=page]:underline"
+              class="flex min-h-11 items-center whitespace-nowrap text-small underline-offset-8 transition-colors duration-hover hover:text-accent aria-[current=page]:underline"
             >
               {link.label}
             </a>
@@ -65,7 +66,7 @@ const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/
       </ul>
       <a
         href={action.href}
-        class="flex min-h-11 items-center whitespace-nowrap rounded-control bg-accent px-5 text-on-accent transition-colors duration-hover hover:bg-accent-strong"
+        class="flex min-h-11 items-center whitespace-nowrap rounded-control bg-accent px-4 text-small text-on-accent transition-colors duration-hover hover:bg-accent-strong"
       >
         {action.label}
       </a>
@@ -90,7 +91,7 @@ const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/
               <a
                 href={link.href}
                 aria-current={isCurrent(link.href) ? 'page' : undefined}
-                class="flex min-h-14 items-center border-b border-line text-title aria-[current=page]:text-accent"
+                class="flex min-h-14 items-center text-title aria-[current=page]:text-accent"
               >
                 {link.label}
               </a>

@@ -75,14 +75,22 @@ The questions are in round 1, **Selling**. What decides the most:
 - The purchase is the site's main number: one event, once per order.
 - Price with tax, refund terms, who the seller is and the invoice: legal texts they provide.
 
-## 7. Milestones
+## 7. The sitemap and the story, before any design
+
+Both go into the PRD, and the owner sees them in the plan:
+
+1. **The sitemap:** every page with one line on what it's for, who comes to it and from where, and the one action on it. A page without a purpose isn't built.
+2. **The story of each main page:** the visitor's questions in order, and the section that answers each (`marketing` skill, `pages.md`). One idea per section. This decides which sections exist, before anybody thinks about how they look.
+3. **What each section needs that only the owner has** (a number, a photo, a testimonial) goes into the prerequisites now.
+
+## 8. Milestones
 
 Light mode, unless there's checkout or accounts. A normal website is 4–6:
 
 | | Milestone | What's in it |
 |---|---|---|
-| **M01** | **Foundation** | The design system from the design (or made from the owner's direction) with `/design-system` for the owner to approve; layouts, header, footer, 404; languages and the route table; the SEO base; staging deployed; end-to-end tests, link check and Unlighthouse running |
-| **M02** | **The main pages** | Every section and page the visitor needs to act, with final content, in every language, with motion |
+| **M01** | **Foundation** | The design system from the design, or from the approved brand sheet, with `/design-system` for the owner to approve; layouts, header, footer, 404; languages and the route table; the SEO base; staging deployed; end-to-end tests, link check and Unlighthouse running. **Without a design it ends with the first screen and one or two sections, in real words, and the run waits there for the owner's yes** (`design-quality` skill, `brand.md`) |
+| **M02** | **The main pages** | Every section and page the visitor needs to act, with final content, in every language, with motion. Texts that aren't in English are confirmed by the owner in this milestone's tour |
 | **M03** | **Forms, booking, payments** | Saved, emailed, protected from spam, tested. Merge into M02 when it's one contact form |
 | **M04** | **Blog, case studies** | When there are any |
 | **M05** | **Admin dashboard** | For a client |
@@ -93,6 +101,6 @@ Light mode, unless there's checkout or accounts. A normal website is 4–6:
 - In M01, the design system and the layouts are **Verify: yes**: everything builds on them. So is every form and everything about money.
 - `QA flows` for a website: arrive on a phone from a link or a search, find what's offered, act (send, book, call), change language, land on a wrong address.
 
-## 8. What only the owner can provide
+## 9. What only the owner can provide
 
 List these early, most take days: the domain's login, access to an old site and its analytics, brand files and font licenses, photos, final texts per language and who approves them, permission for client names and testimonials, legal texts, the Google account for Analytics and Search Console, the inbox that receives messages, the calendar for bookings, the payment provider's account, social media profiles.

@@ -14,15 +14,17 @@ For every website: marketing and company sites, landing pages, portfolios, blogs
 - **Do you have a design?** Figma · HTML and CSS, or pictures · sites we like, no design · nothing yet
 - **Does the design show phones?** yes, every page · some pages · no, make them (then you show the first ones) · there's no design
 - **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
-- **How much may it move?** nothing beyond buttons and menus · subtle ★ · expressive, with one or two big moments · as in the design
+- **How much may it move?** as you recommend: menus, sections, and films of what we do ★ · quieter, only what reacts to a click · with one big moment on the home page · as in the design
 - **Pictures?** we have good photos · we have some, need more · generate them with <the tool they have> · drawings and type, no photos
 - **A tool for generating images or video?** ChatGPT · Higgsfield · another one · none
 - **Favicon?** we have one · make it from the logo · make a new one · show us options
 
+**No design?** The look isn't asked here with questions about style. The brand conversation comes after round 2 (`design-quality` skill, `brand.md`): tell the owner it's coming.
+
 ## Content and languages
 
 - **Which languages?** one · two · three or more · one now, more later
-- **Who writes the texts in each language?** we do, they're ready · we do, they aren't · draft them from what we tell you, we correct · a translator
+- **Who writes the texts in each language?** we do, they're ready · we do, they aren't · draft them from what we tell you, we correct (in a language other than English the last word is always yours) · a translator
 - **Blog, news or case studies?** none · a few a year · regularly · several authors, with comments
 - **Video?** none · short silent loops · films that should be on YouTube too · films only for the site or only for some people
 - **Proof you may show?** client names and logos · testimonials with names · numbers and results · none yet, or it needs permission

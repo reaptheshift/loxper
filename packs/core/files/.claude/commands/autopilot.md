@@ -204,6 +204,8 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 
 **Manual QA** is collected for the end: the final report lists every milestone's tour waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
 
+**The look:** when `PLAN.md`'s status line says `**Look:** approve after M01`, the run stops after M01's check, whatever `**QA:**` says. Show me the first screens (the addresses, and screenshots on a phone and a desktop), ask what feels right and what doesn't, and turn what I say into changes of the shared values (`design-quality` → `brand.md` step 4). On my yes: save the screenshots to `docs/design/screens/`, change the line to `**Look:** approved <date>`, commit, and go on.
+
 **Release tasks** (Go live, a store submission, a publish) are never run past their pre-release checks: they wait for me, and only the milestones that depend on them wait too.
 
 ## 3. Rules

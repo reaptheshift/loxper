@@ -1,6 +1,6 @@
 # Notes: Loxper's design principles (draft to review)
 
-Working notes for task 9 in `tasks.md`, from the owner's dictations and design course on 2026-12-24. Nothing here is in the packs yet. Not shipped.
+Working notes for task 9 in `tasks.md`, from the owner's dictations and design course on 2026-12-24. **Built into the packs on 2026-12-24** (`design-quality`, `app-design`, `site-design`, `site-components`, `site-motion`): change the rules there, this stays as the record of where each came from. Not shipped.
 
 **This is the guide for a project without a design.** It needs no Figma and no other design tool. When there is a design, that design is the answer: the briefing still covers the business, and the brand personality, the brand sheet and every choice of look below are skipped.
 
@@ -853,6 +853,8 @@ Asked before anything else, because it changes every question after it:
 7. Show it on the brand sheet. Correcting a marker they can see is easy; choosing one from nothing isn't.
 
 # Part 6. What this changes in Loxper
+
+Done on 2026-12-24, all but two things: the machine checks from Part 2 (only the 14 px change is in), and comparing the same small site and app made before and after.
 
 | Where | What |
 |---|---|

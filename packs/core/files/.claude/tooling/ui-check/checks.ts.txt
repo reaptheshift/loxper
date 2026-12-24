@@ -365,7 +365,10 @@ export const tapTargets: CheckFn = async (page, ctx) => {
   return result(5, "tap-targets", data.out);
 };
 
-/** 6. Body text ≥ 16 px below 768 px; form inputs ≥ 16 px everywhere. */
+/**
+ * 6. Text ≥ 16 px below 768 px, 14 px in buttons and captions; form inputs
+ * ≥ 16 px everywhere.
+ */
 export const readableText: CheckFn = async (page, ctx) => {
   await ensureHelpers(page);
   const narrow = ctx.viewport.width < 768;
@@ -380,9 +383,14 @@ export const readableText: CheckFn = async (page, ctx) => {
       for (const el of Array.from(document.querySelectorAll(textSelector))) {
         if (!h.hasDirectText(el) || !h.isVisible(el)) continue;
         if (el.closest("small") || h.flag(el, "allow-small")) continue;
+        const least = el.matches("button, [role='button'], figcaption")
+          ? 14
+          : 16;
         const size = parseFloat(getComputedStyle(el).fontSize);
-        if (size < MIN) {
-          out.push(`${h.describe(el)} text is ${size} px (needs ≥ 16 px)`);
+        if (size < least - 0.01) {
+          out.push(
+            `${h.describe(el)} text is ${size} px (needs ≥ ${least} px)`,
+          );
         }
       }
     }

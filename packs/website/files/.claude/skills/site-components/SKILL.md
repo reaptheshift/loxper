@@ -5,7 +5,7 @@ description: How to build a website's components - navbar and phone menu, accord
 
 # Site components
 
-Find the reference for what you're building and read it before writing markup. The code in the references is tested in Chromium and WebKit: start from it, then dress it in the project's design system.
+Find the reference for what you're building and read it before writing markup. The code in the references is tested in Chromium and WebKit: start from it, then dress it in the project's design system. **This holds for every page, a quick test page too.** A header or an FAQ written from memory comes out with a menu that stays behind and answers that jump open. When it's built, run the reference's own **Test** list.
 
 | Building | Read |
 |---|---|
@@ -13,9 +13,11 @@ Find the reference for what you're building and read it before writing markup. T
 | Accordion, FAQ, anything that expands | `references/accordion.md` |
 | Dialog, popover, dropdown | `references/dialogs.md` |
 | Button, link, hover and press | `references/buttons.md` |
+| **The first screen of a page,** without a design | `references/heroes.md` |
 | Hero, cards, testimonials, pricing, gallery, footer, pictures, video | `references/sections.md` |
 | Page structure, article, case study, 404, legal pages | `references/page-types.md` |
 | Forms, booking | `site-forms` skill |
+| Every text people read | `copywriting` skill |
 | Anything that moves | `site-motion` skill |
 
 ## Every component

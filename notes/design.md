@@ -5,7 +5,7 @@ Temporary working notes (2026-12-10). The owner wants to discuss this later; not
 ## Decided (2026-12-22)
 
 - **Discovery asks about design in every project people look at:** in the intake ("do you have a design, or sites you like?"), then `product.md` § Design or the website's own questions. Built.
-- **The owner will write the design principles,** one set per template and one for projects without a template. Given on 2026-12-24 for websites and in general: the draft is in `design-principles.md`, with the rules from the owner's design course. How text is written is in `copy-principles.md`. Web apps are still to come, except the dashboard rules: don't invent the rest. Where each goes:
+- **The owner will write the design principles,** one set per template and one for projects without a template. Given on 2026-12-24 for websites and in general: the draft is in `design-principles.md`, with the rules from the owner's design course. How text is written is in `copy-principles.md`. Web apps are still to come, except the dashboard rules: don't invent the rest. **All of it was built into the packs on 2026-12-24,** web apps included, with suggestions the owner still has to confirm (`tasks.md`, task 9). Where each went:
 
   | For | File | Now |
   |---|---|---|

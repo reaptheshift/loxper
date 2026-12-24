@@ -14,20 +14,21 @@ No section is built before the design system exists and is approved. After that,
 | Now | Read |
 |---|---|
 | The owner has a design in any form | `references/intake.md` |
-| There is no design, or only a direction | `references/no-design.md` |
+| There is no design, or only a direction | `references/no-design.md`, then the `design-quality` skill's `brand.md` |
 | Tokens, primitives, the `/design-system` page | `references/design-system.md` |
+| The values and rules of a good look, signs of a generated one | `design-quality` skill: `look.md`, `signs.md` |
 | Photos, illustrations, icons, video, a model to generate them | `references/assets.md` |
 
 ## Ask first
 
-In round 1: **"Do you have a design?"** with real options: a Figma file, HTML and CSS or screenshots, sites you like, nothing yet. Then ask for the file itself: a design is a prerequisite, like a password. Ask also whether phone and tablet versions exist, and for the logo, brand colors and fonts.
+In round 1: **"Do you have a design?"** with real options: a Figma file, HTML and CSS or screenshots, sites you like, nothing yet. Then ask for the file itself: a design is a prerequisite, like a password. Ask also whether phone and tablet versions exist, and for the logo, brand colors and fonts. **No design?** Say what happens then: a short conversation about the business and its customers, and a brand sheet they approve before anything is built.
 
 ## What Foundation produces
 
 1. `docs/design/README.md`: where the design lives, what was read, every gap and how it was filled, what the owner decided.
 2. `docs/design/screens/`: a picture of every page and state, phone and desktop, from the design. The tasks link to these, and verifiers compare against them.
 3. The design system in code, and `/design-system`.
-4. The owner's yes to `/design-system` and to one finished page, on a phone and on a desktop. Cheap to change now, expensive after ten sections.
+4. The owner's yes to `/design-system` and to one finished page, on a phone and on a desktop. Without a design: to the first two or three sections, and the run waits for it. Cheap to change now, expensive after ten sections.
 
 ## Working from it
 

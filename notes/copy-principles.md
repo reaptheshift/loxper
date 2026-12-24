@@ -1,6 +1,6 @@
 # Notes: how Loxper writes text (draft to review)
 
-The second half of task 9 in `tasks.md`, next to `design-principles.md`. Nothing here is in the packs yet. Not shipped.
+The second half of task 9 in `tasks.md`, next to `design-principles.md`. **Built into the packs on 2026-12-24** (`copywriting`, `marketing`): change the rules there, this stays as the record of where each came from. Not shipped.
 
 For every text people read on a website or in an app. When the owner brings finished texts, those are the texts: only section 5 applies, and only when they ask for it.
 

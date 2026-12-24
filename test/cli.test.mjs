@@ -406,7 +406,7 @@ test("Windows: install.ps1 works where PowerShell refuses script files", { skip:
   assert.match(res.stdout, /0\.5\.0/, out(res));
 });
 
-test("the website template's texts: short rules, skills with a description, and every file they point to exists", () => {
+test("the website template's texts: short rules, skills with a description", () => {
   const files = fileURLToPath(new URL("../packs/website/files/.claude", import.meta.url));
   const all = readdirSync(files, { recursive: true }).map(String).filter((f) => f.endsWith(".md"));
   for (const f of all) {
@@ -416,13 +416,31 @@ test("the website template's texts: short rules, skills with a description, and 
       assert.ok(text.trimEnd().split("\n").length <= 200, `${f} is longer than 200 lines`);
       assert.match(text, /^---\nname: [a-z-]+\ndescription: .{60,}\n---\n/, f);
     }
-    for (const [, ref] of text.matchAll(/`(references\/[\w.-]+)`/g)) {
-      const skill = join(files, f.split(/[\\/]/).slice(0, 2).join("/"));
-      assert.ok(existsSync(join(skill, ref)), `${f} points to ${ref}, which doesn't exist`);
-    }
-    for (const [, name] of text.matchAll(/`([a-z]+(?:-[a-z]+)+)` skill/g)) {
-      const known = [files, fileURLToPath(new URL("../packs/core/files/.claude", import.meta.url))].some((root) => existsSync(join(root, "skills", name)));
-      assert.ok(known, `${f} names the skill ${name}, which doesn't exist`);
+  }
+});
+
+test("every pack: a file a skill points to exists, and so does every skill it names", () => {
+  const packs = fileURLToPath(new URL("../packs", import.meta.url));
+  const core = join(packs, "core/files/.claude");
+  const vendor = JSON.parse(readFileSync(join(packs, "web-app/pack.json"), "utf8")).vendorSkills.flatMap((v) => v.skills);
+  for (const pack of ["core", "website", "web-app"]) {
+    const files = join(packs, pack, "files/.claude");
+    const skillsDir = join(files, "skills");
+    const roots = pack === "core" ? ["core", "website", "web-app"].map((p) => join(packs, p, "files/.claude")) : [files, core];
+    const hasFile = (skill, ref) => roots.some((root) => existsSync(join(root, "skills", skill, ref)));
+    for (const f of readdirSync(skillsDir, { recursive: true }).map(String).filter((f) => f.endsWith(".md"))) {
+      const [own] = f.split(/[\\/]/);
+      for (const line of readFileSync(join(skillsDir, f), "utf8").split("\n")) {
+        // A reference belongs to this skill, or to a skill the same line names.
+        const named = [...line.matchAll(/[`[]([a-z]+(?:-[a-z]+)*)[` ]/g)].map(([, name]) => name);
+        const skills = [own, ...named];
+        for (const [, ref] of line.matchAll(/`(references\/[\w./-]+\.\w+)`/g)) {
+          assert.ok(skills.some((skill) => hasFile(skill, ref)), `${pack}: ${f} points to ${ref}, which doesn't exist\n${line}`);
+        }
+        for (const [, name] of line.matchAll(/`([a-z]+(?:-[a-z]+)+)` skill/g)) {
+          assert.ok(vendor.includes(name) || roots.some((root) => existsSync(join(root, "skills", name))), `${pack}: ${f} names the skill ${name}, which doesn't exist`);
+        }
+      }
     }
   }
 });

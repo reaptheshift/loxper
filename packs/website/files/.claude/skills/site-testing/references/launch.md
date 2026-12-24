@@ -6,7 +6,9 @@ The Launch milestone's release task holds this list. An agent proves each line i
 
 **Content**
 - [ ] No `TODO(owner)`, no placeholder text, no draft that should be live
-- [ ] Every language complete, read by someone who speaks it: **you**
+- [ ] Every language complete
+- [ ] Every text that isn't in English read aloud and confirmed, by you or a person you named: **you**
+- [ ] The `copywriting` skill's check done on every page
 - [ ] Names, prices, address, phone, opening hours are right: **you**
 - [ ] Privacy policy, terms, company details, approved: **you**
 - [ ] Permission for client names, photos, testimonials: **you**

@@ -46,7 +46,7 @@ Automated (from the UI check tooling):
 3. **No clipped text:** no text is cut off by its container.
 4. **No overlap:** interactive elements don't overlap each other.
 5. **Tap targets:** on touch viewports (< 1024 wide), interactive elements are at least 44×44 px.
-6. **Readable text:** body text ≥ 16 px on phones; form inputs ≥ 16 px (prevents iOS zoom).
+6. **Readable text:** text ≥ 16 px on phones, 14 in buttons and captions; form inputs ≥ 16 px everywhere (prevents iOS zoom).
 7. **Images:** every image loads, isn't distorted (aspect ratio kept), and has `alt`.
 8. **Console and network:** no console errors, no failed requests (4xx/5xx), no broken links on the page.
 9. **Accessibility:** automated a11y scan (axe) shows no critical or serious issues.

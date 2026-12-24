@@ -4,7 +4,7 @@ import { tv } from '@/lib/variants';
 
 const button = tv({
   base: 'inline-flex min-h-11 items-center justify-center rounded-control px-6 transition-[background-color,color] duration-hover ease-out-soft',
-  variants: { variant: { primary: 'bg-accent text-on-accent hover:bg-accent-strong', secondary: 'border border-ink text-ink hover:bg-ink hover:text-page' } },
+  variants: { variant: { primary: 'bg-accent text-on-accent hover:bg-accent-strong', secondary: 'bg-quiet text-ink hover:bg-quiet-strong' } },
   defaultVariants: { variant: 'primary' },
 });
 

@@ -4,9 +4,11 @@
 - **Every control has a name that says what happens.** Visible text is that name: "Book a call", not "Click here". Only an icon without text gets an `aria-label`. Don't put an `aria-label` on a control that already has text: it replaces what people see, and voice control stops finding it.
 - **The pointer cursor is on everything that can be clicked** (the base styles do it).
 - **Hover exists only for a mouse or trackpad** (the `hover` variant in `global.css`). On touch, the pressed state answers instead. Nothing important shows only on hover.
-- **Timings come from the tokens:** about 90 ms for the press, 160 ms for hover, with the soft ease-out. Animate `transform`, `opacity` and color only.
-- **When the design has no hover states, design them**: one idea for the whole site (a darker fill, an arrow that moves 4 px, a soft sheen on the main button), used the same way everywhere. Restraint reads as quality.
-- At least 44 px high. One primary button per section.
+- **The timing comes from the tokens:** 150 ms for hover and press, with the soft ease-out. Animate `transform`, `opacity` and color only.
+- **Hover goes darker,** and a dark button goes lighter. When the design has no hover states, add at most one idea of the brand's own (an arrow that moves 4 px, a color that fills from one side) and use it everywhere.
+- **The second button is filled too,** in a quiet color. An outline next to a filled button is what every template does.
+- **Sizes:** text 16 px (`md`, `lg`), 14 in the header (`sm`). `lg` is only for the first screen and the last call to action.
+- At least 44 px high. One primary button per section, two buttons at most.
 - A button that sends something says so while it works ("Sending…"), keeps its width and can't be pressed twice.
 - A link that opens a new tab says so in its name. Only links to other sites do, and only when leaving would lose the visitor's work.
 
@@ -18,19 +20,20 @@ import { tv } from '@/lib/variants';
 
 const button = tv({
   base: [
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-6 text-center font-body',
-    'transition-[background-color,color,border-color,translate] duration-hover ease-out-soft',
-    'active:translate-y-px active:duration-press',
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-control text-center font-body',
+    'transition-[background-color,color,translate] duration-hover ease-out-soft',
+    'active:translate-y-px',
     'disabled:opacity-60 aria-disabled:opacity-60',
   ],
   variants: {
     variant: {
       primary: 'bg-accent text-on-accent hover:bg-accent-strong active:bg-accent-strong',
-      secondary: 'border border-ink text-ink hover:bg-ink hover:text-page active:bg-ink active:text-page',
-      quiet: 'px-0 text-accent underline decoration-1 underline-offset-4 hover:text-accent-strong hover:decoration-2',
+      secondary: 'bg-quiet text-ink hover:bg-quiet-strong active:bg-quiet-strong',
+      link: 'text-accent underline decoration-1 underline-offset-4 hover:text-accent-strong hover:decoration-2',
     },
-    size: { md: '', lg: 'min-h-13 px-8 text-lead' },
+    size: { sm: 'px-4 text-small', md: 'px-6 text-control', lg: 'min-h-13 px-8 text-control' },
   },
+  compoundVariants: [{ variant: 'link', class: 'px-0' }],
   defaultVariants: { variant: 'primary', size: 'md' },
 });
 

@@ -4,7 +4,7 @@ One file of values, a handful of primitives, one page that shows them. Lean on p
 
 ## 1. Tokens: `src/styles/global.css`
 
-Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exist and lint reports it. Only the project's names do. The values below are an example. Replace every one with the design's or, without a design, with the ones chosen from the owner's answers (`no-design.md`); keep the names and the structure.
+Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exist and lint reports it. Only the project's names do. **The colors, fonts and corners below are placeholders: never ship them as a site's look.** They come from the design or, without one, from the approved brand sheet (`no-design.md`). Keep the names and the structure. The sizes, the space and the motion are good defaults until the design says otherwise.
 
 ```css file=src/styles/global.css
 @import 'tailwindcss';
@@ -27,44 +27,49 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
   --ease-*: initial;
   --breakpoint-*: initial;
 
-  /* Color: named by job, never by hue. Check the contrast of every text and background pair once, here. */
-  --color-page: oklch(0.985 0.006 85);
-  --color-surface: oklch(0.955 0.012 85);
-  --color-ink: oklch(0.24 0.02 60);
-  --color-ink-soft: oklch(0.44 0.02 60);
-  --color-line: oklch(0.86 0.015 80);
-  --color-accent: oklch(0.45 0.13 35);
-  --color-accent-strong: oklch(0.38 0.12 35);
-  --color-on-accent: oklch(0.985 0.006 85);
-  --color-error: oklch(0.47 0.17 27);
+  /* Color, second layer: named by job. Components use only these. Check the contrast of every pair once, here. */
+  --color-page: var(--gray-0);
+  --color-surface: var(--gray-50);
+  --color-ink: var(--gray-900);
+  --color-ink-soft: var(--gray-700);
+  --color-ink-muted: var(--gray-600);
+  --color-line: var(--gray-200);
+  --color-quiet: var(--gray-100);
+  --color-quiet-strong: var(--gray-200);
+  --color-accent: var(--green-700);
+  --color-accent-strong: var(--green-800);
+  --color-on-accent: var(--gray-0);
+  --color-error: var(--red-700);
 
   /* Type: two families, one scale. clamp(phone, fluid, desktop). */
   --font-display: var(--font-display-file, Georgia), serif;
   --font-body: var(--font-body-file, system-ui), sans-serif;
-  --text-small: 1rem;
-  --text-body: clamp(1.0625rem, 1.02rem + 0.2vw, 1.1875rem);
-  --text-lead: clamp(1.1875rem, 1.1rem + 0.45vw, 1.4375rem);
-  --text-title: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem);
-  --text-heading: clamp(1.75rem, 1.4rem + 1.7vw, 2.75rem);
-  --text-display: clamp(2.25rem, 1.6rem + 3.2vw, 4.25rem);
+  --text-small: 0.875rem;
+  --text-control: 1rem;
+  --text-body: clamp(1rem, 0.958rem + 0.185vw, 1.125rem);
+  --text-lead: clamp(1.125rem, 1.083rem + 0.185vw, 1.25rem);
+  --text-title: clamp(1.375rem, 1.25rem + 0.556vw, 1.75rem);
+  --text-heading: clamp(2rem, 1.667rem + 1.48vw, 3rem);
+  --text-display: clamp(2.5rem, 1.75rem + 3.33vw, 4.75rem);
 
   /* Space: Tailwind's scale from one step, plus the two values every section shares. */
   --spacing: 0.25rem;
-  --spacing-gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
-  --spacing-section: clamp(3.5rem, 2.5rem + 5vw, 7.5rem);
-  --container-page: 75rem;
+  --spacing-gutter: clamp(1rem, 4.444vw, 4rem);
+  --spacing-section: clamp(4rem, 3rem + 4.444vw, 7rem);
+  --container-page: 82rem;
+  --container-medium: 60rem;
   --container-reading: 42rem;
 
-  --radius-control: 0.625rem;
-  --radius-card: 1.125rem;
-  --shadow-raised: 0 1px 2px oklch(0.24 0.02 60 / 0.06), 0 12px 32px oklch(0.24 0.02 60 / 0.1);
+  /* Corners follow the style of the site: rounded isn't the default. */
+  --radius-control: 0.25rem;
+  --radius-card: 0.5rem;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.1);
 
-  /* Motion: the only durations and easings on the site. */
+  /* Motion: three times (react, open, arrive), and nothing else on the site. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-soft: cubic-bezier(0.55, 0, 0.75, 0.2);
-  --transition-duration-press: 90ms;
-  --transition-duration-hover: 160ms;
-  --transition-duration-open: 280ms;
+  --transition-duration-hover: 150ms;
+  --transition-duration-open: 350ms;
   --transition-duration-reveal: 600ms;
 
   --breakpoint-sm: 40rem;
@@ -74,6 +79,20 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
 }
 
 @layer base {
+  /* Color, first layer: what each shade is. Nothing but the second layer uses these. */
+  :root {
+    --gray-0: oklch(1 0 0);
+    --gray-50: oklch(0.965 0 0);
+    --gray-100: oklch(0.925 0 0);
+    --gray-200: oklch(0.87 0 0);
+    --gray-600: oklch(0.5 0 0);
+    --gray-700: oklch(0.41 0 0);
+    --gray-900: oklch(0.21 0 0);
+    --green-700: oklch(0.44 0.09 160);
+    --green-800: oklch(0.36 0.08 160);
+    --red-700: oklch(0.47 0.17 27);
+  }
+
   :root {
     --header-height: 4.5rem;
     scroll-padding-top: calc(var(--header-height) + 1rem);
@@ -90,7 +109,7 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
     color: var(--color-ink);
     font-family: var(--font-body);
     font-size: var(--text-body);
-    line-height: 1.6;
+    line-height: 1.5;
     overflow-x: clip;
   }
 
@@ -162,7 +181,7 @@ export const tv = createTV({
   twMergeConfig: {
     extend: {
       theme: {
-        text: ['small', 'body', 'lead', 'title', 'heading', 'display'],
+        text: ['small', 'control', 'body', 'lead', 'title', 'heading', 'display'],
         radius: ['control', 'card'],
         shadow: ['raised'],
         spacing: ['gutter', 'section'],
@@ -172,16 +191,18 @@ export const tv = createTV({
 });
 ```
 
-- **Nothing is smaller than 16 px,** `text-small` included: the UI check fails on it. A legal line can be marked `data-ui-check="allow-small"`.
+- **What's meant to be read is at least 16 px on phones,** and form fields always are. `text-small` (14 px) is for buttons, the links in the desktop header, captions and other secondary lines. The UI check allows it in buttons and captions; another small line that's right to be small (a date, a legal line) is marked `data-ui-check="allow-small"`. A sentence never is.
+- **Three widths:** `wrap` for the page (1312 px), `max-w-medium` (960) for a section with little in it, `max-w-reading` (672) for long text. No others.
+- **60-30-10:** `page` and `surface` lead, a second color carries the headings or whole sections, `accent` is for what should be clicked. Add a token for the second color when the brand has one (`deep`, with `on-deep`).
 - **Names say the job** (`ink`, `accent`, `surface`), so a rebrand changes values and no component.
 - **No `clamp()`, hex, `rgb()` or font name anywhere else.** A computed value reaches CSS as a custom property: `style={{'--i': index}}`.
 - **CSS of its own.** When utilities can't say it (a grid trick, a pseudo-element, `@starting-style`), a component writes plain CSS in its own `<style>` block, using the tokens. Those classes start with `c-`, so lint tells them from a typo.
-- **A dark theme** only when the design has one: the same names with other values.
-- **Fonts** are self-hosted, two families at most, with the character sets the languages need (č ć ž š đ need Latin Extended). Astro: its Fonts API, with `cssVariable: '--font-body-file'`. Next.js: `next/font`, with `variable: '--font-body-file'`.
+- **A dark theme** only when the design has one or the owner asks: the job names stay and point to other shades.
+- **Fonts** (`design-quality` skill, `fonts.md`, when there's no design) are self-hosted, two families at most, with the character sets the languages need (č ć ž š đ need Latin Extended). Astro: its Fonts API, with `cssVariable: '--font-body-file'`. Next.js: `next/font`, with `variable: '--font-body-file'`.
 
 ## 2. Primitives: `src/components/ui/`
 
-Start with what the pages need: `Button`, `Section` (tone, spacing, the `wrap` container), `Heading`, `Text`, `Icon`, `Tag`. Each takes a few props (`variant`, `tone`, `size`, `class`), written with `tv` from `src/lib/variants.ts`, and has every state designed: rest, hover, focus, pressed, disabled. Then the composites the design repeats: `Card`, `Accordion`, `Field`.
+Start with what the pages need: `Button`, `Section` (tone, spacing, the `wrap` container), `Heading`, `Text`, `Icon`, `Tag`. `Text` with `size="small"` adds the UI check's mark by itself. Each takes a few props (`variant`, `tone`, `size`, `class`), written with `tv` from `src/lib/variants.ts`, and has every state designed: rest, hover, focus, pressed, disabled. Then the composites the design repeats: `Card`, `Accordion`, `Field`.
 
 ## 3. The page that shows it: `/design-system`
 

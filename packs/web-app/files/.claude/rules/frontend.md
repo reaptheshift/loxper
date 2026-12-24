@@ -6,6 +6,7 @@ paths:
 
 # Frontend
 
+- **Look:** every screen follows the `app-design` skill and the theme in `src/styles/globals.css`. shadcn's default look is never shipped. Words: `copywriting` skill.
 - **RSC default:** Server Components unless hooks/browser APIs require `"use client"`. Server shell + client leaf siblings. Skill: `components`.
 - **Naming:** kebab-case files/folders; PascalCase exports. Split folders hold only `.tsx` building blocks—no `index.tsx`, hooks, or tests inside.
 - **Loading:** server-fetched UI needs `loading.tsx` or Suspense with a layout-matched skeleton. Skill: `skeleton-loading`.

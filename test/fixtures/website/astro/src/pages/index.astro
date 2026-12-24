@@ -1,6 +1,9 @@
 ---
 import Accordion from '@/components/composites/Accordion.astro';
+import demo from '@/assets/demo.png';
+import demoPhone from '@/assets/demo-phone.png';
 import Dialog from '@/components/composites/Dialog.astro';
+import Film from '@/components/composites/Film.astro';
 import Button from '@/components/ui/Button.astro';
 import Base from '@/layouts/Base.astro';
 
@@ -14,6 +17,17 @@ const items = [1, 2, 3, 4].map((n) => ({ question: `Question number ${n}?`, answ
     <Button variant="secondary" data-dialog-open="ask">Ask a question</Button>
     <Dialog id="ask" title="Ask a question" closeLabel="Close"><p>Write to us.</p></Dialog>
   </div>
+  <section class="wrap py-section" aria-labelledby="film-title">
+    <h2 id="film-title" class="text-heading">How it works</h2>
+    <Film
+      poster={demo}
+      src="/films/demo.mp4"
+      phone={{ poster: demoPhone, src: '/films/demo.mp4' }}
+      alt="A test picture whose seconds count up"
+      labels={{ pause: 'Pause', play: 'Play' }}
+      chapters={[{ at: 0, label: 'First part' }, { at: 2, label: 'Second part' }]}
+    />
+  </section>
   <section class="wrap py-section" aria-labelledby="faq-title">
     <h2 id="faq-title" class="text-heading" data-reveal>Questions</h2>
     <Accordion {items} id="faq" />

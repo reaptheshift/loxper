@@ -18,7 +18,9 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
 | **12** | Website with everyone's achievements | 1, 7 | later, an extension |
-| **13** | Weekly version refresh can open its pull request | the owner (one setting) | now |
+| **13** | Weekly version refresh can open its pull request | the push to `main` | now |
+| **17** | Existing projects (`/adopt-project`) | a large real project | 0.6.0 |
+| **18** | Workflow checked on sample projects | – | before 1.0.0 |
 
 The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0.
 
@@ -32,7 +34,7 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 - [ ] Rename the repo on GitHub. **Owner decides the name** (★ `reaptheshift/loxper`).
 - [ ] Put the new address in `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`.
-- [ ] Push `main` and check the results on GitHub, Windows included.
+- [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet.)
 - [ ] Release 0.6.0 by `CLAUDE.md` → Release. **The owner publishes:** `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
 
@@ -46,8 +48,8 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 **Why:** it failed on December 14 and 21. The tests in it passed; GitHub refused the pull request.
 
-- [ ] **Owner:** GitHub → the repo's Settings → Actions → General → turn on "Allow GitHub Actions to create and approve pull requests".
-- [ ] Run "Refresh pinned versions" by hand and check that the pull request appears.
+- [x] GitHub → the repo's Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" is on (2026-12-23).
+- [ ] After Loxper is on `main`, run "Refresh pinned versions" by hand and check that the pull request appears.
 
 ---
 
@@ -169,8 +171,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Needs from the owner:** the design principles, in your own words. You decided on 2026-12-22 that you write them, so nobody invents them. For web apps a short list is enough.
 
-- [ ] **Web apps** (first): a design skill in `packs/web-app/` with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens.
-- [ ] **Websites:** change `site-design` and the core's `design-quality` list the way you want them.
+- [ ] **Web apps** (first): a design skill in `packs/web-app/` with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens. Built on 2026-12-24 (`app-design`), not tried on a real app yet; four of its choices are suggestions you haven't confirmed (density from use, what opens where, dark only when asked, short motion).
+- [x] **Websites:** change `site-design` and the core's `design-quality` list the way you want them. With `copywriting` and `marketing`, 2026-12-24.
 - [ ] **When there is a design** (Figma, HTML, pictures): web apps get the same path websites already have, with the design system before any screen.
 - [ ] Build the same small app and the same small site before and after, and compare the pictures.
 
@@ -193,15 +195,49 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** Loxper must not depend on Claude. Today the workflow runs only in Claude Code: the commands, agents, skills and permissions are in `.claude/`, all six agent files say `model: opus`, and `/autopilot` starts Claude's own subagents. Only the game's chat already runs other tools (Codex tested, Cursor not).
 
-- [ ] **Map it:** what each tool has for commands, agents, skills, permissions and parallel work: Claude Code, Codex, Cursor, Gemini CLI, OpenCode. Decide with the owner which ones 1.0.0 supports.
+**Decided by the owner (2026-12-23):** 1.0.0 works with all the well-known cloud models (Kimi and the like included) and with local models. It has to work from a terminal and from an editor; VS Code is the one we recommend.
+
+**Proposed way to connect them** (docs read 2026-12-23, nothing built or tried):
+- **A runner, not a plugin per editor:** Loxper starts each robot as a command in the project and reads its report. The same in any terminal and in VS Code's.
+- **Claude Code and Codex** directly, as the game already does (`game-agents.mjs`).
+- **OpenCode for the rest:** it takes any provider with a key (Kimi, DeepSeek, OpenRouter) and finds Ollama and LM Studio by itself, with a model per agent. It also reads `AGENTS.md` and `.claude/skills`.
+- **Later, if needed:** the Agent Client Protocol, one connection that Gemini CLI, Kimi CLI, Cursor, Copilot CLI and OpenCode all speak.
+- **Not:** Claude Code pointed at another company's model. Kimi and Ollama document it, but Anthropic doesn't support it, and it changes the whole session instead of one robot.
+- **Who runs on what** in one file of the project, asked once in planning. Today it's the `model:` line in `.claude/agents/*.md` (Claude models only), and changing it counts as an edit, so `update` then sets that file aside for merging.
+
+- [ ] **Map it:** what each tool has for commands, agents, skills, permissions and parallel work: Claude Code, Codex, Cursor, Gemini CLI, OpenCode. Confirm with the owner the list for 1.0.0.
 - [ ] **One source:** the workflow is written once, and `create-loxper` writes it for the tools you choose. `update` keeps them all current.
 - [ ] **A runner for any tool:** `/autopilot` gives a job to Claude, Codex or another tool with the same brief and gets the same report back. Start from `game-agents.mjs`.
 - [ ] **A model for each robot:** Rade on one, Toma on another, chosen once per project and shown in the game. When a tool is missing or out of quota, a clear message or the replacement you chose.
+- [ ] **One orchestrator per project, enforced:** today nothing stops a second `/autopilot` in the same project, and it would remove the first one's locks. The run writes who it is, and a second one refuses to start.
 - [ ] **The same limits everywhere:** what Claude isn't allowed to do, no other tool can do either.
 - [ ] **Local models** (Ollama, LM Studio): which jobs they're good enough for, with a short test before one gets a job.
 - [ ] **Prove it:** the same small project built with Claude alone, Codex alone and both together; compare the results, the time and the cost.
 
 **Done when** one milestone is built by a mixed Claude and Codex crew with every check passed, one robot works on a local model, a project can be run without Claude installed, and the documentation says so. Then 1.0.0.
+
+### 17. Existing projects (`/adopt-project`)
+
+**Why:** it was never run on real code, and planning after it treated the project as a new one.
+
+- [x] A way back, what is live, and what each command touches, before anything runs.
+- [x] A working branch when a push goes live; the owner's own `CLAUDE.md` merged; the backup first in the plan.
+- [x] `/plan-project` after it: only what comes next, nothing the docs already answer.
+- [x] Tried on a sample: a live booking site whose tests erase the live database.
+- [ ] **A copy of a large, old project of the owner's,** from `/adopt-project` to one built milestone.
+
+**Done when** that milestone is built, everything that worked before still works, and the real data was never touched.
+
+### 18. Workflow checked on sample projects
+
+**Why:** the commands and skills are text, and no test covers them. `/adopt-project` was checked by hand on 2026-12-23.
+
+- [ ] Keep a few small sample projects in `test/`: the booking site from task 17, a Rust command-line tool, a Python tool, an idea with no code.
+- [ ] A script that runs a command on each and checks facts, not wording: the data is untouched, the questions that must be asked are asked, the files are there.
+- [ ] Run by hand before each release that changes a command or a skill. It costs a few dollars, so never on every push.
+- [ ] The Rust and Python ones are also the stress test for projects without a template.
+
+**Done when** a release can't go out with a command that got worse without anybody noticing.
 
 ---
 
@@ -210,8 +246,8 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 | For | What |
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
-| 13 | One setting on GitHub |
 | 4 | Sounds made in code, or recorded |
 | 9 | The design principles, web apps first |
-| 11 | Which tools 1.0.0 must support |
+| 11 | A yes to the proposed way to connect them |
+| 17 | A copy of an old, larger project to try it on |
 | 12 | The domain, and what's public |

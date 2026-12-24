@@ -124,10 +124,10 @@ describe("bad fixture at 360×800", () => {
     expect(check(checks, 5).details).toContain("a#tiny-link");
   });
 
-  it("check 6 fails and names the small paragraph and input", () => {
+  it("check 6 fails and names the small button, paragraph and input", () => {
     expect(check(checks, 6)).toMatchObject({ pass: false });
     expect(check(checks, 6).details).toMatch(
-      /p#small-text[\s\S]*input#small-input/,
+      /button#small-button[\s\S]*p#small-text[\s\S]*input#small-input/,
     );
   });
 

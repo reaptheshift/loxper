@@ -19,7 +19,9 @@ Tested code for each of these: `site-components` and `site-motion` skills. Start
 - **The header** sticks to the top, hides on the way down and comes back on the way up. It never hides while the menu is open or focus is inside it.
 - **The page behind an open menu or dialog doesn't scroll.** Popovers and accordions leave the scroll alone.
 - **Escape closes** what is open, and focus returns to the control that opened it.
-- **Timings come from the tokens.** Closing is faster than opening. Animate `transform`, `opacity` and color.
+- **Timings come from the tokens:** 150 ms to react, 350 to open and close, 600 to arrive. Animate `transform`, `opacity` and color.
+- **What loops can be paused:** one `data-pause` button stops everything on the page that moves by itself (`site-motion` skill, `film.md`).
+- **The recipe first.** A header, a menu, an accordion, a dialog, a button or a film starts from its reference in the `site-components` or `site-motion` skill, never from memory.
 - **Reduced motion:** nothing moves, everything is still there.
 - **With scripts off or failed,** every text is readable, every link works, every form can be sent.
 

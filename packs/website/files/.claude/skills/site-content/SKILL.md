@@ -32,9 +32,7 @@ Lists longer than about 12 get pages, each with its own address. A search on a c
 
 ## Writing
 
-- **In the customer's words.** The first sentence of a section answers its heading.
-- Headings say something ("Ready in two weeks"), they don't label ("Our process").
-- Buttons say what happens: "Book a call", "See the prices".
-- Short sentences, one idea each. No filler ("In today's fast-paced world"), no claim without a fact behind it.
+**Load the `copywriting` skill for every text, and `marketing` for a page that should bring customers.** On top of them:
+
 - **The facts are the owner's.** Agents write drafts from what the owner gave and mark what they need: `TODO(owner): number of clients`. The launch check fails while a `TODO(owner)` is left.
-- Everything is written in every language, by someone who speaks it. An agent's translation is a draft until a person has read it (record who, in `docs/plan/PREREQUISITES.md`).
+- **Each language is written from the facts, not translated** from the other one. What isn't in English is a draft until the owner, or a person they name, has read it aloud and said yes: one item per language in `docs/plan/PREREQUISITES.md`, asked once, when whole pages can be read.

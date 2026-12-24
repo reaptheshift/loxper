@@ -13,7 +13,8 @@ Input: $ARGUMENTS
 
 1. Read `AGENTS.md`. Then read **`docs/constitution/Tech.md` first**: rows marked **Decided** there (with a template: the stack) are never asked again. Then `PRD.md`, `DB.md`, `docs/discovery/` and `docs/plan/` if they exist, and `.loxper/manifest.json` (`type`: the template, or `null` for none).
    Only **Decided** rows, discovery answers and, in an adopted project, code that exists count as decided. With a template, the app doesn't exist yet: it's set up after approval, in the layout the plan chooses. A template may leave part of the technology open (the website template leaves Astro or Next.js, hosting and the database **Proposed**): recommend each from the answers, by the template's planning skill.
-   **An adopted project** (`docs/discovery/adoption-gaps.md` exists, written by `/adopt-project`): the constitution describes the product as it is. Features marked **Live** exist and aren't planned again; discovery is about what comes next. Plan the gaps the adoption **Decision** chose (step 5). Draft content in PRD or DB is a starting point: turn it into ★ recommendations, don't treat it as agreed. There's no starter to build (step 7 writes only the project layer).
+   **An adopted project** (`docs/discovery/adoption-gaps.md` exists, written by `/adopt-project`): the constitution describes the product as it is. Features marked **Live** exist and aren't planned again; discovery is about what comes next. Plan the gaps the adoption **Decision** chose (step 5), and carry over everything under its **For the plan**: the working branch, the backup, the agreed tools, what must keep working. Draft content in PRD or DB is a starting point: turn it into ★ recommendations, don't treat it as agreed. There's no starter to build (step 7).
+   **Not adopted yet:** the project had code of its own before Loxper and there's no `adoption-gaps.md`, or it has no **Decision** → stop and tell me to run `/adopt-project` first.
 2. Load the `discovery-questions` skill, and the template's planning skill when it has one (`website-planning` for a website).
 3. Continue from the first step that isn't done:
 
@@ -24,6 +25,7 @@ Input: $ARGUMENTS
 | `brief.md` has no `## Shape` | 2. Shape: what it is, and what it starts from |
 | No `round-1.md` | 3. Round 1 |
 | No `round-2.md` | 4. Round 2 |
+| People look at it, there's no design, and `docs/discovery/brand.md` is missing | 4b. The look |
 | No `docs/plan/PLAN.md` | 5. Write the plan |
 | `PLAN.md` 🟡 Draft | 6. Present it, apply my changes, ask for approval |
 | `PLAN.md` 🔵 Approved, no `.claude/rules/project/structure.md` | 7. Set up |
@@ -35,7 +37,7 @@ Tell me in one line which step you're starting from.
 
 ## 1. Intake
 
-Follow `discovery-questions` → `references/intake.md`: save my description word for word, then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words and stop.
+Follow `discovery-questions` → `references/intake.md`: save my description word for word, then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words and stop. **In an adopted project** the conversation is about what comes next, not about the product from the beginning: `intake.md` → **An adopted project**.
 
 ## 2. Shape: what it is, and what it starts from
 
@@ -49,19 +51,26 @@ Read the question files `SKILL.md` names for this kind, product and surfaces, an
 
 About 15 follow-ups from the gaps, contradictions and implications of round 1 (`references/follow-ups.md`), same format. **Stop** and wait. Save `round-2.md`.
 
+## 4b. The look, when there's no design
+
+Only when people look at the product and there's no design to follow. Skip it with a design, for a tool without screens, and in an adopted project that keeps its look.
+
+Follow the `design-quality` skill's `references/brand.md`, step 1 and 2: say in one sentence why you're asking, then talk with me, **one question at a time**, explained as to somebody who has never ordered a design (`brand-questions.md`; for a web app, `app-design` → `references/start.md`). What I don't know, you guess and mark. Save the answers, the personality with its reasons, and what's a guess to `docs/discovery/brand.md`, then go on to step 5.
+
 ## 5. Write the plan
 
 Everything below is one package for one approval.
 
 1. **Check on the web before writing any version, price, setup command, API key format or sign-up step.** Use the official docs or registry, annotate `<!-- verified: <URL>, <date> -->`, trust the search over memory, and tell me when something was deprecated or replaced.
-2. **The foundation:** `docs/discovery/foundation.md` per the `project-foundation` skill: surfaces, where it runs, every piece with what it does for me, why and the cost, the code layout with its reason, environments, how it's proven, what I'll provide. Without a template it proposes the whole stack, the checks, the folder structure and the proof tools (`references/technology.md`).
+2. **The foundation:** `docs/discovery/foundation.md` per the `project-foundation` skill: surfaces, where it runs, every piece with what it does for me, why and the cost, the code layout with its reason, environments, how it's proven, what I'll provide. Without a template it proposes the whole stack, the checks, the folder structure and the proof tools (`references/technology.md`). In an adopted project it shows what's there and what this plan adds; nothing that works is replaced unless I asked for it.
 3. **The constitution:** fill every section of `docs/constitution/PRD.md`, `Tech.md` and `DB.md`, keeping each file's structure (if one is missing, create it with the sections the other commands reference: Tech.md needs § 1 stack, § 2 structure, § 3 conventions, § 4 services with the Prerequisites table, § 5 Checks and How changes are proven, and a decisions log). Write only what discovery supports; anything unknown stays `TBD` in that file's open questions. **Write what doesn't exist yet as planned, with the milestone that builds it** ("Planned, M02: the seed holds an admin, two educators…"), never in the present tense as if it were already there: every later task and verifier reads these docs as the truth about the code. Rows marked Decided stay as they are; in a template's Tech.md, keep the `{{…}}` placeholders in the Version column: setup fills them with the installed versions.
    - **DB.md:** under § 1, a `### Core tables` section with a Mermaid `erDiagram` of the core tables known now (the things the product stores, their key fields, how they connect), marked "draft: columns are settled per milestone".
    - **Tech.md § 5:** the Checks table with the commands that will exist after M01 (at least one command that runs the type check, lint, format check, unit tests and build in sequence, as far as the technology has them), marked "planned (M01)", and **How changes are proven** with a row per interface and its rung-2 tool (`proof-ladder` skill).
    - **Tech.md § 4:** the Prerequisites table: every credential, key, login, MCP access, account, dashboard step and test resource, where it goes, who provides it, which milestone needs it first.
 4. The one-line project description at the top of `AGENTS.md`, if it's still a placeholder.
 5. **Mode and milestones** (below), written to `docs/plan/PLAN.md` and one `MILESTONE.md` per milestone.
-6. **The prerequisites checklist:** `docs/plan/PREREQUISITES.md` per the `prerequisites` skill, every item for every milestone.
+   **Without a design:** also `docs/design/brand-sheet.html`, per `brand.md` step 3, made from `docs/discovery/brand.md`. It's approved together with the plan.
+6. **The prerequisites checklist:** `docs/plan/PREREQUISITES.md` per the `prerequisites` skill, every item for every milestone. In an adopted project with real data, its first item is the backup.
 7. Don't overwrite decisions already in the docs. If an answer contradicts one, list the conflict and ask.
 
 ### Mode
@@ -79,15 +88,16 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
   - the quality checks: type check, lint, format, unit test runner and the one command that runs them all; the formatter ignores `.claude/`, `docs/`, `AGENTS.md` and `CLAUDE.md` (agent-written Markdown, and Loxper's files must keep their bytes),
   - the proof tools from Tech.md § How changes are proven that setup didn't already install (`project-foundation` skill, **Ready for parallel building**; the web's UI check is installed there), each in an early task that the tasks needing it depend on,
   - the env example file and every outside service connected and verified (the values come from the Prepare step),
-  - for a project with a UI: base layout per surface, design tokens and shared components,
+  - for a project with a UI: base layout per surface, design tokens (from the design, or from the approved brand sheet) and shared components,
+  - **without a design, the look, as M01's last tasks:** the first screen and one or two parts of a different kind, in real words (`brand.md` step 4). `PLAN.md`'s status line gets `· **Look:** approve after M01`, and every build waits there for my yes,
   - the way a change reaches people: a deploy pipeline to preview or staging (web), a release build (apps, tools), a package publish (libraries), as far as M01 can go without production. The task that sets it up proves it once and writes the steps into the Project-specific notes; there is no "final deploy" task, because `/verify-milestone` deploys each verified milestone to staging,
   - the Checks table in Tech.md updated,
   - **the Project-specific notes in `AGENTS.md` kept current**: setup already wrote the run commands, the proof tools and the **Worktree setup**, so M01 runs each task in its own copy from the start. Each M01 task that adds something the notes describe (the all-checks command, the local database, the staging deploy) updates them in the same task. No separate notes task.
 
   No business features in M01. In light mode, M01 is about 6–10 plain tasks, not a tree of objectives.
-  **In an adopted project**, M01 completes only what's missing: the items above that don't exist yet, the **Blocking** gaps, and the **Risk** gaps unless the Decision puts them in the alignment milestone. With the Decision **Align**, M02 is "Bring the project in line" with the gaps it chose; with **Align as you go**, each milestone's Includes names the Drift gaps in the code it touches.
-- **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole. The **first public** release task also starts the `stage` branch for the work after it and updates the Git notes in `AGENTS.md` (an internal tool stays on `main`; a template that works on a staging branch from the start, like the website template, already has both).
-- **Branches only where they're needed** (AGENTS.md, Project-specific notes → Git): everything before the first public release is built on `main`, unless the template's `project-setup` skill names another working branch (the website template: `staging`, with `main` as the live site). Never plan a branch per milestone or feature.
+  **In an adopted project**, M01 completes only what's missing: the items above that don't exist yet, the **Blocking** gaps, and the **Risk** gaps unless the Decision puts them in the alignment milestone. Its first tasks make it safe to work: agents get a local store of their own and the tests can reach nothing else, before any task runs them. Every later task that touches a **Live** flow has a criterion that the flow still works. With the Decision **Align**, M02 is "Bring the project in line" with the gaps it chose; with **Align as you go**, each milestone's Includes names the Drift gaps in the code it touches.
+- **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole. The **first public** release task also starts the `stage` branch for the work after it and updates the Git notes in `AGENTS.md` (an internal tool stays on `main`; a template that works on a staging branch from the start, like the website template, already has both, and so does an adopted project that's live).
+- **Branches only where they're needed** (AGENTS.md, Project-specific notes → Git): everything before the first public release is built on `main`, unless the template's `project-setup` skill names another working branch (the website template: `staging`, with `main` as the live site) or the adoption Decision does: in an adopted project that's live, nothing is built on the branch that deploys it. Never plan a branch per milestone or feature.
 - No discovery milestone: this command is the discovery.
 - **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone. A feature split across milestones names each part in the coverage table.
 - **No dates, deadlines, estimates or owners.** Those are for people and live in the PM tool.
@@ -149,18 +159,18 @@ _Planned with `/plan-milestone M02`._
 
 ## 6. Present and approve
 
-Present, in this order: the foundation in a few lines (what it's made of, where it runs, the layout and why), the docs you filled (a short summary per file), the remaining `TBD`s, the default mode and why, the milestone list with dependencies, the coverage table, the prerequisites (Start now first, then the plans and costs that need my decision), and your assumptions. Then tell me:
+Present, in this order: the foundation in a few lines (what it's made of, where it runs, the layout and why), the docs you filled (a short summary per file), the remaining `TBD`s, the default mode and why, the milestone list with dependencies, the coverage table, the brand sheet when there is one (open it for me in the browser and ask: is this you?), the prerequisites (Start now first, then the plans and costs that need my decision), and your assumptions. Then tell me:
 
 > Review it in the plan viewer: `node .claude/tooling/plan-view/server.mjs`, then open the **Plan overview** page (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
-- commit everything this command wrote, and in an adopted project the adoption docs too: `Plan approved` (approving is asking you to commit it),
+- commit everything this command wrote, and in an adopted project the adoption docs too, on its working branch: `Plan approved`. If Loxper's own files aren't committed yet, commit them first, on their own (`Add Loxper`): the copies agents work in hold only what's committed (approving is asking you to commit it),
 - go on with step 7. If this session is already long (the intake, both rounds and the plan), suggest I continue in a new session with `/plan-project`: it resumes at setup.
 
 ## 7. Set up
 
-Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**. If the starter already exists (a `Starter app from Loxper`, `Starter app from Specpilot`, `Starter project` or `Empty project` commit, or with a template a `package.json`), skip straight to the project layer: a resumed session never runs setup twice. Otherwise, with a template that has a starter app, run its setup command (it builds the starter app, fills Tech.md's versions, runs the checks and commits); with a template that has none (the website template), prepare the empty project by its `project-setup` skill and commit `Empty project`; without one, the technology's starter command and a `Starter project` commit; in an adopted project, nothing to build. Then make it ready for parallel building (`project-foundation` skill: the proof tool, the Project-specific notes with the Worktree setup, one probe copy; commit `Ready for parallel work`), so M01's tasks each get their own copy and the live view shows the agents at work. Then write `.claude/rules/project/structure.md` (and, without a template, the stack rule), point Tech.md § 2 and § 3 at them, and commit `Project structure rules`. If setup fails, show me what failed and stop: nothing builds on a broken starter.
+Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**. If the starter already exists (a `Starter app from Loxper`, `Starter app from Specpilot`, `Starter project` or `Empty project` commit, or with a template a `package.json`), skip straight to the project layer: a resumed session never runs setup twice. Otherwise, with a template that has a starter app, run its setup command (it builds the starter app, fills Tech.md's versions, runs the checks and commits); with a template that has none (the website template), prepare the empty project by its `project-setup` skill and commit `Empty project`; without one, the technology's starter command and a `Starter project` commit; in an adopted project, nothing to build: the app that's there is the starter. Then make it ready for parallel building (`project-foundation` skill: the proof tool, the Project-specific notes with the Worktree setup, one probe copy; commit `Ready for parallel work`), so M01's tasks each get their own copy and the live view shows the agents at work. Then write `.claude/rules/project/structure.md` (and, without a template, the stack rule; in an adopted project both describe the code as it is: `project-foundation` § 3), point Tech.md § 2 and § 3 at them, and commit `Project structure rules`. If setup fails, show me what failed and stop: nothing builds on a broken starter.
 
 ## 8. Prepare
 

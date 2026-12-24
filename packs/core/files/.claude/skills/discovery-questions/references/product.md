@@ -47,6 +47,6 @@ Only when people look at it, and never for a website: `products/marketing-site.m
 - **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
 - **Does the design cover every screen and phones?** yes · the main screens only · desktop only · there's no design
 
-A design that exists is a prerequisite like a password: ask for the file itself. With none, the rules for a look that doesn't seem generated are in the `design-quality` skill (a template may bring its own).
+A design that exists is a prerequisite like a password: ask for the file itself. With none, the look is made with the owner after round 2: a short conversation, then a brand sheet they approve with the plan (`design-quality` skill, `brand.md`; for a web app, `app-design`). Don't ask about style here.
 
 Every account, key, login and test resource the project needs is collected **before building starts**, like a client handing a project to an agency. Don't ask whether; ask only who owns and pays (above).

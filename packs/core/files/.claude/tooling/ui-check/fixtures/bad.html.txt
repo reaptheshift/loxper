@@ -72,7 +72,10 @@
         >x</a
       >
 
-      <!-- 6: 13 px paragraph, 14 px input -->
+      <!-- 6: 13 px button and paragraph, 14 px input -->
+      <button id="small-button" style="height: 48px; font-size: 13px">
+        Small
+      </button>
       <p id="small-text" style="font-size: 13px">
         This paragraph is set at 13 pixels.
       </p>

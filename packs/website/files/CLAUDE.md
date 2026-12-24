@@ -39,7 +39,9 @@ To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs`.
 | `site-design` | Reading a design or making one, the design system, pictures and other assets |
 | `site-components` | Any component: navbar, accordion, dialog, buttons, sections, page types |
 | `site-motion` | Anything that moves |
-| `site-content` | Texts, languages, content files, a cloud CMS |
+| `copywriting` | Writing or changing any text people read, in every language |
+| `marketing` | What a page says and in which order, offers, prices, proof, a page that doesn't bring customers |
+| `site-content` | Where texts live, languages, content files, a cloud CMS |
 | `site-seo` | Titles, descriptions, sitemap, structured data, share images, favicons |
 | `site-agents` | Making the site readable and usable for AI agents: Markdown pages, `llms.txt`, WebMCP |
 | `site-forms` | Forms, booking, comments, stored visitor data |
@@ -47,7 +49,7 @@ To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs`.
 | `site-admin` | The admin dashboard for a client |
 | `site-testing` | End-to-end tests, links, Unlighthouse, the launch checklist |
 
-Spec-driven workflow skills: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `ui-verification`, `verification-orchestration`, `qa-testing`, `design-quality` (every UI task; the project's design wins over it), `parallel-runs`, `crew`.
+Spec-driven workflow skills: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `ui-verification`, `verification-orchestration`, `qa-testing`, `design-quality` (every UI task, and making a look when there's no design; the project's design wins over it), `parallel-runs`, `crew`.
 
 Vendor skills (`web-design-guidelines`, `find-skills`) are installed by `create-loxper` at pinned versions; reference them **by name only**.
 

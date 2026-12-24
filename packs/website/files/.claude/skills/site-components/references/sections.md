@@ -1,10 +1,10 @@
 # Sections and what they need
 
-Each section takes its content as props, has a tone, and works with one item and with many. **How it looks is the design's business.** This table only says how it works and what it must hold.
+Each section takes its content as props, has a tone, and works with one item and with many. **How it looks is the design's business,** and without a design the brand sheet's and `design-quality`'s. What it says and in which order is the `marketing` skill's. This table says how it works and what it must hold.
 
 | Section | Rules |
 |---|---|
-| **Hero** | The promise in the customer's words, one main action, the real product, place or person as the picture. On a phone the promise and the action are on the first screen. Its image is the largest thing on the page: load it eagerly with high priority, and only that one. |
+| **Hero** | Without a design, choose a layout from `heroes.md`. The promise in the customer's words, one or two buttons, the real product, place or person as the picture. On a phone the promise and the action are on the first screen. Its image is the largest thing on the page: load it eagerly with high priority, and only that one. |
 | **Logos** | Real clients, with permission. `alt` is the company's name. A moving strip can be paused and stops with reduced motion. |
 | **Cards** | A real `<ul>`. The link is on the title and stretched over the card, so the card is one target with a short name. Same height in a row, whatever the text length. |
 | **Testimonials** | Real people, their words untouched, name and role, a photo when there is one. `<figure>`, `<blockquote>`, `<figcaption>`. |
@@ -21,7 +21,7 @@ Each section takes its content as props, has a tone, and works with one item and
 
 - **Pictures** go through the framework: Astro's `<Picture formats={['avif', 'webp']}>`, Next.js `<Image>` with `images.formats` set to AVIF and WebP. Real `widths` and `sizes`, always a width and height. Everything below the first screen loads lazily.
 - **`alt` says what the picture shows and why it's here**, in the page's language. Decoration gets `alt=""`. Never "image of".
-- **Short silent loop** (under about 10 s): a file of its own, muted, `playsinline`, with a poster, under about 2 MB, paused off screen and with reduced motion.
+- **The product, a process, a place at work: a film before a still picture.** Silent, 5 to 25 seconds, under 4 MB, loaded when it comes near and paused off screen: the `Film` component in the `site-motion` skill, `film.md`.
 - **Real video** goes to a streaming service, so each visitor gets the right quality:
 
   | Use | When |

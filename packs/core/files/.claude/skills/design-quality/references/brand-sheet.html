@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- The brand sheet: copy to docs/design/brand-sheet.html, replace every value and every {{…}}, delete what doesn't apply.
+     The grays and the system font below are placeholders on purpose: never ship them. Rules: brand.md, look.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{Name}}: brand sheet</title>
+<style>
+  /* Load the two fonts here: @font-face, or a stylesheet link while the project has no code. */
+  :root {
+    --page: #ffffff; --surface: #eeeeee; --deep: #222222; --on-deep: #ffffff;
+    --ink: #1c1c1c; --ink-soft: #4a4a4a; --ink-muted: #666666;
+    --accent: #3a3a3a; --accent-strong: #1c1c1c; --on-accent: #ffffff;
+    --quiet: #dddddd; --quiet-strong: #cccccc;
+    --display: system-ui, sans-serif; --body: system-ui, sans-serif;
+    --corner: 4px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 16px/1.5 var(--body); }
+  section { padding: clamp(48px, 7vw, 96px) max(16px, calc((100% - 1120px) / 2)); }
+  section.surface { background: var(--surface); }
+  section.deep { background: var(--deep); color: var(--on-deep); }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; }
+  h1 { font-size: clamp(44px, 7vw, 88px); }
+  h2 { font-size: clamp(32px, 4vw, 48px); margin-bottom: 32px; }
+  h3 { font-size: 24px; }
+  p { max-width: 60ch; }
+  * + p { margin-top: 16px; }
+  dl { display: grid; grid-template-columns: minmax(96px, 160px) 1fr; gap: 16px 32px; margin-top: 32px; }
+  dt { font-weight: 700; }
+  .scales { display: grid; gap: 16px; list-style: none; padding: 0; }
+  .scales li { display: grid; grid-template-columns: 120px minmax(120px, 1fr) 140px minmax(0, 1.4fr); gap: 16px; align-items: center; }
+  .scales li > :first-child { text-align: right; }
+  .scales small { font-size: 14px; color: var(--ink-soft); }
+  .track { position: relative; height: 4px; background: var(--quiet-strong); }
+  .track::after { content: ""; position: absolute; top: -6px; left: calc(var(--at) * 1% - 8px); width: 16px; height: 16px; background: var(--ink); }
+  .lead .track::after { background: var(--accent); }
+  .lead > span { font-weight: 700; }
+  .guess::after { content: " Guess"; font-weight: 700; }
+  .palette { display: grid; grid-template-columns: 6fr 3fr 1fr; min-height: 200px; }
+  .palette > div { padding: 16px; }
+  .pairs, .buttons { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
+  .pairs span { padding: 12px 16px; border-radius: var(--corner); }
+  button { min-height: 44px; padding: 0 24px; border: 0; border-radius: var(--corner); background: var(--accent); color: var(--on-accent); font: 600 16px var(--body); cursor: pointer; transition: background-color 150ms; }
+  button:hover { background: var(--accent-strong); }
+  button.second { background: var(--quiet); color: var(--ink); }
+  button.second:hover { background: var(--quiet-strong); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (max-width: 760px) {
+    dl { grid-template-columns: 1fr; gap: 4px; } dd { margin-bottom: 16px; }
+    .scales li { grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+    .scales li > :first-child { text-align: left; }
+    .scales li > :nth-child(3) { grid-area: 1 / 2; text-align: right; }
+    .scales .track, .scales small { grid-column: 1 / -1; }
+    .palette { grid-template-columns: 4fr 3fr 2fr; }
+  }
+</style>
+</head>
+<body>
+
+<section>
+  <h1>{{Name, or the logo}}</h1>
+  <p>{{Is this you? What was understood from your answers. Correct what's wrong.}}</p>
+  <dl>
+    <dt>Product</dt><dd>{{What it does, for whom}}</dd>
+    <dt>Audience</dt><dd>{{Who they are, what situation they're in}}</dd>
+    <dt>Character</dt><dd>{{Two or three concrete words}}</dd>
+    <dt>World</dt><dd>{{The place or material it belongs to}}</dd>
+    <dt>Moments</dt><dd>{{The one or two places that get the most craft}}</dd>
+    <dt>Signature</dt><dd>{{One detail only this product would have}}</dd>
+  </dl>
+</section>
+
+<section class="surface">
+  <h2>Personality</h2>
+  <!-- --at: 0 to 100. class="lead" on the two or three furthest from 50. class="guess" on a reason that is one. -->
+  <ul class="scales">
+    <li class="lead"><span>Minimalistic</span><div class="track" style="--at: 80"></div><span>Expressive</span><small>{{"Their own words"}}</small></li>
+    <li><span>Serious</span><div class="track" style="--at: 50"></div><span>Playful</span><small class="guess">{{Reason}}</small></li>
+    <li><span>Professional</span><div class="track" style="--at: 50"></div><span>Casual</span><small>{{Reason}}</small></li>
+    <li><span>Corporate</span><div class="track" style="--at: 50"></div><span>Human</span><small>{{Reason}}</small></li>
+    <li><span>Calm</span><div class="track" style="--at: 50"></div><span>Energetic</span><small>{{Reason}}</small></li>
+    <li><span>Premium</span><div class="track" style="--at: 50"></div><span>Accessible</span><small>{{Reason}}</small></li>
+    <li><span>Classic</span><div class="track" style="--at: 50"></div><span>Modern</span><small>{{Reason}}</small></li>
+    <li><span>Safe</span><div class="track" style="--at: 50"></div><span>Bold</span><small>{{Reason}}</small></li>
+    <li><span>Simple</span><div class="track" style="--at: 50"></div><span>Experimental</span><small>{{Reason}}</small></li>
+    <li><span>Elegant</span><div class="track" style="--at: 50"></div><span>Raw</span><small>{{Reason}}</small></li>
+    <li><span>Friendly</span><div class="track" style="--at: 50"></div><span>Authoritative</span><small>{{Reason}}</small></li>
+    <li><span>Subtle</span><div class="track" style="--at: 50"></div><span>Attention-grabbing</span><small>{{Reason}}</small></li>
+  </ul>
+</section>
+
+<section>
+  <h2>Colors</h2>
+  <div class="palette">
+    <div style="background: var(--surface)">{{Name}}, 60%</div>
+    <div style="background: var(--deep); color: var(--on-deep)">{{Name}}, 30%</div>
+    <div style="background: var(--accent); color: var(--on-accent)">10%</div>
+  </div>
+  <div class="pairs">
+    <span style="background: var(--surface)">{{00.0}} text</span>
+    <span style="background: var(--surface); color: var(--ink-soft)">{{0.0}} soft text</span>
+    <span style="background: var(--surface); color: var(--ink-muted)">{{0.0}} muted text</span>
+    <span style="background: var(--accent); color: var(--on-accent)">{{0.0}} button</span>
+  </div>
+  <p>Contrast: 4.5 is the least allowed for text, 7 is the goal for long text.</p>
+</section>
+
+<section class="deep">
+  <h2>{{A real headline of this project}}</h2>
+  <h3>{{A real smaller heading}}</h3>
+  <p>{{Two or three real sentences, at the size people will read them.}}</p>
+  <p>{{Heading font}} and {{body font}}. {{Do they have every letter the languages need?}}</p>
+</section>
+
+<section>
+  <h2>Buttons, corners, pictures</h2>
+  <div class="buttons"><button type="button">{{Main action}}</button><button type="button" class="second">{{Second action}}</button></div>
+  <!-- Then: three icons from the pack, and two or three example pictures in the shape used here. -->
+</section>
+
+<section class="surface">
+  <h2>How it moves, how it talks</h2>
+  <dl>
+    <dt>Its own movement</dt><dd>{{The one movement that belongs to this brand}}</dd>
+    <dt>It says</dt><dd>{{A real sentence}}</dd>
+    <dt></dt><dd>{{Another one}}</dd>
+    <dt>It never says</dt><dd>{{A sentence that isn't them}}</dd>
+  </dl>
+</section>
+
+</body>
+</html>

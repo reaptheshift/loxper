@@ -46,6 +46,7 @@ Any change to the schema, a bucket, a cron job or the realtime publication goes:
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nextjs-docs`      | App Router / Server Actions / caching APIs                                                                                                  |
 | `folder-structure` | Where a file goes (details beyond the rule)                                                                                                 |
+| `app-design`       | Every screen: the look, density, tables, forms, dashboards, phones; making a look when there's no design                                    |
 | `components`       | `.tsx` design, RSC split, a11y                                                                                                              |
 | `skeleton-loading` | loading.tsx / Suspense skeletons                                                                                                            |
 | `optimistic-ui`    | Instant Server Action feedback                                                                                                              |
@@ -67,6 +68,8 @@ Spec-driven workflow skills:
 | `verification-orchestration` | Running `/verify-*` and `/autopilot` as the orchestrator             |
 | `qa-testing`                 | The QA agent: real usage and breaking a finished milestone           |
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |
+| `copywriting`                | Any text people read: labels, errors, empty states, emails, pages    |
+| `marketing`                  | Landing and pricing pages, sign-up, the first minutes in the app     |
 | `parallel-runs`              | More than one agent in the same checkout                             |
 
 Vendor skills (`shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills`) are **not** in the template—`create-loxper` installs them at pinned versions (`/setup-project skills` refreshes them); reference them **by name only**.
