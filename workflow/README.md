@@ -101,7 +101,7 @@ pnpm create loxper
 **On Windows,** paste this into PowerShell instead. It works with the settings Windows comes with, and offers to install Node.js if you don't have it:
 
 ```powershell
-irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/workflow/install.ps1 | iex
 ```
 
 If you have Node.js and PowerShell says that *running scripts is disabled on this system*, write `npx.cmd` instead of `npx` and any command here works: `npx.cmd create-loxper@latest`.

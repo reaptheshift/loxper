@@ -13,7 +13,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **Loxper speaks Serbian too.** Pick *Srpski* in the first question and everything after it is in Serbian: the questions, the summary, the steps, the errors and what to do next. Before, only the agents did. `update`, `remove` and `setup` use the project's language by themselves. Code, commits and docs stay in English.
 - **The first conversation covers more:** who signs in and what they may see, what people pay for, who changes the content after launch, and whether you have a design.
 - **Windows:**
-  - A one-line install for PowerShell that works with the settings Windows comes with and offers to install Node.js: `irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/install.ps1 | iex`.
+  - A one-line install for PowerShell that works with the settings Windows comes with and offers to install Node.js: `irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/workflow/install.ps1 | iex`.
   - Commands Loxper prints work in PowerShell (`npx.cmd`, no `&&`).
   - VS Code is found when `code` isn't on the PATH, and installing pnpm no longer needs an administrator.
 - **Adding Loxper to an existing project is safer, and planning knows it's there:**

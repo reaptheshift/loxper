@@ -164,7 +164,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  workflow:
     dependencies:
       '@clack/prompts':
         specifier: ^1.9.0

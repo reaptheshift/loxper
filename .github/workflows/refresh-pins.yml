@@ -1,7 +1,7 @@
 name: Refresh pinned versions
 
-# Every week: looks for newer releases of what the packs pin (packs/*/pack.json → `versions` and
-# `vendorSkills[].ref`, with scripts/refresh-pins.mjs) and tests them with `pnpm test` and
+# Every week: looks for newer releases of what the packs pin (workflow/packs/*/pack.json → `versions` and
+# `vendorSkills[].ref`, with workflow/scripts/refresh-pins.mjs) and tests them with `pnpm test` and
 # `pnpm test:e2e`. Passing → a pull request; the owner merges it and publishes by hand.
 # Failing → an issue (or a comment on the open one): a deliberate upgrade is needed.
 #
@@ -46,7 +46,7 @@ jobs:
         id: refresh
         run: |
           echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-          node scripts/refresh-pins.mjs
+          node workflow/scripts/refresh-pins.mjs
 
       - name: Test the newer versions
         id: tests
@@ -64,7 +64,7 @@ jobs:
           base=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef --jq .defaultBranchRef.name)
           branch="refresh-pins/$DATE"
           git checkout -B "$branch"
-          git add packs
+          git add workflow/packs
           git commit -m "Refresh pinned versions ($DATE)"
           git push --force origin "HEAD:refs/heads/$branch"
 
@@ -74,7 +74,7 @@ jobs:
             echo
             echo "Tests and the end-to-end run passed in this job ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). PRs opened with GITHUB_TOKEN don't start test.yml: re-run checks by closing and reopening, or trust this job's run."
             echo
-            echo "Before you publish: add a line under \`## Unreleased\` in CHANGELOG.md, then release as CLAUDE.md → Release says."
+            echo "Before you publish: add a line under \`## Unreleased\` in workflow/CHANGELOG.md, then release as workflow/CLAUDE.md → Release says."
           } > "$body"
 
           # A re-run on the same day updates its own pull request.
@@ -115,7 +115,7 @@ jobs:
             tail -n 60 "$RUNNER_TEMP/tests.log"
             echo "~~~"
             echo
-            echo "A deliberate upgrade is needed: CLAUDE.md → Refresh the pinned versions."
+            echo "A deliberate upgrade is needed: workflow/CLAUDE.md → Refresh the pinned versions."
           } > "$body"
 
           # One open issue at a time: later failures comment on it.
