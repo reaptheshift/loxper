@@ -37,6 +37,20 @@ test("a fresh project needs no update", () => {
   rmSync(dir, { recursive: true });
 });
 
+test("line endings changed by git on Windows aren't edits: update still replaces the file, and a real edit still counts", () => {
+  const dir = project();
+  const crlf = (rel) => writeFileSync(join(dir, rel), readFileSync(join(dir, rel), "utf8").replaceAll("\n", "\r\n"));
+  const up = ".claude/commands/qa.md", both = ".claude/commands/rework.md", gone = ".claude/commands/gone.md";
+  installedAs(dir, up, "old qa\nsecond line\n");
+  installedAs(dir, both, "old rework\n");
+  installedAs(dir, gone, "a file this version no longer has\n");
+  writeFileSync(join(dir, both), "old rework\nmy edit\n");
+  for (const rel of [up, both, gone, "AGENTS.md", ".claude/commands/implement.md"]) crlf(rel);
+  const plan = planUpdate(dir, readManifest(dir), packs);
+  assert.deepEqual([plan.update, plan.merge, plan.remove, plan.keep], [[up], [both], [gone], []]);
+  rmSync(dir, { recursive: true });
+});
+
 test("untouched files are updated, edited ones are merged or kept, the project's own files are left alone", () => {
   const dir = project();
   const up = ".claude/commands/qa.md", mine = ".claude/commands/review.md", both = ".claude/commands/rework.md";

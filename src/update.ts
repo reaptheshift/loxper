@@ -11,6 +11,7 @@ import {
   saveManifest,
   sha256,
   trackedHash,
+  withLf,
   workflowFiles,
 } from "./packs.js";
 
@@ -49,7 +50,7 @@ export function hasChanges(plan: UpdatePlan): boolean {
 /** Hash of the project's file as Specpilot 0.1.0 recorded it (AGENTS.md including Next.js's block). */
 function legacyHash(target: string, rel: string): string | null {
   const full = join(target, rel);
-  return existsSync(full) ? sha256(readFileSync(full)) : null;
+  return existsSync(full) ? sha256(withLf(readFileSync(full))) : null;
 }
 
 export function planUpdate(target: string, manifest: Manifest, packs: Pack[]): UpdatePlan {

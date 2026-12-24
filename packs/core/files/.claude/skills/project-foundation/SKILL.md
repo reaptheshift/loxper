@@ -88,7 +88,7 @@ flowchart LR
 ````
 
 Rules:
-- **Status values:** `Decided` (from the template or confirmed in discovery), `From the template`, `Proposed` (the owner confirms it by approving the plan).
+- **Status values:** `Decided` (from the template or confirmed in discovery), `From the template`, `Already there` (an adopted project: it's in the code and stays), `Proposed` (the owner confirms it by approving the plan).
 - One row per piece the owner would recognize or pay for. Tools only agents notice (formatter, linter) go in one row.
 - Costs as the provider states them today, with the plan name; "free while building" when that's true.
 - Without a template, the stack is proposed here (`discovery-questions` → `references/technology.md`): the checks, the folder structure and the proof tools are part of the proposal.
@@ -109,6 +109,10 @@ It needs no credentials. It builds the app in the project root; what the templat
 **With a template without a starter app** (`type` is `website`): there's nothing to copy, on purpose. Follow its `project-setup` skill: the working branch, an empty project with the chosen framework and the checks, the commit `Empty project`. Everything a visitor sees is built from the plan by its tasks.
 
 **Without a template:** run the technology's own starter command for the approved layout (for example `cargo init`, `uv init`, `flutter create .`) in the project root, never over Loxper's files (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.loxper/`, `.mcp.json`). Check versions on the web first. Make the formatter ignore `.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md` and `.mcp.json` (Loxper's files must keep their bytes, and agent-written Markdown isn't code). Run what the starter can already run (a build, an empty test run), then commit `Starter project`. Installing the checks and tools is M01's work.
+
+**An adopted project** (`docs/discovery/adoption-gaps.md` exists): there's nothing to build or scaffold, and nothing that works is replaced. Check three things on the working branch the Decision names, and stop at the first that isn't so: `git status` is clean, the branch isn't the one that deploys the live product, and the tag `before-loxper` exists. Then go on with **Ready for parallel building** as far as the project can today:
+- **The Worktree setup must not lead to real data.** A copy gets the project's env files only when every store they point at is local and disposable (adoption scan, **Safety**). Otherwise the notes say so and there's no Worktree setup yet: M01's first tasks give agents a local store, and the last of them writes the Worktree setup and tries it with a probe copy. Until then `/autopilot` uses the shared checkout.
+- The UI check runs once against the app's first page only when starting the app touches no real data; otherwise that's an M01 task too.
 
 **Ready for parallel building**, right after the starter is committed, so M01's tasks already run each in its own copy and prove their work with the real tools:
 
@@ -150,5 +154,9 @@ Decided in the plan (docs/discovery/foundation.md § Code layout). Wins over the
 ```
 
 **Without a template, also `.claude/rules/project/<technology>.md`** (≤ 50 lines, `paths:` scoped to the code's files when that's useful): the stack's own rules agents would otherwise guess, in the style of the core rules (one concern each, concrete): error handling, configuration and secrets, module boundaries and how the checks enforce them, naming, the framework's known traps, where its version-matched docs are. Check each against the official docs on the web.
+
+**In an adopted project, both describe the code as it is,** with paths that exist, not a tree it should have had:
+- `structure.md`: the surfaces, the scan's feature map (feature → its files), what is shared, the files that must not change, and **where new code goes**. With **Adopt as-is** and **Align as you go**, new features get their own folder by the `folder-structure` rule and existing code stays where it is until a task moves it. With **Align**, add the target tree under its own heading, marked "after M02".
+- `<technology>.md`: the conventions the code already follows (adoption scan, **Conventions**) and the owner's own instructions, then what's missing for this stack. A convention of the code wins over a general rule, unless the Decision says otherwise.
 
 Then update Tech.md § 2 **Folder structure** and § 3 to point at these files, and commit them with the setup (`Project structure rules`).

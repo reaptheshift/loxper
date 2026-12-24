@@ -167,13 +167,21 @@ export function sha256(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
+/** The file with LF line endings. A binary file (it holds a zero byte) stays as it is. */
+export function withLf(content: Buffer): Buffer {
+  if (!content.includes("\r\n") || content.includes(0)) return content;
+  return Buffer.from(content.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+}
+
 /**
- * The hash a file is tracked by. AGENTS.md is hashed without the framework's blocks, so
- * `next dev` rewriting them doesn't count as an edit.
+ * The hash a file is tracked by, the same for LF and CRLF: git on Windows gives a cloned project CRLF, and
+ * that isn't an edit. AGENTS.md is hashed without the framework's blocks, so `next dev` rewriting them
+ * doesn't count as an edit either.
  */
 export function trackedHash(rel: string, content: Buffer): string {
-  if (rel === "AGENTS.md") return sha256(withoutFrameworkBlocks(content.toString("utf8")) + "\n");
-  return sha256(content);
+  const text = withLf(content);
+  if (rel === "AGENTS.md") return sha256(withoutFrameworkBlocks(text.toString("utf8")) + "\n");
+  return sha256(text);
 }
 
 export function hashFile(target: string, rel: string): string | null {

@@ -1,0 +1,3 @@
+# The same bytes on every system. Git on Windows would otherwise write CRLF into the packs, and a file's
+# hash, which `update` compares, would depend on where it was checked out.
+* text=auto eol=lf

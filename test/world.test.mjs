@@ -3,15 +3,18 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
-const { ROBOTS, PLAYER } = await import(join(PV, "world-sprites.js"));
-const art = await import(join(PV, "world-art.js"));
-const model = await import(join(PV, "world-model.js"));
-const { createSim } = await import(join(PV, "world-sim.js"));
-const voice = await import(join(PV, "world-voice.js"));
-const { buildOverviewModel } = await import(join(PV, "overview-model.js"));
-const { buildState } = await import(join(PV, "server.mjs"));
+/** A module by its file. Windows refuses a plain path here ("D:\\…" reads as a protocol). */
+const load = (file) => import(pathToFileURL(join(PV, file)).href);
+const { ROBOTS, PLAYER } = await load("world-sprites.js");
+const art = await load("world-art.js");
+const model = await load("world-model.js");
+const { createSim } = await load("world-sim.js");
+const voice = await load("world-voice.js");
+const { buildOverviewModel } = await load("overview-model.js");
+const { buildState } = await load("server.mjs");
 
 const EXAMPLE = join(PV, "example");
 const exampleState = await buildState(EXAMPLE, { example: true });

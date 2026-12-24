@@ -27,6 +27,16 @@ The first conversation. The owner is the expert on their business, their users a
    - **Accounts, money, content and design are asked in every intake** they can apply to: they decide what the project is built with (`shape.md`), and owners rarely bring them up. Ask by what people do, not by feature: "Does anyone need to log in, and what do they see that others don't?", "Does anybody pay here, and for what?", "A month after launch, who changes a text or a price, and how?", "Do you have a design, or sites you like?".
 3. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. In the message, a heading per section and short bullets; no tables (a terminal breaks tables with long cells into stacked blocks). The saved brief keeps its table. When they confirm, save `docs/discovery/brief.md`.
 
+## An adopted project
+
+`docs/discovery/adoption-gaps.md` exists: the product is there, people may use it every day, and `PRD.md` says what it does. The conversation is about **what comes next**.
+
+- **Never ask what the constitution answers** (who uses it, how it earns, what it does today). Fill those rows of the checklist from `PRD.md`, `Tech.md` and `DB.md`, and show them in the playback for the owner to correct.
+- **Ask about the change:** what doesn't work today and for whom, who asked for it, the one new flow from first step to result, what success looks like, and which of the four ◆ it changes (a new kind of account, a new payment, new content, a new look).
+- **Ask what must not change:** the flows people depend on, habits of the staff, data other systems read, a time of day or week when nothing may go down.
+- **Ask what happens to what's already there** when the change needs it: old records without the new field, customers halfway through a flow, links people have saved.
+- Usually one or two messages. The brief gets one more section at the top, `## The product today` (three to five lines), and the rest is about the change.
+
 ## The checklist
 
 The intake is complete when each item has an answer (or is noted as open):

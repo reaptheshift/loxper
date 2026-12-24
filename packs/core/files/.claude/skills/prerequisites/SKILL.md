@@ -26,7 +26,7 @@ Everything agents can't do themselves: accounts, credentials, CLI and MCP logins
 
 ### P01 — <Service> account and API key
 - [ ] Provided
-- **Kind:** account · credential · CLI login · MCP access · dashboard/DNS step · permission · content · test resource · decision
+- **Kind:** account · credential · CLI login · MCP access · dashboard/DNS step · permission · content · test resource · backup · decision
 - **For:** <what it enables, with the Tech.md § 4 row>
 - **Who:** you | client | agent, once you log in
 - **Account and billing:** <whose account it is, who pays>
@@ -49,6 +49,7 @@ Rules:
 - **No secret values** in this file: names and where they go only.
 - **Names in the example env file now.** When an item puts values into an env file, add its names (empty) to the env example file in the same change that adds the item, so the guide can say "copy these lines" and the owner never types a name.
 - **Permissions.** Agents work in auto mode within `.claude/settings.json` (and `.claude/settings.local.json`). Every command a task, a verifier or the staging deploy must run against an outside system (a deploy, a database change, a secret, a DNS record) is checked there when the item list is written. A command that is denied or that asks becomes a **permission** item: what it does, on which target, and the narrowest rule that allows it (the template's own tool where one exists, such as `node .claude/tooling/supabase-staging.mjs`, rather than the raw command). Agents change the settings file at Prepare after the owner agrees; it takes effect in a new session, so it shares the one restart at the end. Production, force-pushes and anything that deletes stay asked.
+- **An adopted project's real data is backed up first.** One item per real store (`docs/discovery/adoption-gaps.md`, **For the plan**), kind **backup**, first in M01 and needed by its first task: a full dump, kept outside the repository and never committed, with its date and place on the item. **A backup counts once it has been restored:** the item's check restores it into an empty local store and compares the number of records per table with the source. The owner runs whatever needs production access, with a guide; agents run the restore and the comparison. A later milestone that changes the shape of existing data gets a fresh one.
 - **Decisions answered while planning are provided.** A decision or approval the owner gave in a question round is written as a ticked item that quotes where it was given: `- [x] Provided (2026-12-11: your answer in M02 planning, O02 question 4: a)`. It is never asked again.
 - **Standing approvals for staging.** An approval for agents to change a shared, non-production system (each verified milestone's database changes and functions going to staging) is asked once, as a standing rule, written in Tech.md § 5 **Deploy**, and holds for every later milestone until the owner changes it. Production never gets a standing approval.
 
