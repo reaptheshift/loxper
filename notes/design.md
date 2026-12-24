@@ -5,7 +5,7 @@ Temporary working notes (2026-12-10). The owner wants to discuss this later; not
 ## Decided (2026-12-22)
 
 - **Discovery asks about design in every project people look at:** in the intake ("do you have a design, or sites you like?"), then `product.md` § Design or the website's own questions. Built.
-- **The owner will write the design principles,** one set per template and one for projects without a template. Not written yet: don't invent them. Where each goes:
+- **The owner will write the design principles,** one set per template and one for projects without a template. Given on 2026-12-24 for websites and in general: the draft is in `design-principles.md`, with the rules from the owner's design course. How text is written is in `copy-principles.md`. Web apps are still to come, except the dashboard rules: don't invent the rest. Where each goes:
 
   | For | File | Now |
   |---|---|---|
@@ -42,7 +42,7 @@ Temporary working notes (2026-12-10). The owner wants to discuss this later; not
 ## Open questions
 
 - Which projects count as "has a UI"? (A CLI with a terminal UI? An admin page on an API?)
-- No design: does discovery ask about the brand (colors, logo, feel), or does the first visual pass propose and you react?
+- ~~No design: does discovery ask about the brand, or does the first visual pass propose and you react?~~ Both (the owner, 2026-12-24): a briefing, the brand personality read from it, a brand sheet to approve, then two or three sections to react to. See `design-principles.md`.
 - Design provided: which sources first? Figma MCP, HTML exports, images; all three?
 - Where does the design system live in the plan: inside M01 Foundation, or its own milestone?
 - Your web design-system method: when can it be written down as a skill?
