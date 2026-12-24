@@ -6,7 +6,7 @@ Discovery → project docs → milestones → tasks → implement → verify →
 
 This project was created with `npx create-loxper`. It has two parts:
 
-- **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.
+- **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and the Plan overview page.
 - **A template**, when the project uses one: `/plan-project` recommends it once it knows your project, and you decide. **Website** (Astro or Next.js, chosen while planning): rules and tested parts for the design system, navigation, forms, languages, SEO, AI agents, a client's admin, testing and launch; no starter app. **Web app** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
 
 ## The crew
@@ -49,11 +49,12 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 | `CLAUDE.md` | template | The stack guidance and a pointer to `AGENTS.md` |
 | `.claude/commands/` | both | The slash commands below |
 | `.claude/agents/` | both | Core, the crew: `implementer` (Rade), `reworker` (Spasa), `task-verifier`, `objective-verifier` and `milestone-verifier` (Toma), `qa-tester` (Vida); Sveta is the main session of every command. Web app: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator`. The website template adds none |
-| `.claude/skills/` | both | Core: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `qa-testing`, `ui-verification`, `verification-orchestration`, `design-quality`, `copywriting`, `marketing`, `parallel-runs`, `crew`, `project-build`. Web app: `app-design`, `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Website: `website-planning`, `project-setup` and the `site-…` skills (`design`, `components`, `motion`, `content`, `seo`, `agents`, `forms`, `services`, `admin`, `testing`). Vendor skills, installed fresh with the web app template (the website template installs the last two): `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
+| `.claude/skills/` | both | Core: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `qa-testing`, `ui-verification`, `verification-orchestration`, `design-quality`, `copywriting`, `marketing`, `parallel-runs`, `crew`. With the game: `game`, `project-build`. Web app: `app-design`, `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Website: `website-planning`, `project-setup` and the `site-…` skills (`design`, `components`, `motion`, `content`, `seo`, `agents`, `forms`, `services`, `admin`, `testing`). Vendor skills, installed fresh with the web app template (the website template installs the last two): `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
 | `.claude/rules/`, `conventions.md`, `validation-preferences.yaml` | template | Website: `design-system`, `markup`, `interaction`, `content`, `site-code`, `delivery`. Web app: always-on coding rules (code writing, simplicity, folder structure, backend placement, env vars, workflow), frontend/server/test rules, staged-agent conventions and validation preferences |
 | `.claude/settings.json` | core | Guard rails: force pushes refused, `git push` and PR merges ask. A template brings its own: web app refuses raw Supabase pushes and deploys, website lets agents push only `staging` |
 | `.claude/tooling/` | core | A ready `ui-check` (Playwright + axe, screenshots at 6 or 21 viewports, JSON report); M01 copies it into `scripts/` |
-| `.claude/tooling/plan-view/` | core | **The game**: your project as a city, with the crew at work in it. Start it with `npx create-loxper game` and open the link it prints. Carry each finished task's piece to the thing your project builds, and write to the crew, in full screen and with sound. **Talk** only reads; a message sent as **Work** may change files. The **Plan overview**, your plan as a page, is in its menu |
+| `.claude/tooling/plan-view/` | core | The **Plan overview**: your plan as a page. `node .claude/tooling/plan-view/server.mjs` prints its address. It only reads |
+| `.claude/tooling/game.mjs` | game | Starts the Loxper game for this project. Only there when you follow builds in the game |
 | `docs/constitution/PRD.md`, `Tech.md`, `DB.md` | core | Templates with the sections the commands rely on |
 | `docs/discovery/`, `docs/plan/` | core | Empty folders the planners fill |
 | `docs/agents/loxper/` | core | This guide |
@@ -80,14 +81,18 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 
 Stack layer (staged workflow, for one feature at a time): `/setup-project` · `/plan-feature` · `/review` · `/security-audit` · `/run-tests` · `/build-e2e-tests` · `/ui-qa` · `/validate` · `/commit` · `/push` · `/deploy-staging`.
 
-## Play it, and watch the crew work
+## Follow the build: in the terminal or in the game
+
+The plan, the agents and the checks are the same either way. You chose at setup, and can change it any time:
 
 ```sh
-npx create-loxper game            # your project
-npx create-loxper game --example  # a sample one, with a simulated run
+npx create-loxper@latest update --follow game      # or: --follow terminal
 ```
 
-It prints one link: open it in your browser. The crew stands at the tasks being built, checked and mended, and every finished task leaves a piece for the big thing your project builds. You choose where it stands, from a desert bazaar to a moon base (`P`). On your first visit Sveta shows you how to play (`H`), and finished builds from all your projects hang in your collection (`C`). Ctrl+C stops the game. Play often? `npm install -g create-loxper` once, then it's `loxper game`. Details: `.claude/tooling/plan-view/README.md`.
+- **In the terminal:** everything is in Claude Code. `/plan-status` says where the build stands.
+- **In the game:** your project is an 8-bit city in the browser. The crew stands at the tasks being built, checked and mended, and every finished task leaves a piece for the big thing your project builds. `/autopilot` opens it for every run.
+
+You can open the game whichever you chose: `npx create-loxper game`, or `npx create-loxper game --example` for a sample one. It's a package of its own (`loxper-game`), which npx gets the first time. It prints one link: open it in your browser. On your first visit Sveta shows you how to play (`H`). Ctrl+C stops it.
 
 ## The flow in one picture
 

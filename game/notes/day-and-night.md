@@ -2,6 +2,8 @@
 
 Working note (2026-12-23). Not shipped. The owner asked for this on 2026-12-23. Branch `connected-world`. `notes/connected-world.md` still holds, its rules first of all.
 
+**Since 2026-12-24** the game is on `main`, in `game/`, as the package `loxper-game`. The branches and folders this note names (`game`, `connected-world`, `../loxper-game`, `../loxper-world`) are history. Open work: `../../notes/tasks.md`.
+
 ## In the owner's words
 
 "I want you to add day and night mechanism… and a day and night clock, so we know when it's going to go dark, when it's going to be light… the traffic, people, and all the things need to [follow] that, like daily schedules. They need to go to their houses, only a few people are left, new creatures and new things appear in the night… different cars… we need to inject more life… and maybe a day counter."

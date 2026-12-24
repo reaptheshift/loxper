@@ -205,5 +205,5 @@ Sources: [Suno's terms update](https://suno.com/blog/suno-updates-tos) · [downl
 
 ## Later
 
-- **Getting the songs to other people.** About 23 songs are well over 45 MB: too much for the npm package, and plan-view is copied into every project's git. Plan: a music pack attached to a GitHub release, downloaded once per computer to `~/.loxper/music/` after the owner of that computer says yes.
+- **Getting the songs to other people.** About 23 songs are well over 45 MB: too much for the npm package. Plan: a music pack attached to a GitHub release, downloaded once per computer to `~/.loxper/music/` after the owner of that computer says yes.
 - **Work and calm as one song.** Suno can split a song into its instruments. Calm would be the song without drums and bass, work the whole song, and the change would happen in the middle of a phrase without anyone noticing. Worth trying with one environment once the first songs are chosen.

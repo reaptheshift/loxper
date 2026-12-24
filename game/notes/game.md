@@ -2,6 +2,8 @@
 
 Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-22; this is that idea turned into rules, decisions and the interfaces the parts are built against. Branch `game` (its own worktree, `../loxper-game`). Since 2026-12-23 the places are one connected world, much larger: `notes/connected-world.md` has its rules, contracts and files, and wins where the two differ.
 
+**Since 2026-12-24** the game is on `main`, in `game/`, as the package `loxper-game`. The branches and folders this note names (`game`, `connected-world`, `../loxper-game`, `../loxper-world`) are history. Open work: `../../notes/tasks.md`.
+
 ## The idea, in the owner's words
 
 - Every project builds one big thing (an engine, a vehicle, a house…) on a pedestal in its world. Milestones are its major parts, objectives the parts inside them, tasks the small pieces.
@@ -41,7 +43,7 @@ Working note (2026-12-22). Not shipped. The owner described the game on 2026-12-
 
 ## Files and who owns them
 
-All in `packs/core/files/.claude/tooling/plan-view/`. Browser modules, pure where it says pure (no DOM, no network, deterministic, run in Node for tests).
+All in `app/` (since 2026-12-24; before that in the workflow's `plan-view`). Browser modules, pure where it says pure (no DOM, no network, deterministic, run in Node for tests).
 
 | File | Job |
 |---|---|

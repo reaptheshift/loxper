@@ -2,6 +2,8 @@
 
 Working notes (2026-12-21), for the next session. Not shipped (`notes/` isn't in `package.json` → `files`). All of it is committed. **Open work is in `notes/tasks.md`.**
 
+**Since 2026-12-24** the game is on `main`, in `game/`, as the package `loxper-game`. The branches and folders this note names (`game`, `connected-world`, `../loxper-game`, `../loxper-world`) are history. Open work: `../../notes/tasks.md`.
+
 ## Done today
 
 - **Rename Specpilot → Loxper** (`create-loxper` 0.6.0): `src/brand.ts` holds every name; Specpilot projects are recognised everywhere and moved over by `update` (`findProject`, `scanLegacy`, `migrateLegacy`, `MOVED_PATHS`); `forwarder/` is the last `create-specpilot`. Tests: `test/migrate.test.mjs`, `test/forwarder.test.mjs`.

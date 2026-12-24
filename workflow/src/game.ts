@@ -78,7 +78,9 @@ function startGame(root: string | null): Promise<string> {
     child.on("close", (code) => {
       clearTimeout(patience);
       if (link) process.exit(code ?? 0);
-      failed(new GameError(`${t("The game didn't start.", "Igra nije krenula.")}\n${problems.trim()}`));
+      // npm explains a package it can't get in ten lines; the launcher's own last line says what to do.
+      const said = problems.split("\n").filter((line) => line.trim() && !/^npm (error|err!|warn|notice)/i.test(line));
+      failed(new GameError([t("The game didn't start.", "Igra nije krenula."), ...said].join("\n")));
     });
   });
 }

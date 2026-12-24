@@ -1,6 +1,6 @@
 # Tasks
 
-The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place.
+The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent), for both parts: the workflow (`workflow/`) and the game (`game/`). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place. **Choices nobody has made yet** are at the end.
 
 **Scope of the game:** the idea is complete. Tasks 3 to 8 and 14 to 17 finish and polish it; new game ideas go to the owner first (14 to 17 are the owner's, from 2026-12-23).
 
@@ -15,17 +15,20 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **7** | Game: achievements screen | the owner looks at it | 0.7.0 |
 | **14** | Game: townspeople | the owner tries them | 0.7.0 |
 | **15** | Game: how to play | the owner plays it through | 0.7.0 |
+| **16** | Game: choosing the place | the owner tries the road | 0.7.0 |
 | **17** | Game: one connected world | the owner walks through it | 0.7.0 |
-| **8** | Game: test everything, then join `main` | 3–7, 14–17 | 0.7.0 |
+| **18** | Game: day and night | the owner listens and stays up one night | 0.7.0 |
+| **8** | Game: test everything | 3–7, 14–17 | 0.7.0 |
 | **9** | Design module: web apps first, then websites | the owner's principles | 0.8.0 |
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
 | **12** | Website with everyone's achievements | 1, 7 | later, an extension |
 | **13** | Weekly version refresh can open its pull request | the push to `main` | now |
-| **17** | Existing projects (`/adopt-project`) | a large real project | 0.6.0 |
-| **18** | Workflow checked on sample projects | – | before 1.0.0 |
+| **21** | The workflow and the game as two separate parts | the owner tries it | before 0.6.0 is published |
+| **19** | Existing projects (`/adopt-project`) | a large real project | 0.6.0 |
+| **20** | Workflow checked on sample projects | – | before 1.0.0 |
 
-The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0.
+The release column is a proposal, from before the split: 0.6.0 and later are versions of the workflow, and the game now has its own, starting at 0.1.0. Fixed by the owner: task 11 comes before 1.0.0.
 
 ---
 
@@ -33,12 +36,14 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 ### 1. Loxper's own GitHub repo and npm package
 
+**On hold (the owner, 2026-12-24):** nothing goes to GitHub or npm until the owner says so, because the repo will probably change.
+
 **Why:** the package is still `create-specpilot` 0.5.0 for everyone, and the repo is still `reaptheshift/specpilot`. `create-loxper` isn't on npm yet.
 
-- [ ] Rename the repo on GitHub. **Owner decides the name** (★ `reaptheshift/loxper`).
-- [ ] Put the new address in `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`.
-- [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet.)
-- [ ] Release 0.6.0 by `CLAUDE.md` → Release. **The owner publishes:** `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
+- [ ] Rename the repo on GitHub, or start a new one. **Owner decides** (★ rename to `reaptheshift/loxper`: the history, the stars and the old links stay).
+- [ ] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
+- [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet. Nothing since then has run on Windows, the game's own tests never.)
+- [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` first (without it, choosing the game ends in "couldn't get it"), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
 
 **Done when**
@@ -56,9 +61,25 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 ---
 
+### 21. The workflow and the game as two separate parts
+
+**Why:** they are two different things, and not everyone wants a game (the owner, 2026-12-24).
+
+- [x] One folder, `loxper/`, with `workflow/` and `game/`, the whole history of both, one `main`.
+- [x] Two packages: `create-loxper` and `loxper-game`. Projects no longer hold a copy of the game (the workflow's package went from 6.1 to 1.9 MB unpacked).
+- [x] A question at setup: follow the build in the game or in the terminal. `update --follow` switches it, `loxper game` always works.
+- [x] A test that fails when one side changes the plan files' format without the other.
+- [ ] **The owner tries it** and says the split is right.
+- [ ] Then, with the owner's yes: point the `loxper` command on their Mac to this folder (`npm link` in `workflow/` and in `game/`), and delete the old folders (`../specpilot`, `../loxper-game`, `../loxper-world`) and the branches that are already in `main` (`game`, `connected-world`, `planning-flow`).
+- [ ] A copy somewhere other than this Mac: the commits since 2026-12-22 exist nowhere else.
+
+**Done when** the owner works only in this folder.
+
+---
+
 ## Game
 
-Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.md` there.
+Everything is in `game/`; how it's built is in `game/notes/game.md`.
 
 ### 3. Full screen
 
@@ -75,7 +96,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 **Why:** today there are nine short beeps (pick up, place, crane…). Walking, driving, voices and the environments are silent.
 
-**Decided (2026-12-23):** effects, voices and the air of each environment are made in code; the songs come from Suno. The owner makes them with the prompts in `notes/music.md`.
+**Decided (2026-12-23):** effects, voices and the air of each environment are made in code; the songs come from Suno. The owner makes them with the prompts in `game/notes/music.md`.
 
 - [x] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
 - [x] **Walking:** steps by surface. Redone 2026-12-23 after the owner listened: nine different ones for each surface, heard exactly when a foot comes down, heavier with something in the hands.
@@ -101,7 +122,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 - [ ] **List** every flow: first visit, character by hand and from a photo, walking, talking and writing with attachments, a piece by hand, by trailer and by crane, blueprint, map, yard, a piece returned to rework, a finished milestone, the finished build, a plan that grows, a lost server, a missing key.
 - [ ] **Go through each one** in all nine places, with pictures. Write down what's unclear, ugly or slow, worst first.
-- [ ] **Check the old list too** (`notes/loxper-world.md`): robots small and easy to miss, bubbles covering what's above them, robots fading out instead of walking, a robot's number changing during a run.
+- [ ] **Check the old list too** (`game/notes/loxper-world.md`): robots small and easy to miss, bubbles covering what's above them, robots fading out instead of walking, a robot's number changing during a run.
 - [ ] **Show the owner the findings,** then improve: look, movement, feedback, what's clickable.
 - [ ] Take the same pictures again and put them side by side.
 
@@ -136,7 +157,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 **Why:** the owner wants the city to be full of people who walk about, talk to each other and to you (2026-12-23).
 
-**Decided by measuring:** the game can draw hundreds; the default is up to 130, so the streets stay clear. Between themselves people say written lines, with real facts from the project. A small model on your computer answers only when you talk to someone, and only when you turn it on. The measurements are in `notes/game.md`.
+**Decided by measuring:** the game can draw hundreds; the default is up to 130, so the streets stay clear. Between themselves people say written lines, with real facts from the project. A small model on your computer answers only when you talk to someone, and only when you turn it on. The measurements are in `game/notes/game.md`.
 
 - [x] People with their own look, name, job and character, 17 jobs in each environment.
 - [x] **They change with the environment** (the owner, 2026-12-23): clothes, what they carry, how they move and what they talk about.
@@ -178,7 +199,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 ### 17. One connected world
 
-**Why:** "it doesn't make a lot of sense to travel to the moon with a motorbike" (the owner, 2026-12-23). The places become one world, much larger, each with a life of its own. Rules and contracts: `notes/connected-world.md`.
+**Why:** "it doesn't make a lot of sense to travel to the moon with a motorbike" (the owner, 2026-12-23). The places become one world, much larger, each with a life of its own. Rules and contracts: `game/notes/connected-world.md`.
 
 - [x] Nine places on one map: the underworld and the other side are new. Two hidden portals.
 - [x] Each way in its own way: road, mountain path, sea, night train, rocket, ice cave, mine lift, portals, each with its own scenery on the trip.
@@ -196,7 +217,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 ### 18. Day and night
 
-**Why:** "we need to inject more life and add day and night as well" (the owner, 2026-12-23): a clock that shows when it gets dark, daily schedules, only a few people at night, new creatures and things. Rules and contracts: `notes/day-and-night.md`.
+**Why:** "we need to inject more life and add day and night as well" (the owner, 2026-12-23): a clock that shows when it gets dark, daily schedules, only a few people at night, new creatures and things. Rules and contracts: `game/notes/day-and-night.md`.
 
 - [x] One clock, saved with the game: a day takes 24 minutes. Every place has its own sun.
 - [x] The dial: the day, the time, how long until dark or light.
@@ -209,18 +230,19 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 **Done when** the owner has seen a whole day go by and nothing looks out of place.
 
-### 8. Test everything, then join `main`
+### 8. Test everything
 
 - [ ] Play one real project from an empty field to the finished build, with a real `/plan-project` that draws the blueprint and a real `/autopilot`.
 - [ ] Chrome, Safari and Firefox on a Mac; Chrome and Edge on Windows.
 - [ ] A plan with more than 120 tasks stays smooth.
-- [ ] The game's tests on Windows: most load files with `import(join(…))`, which needs `pathToFileURL` there.
+- [ ] The game's tests on Windows. They load files the way Windows needs since 2026-12-24, but have never run there.
 - [ ] Codex in Work, Cursor in Talk and Work, attachments of every allowed kind.
 - [ ] Check whether Codex in Talk can read `.env` files and files outside the project; close it or say it clearly in the chat.
-- [ ] The main flows as an automatic browser test in `test/`, so they're checked on every change.
-- [ ] Merge into `main`, all tests, release 0.7.0.
+- [ ] The main flows as an automatic browser test in `game/test/`, so they're checked on every change.
+- [x] On `main` (2026-12-24, as its own part).
+- [ ] Release it as `loxper-game`.
 
-**Done when** every flow from task 5 works in every browser above, no known fault loses the player's work, and the game is on `main`.
+**Done when** every flow from task 5 works in every browser above and no known fault loses the player's work.
 
 ### 12. Website with everyone's achievements (later, an extension)
 
@@ -241,24 +263,24 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 ### 2. Try the website template from idea to launch
 
-**Why:** its code is tested, the conversation and the building never were (`notes/website-template.md` → Not proven yet).
+**Why:** its code is tested, the conversation and the building never were (`workflow/notes/website-template.md` → Not proven yet).
 
 - [ ] Choose a real small site: Astro, one form, two languages. (The landing page from task 12 would fit, once its content is decided.)
 - [ ] `/plan-project` from the first message to an approved plan: note every question that was unclear, missing or unnecessary.
 - [ ] Build it with `/autopilot`, deploy to staging, send the form, check the email arrives.
 - [ ] Do it once without a design and once with one.
-- [ ] Fix what was found in `packs/website/`, then plan the same idea again and compare.
+- [ ] Fix what was found in `workflow/packs/website/`, then plan the same idea again and compare.
 - [ ] Try the rest of the "Not proven yet" list: Next.js on Cloudflare, the admin, `/site-checkup`.
 
 **Done when** a site made only through Loxper runs on staging with a working form, two languages and 90 or more in Unlighthouse, and nobody fixed its code by hand.
 
 ### 9. Design module: web apps first, then websites
 
-**Why:** many people start without a design, and the result then looks generated. (Heard as "node design" in the dictation; read as **no design**, the open topic in `notes/design.md`.)
+**Why:** many people start without a design, and the result then looks generated. (Heard as "node design" in the dictation; read as **no design**, the open topic in `workflow/notes/design.md`.)
 
 **Needs from the owner:** the design principles, in your own words. You decided on 2026-12-22 that you write them, so nobody invents them. For web apps a short list is enough.
 
-- [ ] **Web apps** (first): a design skill in `packs/web-app/` with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens. Built on 2026-12-24 (`app-design`), not tried on a real app yet; four of its choices are suggestions you haven't confirmed (density from use, what opens where, dark only when asked, short motion).
+- [ ] **Web apps** (first): a design skill in `workflow/packs/web-app/` with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens. Built on 2026-12-24 (`app-design`), not tried on a real app yet; four of its choices are suggestions you haven't confirmed (density from use, what opens where, dark only when asked, short motion).
 - [x] **Websites:** change `site-design` and the core's `design-quality` list the way you want them. With `copywriting` and `marketing`, 2026-12-24.
 - [ ] **When there is a design** (Figma, HTML, pictures): web apps get the same path websites already have, with the design system before any screen.
 - [ ] Build the same small app and the same small site before and after, and compare the pictures.
@@ -303,7 +325,7 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 **Done when** one milestone is built by a mixed Claude and Codex crew with every check passed, one robot works on a local model, a project can be run without Claude installed, and the documentation says so. Then 1.0.0.
 
-### 17. Existing projects (`/adopt-project`)
+### 19. Existing projects (`/adopt-project`)
 
 **Why:** it was never run on real code, and planning after it treated the project as a new one.
 
@@ -315,11 +337,11 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 
 **Done when** that milestone is built, everything that worked before still works, and the real data was never touched.
 
-### 18. Workflow checked on sample projects
+### 20. Workflow checked on sample projects
 
 **Why:** the commands and skills are text, and no test covers them. `/adopt-project` was checked by hand on 2026-12-23.
 
-- [ ] Keep a few small sample projects in `test/`: the booking site from task 17, a Rust command-line tool, a Python tool, an idea with no code.
+- [ ] Keep a few small sample projects in `test/`: the booking site from task 19, a Rust command-line tool, a Python tool, an idea with no code.
 - [ ] A script that runs a command on each and checks facts, not wording: the data is untouched, the questions that must be asked are asked, the files are there.
 - [ ] Run by hand before each release that changes a command or a skill. It costs a few dollars, so never on every push.
 - [ ] The Rust and Python ones are also the stress test for projects without a template.
@@ -333,10 +355,52 @@ Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.
 | For | What |
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
+| 21 | A look at the split: both ways of following a build |
 | 4 | Your ears on the nine places, the new steps and engines first |
 | 14 | An hour in the city: how many people, what they say, whether free talk stays |
 | 15 | The first two minutes with Sveta, as if you had never seen the game |
 | 9 | The design principles, web apps first |
 | 11 | A yes to the proposed way to connect them |
-| 17 | A copy of an old, larger project to try it on |
+| 19 | A copy of an old, larger project to try it on |
 | 12 | The domain, and what's public |
+
+---
+
+## Choices still open
+
+Gathered 2026-12-24 from the notes, the branches and the conversations. ★ is the recommendation; nothing here is decided. Move a line to its task when it is.
+
+**Repository and publishing**
+- Rename the GitHub repo (★) or start a new one; keep it public (★) or not. On hold until the owner says so.
+- Claim the npm names `loxper-game` and `loxper`: both were free on 2026-12-24.
+- [Pull request 1](https://github.com/reaptheshift/specpilot/pull/1) (`loxper-0.6.0`) is older than all of this: close it when the new `main` goes up (★).
+- The version refresh of 2026-12-21 (branch `refresh-pins/2026-12-21` on GitHub, one file) isn't taken: run the refresh again after the push (★). The one of 2026-12-14 is out of date.
+- The domain, and the `loxper` organisation on GitHub.
+
+**Design and planning** (`workflow/notes/design-principles.md`, `workflow/notes/design.md`)
+- Four choices for web apps are suggestions: how dense a screen is comes from how it's used; what opens in a page, a side panel or a dialog; dark mode only when asked for; short motion.
+- Example apps the owner likes and doesn't like, to check those rules against.
+- The ten brand questions, tried on somebody who has never ordered a website: where do they stop?
+- Which heroes and fonts from the lists the owner would never use, and what's missing.
+- Which projects count as having a screen (a terminal program? an admin page on an API?), and whether the design system is part of M01 or a milestone of its own.
+- When there is a design: which source comes first (Figma, HTML, pictures).
+- Not done: a real `/plan-project` with the new design conversation, and the same small app and site built before and after.
+
+**Projects without a template** (`workflow/notes/no-template-projects.md`)
+- May planning install skills and VS Code extensions for the technology it chose, or is that left to the owner?
+- 300 lines as the soft limit for a file: confirm after the stress tests.
+
+**Website** (`workflow/notes/website-template.md`, `workflow/notes/website-admin.md`)
+- Payload or EmDash as a client's admin: decided by the trial on one of the owner's own sites.
+- What was never tried for real: Next.js on Cloudflare, live deploys, the admin, `/site-checkup` on a live site, Firefox and real phones.
+
+**Game**
+- Not yet tried or heard by the owner: the road and the trips, the connected world, day and night, the collection, Sveta's round, the townspeople and free talk, all the new sounds and songs.
+- Is a 24-minute day the right length?
+- When a project moves: the build moves along when it suits the new place or has a piece in it, and changes otherwise. Is that right?
+- Only ideas: a bed to sleep in until morning, a second build in another place, small games in the places to find, people who remember you.
+- May the Suno songs be handed out to other people? Ask Suno. No downloads until 2027-01-09.
+- In the terminal way of working, the game shows no robots for a run in the shared checkout (nobody tells it who works where). Fine (★), or should the workflow always write that file?
+
+**Any agent** (task 11)
+- A yes to the proposed way: Loxper starts each robot as a command; Claude Code and Codex directly, OpenCode for the rest.

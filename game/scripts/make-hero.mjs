@@ -1,4 +1,4 @@
-// The README hero (../assets/loxper.png): a real corner of the game, with the example plan, a build that's
+// The README hero (../workflow/assets/loxper.png): a real corner of the game, with the example plan, a build that's
 // half done, the crew at work and the owner bringing the next piece. Everything is drawn by the page's own painters.
 // Run: node scripts/make-hero.mjs [environment] [build]
 import { writeFileSync } from "node:fs";
@@ -129,6 +129,6 @@ A.text(s, `${blueprint.name}: ${done.size} of ${order.length} pieces in place. T
 A.box(s, W - 45, H - 42, 32, 32, "#2b2b36", "#93a1b2");
 paintCharacterPortrait(A.offsetSurface(s, W - 45, H - 42), owner, 0, 0, 32);
 
-const file = out_ ?? join(HERE, "..", "..", "assets", "loxper.png");
+const file = out_ ?? join(HERE, "..", "..", "workflow", "assets", "loxper.png");
 writeFileSync(file, s.toPNG(3));
 console.log(`wrote ${file}`);

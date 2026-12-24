@@ -1,10 +1,10 @@
-# Working on Loxper
+# Working on the Loxper workflow
 
-This repo is **Loxper itself** (called Specpilot up to 0.5.0): the `create-loxper` npm package, which creates projects set up for spec-driven agentic development in Claude Code. It is not an app. This file is for any agent working on this repo; it is not shipped to users (only what `package.json` → `files` lists is).
+This is the npm package `create-loxper` (called Specpilot up to 0.5.0), which creates projects set up for spec-driven agentic development in Claude Code. It is not an app. The root `CLAUDE.md` says how it meets the game (`../game/`); this file is for any agent working on the workflow, and isn't shipped to users (only what `package.json` → `files` lists is). Paths here start in `workflow/`.
 
 Owner: Mihajlo Andjelkovic (Miksadev). GitHub: `reaptheshift/specpilot` (public, branch `main`). npm: `create-loxper` (account `miksadev`); `create-specpilot` is the old name, and its last version (`forwarder/`) only runs `create-loxper`.
 
-**Open work:** `notes/tasks.md`, the owner's list. Tick a box there when it's done and checked.
+**Open work:** `../notes/tasks.md`, the owner's list. Tick a box there when it's done and checked.
 
 ## The model: factory, box, house
 
@@ -28,12 +28,8 @@ packs/
     files/                  copied into the project as is: AGENTS.md, CLAUDE.md (no-template version),
                             .claude/ (agents, commands, skills, tooling, settings.json),
                             docs/ (constitution templates, guide)
-    files/.claude/tooling/plan-view/  the local server and its two pages: the game (`/`) and the Plan overview
-                            (`/overview`). The game: `world*.js`, `game-*`, `city-*`, `build-*`, `player-art.js`,
-                            `vehicles.js`, `sound-*`, `townsfolk.js`, `folk-wear.js`, `folk-voice.js`. No packages, no build step, no sound files. The game can write: its save, the blueprint,
-                            the owner's collection of builds (`~/.loxper/builds`, never in a test: set `LOXPER_BUILDS`),
-                            and files when the owner sends a robot a message as Work. Contracts: notes/game.md; the
-                            songs, which aren't in the repo: notes/music.md
+    files/.claude/tooling/plan-view/  the Plan overview: a small local server that only reads, its page and the sample
+                            plan. The game shows the same page from a copy: after a change here, `pnpm sync` in the root
   web-app/                  the Next.js + Supabase template, with a starter app
     pack.json               label, stacks, pinned versions, vendor skills (pinned to commits),
                             VS Code extensions, projectOwned files
@@ -49,12 +45,16 @@ packs/
   mobile-app/               pack.json only, status "coming-soon": shown in the menu, not selectable
   lang-sr/                  a language pack ("kind": "language", never in the menu): the rule that makes the
                             agents talk to the owner in Serbian; added with --language sr, kept by update
+  game/                     what connects a project to the game ("kind": "game", never in the menu): the launcher
+                            (.claude/tooling/game.mjs) and the skills game and project-build; added with
+                            --follow game, kept by update, taken out with update --follow terminal
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
   index.ts                  argument parsing; the flows: create (template or none), setup (the template's
                             starter app, after the plan is approved), add to an existing project, update
   brand.ts                  every name the CLI uses (Loxper, create-loxper, .loxper) and the old ones (LEGACY)
-  game.ts                   `create-loxper game` (`loxper game`): finds the project, starts the plan-view server that
-                            ships with this version, prints one link. Without a project: the sample one
+  follow.ts                 how the owner follows a build: in the game or in the terminal
+  game.ts                   `create-loxper game` (`loxper game`): finds the project, starts the game through the launcher
+                            (from ../game here, otherwise from npm) and prints one link. No project: the sample one
   ui.ts                     the look: the factory palette, the animated intro (the LOXPER pixel title, the crew
                             by name, Sveta in the middle), the closing handoff (the prompt to paste into Claude
                             Code). The CLI never starts Claude Code itself
@@ -75,14 +75,13 @@ install.ps1                 the one-line install for Windows PowerShell (not on 
 scripts/refresh-pins.mjs    the weekly version refresh (.github/workflows/refresh-pins.yml); not shipped
 forwarder/                  the last create-specpilot (its own package.json, not shipped with create-loxper): runs
                             create-loxper with the same arguments
-test/                       cli, update, language, migrate (Specpilot projects), forwarder, world and game-* tests (fast); e2e: a
+test/                       cli, update, language, migrate (Specpilot projects), forwarder, overview and game tests (fast); e2e: a
                             template project and an existing Next.js app (LOXPER_E2E=1); website-recipes: takes the
                             code out of the website skills and builds a real Astro and Next.js site from it
                             (LOXPER_E2E=1; its browser part on GitHub or with LOXPER_E2E_BROWSER=1). fixtures/ are the
                             pages around the recipes
-assets/                     README images: loxper.png (the hero, drawn with the world page's art by make-hero.mjs),
-                            banner.svg and demo.svg (make-assets.py: change the demo when the CLI's output changes);
-                            campfire.svg is the source the world's robot sprites were taken from
+assets/                     README images: loxper.png (the hero, drawn with the game's art by ../game/scripts/make-hero.mjs),
+                            banner.svg and demo.svg (make-assets.py: change the demo when the CLI's output changes)
 ```
 
 ## Where a change goes
@@ -119,7 +118,7 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 - **VS Code only**: recommended extensions installed by default; no other editors. Core's general ones at create, a template's own when it's added (`extensions` in the manifest remembers the owner's yes).
 - **Windows is a first-class target.** PowerShell refuses script files by default, so printed commands use `npx.cmd` there (`NPX`/`RUN` in `src/brand.ts`) and never `&&`. `install.ps1` is served from `main` on GitHub: a change to it is live on push, without a release. Renaming the GitHub repository changes its address: update it in `install.ps1`, the README and the CHANGELOG.
 - **Supabase clients live in `src/lib/supabase/`** (the `server` rule). Global styles in `src/styles/`. `pnpm dev` fails fast with the missing env names until `.env.local` exists (the `env-vars` rule).
-- **The game is the only live view** (the owner, 2026-12-23: the 3D view is removed, don't bring it back). People start it with `create-loxper game`, which prints one link and nothing else to choose; agents run `server.mjs` in the project.
+- **The game is a package of its own, and a choice** (the owner, 2026-12-24): setup asks where the owner follows a build, `--yes` means the terminal, and the workflow never needs the game. People start it with `create-loxper game`, which prints one link and nothing else to choose. The 3D view was removed on 2026-12-23: don't bring it back.
 - **No `src/features/` folders at setup**: the rules say feature names are never invented.
 - **No automatic npm publishing from GitHub** for now. The owner publishes by hand.
 - **The name is Loxper** (chosen 2026-12-15; Specpilot until 0.5.0; don't reopen it). The tagline is **spec-driven agentic development**.
@@ -149,10 +148,10 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 ## Test
 
 ```sh
-pnpm test                       # build + fast tests (CLI options, refusals, update logic)
+pnpm test                       # build + fast tests (CLI options, refusals, update logic); in the root: the game's too
 pnpm test:e2e                   # build + real projects: create, setup, every check, dev server, update, and sites from the website recipes (~2 min, network)
-node dist/index.js ../try-app --extensions none --yes   # build a project from this checkout by hand
-node dist/index.js setup ../try-app --yes   # then its starter app, as /plan-project does after approval
+node dist/index.js ../../try-app --extensions none --yes   # build a project from this checkout by hand
+node dist/index.js setup ../../try-app --yes   # then its starter app, as /plan-project does after approval
 ```
 
 - Use `--extensions none` in any test you run on the owner's machine: otherwise extensions install into their real VS Code.
@@ -163,7 +162,7 @@ node dist/index.js setup ../try-app --yes   # then its starter app, as /plan-pro
 
 ## Refresh the pinned versions
 
-Every Monday, `.github/workflows/refresh-pins.yml` does this by itself: `scripts/refresh-pins.mjs` takes the newest versions and vendor-skill commits, the job runs `pnpm test` and `pnpm test:e2e`, and opens a pull request when they pass (an issue when they fail: then upgrade by hand as below). Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". See what's outdated any time: `node scripts/refresh-pins.mjs --dry-run`.
+Every Monday, `../.github/workflows/refresh-pins.yml` does this by itself: `scripts/refresh-pins.mjs` takes the newest versions and vendor-skill commits, the job runs `pnpm test` and `pnpm test:e2e`, and opens a pull request when they pass (an issue when they fail: then upgrade by hand as below). Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests". See what's outdated any time: `node scripts/refresh-pins.mjs --dry-run`.
 
 By hand:
 
@@ -176,8 +175,8 @@ Versions follow `MAJOR.MINOR.PATCH`: patch for fixes, minor for new features, ma
 
 1. Every change gets a line under `## Unreleased` in `CHANGELOG.md` (written for users: what changed for them).
 2. To release: rename `Unreleased` to `## x.y.z · <date>`, set `"version"` in `package.json`, `pnpm test` and `pnpm test:e2e`, commit, push.
-3. **The owner publishes** (`pnpm publish --access public`). npm uses staged publishing: the version goes live only after the owner approves it with 2FA. Until then `npm view create-loxper dist-tags` still shows the old version. The first Loxper release: publish `create-loxper` first, then `forwarder/` (`cd forwarder && pnpm publish --access public`), then deprecate older `create-specpilot` versions with a pointer to `create-loxper` (never unpublish: projects that haven't moved over run their own pinned version).
-4. After it's live: test from npm (`npx --yes create-loxper@latest`), then tag the **published commit** `vx.y.z` and create the GitHub release with the changelog section as notes.
+3. **The owner publishes** (`pnpm publish --access public`, `loxper-game` before `create-loxper` when both are new). npm uses staged publishing: the version goes live only after the owner approves it with 2FA. Until then `npm view create-loxper dist-tags` still shows the old version. The first Loxper release: publish `create-loxper` first, then `forwarder/` (`cd forwarder && pnpm publish --access public`), then deprecate older `create-specpilot` versions with a pointer to `create-loxper` (never unpublish: projects that haven't moved over run their own pinned version).
+4. After it's live: test from npm (`npx --yes create-loxper@latest`), then tag the **published commit** `workflow-vx.y.z` and create the GitHub release with the changelog section as notes.
 5. The README and description on npmjs.com only change when a new version is published.
 
 ## What agents must not do

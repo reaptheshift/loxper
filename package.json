@@ -7,6 +7,7 @@
     "build": "pnpm --filter create-loxper build",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "pnpm --filter create-loxper test:e2e",
+    "sync": "pnpm --filter loxper-game sync",
     "game": "pnpm --filter create-loxper build && node workflow/dist/index.js game"
   },
   "packageManager": "pnpm@12.15.0"

@@ -2,6 +2,8 @@
 
 Working note (2026-12-23). Not shipped. The owner asked for this on 2026-12-23; this turns it into rules, decisions and the interfaces the parts are built against. In `game` since the evening of 2026-12-23; day and night goes on in the branch `connected-world` (worktree `../loxper-world`): `notes/day-and-night.md`. Read `notes/game.md` first: everything there still holds unless this note says otherwise.
 
+**Since 2026-12-24** the game is on `main`, in `game/`, as the package `loxper-game`. The branches and folders this note names (`game`, `connected-world`, `../loxper-game`, `../loxper-world`) are history. Open work: `../../notes/tasks.md`.
+
 ## The idea, in the owner's words
 
 - "It doesn't make a lot of sense to travel to the moon with a motorbike." The places become **one world**: from the meadows down to the sea, a small port, take a boat, drive it to the port town. Up the mountain past old houses into the snow. From the night city a rocket to orbit. The desert by sea. All connected, "they need to live in a map".
@@ -43,7 +45,7 @@ Working note (2026-12-23). Not shipped. The owner asked for this on 2026-12-23; 
 
 ## Files and who owns them
 
-All in `packs/core/files/.claude/tooling/plan-view/`. **Only the owner of a file edits it.** Need something from another one? Say so in your report, or message its owner. `city-kit.js` and `world-map.js` are the lead's: ask before changing anything there (adding a line you need is fine, tell the lead).
+All in `app/`. **Only the owner of a file edits it.** Need something from another one? Say so in your report, or message its owner. `city-kit.js` and `world-map.js` are the lead's: ask before changing anything there (adding a line you need is fine, tell the lead).
 
 | Owner | Files | Tests |
 |---|---|---|

@@ -112,6 +112,7 @@ It asks, in this order:
 2. **Where the project goes:** a new folder's name, or leave it empty to use the folder you're in. An empty folder becomes a new project; a folder with files is an existing project ([below](#already-have-a-project)).
 3. **The VS Code extensions** it installs for you.
 4. **How many agents** may build at the same time.
+5. **How you follow the build:** in the game (your project as an 8-bit city in the browser) or in the terminal. The crew works the same either way, and you can switch later (`update --follow game` or `terminal`).
 
 It doesn't ask what you're building or with what: that's the conversation that comes next. If you already know, choose **Advanced** on the last screen, or name the template: `npx create-loxper@latest my-site --type website`.
 
@@ -224,7 +225,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
-| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams), and **the game**: your plan as an 8-bit city, with the crew at work in it ([below](#the-game)) |
+| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams) |
 | **MCP** | the Next.js MCP (version-matched docs, the running app's errors) from the start; the Supabase MCP, scoped to your staging project and read-only, once you provide it |
 | **VS Code** | Claude Code for VS Code, Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
@@ -248,17 +249,19 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | `/verify-milestone M01` · `/qa M01` | The milestone checked as a whole, then manual QA in one sitting |
 | `/plan-status` | Where the plan stands and the next command |
 
-To watch the crew build, and play: `npx create-loxper game`. The **Plan overview**, your plan drawn from the docs, is in the game's menu.
+To read your plan as a page, the **Plan overview**: `node .claude/tooling/plan-view/server.mjs`. To watch the crew build, and play: [the game](#the-game).
 
 Each project also includes the full guide in `docs/agents/loxper/README.md`.
 
 ## The game
 
+A package of its own, and your choice: a project works the same without it. Pick *In the game* at setup and the crew opens it for every run, or start it whenever you like:
+
 ```sh
 npx create-loxper game
 ```
 
-Run it in your project and open the link it prints (keep the link to yourself: it holds your key). In a folder without a project you get a sample one. Play often? `npm install -g create-loxper` once, then it's `loxper game`.
+The first time, npx gets the game (about 1.5 MB). Run it in your project and open the link it prints (keep the link to yourself: it holds your key). In a folder without a project you get a sample one. Play often? `npm install -g create-loxper` once, then it's `loxper game`.
 
 Your project opens as an 8-bit city, with you in it. Make your own character, or add a photo and let one of your tools draw it: the card says which company sees the picture before you send it.
 

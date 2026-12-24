@@ -1,59 +1,26 @@
-# plan-view
+# The Loxper game
 
-The game, and the plan as a page. A local server reads the plan files under `docs/plan/` and git, so it works in any project that uses the Loxper pack.
+Your project as an 8-bit city you play in: the robot crew stands where the work is, and every finished task leaves a piece for the one big thing your project builds.
 
-- **The game**, at `/`: the plan as a pixel city you play in, with the crew at work and one big thing you build piece by piece (see **World** below).
-- **The plan overview**, at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below). The game's menu leads to it.
+The game reads the plan files and git of a project set up with [Loxper](https://github.com/reaptheshift/specpilot), the spec-driven workflow for Claude Code. It's a package of its own: a project works the same without it.
 
 ## Start
 
 ```sh
-npx create-loxper game
+npx loxper-game
 ```
 
-It finds the project you're in and prints one link. Open it and play; Ctrl+C stops the game. In a folder without a Loxper project it starts the sample one, and `--example` does that anywhere. Play often? `npm install -g create-loxper` once, then it's `loxper game`.
+It finds the project you're in and prints one link. Open it and play; Ctrl+C stops the game. Keep the link to yourself: it holds your key. In a folder without a Loxper project it starts the sample one, and `--example` does that anywhere. With Loxper installed (`npm install -g create-loxper`) it's `loxper game`.
 
-Agents start the copy in the project, which needs no internet:
-
-```sh
-node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root> | --example]
-```
-
-- Node 20 or later. No packages, no build step.
-- Binds to `127.0.0.1` only. If the port is busy it takes the next free one. It prints the game's link, the overview's address and how to stop it.
-- `--root` defaults to the git top level of the current directory.
-- `--example` is the small sample plan in `example/` (14 tasks in 5 waves, up to 4 at once), opened straight into the simulated run. It reads nothing from git. Its `/overview` shows the sample's full plan docs.
+- Node 20.12 or later. No other packages. It answers only on this computer (`127.0.0.1`), and takes the next free port when 4173 is busy.
+- `--example` is a small sample plan (14 tasks in 5 waves, up to 4 at once), opened straight into a simulated run.
 - Reading the plan never changes anything. The game is saved in `.loxper/world/` (git ignores it); the only things that can change the project are the two you start yourself there: a message sent to a robot as **Work**, and asking for a blueprint (`docs/plan/blueprint.json`).
+- **Have the crew open it for every run:** choose *In the game* when you set a project up, or `npx create-loxper@latest update --follow game` later.
+- `loxper-game blueprint` checks and previews a project's big build (`guide`, `check`, `preview`, `random`, `list`).
 
-## Plan overview
+## The world
 
-`http://127.0.0.1:<port>/overview` draws the plan's Markdown as one page for the owner: what the product is, where it runs, every technology with its icon, the code layout, the environments, the database, the milestones, how the work runs, the prerequisites and the open questions. The Markdown stays the single source: the page only reads it, and redraws within 4 seconds when a file changes, so it follows the planner's edits while the owner reviews. A link leads to the game.
-
-`GET /docs.json` returns `{ files: { "<path>": "<markdown>" | null }, warnings }`, rebuilt on every request, for `docs/plan/PLAN.md`, `docs/plan/PREREQUISITES.md`, `docs/plan/M*/MILESTONE.md`, `docs/discovery/foundation.md` and `docs/constitution/{PRD,Tech,DB}.md`. A missing file, a section that isn't written yet, or a file that is still the untouched template (`**Status:** 🟡 Template`) shows a short "Not written yet" note instead; nothing stops the page.
-
-| Section | Read from |
-| --- | --- |
-| Header, approval hint | `PLAN.md`: `# Plan: <Project>`, `**Status:** … · **Default mode:** …`, the paragraph after it. An approved plan shows "approved" instead of the steps to approve |
-| What we're building | `PRD.md`: `## 1. What we're building and why`, `## 2. Who it's for` (User · What they need · How they use it), `## Business model`, `## 3. Key features` (`### Live` / `### In progress` / `### Planned` tables: Area · What a user can do · Details; `### Core flow`), `## 4. Out of scope`, `## 5. How we measure success` |
-| Surfaces and where it runs | `foundation.md`: `## In one paragraph` (with an optional `**Fit check:**` paragraph), `## Surfaces` (Surface · Who uses it · Device · Address), `## Where it runs` (a `mermaid` block and bullets) |
-| Technology | `foundation.md` `## What it's made of` (Piece · What it does for you · Why this one · Cost · Status); versions from `Tech.md` `## 1. Tech stack and versions` (Piece · Choice · Version · Status · What for), which is also the fallback when there's no foundation yet |
-| Code layout | `foundation.md` `## Code layout`: text and a fenced tree |
-| Environments | `foundation.md` `## Environments`: a `mermaid` block and a table (Environment · Where · What it's for · Data · Outside systems) |
-| Database | `DB.md`: the first `mermaid` block with `erDiagram`, the tables under `## 1. Tables and columns` (Table · What a row is · Owner / access) and `### Rules…`. Marked draft unless the status line says it's final (🟢, final, complete, live) |
-| Milestones | `PLAN.md` `## Milestones` (ID · Milestone · Mode · Status · What it delivers · Depends on), the `Can be built at the same time:` line, `## Coverage` (PRD feature · Milestone); the goal and `## Includes` (or `## Objectives`) of each `MILESTONE.md`. The dependency graph is built from the "Depends on" column |
-| How the work runs | Fixed steps (plan → set up → prepare → plan tasks → build → verify → your QA), plus `foundation.md` `## How we make sure it works` (What · Checked by · When) |
-| Prerequisites | `PREREQUISITES.md`: `## Start now` bullets, then `## <Mxx> — <Name>` sections with `### P01 — <name>` items, their `- [x] Provided` box and `**Kind:**`, `**Who:**`, `**Needed by:**`, `**Lead time:**`. Without the file, the bullets of `foundation.md` `## What you'll need to provide` |
-| Open questions | Every doc's `## Open questions` bullets, with the file they come from |
-
-Diagrams are Mermaid (12.4.1), themed to the page in light and dark (`prefers-color-scheme`); Markdown is rendered with marked (18.4.1) and sanitized with DOMPurify (3.5.1). All three load from jsDelivr, so the browser needs internet access; without it the page shows plain text and each diagram's source.
-
-**Icons.** Brand icons come from [Simple Icons](https://simpleicons.org) 16.40.0 (CC0-1.0) on jsDelivr, matched by name in `tech-icons.js` (`BRANDS`; every slug there was checked to exist in that version). A row that names several technologies ("pnpm, ESLint, Prettier") gets up to three. Simple Icons has no icon for some names (Postmark, Playwright, OpenAI): those, anything unknown, and every icon when the CDN can't be reached get a category icon drawn in `tech-icons.js` (database, hosting, email, payments, sign-in, storage, analytics, language, framework, UI, testing, tooling, AI, or a generic one), picked from keywords in the piece's name and what it's for. Only each icon's path data is used, inlined and filled with the text colour. Brand names and logos belong to their owners; they're shown only to name the technology.
-
-**Files:** `overview.html`, `overview.css`, `overview.js` (fetch, poll, draw), `overview-model.js` (one reader per doc), `overview-parse.js` (Markdown sections, tables, bullets, fenced blocks; no browser APIs, so `node` can run it), `overview-product.js` and `overview-plan.js` (the sections), `overview-dom.js` (element helpers), `overview-diagrams.js` (Mermaid and the milestone graph), `tech-icons.js`.
-
-## World
-
-The first page (`/`, or `/world`) turns the plan into a small pixel city you play in. It needs no internet: no packages, no CDN.
+The game needs no internet. The **Plan overview** in its menu does: that page loads its diagrams from a CDN.
 
 ### The game
 
@@ -63,7 +30,7 @@ Every project builds **one big thing** on the pedestal in the middle of its city
 2. Press **Space** to lift it over your head, carry it to the build, climb the scaffold and put it in its glowing place. Or drive the tractor past finished workshops, load up to 8 pieces on the trailer, and let the crane unload it in the marked bay.
 3. A piece whose task still waits for your tour goes in as **primer**, paler. Your tour (`/qa`, then `DONE`) gives it its full paint and lights. When a task goes back to rework, its piece goes back to its workshop: the build never shows more than the plan can prove.
 
-**What gets built** is in `docs/plan/blueprint.json`, designed by the project's own agents with the `project-build` skill, during `/plan-project` or when you ask Sveta for it at the build site. Without that file the world picks one of its 29 kinds of builds for this project. `node .claude/tooling/plan-view/blueprint.mjs` checks and previews a blueprint (`guide`, `check`, `preview`, `random`, `list`).
+**What gets built** is in `docs/plan/blueprint.json`, designed by the project's own agents with the `project-build` skill, during `/plan-project` or when you ask Sveta for it at the build site. Without that file the world picks one of its 29 kinds of builds for this project. `loxper-game blueprint` checks and previews a blueprint (`guide`, `check`, `preview`, `random`, `list`).
 
 **The city** is laid out from the plan and different for every project, in one of nine places (river town, desert bazaar, mountain village, night city, foundry town, port, moon base, the underworld, the other side), each with its own houses and yards, workshops, street furniture, people, animals and vehicles. One district per milestone, one workshop per task, and round them a town and its land: farms, woods, graveyards, pyramids, a night stadium. The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) is staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait are all there to walk up to. Without `docs/plan/PLAN.md` it's a clearing with the Gate and Sveta, who names `/plan-project`.
 
