@@ -1,0 +1,6 @@
+{
+  "id": "game",
+  "kind": "game",
+  "label": "The Loxper game",
+  "description": "Connects a project to the Loxper game (the npm package loxper-game): a launcher, how a run shows in it, and how the project's big build is designed. Added when the owner chooses to follow the build in the game."
+}

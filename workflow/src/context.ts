@@ -1,3 +1,4 @@
+import type { Follow } from "./follow.js";
 import type { Language } from "./i18n.js";
 import type { Pack } from "./packs.js";
 
@@ -16,6 +17,8 @@ export interface Ctx {
   language: Language;
   /** How many agents /autopilot may run at once (recorded in the manifest). */
   agents?: number;
+  /** Where the owner follows a build: in the game or in the terminal (recorded in the manifest). */
+  follow?: Follow;
   /** The owner lets Loxper install VS Code extensions (recorded in the manifest, for a template added later). */
   extensions?: boolean;
   /** Project-relative paths written from the packs, recorded in the manifest. */

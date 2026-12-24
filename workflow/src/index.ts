@@ -34,6 +34,7 @@ import {
 } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateMenu } from "./questions.js";
 import { AGENT_PROFILES, DEFAULT_AGENTS, machineEstimate, MAX_AGENTS, parseAgents } from "./agents.js";
+import { DEFAULT_FOLLOW, followOptions, isFollow, type Follow } from "./follow.js";
 import { game, GameError, projectAround } from "./game.js";
 import { applyRemove, planRemove } from "./remove.js";
 import { commandLine, run, saveTranscript, tail, tryRunSync, which } from "./run.js";
@@ -76,6 +77,8 @@ ${violet("Options")}
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
   --agents <n>           how many agents may build at once: light (4) | normal (10, default) | high (20)
                          | max (30) | a number up to 50. With update: change it in a project
+  --follow <where>       how you follow a build: terminal (default) | game (your project as a city in the
+                         browser). With update: change it in a project
   --idea <text>          a sentence about your project, put into the /plan-project prompt it prints
   --no-git               don't create a git repository or the first commit (git isn't needed then)
   -y, --yes              don't ask: use the flags and the defaults (for agents and scripts)
@@ -534,10 +537,33 @@ async function chooseAgents(args: Args, interactive: boolean): Promise<number> {
   return choice;
 }
 
+/** Where the owner follows a build: the flag, the prompt, or the terminal. */
+async function chooseFollow(args: Args, interactive: boolean): Promise<Follow> {
+  if (args.follow !== undefined) {
+    if (!isFollow(args.follow)) fail(t("--follow takes game or terminal.", "--follow prima game ili terminal."));
+    return args.follow;
+  }
+  if (!interactive) return DEFAULT_FOLLOW;
+  return ask(
+    select<Follow>({
+      message: `${t("How do you want to follow the build?", "Kako želiš da pratiš gradnju?")} ${pc.dim(
+        t("(the crew works the same either way; change it any time)", "(ekipa radi isto u oba slučaja; menja se kad god hoćeš)"),
+      )}`,
+      options: followOptions(),
+    }),
+  );
+}
+
 /** The summary lines a new and an existing project share. */
 const languageRow = () => row(t("Language", "Jezik"), t("Loxper and the agents talk to you in English", "Loxper i agenti pričaju s tobom na srpskom"));
 const extensionsRow = (n: number) => row(t("Extensions", "Ekstenzije"), n ? t(`${n} in VS Code`, `${n} u VS Code-u`) : t("none", "nijedna"));
 const agentsAtOnce = (n: number) => t(`up to ${n} building at once`, `najviše ${n} odjednom`);
+
+const followRow = (follow: Follow) =>
+  row(
+    t("Follow", "Praćenje"),
+    `${follow === "game" ? t("in the game", "u igri") : t("in the terminal", "u terminalu")} ${pc.dim(t("(change later: update --follow <game|terminal>)", "(menja se i kasnije: update --follow <game|terminal>)"))}`,
+  );
 
 type Extensions = {
   /** VS Code's command, or null when it isn't found: nothing can be installed now. */
@@ -597,6 +623,7 @@ async function chooseExtensions(args: Args, template: Template, interactive: boo
 type Args = {
   language?: string;
   agents?: string;
+  follow?: string;
   "no-template"?: boolean;
   type?: string;
   stack?: string;
@@ -667,9 +694,10 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     p.log.warn(t("git wasn't found: the project won't get a repository or a first commit.", "git nije pronađen: projekat neće dobiti repozitorijum ni prvi commit."));
   }
 
-  // 3. VS Code extensions, then how many agents may build at once.
+  // 3. VS Code extensions, how many agents may build at once, and where the owner follows them.
   const editor = await chooseExtensions(args, template, interactive);
   const agents = await chooseAgents(args, interactive);
+  const follow = await chooseFollow(args, interactive);
 
   // 4. Summary and go, with the template under Advanced.
   if (interactive) {
@@ -687,6 +715,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
           t("Agents", "Agenti"),
           `${agentsAtOnce(agents)} ${pc.dim(t("(change later: update --agents <n>)", "(menja se i kasnije: update --agents <n>)"))}`,
         ),
+        followRow(follow),
         row(
           "Git",
           gitPlan === "init"
@@ -720,6 +749,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     stackId: template?.stack.id ?? null,
     language: language(),
     agents,
+    follow,
     extensions: editor.wanted,
     installed: [],
     warnings: [],
@@ -832,6 +862,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean): 
 
   const editor = await chooseExtensions(args, template, interactive);
   const agents = await chooseAgents(args, interactive);
+  const follow = await chooseFollow(args, interactive);
   if (interactive) {
     template = await review({
       mode: "existing",
@@ -851,6 +882,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean): 
         ),
         extensionsRow(editor.ids(final).length),
         row(t("Agents", "Agenti"), agentsAtOnce(agents)),
+        followRow(follow),
         languageRow(),
         row("Git", t("nothing is committed: you review the changes first", "ništa ne ide u commit: prvo ti pregledaš izmene")),
       ],
@@ -868,6 +900,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean): 
     stackId: template?.stack.id ?? null,
     language: language(),
     agents,
+    follow,
     extensions: editor.wanted,
     installed: [],
     warnings: [],
@@ -950,7 +983,7 @@ function commandGroups(template: boolean, existing: boolean): CommandGroup[] {
         ...(template
           ? ([["pnpm dev", existing ? t("run the app", "pokreće aplikaciju") : t("run the app, once /plan-project has set it up", "pokreće aplikaciju, kad je /plan-project postavi")]] as [string, string][])
           : []),
-        [GAME, t("play: your project as a game, with the crew at work in it", "igraj: tvoj projekat kao igra, sa ekipom na poslu")],
+        [GAME, t("play: your project as a game, with the crew at work in it (gets the game the first time)", "igraj: tvoj projekat kao igra, sa ekipom na poslu (prvi put je preuzme)")],
         [`${RUN} update`, t("take a newer Loxper workflow into the project", "donosi noviji Loxper workflow u projekat")],
       ],
     },
@@ -1127,6 +1160,8 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
       ),
     );
   }
+  // --follow changes where the owner follows a build, and comes with the update: the game's files are this version's.
+  const follow = args.follow === undefined ? (manifest.follow ?? DEFAULT_FOLLOW) : await chooseFollow(args, false);
   if (args["no-template"] || args.type || args.stack) {
     const to = templateFromFlags(args);
     if (legacy) {
@@ -1150,10 +1185,10 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
         ),
       );
     }
-    return changeTemplate(args, target, manifest, to, interactive);
+    return changeTemplate(args, target, { ...manifest, follow }, to, interactive);
   }
   // --agents changes only the limit: no workflow update, no clean-tree check (it's one number in the manifest).
-  if (args.agents) {
+  if (args.agents && args.follow === undefined) {
     const agents = await chooseAgents(args, false);
     if (!args["dry-run"]) {
       // A project not moved over yet keeps its .specpilot/manifest.json: its agents read the limit there.
@@ -1170,7 +1205,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     return;
   }
   const pack = manifest.type ? loadPack(manifest.type) : null;
-  const packs = projectPacks(manifest.type, manifest.language);
+  const packs = projectPacks(manifest.type, manifest.language, follow);
   p.log.info(`${shown}: ${legacy ? LEGACY.brand : BRAND} ${manifest.loxper} → ${BRAND} ${VERSION} (${pack ? labelOf(pack) : t("no template", "bez šablona")})`);
 
   // A Loxper project: its folder moves to .loxper/ as part of this update.
@@ -1197,6 +1232,8 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     );
   }
 
+  const next: Manifest = { ...manifest, follow, ...(args.agents ? { agents: await chooseAgents(args, false) } : {}) };
+  const switched = args.follow !== undefined && follow !== (manifest.follow ?? DEFAULT_FOLLOW);
   const plan = planUpdate(target, manifest, packs);
   const ctx: Ctx = {
     target,
@@ -1212,7 +1249,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   const skills = pack ? outdatedVendorSkills(ctx) : [];
 
   if (!legacy && !hasChanges(plan) && skills.length === 0) {
-    if (manifest.loxper !== VERSION && !args["dry-run"]) applyUpdate(target, manifest, packs, plan, VERSION);
+    if ((manifest.loxper !== VERSION || args.follow !== undefined) && !args["dry-run"]) applyUpdate(target, next, packs, plan, VERSION);
     p.outro(`${pc.green(t("Already up to date.", "Sve je već aktuelno."))} ${t(`Nothing in your workflow files changes in ${VERSION}.`, `Verzija ${VERSION} ne menja ništa u tvojim fajlovima workflow-a.`)}`);
     return;
   }
@@ -1220,6 +1257,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   const count = (l: string[]) => files(l.length);
   const [green, yellow, dim] = [pc.green, pc.yellow, pc.dim];
   const lines = [
+    switched ? row(t("Follow", "Praćenje"), follow === "game" ? t("the build in the game, from now on", "gradnja se odsad prati u igri") : t("the build in the terminal, from now on", "gradnja se odsad prati u terminalu"), green) : "",
     scan ? row(t("Moves", "Premešta"), `${LEGACY.dir}/ → ${PROJECT_DIR}/ ${t(`(${LEGACY.brand} is ${BRAND} now)`, `(${LEGACY.brand} se sada zove ${BRAND})`)}`, green) : "",
     ...plan.moves.map((m) => row(t("Moves", "Premešta"), `${m.from} → ${m.to}`, green)),
     scan?.prettierLines.length ? row(t("Changes", "Menja"), `.prettierignore: ${scan.prettierLines.join(", ")} → ${t("the new folder names", "nova imena foldera")}`, green) : "",
@@ -1270,7 +1308,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     migrateLegacy(target);
     p.log.success(t(`Moved ${LEGACY.dir}/ to ${PROJECT_DIR}/`, `${LEGACY.dir}/ je sada ${PROJECT_DIR}/`));
   }
-  applyUpdate(target, manifest, packs, plan, VERSION);
+  applyUpdate(target, next, packs, plan, VERSION);
   p.log.success(t(`Workflow files updated to ${VERSION}`, `Fajlovi workflow-a su na verziji ${VERSION}`));
   if (skills.length) {
     await checkTools(true, interactive);
@@ -1281,6 +1319,14 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     );
   }
   for (const w of ctx.warnings) p.log.warn(w);
+  if (manifest.follow === undefined && follow === "terminal") {
+    p.log.info(
+      t(
+        `The game is a package of its own now, so projects no longer hold a copy. ${GAME} still opens it; to have the crew open it for every run: ${RUN} update --follow game`,
+        `Igra je sada paket za sebe, pa projekti više ne drže njenu kopiju. ${GAME} je i dalje otvara, a ako želiš da je ekipa sama otvori pri svakoj gradnji: ${RUN} update --follow game`,
+      ),
+    );
+  }
   if (legacy) {
     // Files the update didn't replace (you edited them) may still name the old folder or package.
     const old = [...plan.keep, ...plan.merge].filter((rel) => {
@@ -1347,7 +1393,7 @@ async function changeTemplate(args: Args, target: string, manifest: Manifest, to
     );
   }
   const old = manifest.type ? loadPack(manifest.type) : null;
-  const packs = projectPacks(to?.pack.id ?? null, manifest.language);
+  const packs = projectPacks(to?.pack.id ?? null, manifest.language, manifest.follow);
   const owned = new Set(packs.flatMap((p) => p.projectOwned ?? []));
   const plan = planUpdate(target, { ...manifest, projectOwned: [...owned] }, packs);
   // Project-owned files the two templates ship differently (Tech.md with its decided stack): the new version, if untouched.
@@ -1587,6 +1633,7 @@ async function main(): Promise<void> {
       options: {
         language: { type: "string" },
         agents: { type: "string" },
+        follow: { type: "string" },
         "no-template": { type: "boolean" },
         type: { type: "string" },
         stack: { type: "string" },

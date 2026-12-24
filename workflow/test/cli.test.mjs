@@ -111,11 +111,11 @@ test("game: refuses a folder that isn't there, and a Specpilot project until it'
   assert.equal(existsSync(join(dir, ".loxper")), false);
 });
 
-test("--questions: language, folder, extensions, agents; the template is an advanced choice, never a question", () => {
+test("--questions: language, folder, extensions, agents, where to follow; the template is an advanced choice, never a question", () => {
   const res = cli(["--questions"]);
   assert.equal(res.status, 0);
   const q = JSON.parse(res.stdout);
-  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "extensions", "agents"]);
+  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "extensions", "agents", "follow"]);
   const byId = byIdOf(q);
   assert.deepEqual(byId.language.options.map((o) => o.value), ["en", "sr"]);
   assert.ok(byId.extensions.options.length > 0);

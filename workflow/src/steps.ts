@@ -18,6 +18,7 @@ import {
 import { files as countFiles, noun, t } from "./i18n.js";
 import { run, tail } from "./run.js";
 import { DEFAULT_AGENTS } from "./agents.js";
+import { DEFAULT_FOLLOW } from "./follow.js";
 import * as nextjsSupabase from "./stacks/nextjs-supabase.js";
 import { installVendorSkills } from "./vendor-skills.js";
 
@@ -48,7 +49,7 @@ export function workflowStep(mode: "new" | "existing"): Step {
         }
       }
 
-      const files = workflowFiles(projectPacks(ctx.pack?.id ?? null, ctx.language).map((p) => p.id));
+      const files = workflowFiles(projectPacks(ctx.pack?.id ?? null, ctx.language, ctx.follow).map((p) => p.id));
       // An existing project's Tech.md starts blank: /adopt-project fills it from the code. A template's
       // Tech.md describes the template's starter app, which an existing project doesn't have.
       if (mode === "existing") files.set(TECH_MD, join(PACKS_DIR, "core/files", TECH_MD));
@@ -157,6 +158,7 @@ export function manifestStep(version: string): Step {
           stack: ctx.stackId,
           language: ctx.language,
           agents: ctx.agents ?? DEFAULT_AGENTS,
+          follow: ctx.follow ?? DEFAULT_FOLLOW,
           extensions: ctx.extensions ?? false,
           createdAt: new Date().toISOString(),
           projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack?.projectOwned ?? [])],

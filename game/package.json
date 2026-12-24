@@ -1,0 +1,42 @@
+{
+  "name": "loxper-game",
+  "version": "0.1.0",
+  "description": "The Loxper game: your project as an 8-bit city you play in, with the robot crew at work and one big thing you build piece by piece as its tasks are finished. Runs on your computer, for projects set up with create-loxper.",
+  "keywords": [
+    "loxper",
+    "game",
+    "pixel-art",
+    "agents",
+    "claude-code",
+    "spec-driven-agentic-development"
+  ],
+  "author": "Miksadev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reaptheshift/specpilot.git",
+    "directory": "game"
+  },
+  "homepage": "https://github.com/reaptheshift/specpilot#readme",
+  "bugs": {
+    "url": "https://github.com/reaptheshift/specpilot/issues"
+  },
+  "type": "module",
+  "bin": {
+    "loxper-game": "bin/loxper-game.mjs"
+  },
+  "files": [
+    "app",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node bin/loxper-game.mjs",
+    "sync": "node scripts/sync-plan.mjs",
+    "hero": "node scripts/make-hero.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "prepublishOnly": "node scripts/sync-plan.mjs --check && pnpm test"
+  }
+}

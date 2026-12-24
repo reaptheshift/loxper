@@ -1,5 +1,6 @@
 import { AGENT_PROFILES, machineEstimate } from "./agents.js";
 import { RUN } from "./brand.js";
+import { DEFAULT_FOLLOW, followOptions } from "./follow.js";
 import { hintOf, labelOf, t } from "./i18n.js";
 import { loadPack, recommendedExtensions, type Pack } from "./packs.js";
 
@@ -108,6 +109,15 @@ export function questionsForAgents(types: Pack[], version: string) {
       default: "normal",
       note: `Recommend normal (10). This computer runs about ${machineEstimate().agents} comfortably; more still works, builds just wait for each other, and more agents use the user's Claude usage faster. A number up to 50 also works. It can be changed later with update --agents <n>.`,
     },
+    {
+      id: "follow",
+      flag: "--follow",
+      message: "How do you want to follow the build?",
+      kind: "select",
+      options: followOptions(),
+      default: DEFAULT_FOLLOW,
+      note: "Recommend neither: it's taste. The plan, the agents and the checks are the same either way. The game is a package of its own (loxper-game): npx gets it when it's first opened. It can be changed later with update --follow <game|terminal>.",
+    },
   ];
   return {
     tool: "create-loxper",
@@ -116,7 +126,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       "Ask the user each question below in order, one at a time, showing the options with their hints.",
       "Don't ask about a template or a technology: /plan-project talks the project through with the user first, then recommends a template (or none) with the reasons, and the user decides. Only when the user already said they want to start from a template, use `advanced` below.",
       "Then run, from the folder where the project should be created:",
-      `  ${RUN} <directory> --language <en|sr> --extensions <all|none|ids> --agents <light|normal|high|max> --yes`,
+      `  ${RUN} <directory> --language <en|sr> --extensions <all|none|ids> --agents <light|normal|high|max> --follow <game|terminal> --yes`,
       "It takes seconds, plus the VS Code extensions, and needs Node 20.12+ and git.",
       "It only sets the project up; it never starts Claude Code. When it finishes, relay its warnings and its Next steps: open the project folder in VS Code with Claude Code and run /plan-project (optionally followed by a description of the project).",
     ],
@@ -133,8 +143,8 @@ export function questionsForAgents(types: Pack[], version: string) {
     existingProject: [
       "To add Loxper to a project that already exists, in any language (when the user says adopt, add Loxper to this project, or similar), don't ask the questions above. Instead:",
       "1. Work in the project's root folder. Make sure it's a git repository with a clean working tree: commit or stash with the user's OK.",
-      "2. Ask the user which language the agents should talk to them in (English or Serbian). Ask about the VS Code extensions. Don't ask about a template: /adopt-project learns the code and sets up rules that fit it. Only when the user asks for one: web-app (only for a Next.js + Supabase app; its starter app is never added) or website (only for an Astro or Next.js website).",
-      `3. Run: ${RUN} . --yes --language <en|sr> --extensions <all|none> (and --type web-app or --type website when they asked for a template). It adds the workflow files, keeps every existing file, never changes code and commits nothing.`,
+      "2. Ask the user which language the agents should talk to them in (English or Serbian). Ask about the VS Code extensions, and whether they want to follow the build in the game or in the terminal (`follow` above). Don't ask about a template: /adopt-project learns the code and sets up rules that fit it. Only when the user asks for one: web-app (only for a Next.js + Supabase app; its starter app is never added) or website (only for an Astro or Next.js website).",
+      `3. Run: ${RUN} . --yes --language <en|sr> --extensions <all|none> --follow <game|terminal> (and --type web-app or --type website when they asked for a template). It adds the workflow files, keeps every existing file, never changes code and commits nothing.`,
       "4. Show the user `git status`, and commit with their OK.",
       "5. Then run /adopt-project in Claude Code (or tell the user to): it reads the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps and lets the user choose how far to align. It never rewrites code by itself.",
     ],

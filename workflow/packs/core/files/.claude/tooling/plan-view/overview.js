@@ -64,6 +64,7 @@ async function poll() {
     const response = await fetch("/docs.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const docs = await response.json();
+    document.getElementById("game-link").hidden = !docs.game; // only the Loxper game's server has one
     const signature = JSON.stringify(docs.files);
     document.getElementById("updated").textContent = `Checked ${new Date().toLocaleTimeString()}${docs.warnings?.length ? ` · ${docs.warnings.join("; ")}` : ""}`;
     if (signature !== lastSignature && !drawing) {

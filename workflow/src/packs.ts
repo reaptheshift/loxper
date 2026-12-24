@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Follow } from "./follow.js";
 import { BRAND, LEGACY, PROJECT_DIR } from "./brand.js";
 import { t, type Language, type Named } from "./i18n.js";
 
@@ -20,7 +21,7 @@ export interface Stack extends Named {
 export interface Pack extends Named {
   id: string;
   /** "language": a language pack (lang-sr), added on top of the others; never in the menu. */
-  kind?: "language";
+  kind?: "language" | "game";
   description?: string;
   status?: Status;
   stacks?: Stack[];
@@ -49,9 +50,14 @@ export function pinned(pack: Pack, name: string): string {
   return `${name}@${version}`;
 }
 
-/** The packs a project is built from, in order: core, the template, the language. Later ones win. */
-export function projectPacks(template: string | null, language: Language | undefined): Pack[] {
-  return [loadPack("core"), ...(template ? [loadPack(template)] : []), ...(language === "sr" ? [loadPack("lang-sr")] : [])];
+/** The packs a project is built from, in order: core, the template, the language, the game's. Later ones win. */
+export function projectPacks(template: string | null, language: Language | undefined, follow: Follow | undefined): Pack[] {
+  return [
+    loadPack("core"),
+    ...(template ? [loadPack(template)] : []),
+    ...(language === "sr" ? [loadPack("lang-sr")] : []),
+    ...(follow === "game" ? [loadPack("game")] : []),
+  ];
 }
 
 /** The package name for a folder ("Moj sajt č" → "moj-sajt-c"): npm takes only lowercase letters, digits, '-', '_' and '.'. */
@@ -80,7 +86,7 @@ export function loadProjectTypes(): Pack[] {
   const ids = readdirSync(PACKS_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name !== "core" && existsSync(join(PACKS_DIR, d.name, "pack.json")))
     .map((d) => d.name)
-    .filter((id) => loadPack(id).kind !== "language");
+    .filter((id) => !loadPack(id).kind);
   const rank = (id: string) => (MENU_ORDER.includes(id) ? MENU_ORDER.indexOf(id) : MENU_ORDER.length);
   return ids.sort((a, b) => rank(a) - rank(b)).map(loadPack);
 }
@@ -198,6 +204,8 @@ export interface Manifest {
   language?: Language;
   /** How many agents /autopilot may run at once: set at setup, changed with `update --agents`. */
   agents?: number;
+  /** How the owner follows a build: in the Loxper game, or in the terminal (also when it's missing). Changed with `update --follow`. */
+  follow?: Follow;
   /** The owner let Loxper install VS Code extensions, so a template added while planning installs its own too. */
   extensions?: boolean;
   stack: string | null;
