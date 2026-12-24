@@ -12,7 +12,7 @@
 
 **Spec-driven agentic development.** A crew of five robots in Claude Code talks your idea through with you, plans it, then builds, checks and tries to break it, milestone by milestone.
 
-[Quick start](#quick-start) · [Meet the crew](#meet-the-crew) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [The world](#the-world) · [Roadmap](#roadmap) · [Creator](#created-by)
+[Quick start](#quick-start) · [Meet the crew](#meet-the-crew) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [The game](#the-game) · [Roadmap](#roadmap) · [Creator](#created-by)
 
 </div>
 
@@ -224,7 +224,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
-| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view: the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams) and a live 3D view of the crew building your milestone, and **the world**: your plan as an 8-bit map you walk through ([below](#the-world)) |
+| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams), and **the game**: your plan as an 8-bit city, with the crew at work in it ([below](#the-game)) |
 | **MCP** | the Next.js MCP (version-matched docs, the running app's errors) from the start; the Supabase MCP, scoped to your staging project and read-only, once you provide it |
 | **VS Code** | Claude Code for VS Code, Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
@@ -248,22 +248,34 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | `/verify-milestone M01` · `/qa M01` | The milestone checked as a whole, then manual QA in one sitting |
 | `/plan-status` | Where the plan stands and the next command |
 
-To see the plan and watch the crew build: `node .claude/tooling/plan-view/server.mjs`. Its **Plan overview** page draws your plan from the docs; the 3D view shows the build order and the crew at work; **the world** lets you walk through it.
+To watch the crew build, and play: `npx create-loxper game`. The **Plan overview**, your plan drawn from the docs, is in the game's menu.
 
 Each project also includes the full guide in `docs/agents/loxper/README.md`.
 
-## The world
+## The game
 
-`http://127.0.0.1:<port>/world` (the same server) draws your project as an 8-bit world seen from above, and puts you in it. You make your own character (a name, and a photo if you like: it never leaves your browser), walk with the arrow keys and talk to the crew with Space.
+```sh
+npx create-loxper game
+```
+
+Run it in your project and open the link it prints (keep the link to yourself: it holds your key). In a folder without a project you get a sample one. Play often? `npm install -g create-loxper` once, then it's `loxper game`.
+
+Your project opens as an 8-bit city, with you in it. Make your own character, or add a photo and let one of your tools draw it: the card says which company sees the picture before you send it.
 
 - **It starts as an empty field.** Sveta stands at his post and tells you what to do first. As the plan is written, it appears on the map: the PRD, Tech and DB as buildings in the archive, each milestone as a yard of its own, each task as a lot in its yard, laid out in the order it will be built.
-- **The big build.** Every project builds one machine on the assembly pad (a hut, a house, a rover, a rocket or a giant robot, by the size of the plan), drawn as a blueprint first. Each finished task fills in its part, milestone by milestone.
+- **The big build.** Every project builds one big thing: a ship, a windmill, a rocket, a coffee machine. The crew designs it from your plan, and `B` shows the blueprint. Milestones are its major parts, tasks its pieces.
+- **You put it together.** When a task is finished, pick its piece up with Space, carry it over your head and set it in place. It stands in primer until your tour, then it gets its paint and lights. Too many pieces? Take the tractor and its trailer. There's a motorbike for you.
+- **Talk to the crew.** Press `T` and write, with pictures and documents if you like. **Talk** only reads your project; **Work** may change it. Each robot shows which model it runs on, and you choose it: Claude Code, Codex or Cursor (not tested yet).
 - **The crew at work.** While a run is live, Rade stands at the lots being built, Toma at the ones being checked, Spasa at the ones being mended, and Vida walks a finished yard trying to break it, numbered when several work at once.
 - **They call you.** Anything that waits for you (a plan to approve, a missing key, a blocked task, your tour) puts a "!" over the robot or the building, and the robot calls you by name when you come near.
 - **Three views:** `1` milestones (the whole map), `2` objectives (one yard), `3` tasks (walking height).
-- **Each project looks different:** a meadow, a desert, snow, a neon city or a rust yard.
+- **One connected world.** Nine places, each a whole town with its own people, animals, vehicles and sounds: a river town, a desert bazaar, a mountain village, a night city, a foundry town, a port, a moon base, the caves of the underworld, and one that isn't on any map until you find it. Drive the highway, climb the mountain path, sail to the port, take the night train, or fly to the moon from the night city. Day turns to night: people go home, windows light up, and others come out.
+- **Sveta shows you how,** in about two minutes: each step ends when you've done it. `H` hides him and brings him back.
+- **You choose where to build.** Every project gets a place of its own, and you can visit the others: follow a way out of town, or press `P` and choose where to. `M` is the map.
+- **Your collection.** `C` shows every build you've finished, across all your projects, with who built it and on which models. It stays when a project is deleted, and every picture can be saved as a file.
+- **Full screen, with sound.** Press Space on the title and you're in. `F` switches full screen, `N` the sound, and the menu (`Tab`) has a volume for everything. Music is up to you: put songs in `~/.loxper/music/`, and the game picks them by place and by whether the crew is working.
 
-It only reads your plan; it never changes your project. The map can't talk to a running Claude Code session: when you want to ask the crew something the files don't answer, it gives you the prompt to paste.
+Playing never changes your project; only a message you send as **Work** can. The game is saved in `.loxper/world/`, which git ignores.
 
 ## The ideas it's built on
 
@@ -279,12 +291,12 @@ It only reads your plan; it never changes your project. The map can't talk to a 
 - [x] Web app: Next.js + Supabase
 - [x] `create-loxper update`: take a newer workflow into a project, keeping your edits
 - [x] The crew: five robots with names and voices
-- [x] The world: your plan as an 8-bit map you walk through
+- [x] The world: your plan as an 8-bit city, and the game of building your project in it
 - [ ] Mobile app
 - [x] Website: Astro or Next.js, without a starter app
 - [ ] A website built with the template from idea to launch
 - [ ] An editor for clients: change text, pictures and translations on the site itself
-- [x] The plan as a page: the Plan overview in plan-view
+- [x] The plan as a page: the Plan overview
 - [x] The QA agent: real usage and trying to break each finished milestone
 - [ ] Projects without a template, stress-tested (a CLI, a Python tool)
 - [x] Adopting an existing project in the new flow, with git and database backups first

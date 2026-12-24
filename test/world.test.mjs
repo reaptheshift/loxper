@@ -8,10 +8,15 @@ import { pathToFileURL } from "node:url";
 const PV = join(import.meta.dirname, "..", "packs", "core", "files", ".claude", "tooling", "plan-view");
 /** A module by its file. Windows refuses a plain path here ("D:\\…" reads as a protocol). */
 const load = (file) => import(pathToFileURL(join(PV, file)).href);
-const { ROBOTS, PLAYER } = await load("world-sprites.js");
+const { ROBOTS } = await load("world-sprites.js");
 const art = await load("world-art.js");
 const model = await load("world-model.js");
+const { routesFrom } = await load("world-map.js");
 const { createSim } = await load("world-sim.js");
+const hud = await load("world-hud.js");
+const { paintYardView } = await load("world-yard.js");
+const { cutPieces, planOf } = await load("build-blueprint.js");
+const { randomBlueprint } = await load("build-library.js");
 const voice = await load("world-voice.js");
 const { buildOverviewModel } = await load("overview-model.js");
 const { buildState } = await load("server.mjs");
@@ -70,14 +75,6 @@ test("every frame of a robot has the robot's size and uses only its colours", ()
       }
     }
   }
-  for (const [dir, frames] of Object.entries(PLAYER.frames))
-    for (const rows of frames) {
-      assert.equal(rows.length, PLAYER.h, `player ${dir}`);
-      for (const row of rows) {
-        assert.equal(row.length, PLAYER.w);
-        for (const ch of row) assert.ok(ch === "." || ch === "k" || PLAYER.slotKeys[ch], `player ${dir}: "${ch}"`);
-      }
-    }
 });
 
 test("each robot's rest frame is the README picture's robot, pixel for pixel", (t) => {
@@ -160,48 +157,22 @@ test("the pixel fonts draw every printable character and wrap on words", () => {
   assert.ok(art.textWidth("T004", "3x5") < art.textWidth("T004", "5x7"));
 });
 
-test("lots, things and the big build paint for every status and state", () => {
-  const s = art.gridSurface(400, 200);
-  for (const status of art.STATUS_ORDER) art.paintLot(s, 0, 0, { taskId: "T004", status, kind: "piece", progress: 0.5, inFlight: true, landing: true, finding: true }, 1);
-  for (const kind of ["gate", "stand", "plantable", "charter", "works", "vault", "cornerstone", "checkpoint", "board", "depot", "dock", "yardsign", "lanesign", "pad"]) {
-    const size = art.thingSize(kind);
-    assert.ok(size.w > 0 && size.h > 0, kind);
-    for (const state of [null, "built", "staked", "draft", "approved", "waiting", "ticked", 3]) art.paintThing(s, kind, 10, 10, state, 0.5, { id: "M01" });
-  }
-  for (const kind of Object.keys(art.MONUMENTS)) {
-    const order = art.monumentOrder(kind);
-    const mask = art.MONUMENTS[kind].mask;
-    assert.equal(order.length, mask.join("").split("#").length - 1, `${kind}: every filled pixel is in the build order`);
-    assert.ok(order[0][1] >= order[order.length - 1][1], `${kind}: the build starts at the bottom`);
-    art.paintMonument(s, kind, 0, 0, [{ from: 0, to: Math.floor(order.length / 2), status: "DONE" }], 1);
-  }
-  assert.equal(art.monumentFor(5), "hut");
-  assert.equal(art.monumentFor(12), "house");
-  assert.equal(art.monumentFor(14), "rover");
-  assert.equal(art.monumentFor(40), "rocket");
-  assert.equal(art.monumentFor(41), "robot");
-  assert.equal(art.monumentFor(3, "rocket"), "rocket");
-});
-
-test("a task's part is the 3D page's pick for its ID", () => {
-  const picks = ["T001", "T002", "T003", "T004", "T005", "T006", "T007", "T008", "T009", "T010", "T011", "T012", "T013", "T014"].map((id) => art.shapeFor({ id, kind: ["T001", "T011"].includes(id) ? "schema" : "piece" }));
-  assert.deepEqual(picks, ["discstack", "gear", "gear", "gem", "knot", "arch", "gear", "pyramid", "crystals", "gem", "discstack", "twist", "twist", "pyramid"]);
-});
-
-test("the whole example world renders to a PNG", () => {
+test("the bars, the notes and the district view paint over any plan", () => {
   const world = model.buildWorld(exampleState, docsModel);
-  const s = art.gridSurface(world.w, world.h);
-  art.renderScene(s, world, { lots: new Map(), actors: [{ robot: "bram", frame: "work", x: 100, y: 300, name: "Rade 2", tool: "hammer" }], player: { look: null, dir: "down", step: 0, x: world.spawn.x, y: world.spawn.y }, bubbles: [{ x: 100, y: 270, text: "Rade 2, T004 is yours.", color: "#d9a13a" }] }, 1);
-  assert.ok(s.toPNG().length > 1000);
+  const cut = cutPieces(randomBlueprint(3), planOf(exampleState));
   const view = art.gridSurface(art.VIEW.w, art.VIEW.h);
-  art.paintMapView(view, world, { statuses: new Map(), progress: new Map(), cursor: 0, demo: true, t: 0 });
-  art.paintYardView(view, world, 0, { statuses: new Map(), cursor: 0, t: 0 });
-  art.paintHud(view, { title: "Team board", demo: true, waiting: 4, near: "T004", view: 3 });
+  const statuses = new Map(exampleState.milestones[0].tasks.map((t, i) => [t.id, art.STATUS_ORDER[i % art.STATUS_ORDER.length]]));
+  for (const index of [0, 1, 9]) paintYardView(view, world, index, { statuses, pieces: cut.pieces, placed: (id) => id === "T001", robots: [{ taskId: "T002", robot: "bram" }], cursor: 0, t: 0, demo: true });
+  hud.paintHud(view, { title: "Team board", demo: true, waiting: 4, ready: 2, build: { name: "The Whistle", placed: 3, total: 14 }, load: { n: 2, max: 8 }, near: "T004", keys: [["SPACE", "pick up T004"]], view: 3, t: 0 });
+  hud.paintNotes(view, [{ text: "Drive onto the marked bay on the right: the crane unloads there.", tone: "tip", age: 1, life: 6 }]);
+  hud.paintGuide(view, { x: 9000, y: 40, kind: "piece" }, { x: 0, y: 0 }, 1);
+  hud.paintBanner(view, { title: "The hull", sub: "part complete", age: 1, life: 3 }, 1);
+  assert.ok(view.toPNG().length > 1000);
 });
 
 // ---------------------------------------------------------------- world-model
 
-test("the example plan becomes three yards, an archive and a rover", () => {
+test("the example plan becomes three yards, an archive and the site of the big build", () => {
   const world = model.buildWorld(exampleState, docsModel);
   assert.equal(world.biome, "neon");
   assert.equal(world.yards.length, 3);
@@ -211,27 +182,30 @@ test("the example plan becomes three yards, an archive and a rover", () => {
   assert.equal(m01.lanes.length, 4);
   assert.ok(m02.staked && m03.staked);
   for (const kind of ["charter", "works", "vault", "cornerstone"]) assert.equal(world.things.find((t) => t.kind === kind).state, "built", kind);
-  assert.equal(world.monument.kind, "rover");
-  assert.equal(world.monument.bands.length, 3);
-  assert.equal(world.monument.bands[0].segments.length, 14);
-  assert.equal(world.monument.bands[0].from, 0);
+  // the site, with its places in the world's own px, where the build and the crane are
+  assert.ok(world.site.x > 0 && world.site.x + world.site.w < world.w && world.site.y > 0 && world.site.y + world.site.h < world.h);
+  assert.ok(world.site.build.x > world.site.x && world.site.build.x + world.site.build.w < world.site.x + world.site.w);
+  assert.ok(world.site.crane.solid.x > world.site.x && world.site.bay.y > world.site.y);
   // lots never overlap, and the owner arrives on open ground
   const lots = m01.lots;
-  for (const a of lots) for (const b of lots) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 48 || Math.abs(a.y - b.y) >= 48, `${a.taskId} and ${b.taskId} overlap`);
+  for (const a of lots) for (const b of lots) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= model.LOT.w || Math.abs(a.y - b.y) >= model.LOT.h, `${a.taskId} and ${b.taskId} overlap`);
   const tile = (x, y) => world.solid[Math.floor(y / model.TILE) * world.tilesW + Math.floor(x / model.TILE)];
   assert.equal(tile(world.spawn.x, world.spawn.y - 1), 0);
   assert.deepEqual(model.buildWorld(exampleState, docsModel), world, "deterministic");
   assert.equal(model.buildWorld(exampleState, docsModel, { biome: "snow" }).biome, "snow");
-  assert.equal(model.buildWorld(exampleState, docsModel, { build: "robot" }).monument.kind, "robot");
+  assert.equal(model.buildWorld(exampleState, docsModel, { blueprint: { scene: "sand" } }).biome, "sand", "the blueprint's scene");
 });
 
-test("no plan is an empty field with the Gate and Sveta, who names /plan-project", () => {
+test("no plan is an empty field with the Gate, the road out and Sveta, who names /plan-project", () => {
   for (const state of [{ plan: null, milestones: [], inFlight: [] }, null, {}]) {
     const world = model.buildWorld(state, null);
     assert.ok(world.empty);
-    assert.deepEqual(world.things.map((t) => t.kind).sort(), ["gate", "stand"]);
+    const ways = world.exits.map((exit) => exit.thing);
+    assert.deepEqual(world.exits.map((exit) => exit.route).sort(), routesFrom(world.biome).map(({ route }) => route.id).sort(), "the ways out are there before the plan");
+    assert.deepEqual(world.things.filter((t) => t.kind !== "busstop" && !ways.includes(t.id)).map((t) => t.kind).sort(), ["gate", "stand", "wayout"]);
     assert.equal(world.yards.length, 0);
-    assert.equal(world.monument, null);
+    assert.equal(world.site, null, "nothing is being built yet");
+    assert.equal(world.parking, null);
     assert.equal(model.nextCommand(state, null).command, "/plan-project");
     const talk = voice.conversation({ type: "robot", robot: "mira" }, world, state, null, { name: "Ana" });
     assert.match(talk.lines.join(" "), /Ana/);
@@ -304,7 +278,7 @@ function runSim(seconds, options) {
   return { sim, events, maxActive, schemaOverlap };
 }
 
-test("the Demo follows the 3D page's rules and loops", () => {
+test("the Demo follows the crew's rules and loops", () => {
   const { sim, events, maxActive, schemaOverlap } = runSim(500, { agents: 10, seed: 7 });
   for (const e of events) assert.ok(ALLOWED_EVENTS.has(e.type), e.type);
   const count = (type) => events.filter((e) => e.type === type).length;
@@ -397,7 +371,7 @@ test("every robot, building and lot can be talked to, and every talk ends with A
     { type: "robot", robot: "nixie", milestoneId: "M01" },
     { type: "robot", robot: "toma", topic: "who" },
     { type: "lot", taskId: "T005" },
-    ...world.things.map((t) => ({ type: "thing", id: t.id })),
+    ...world.things.filter((t) => t.kind !== "busstop").map((t) => ({ type: "thing", id: t.id })),
   ];
   for (const target of targets) {
     const talk = voice.conversation(target, world, live, docsModel, { name: "Ana" }, { realState: live });
@@ -408,6 +382,13 @@ test("every robot, building and lot can be talked to, and every talk ends with A
     const ask = talk.options.find((o) => o.action === "ask");
     assert.ok(ask.prompt && /can't hear Claude Code/.test(ask.note));
   }
+  // what belongs to the town and not to the plan only knows the way: the bus stop, and everything on a visit
+  const away = model.buildWorld(live, docsModel, { biome: "sand", visit: true });
+  for (const [there, kind] of [[world, "busstop"], [away, "busstop"], [away, "gate"], [away, "plotsign"]]) {
+    const talk = voice.conversation({ type: "thing", id: there.things.find((t) => t.kind === kind).id }, there, live, docsModel, { name: "Ana" }, { realState: live });
+    assert.deepEqual(talk.options.map((o) => [o.label, o.action]), [["Where to?", "places"], ["Bye", "bye"]], kind);
+    assert.ok(talk.lines.length && talk.lines.every((l) => l.length > 0 && l.length <= 200), kind);
+  }
   const blocked = voice.conversation({ type: "lot", taskId: "T005" }, world, live, docsModel, {});
   assert.equal(blocked.options.find((o) => o.action === "ask").prompt, "Explain why T005 is blocked and what I need to do");
   const mira = voice.conversation({ type: "robot", robot: "mira" }, world, live, docsModel, { name: "Ana" });
@@ -416,4 +397,33 @@ test("every robot, building and lot can be talked to, and every talk ends with A
 
 test("the world's files never name the product's old name", () => {
   for (const file of readdirSync(PV).filter((f) => f.startsWith("world"))) assert.doesNotMatch(readFileSync(join(PV, file), "utf8"), /specpilot/i, file);
+});
+
+test("Cyrillic is written in Latin letters, and capitals keep their marks", async () => {
+  const art = await import(join(PV, "world-art.js"));
+  assert.deepEqual(art.wrapText("Љубав и Њива: ЏЕП, Ђорђе, Чашa"), ["Ljubav i Njiva: DŽEP, Đorđe, Čaša"]);
+  assert.deepEqual(art.wrapText("ЉУБАВ"), ["LJUBAV"]);
+  const drawn = (word) => {
+    const s = art.gridSurface(40, 12);
+    art.text(s, word, 1, 1, "#ffffff");
+    return JSON.stringify(Array.from({ length: 480 }, (_, i) => Boolean(s.get(i % 40, Math.floor(i / 40)))));
+  };
+  for (const [marked, plain] of [["Č", "C"], ["Ć", "C"], ["Š", "S"], ["Ž", "Z"], ["Đ", "D"], ["Č", "Ć"]]) assert.notEqual(drawn(marked), drawn(plain), marked);
+});
+
+test("a bubble stays on the screen as long as its speaker does", async () => {
+  const art = await import(join(PV, "world-art.js"));
+  const s = art.gridSurface(480, 270);
+  const within = { x: 4, y: 24, w: 472 };
+  const words = "Two things need you before the second milestone can start.";
+  const right = art.paintBubble(s, 470, 120, words, "#fff1a8", { within });
+  assert.ok(right.x + right.w <= 476);
+  assert.ok(art.paintBubble(s, 14, 30, words, "#fff1a8", { within }).x >= 4);
+  assert.ok(art.paintBubble(s, 200, 30, words, "#fff1a8", { within }).y >= 24);
+});
+
+test("one thing needs you, two things need you", async () => {
+  const { line } = await import(join(PV, "world-voice.js"));
+  assert.match(line("mira", "welcome-waiting", { owner: "Ana", count: "1 thing" }), /1 thing needs you/);
+  assert.match(line("mira", "welcome-waiting", { owner: "Ana", count: "2 things" }), /2 things need you/);
 });

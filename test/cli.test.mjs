@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -12,6 +12,8 @@ const GIT_ENV = {
   LOXPER_SKIP_UPDATE_CHECK: "1",
   // Never the real VS Code: a test that needs one names a fake.
   LOXPER_VSCODE: "none",
+  // Never the owner's own collection of builds.
+  LOXPER_BUILDS: join(tmpdir(), "loxper-no-builds"),
   GIT_AUTHOR_NAME: "Loxper test",
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Loxper test",
@@ -35,9 +37,78 @@ function rustProject() {
   return dir;
 }
 
+test("installing the package gives both commands: create-loxper (what npx runs) and loxper", () => {
+  const { bin } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(bin, { "create-loxper": "dist/index.js", loxper: "dist/index.js" });
+  assert.match(readFileSync(CLI, "utf8"), /^#!\/usr\/bin\/env node\n/);
+});
+
 test("--help and --version", () => {
   assert.equal(cli(["--help"]).status, 0);
   assert.match(cli(["--version"]).stdout, /^\d+\.\d+\.\d+/);
+});
+
+/** Runs `game` until it has printed everything, asks its server for the plan, then stops it. */
+async function playIn(cwd, ...args) {
+  const child = spawn(process.execPath, [CLI, "game", ...args], { cwd, env: GIT_ENV, stdio: ["ignore", "pipe", "pipe"] });
+  const gone = new Promise((resolve) => child.once("exit", resolve));
+  try {
+    let text = "";
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`the game didn't start: ${text}`)), 15000);
+      const read = (data) => (text += data) && /Ctrl\+C/.test(text) && (clearTimeout(timer), resolve());
+      child.stdout.on("data", read);
+      child.stderr.on("data", read);
+      child.once("exit", (code) => (clearTimeout(timer), reject(new Error(`stopped with ${code}: ${text}`))));
+    });
+    const links = text.match(/http:\S+/g);
+    const address = new URL(links[0]).origin;
+    const [page, state] = await Promise.all([fetch(address), fetch(`${address}/state.json`)]);
+    return { text, links, page: await page.text(), state: await state.json() };
+  } finally {
+    child.kill();
+    await gone;
+  }
+}
+
+test("game: one link, to the project you're in, in its language", async () => {
+  const dir = scratch();
+  assert.equal(cli(["app", "--language", "sr", "--yes", "--extensions", "none"], dir).status, 0);
+  const before = git(join(dir, "app"), "status", "--porcelain").stdout;
+  const { text, links, page, state } = await playIn(join(dir, "app", "docs"));
+  assert.equal(links.length, 1, text);
+  assert.match(links[0], /^http:\/\/127\.0\.0\.1:\d+\/#k=[\w-]{32}$/);
+  assert.match(text, /Igraš: app\n/);
+  assert.match(text, /Uživaj u igri!/);
+  assert.match(page, /id="world-canvas"/);
+  assert.equal(state.example, false);
+  assert.equal(git(join(dir, "app"), "status", "--porcelain").stdout, before, "playing leaves nothing for git");
+});
+
+test("game: the sample project where there's none, and in any project with --example", async () => {
+  const { text, state } = await playIn(scratch());
+  assert.match(text, /Playing: the sample project \(there's no Loxper project in this folder\)/);
+  assert.match(text, /Happy playing!/);
+  assert.equal(state.example, true);
+
+  const dir = scratch();
+  assert.equal(cli(["app", "--yes", "--extensions", "none"], dir).status, 0);
+  assert.equal((await playIn(join(dir, "app"), "--example")).state.example, true);
+});
+
+test("game: refuses a folder that isn't there, and a Specpilot project until it's brought over", () => {
+  const dir = scratch();
+  const missing = cli(["game", "nowhere"], dir);
+  assert.equal(missing.status, 1);
+  assert.match(out(missing), /There's no folder nowhere/);
+  assert.doesNotMatch(out(missing), /Something went wrong/);
+
+  mkdirSync(join(dir, ".specpilot"));
+  writeFileSync(join(dir, ".specpilot/manifest.json"), JSON.stringify({ specpilot: "0.5.0", files: {} }));
+  const old = cli(["game"], dir);
+  assert.equal(old.status, 1);
+  assert.match(out(old), /create-loxper@latest update/);
+  assert.equal(existsSync(join(dir, ".loxper")), false);
 });
 
 test("--questions: language, folder, extensions, agents; the template is an advanced choice, never a question", () => {

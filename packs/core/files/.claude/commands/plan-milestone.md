@@ -278,7 +278,7 @@ If a task fails, keep asking or tell me what's missing. Don't save a task that i
 
 Present the tasks (ID · title · depends on · Verify, or grouped by objective; in chat, a table of short cells: the title in a few words, dependencies as IDs only, their reasons in the files and the build order), the build order (the graph, the widest wave, and the longest chain with what each of its links uses), your assumptions, and any proposed doc changes (applied only after I confirm). Then tell me:
 
-> Review `docs/plan/<milestone folder>/` (with `all`: every milestone folder; the plan viewer, `node .claude/tooling/plan-view/server.mjs`, draws each milestone's build order). Edit anything, then type `approved`.
+> Review `docs/plan/<milestone folder>/` (with `all`: every milestone folder; in the game, `npx create-loxper game`, each milestone is a yard with its tasks in the order they'll be built). Edit anything, then type `approved`.
 
 When I type `approved`:
 - set `MILESTONE.md` and its row in `PLAN.md` to **🔵 Approved** (full mode: **🔵 Approved (locked)**),
@@ -286,4 +286,4 @@ When I type `approved`:
 - commit the milestone's plan files: `<M>: plan approved` (approving is asking you to commit them; with `all`, one commit `Milestones planned`),
 - then provide this milestone's unticked items in `docs/plan/PREREQUISITES.md` (new ones its tasks added, or items I started without) **here, in this session**: follow the `prerequisites` skill's **Prepare step**. Do your part first (start a local service, link a CLI, write MCP configuration, change the permissions I agreed to), give me only what's left for me, walk me through each guide one part at a time, check each item and tick it, and commit the ticks. `/implement` and `/autopilot` wait for them (AGENTS.md § 3). When an item needs Claude Code restarted (a new MCP server, a changed permission), finish everything else first and ask for one restart at the end; the next command, in the new session, checks it.
 
-Next step: `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`. Say that `/autopilot` asks nothing once it starts: it opens the live view, where the agents appear at their tasks, and gives me its address.
+Next step: `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`. Say that `/autopilot` asks nothing once it starts: it opens the game, where the agents appear at their tasks, and gives me its link.

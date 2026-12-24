@@ -2,7 +2,7 @@
 
 The owner's list from 2026-12-23, for whoever picks one up (the owner or an agent). Not shipped. Tick a box when it's done and checked, and write what was decided in the same place.
 
-**Scope of the game:** the idea is complete. Tasks 3 to 8 finish and polish it; new game ideas go to the owner first.
+**Scope of the game:** the idea is complete. Tasks 3 to 8 and 14 to 17 finish and polish it; new game ideas go to the owner first (14 to 17 are the owner's, from 2026-12-23).
 
 | # | Task | Waits for | Release |
 |---|------|-----------|---------|
@@ -12,8 +12,11 @@ The owner's list from 2026-12-23, for whoever picks one up (the owner or an agen
 | **4** | Game: sounds | – | 0.7.0 |
 | **5** | Game: every visual flow checked, then improved | 3 | 0.7.0 |
 | **6** | Game: builds that really differ | – | 0.7.0 |
-| **7** | Game: achievements screen | – | 0.7.0 |
-| **8** | Game: test everything, then join `main` | 3–7 | 0.7.0 |
+| **7** | Game: achievements screen | the owner looks at it | 0.7.0 |
+| **14** | Game: townspeople | the owner tries them | 0.7.0 |
+| **15** | Game: how to play | the owner plays it through | 0.7.0 |
+| **17** | Game: one connected world | the owner walks through it | 0.7.0 |
+| **8** | Game: test everything, then join `main` | 3–7, 14–17 | 0.7.0 |
 | **9** | Design module: web apps first, then websites | the owner's principles | 0.8.0 |
 | **10** | Loxper fits how technical the owner is | – | 0.8.0 |
 | **11** | Any agent, mixed crews, local models | – | **1.0.0** |
@@ -55,16 +58,16 @@ The release column is a proposal. Fixed by the owner: task 11 comes before 1.0.0
 
 ## Game
 
-Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/game.md` there.
+Works on the branch `game` (`../loxper-game`); how it's built is in `notes/game.md` there.
 
 ### 3. Full screen
 
 **Why:** you should be inside the world, not looking at a picture of it on a web page. Today it's always 16:9: other window shapes get empty bars, and up to a fifth of the window can stay empty.
 
-- [ ] The world fills the whole window at any size and shape: a wider window shows more city, not bars.
-- [ ] **Walk in** goes to the browser's full screen; a key and a button switch it on and off. Mind that Esc always leaves full screen, and today it also closes windows.
-- [ ] The chat, the character card, the panel and the blueprint look like parts of the game, not of a web page.
-- [ ] The game is the first thing the server opens; the 3D graph and the Plan overview are reached from it.
+- [x] The world fills the whole window at any size and shape: a wider window shows more city, not bars.
+- [x] **Walk in** goes to the browser's full screen; a key and a button switch it on and off. Mind that Esc always leaves full screen, and today it also closes windows.
+- [x] The chat, the character card, the panel and the blueprint look like parts of the game, not of a web page.
+- [x] The game is the first thing the server opens, and `create-loxper game` starts it with one link. The Plan overview is in its menu (in its own tab: it's a web page, so full screen ends there and the game waits). The 3D view is removed.
 
 **Done when** there are no empty bars and all text is sharp at 1280×720, 1440×900, 1920×1080, 3440×1440 and in a tall, narrow window, and everything can be reached without leaving full screen.
 
@@ -72,27 +75,32 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** today there are nine short beeps (pick up, place, crane…). Walking, driving, voices and the environments are silent.
 
-**Decide first:** sounds made in code, as now (★ no files, no licenses, small package), or recorded ones.
+**Decided (2026-12-23):** effects, voices and the air of each environment are made in code; the songs come from Suno. The owner makes them with the prompts in `notes/music.md`.
 
-- [ ] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
-- [ ] **Walking:** steps by surface (grass, sand, snow, metal, wood), faster when running.
-- [ ] **Driving:** the motorbike and the tractor each have an engine that follows the speed, with start and stop; the trailer rattles, more when it's loaded.
-- [ ] **Pieces:** pick up, put down, load, unload, crane, set in place; a bigger one for a finished part, a finished milestone and the whole build.
-- [ ] **Robots talking:** each of the five has its own voice, in time with the text.
-- [ ] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
-- [ ] **The rest:** opening the blueprint and the map, a task that landed, a finding, a robot calling you.
+- [x] **Base:** separate volumes for effects, voices and ambience, one switch for everything, silence when the tab is hidden.
+- [x] **Walking:** steps by surface. Redone 2026-12-23 after the owner listened: nine different ones for each surface, heard exactly when a foot comes down, heavier with something in the hands.
+- [x] **Driving:** redone 2026-12-23 after the owner listened: every vehicle has its own engine that starts, idles, pulls away through its gears, holds, slows down and stops; the trailer rattles, more when it's loaded.
+- [x] **Pieces:** pick up, put down, load, unload, crane, set in place; a bigger one for a finished part, a finished milestone and the whole build.
+- [x] **Robots talking:** each of the five has its own voice, in time with the text.
+- [x] **Ambience:** one for each environment: meadow, sand, snow, neon, rust, harbor, orbit.
+- [x] **The rest:** opening the blueprint and the map, a task that landed, a finding, a robot calling you.
+- [x] **Songs, the player:** plays what's in `~/.loxper/music/` by place and by whether the crew works, with a finale.
+- [x] **Songs, the first 16:** title, finale, one calm and one work song for each environment (made in Suno 2026-12-23).
+- [ ] **A second calm song** for each environment: already made in Suno, not downloaded (7 downloads).
+- [ ] **The owner listens** to all nine places, the new steps and engines first; what's too loud, too quiet or annoying is changed.
+- [ ] **A music pack** other people can get: attached to a GitHub release, downloaded once per computer after a yes. First ask Suno whether that's allowed.
 
 **Done when**
 - Every action above is heard, and the settings are remembered.
 - Nothing plays before the first key press, nothing clicks or cuts off, and the game stays smooth.
-- The owner has listened to all seven environments and approved them.
+- The owner has listened to all nine places and approved them.
 
 ### 5. Every visual flow checked, then improved
 
 **Why:** the parts were checked one by one, never all of it as one experience.
 
 - [ ] **List** every flow: first visit, character by hand and from a photo, walking, talking and writing with attachments, a piece by hand, by trailer and by crane, blueprint, map, yard, a piece returned to rework, a finished milestone, the finished build, a plan that grows, a lost server, a missing key.
-- [ ] **Go through each one** in all seven environments, with pictures. Write down what's unclear, ugly or slow, worst first.
+- [ ] **Go through each one** in all nine places, with pictures. Write down what's unclear, ugly or slow, worst first.
 - [ ] **Check the old list too** (`notes/loxper-world.md`): robots small and easy to miss, bubbles covering what's above them, robots fading out instead of walking, a robot's number changing during a run.
 - [ ] **Show the owner the findings,** then improve: look, movement, feedback, what's clickable.
 - [ ] Take the same pictures again and put them side by side.
@@ -115,19 +123,98 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 
 **Why:** what you build should stay. Today a build lives only inside its project's folder; delete the project and it's gone.
 
-- [ ] Save every finished build on the computer, outside the project: the picture, the blueprint, the project's name, the dates, how many milestones and tasks, who built it and on which models.
-- [ ] A screen in the game that shows all of them, across projects, with a closer look at each.
-- [ ] Unfinished projects appear as blueprints with how far they are.
-- [ ] Finishing a build shows it going into the collection.
-- [ ] Save the picture as a file.
+- [x] Save every finished build on the computer, outside the project: the picture, the blueprint, the project's name, the dates, how many milestones and tasks, who built it and on which models.
+- [x] A screen in the game that shows all of them, across projects, with a closer look at each.
+- [x] Unfinished projects appear as blueprints with how far they are.
+- [x] Finishing a build shows it going into the collection.
+- [x] Save the picture as a file.
+- [ ] **The owner looks at it** with a real finished project.
 
 **Done when** a finished build appears by itself, is there from another project and after its own project is deleted, never appears twice, and Demo adds nothing.
+
+### 14. Townspeople
+
+**Why:** the owner wants the city to be full of people who walk about, talk to each other and to you (2026-12-23).
+
+**Decided by measuring:** the game can draw hundreds; the default is up to 130, so the streets stay clear. Between themselves people say written lines, with real facts from the project. A small model on your computer answers only when you talk to someone, and only when you turn it on. The measurements are in `notes/game.md`.
+
+- [x] People with their own look, name, job and character, 17 jobs in each environment.
+- [x] **They change with the environment** (the owner, 2026-12-23): clothes, what they carry, how they move and what they talk about.
+- [x] They keep to the pavements, meet and talk, jump aside, cheer, and say hello.
+- [x] Talking to anyone with Space, with questions to pick from.
+- [x] **Free talk** through Ollama on the same computer, off until it's turned on.
+- [ ] **The owner tries it:** enough people or too many, what they say, whether free talk is worth having.
+- [x] The owner's own character dresses for the place too, with a switch in the menu.
+- [ ] Lines in Serbian, when the game gets Serbian.
+- [ ] Ideas for later, only if the owner wants them: people who remember you, sitting on benches, going home at night, small errands for you.
+
+**Done when** the owner has walked through a few cities and says the town feels alive.
+
+### 15. How to play
+
+**Why:** a new player doesn't know what there is to do (the owner, 2026-12-23).
+
+- [x] Sveta shows it one thing at a time on the first visit; each step ends by doing it.
+- [x] Works before any task is finished (something to practise with, another one in each environment), without a plan, and in the Demo.
+- [x] `H` hides it and brings it back; it goes on where it was, also another day.
+- [ ] **The owner plays it through once,** as someone who has never seen the game: what's unclear, too long or missing.
+
+**Done when** someone who has never seen the game places a piece without asking anybody.
+
+### 16. Choosing the place
+
+**Why:** the owner wants to visit the other environments, and to choose where a project is built (2026-12-23).
+
+- [x] A window with the places, each with your build in it, from the menu and with `P`.
+- [x] Visit one: a ride there, the same pieces, and home exactly as you left it.
+- [x] Build there from now on; asked once, before the first walk in.
+- [x] A road out of every place, on the map too, with a signpost that asks where to; cars, buses and motorbikes on it and in the ride, each place its own (the owner, 2026-12-23).
+- [x] The build shows only in the place it's built in; a visited town has a free plot instead.
+- [x] The ride's length: "perfectly good" (the owner, 2026-12-23).
+- [ ] **The owner tries the road,** and says whether the build should change with the place when a project moves.
+- [ ] **Later, only an idea (the owner's):** start another build in another place. To decide first: which project or plan it belongs to, and what the free plot on a visit does until then.
+
+**Done when** the owner has moved a project and gone on building in the new place.
+
+### 17. One connected world
+
+**Why:** "it doesn't make a lot of sense to travel to the moon with a motorbike" (the owner, 2026-12-23). The places become one world, much larger, each with a life of its own. Rules and contracts: `notes/connected-world.md`.
+
+- [x] Nine places on one map: the underworld and the other side are new. Two hidden portals.
+- [x] Each way in its own way: road, mountain path, sea, night train, rocket, ice cave, mine lift, portals, each with its own scenery on the trip.
+- [x] Every place more than four times as big: a town with streets, yards and houses that differ, walls that stop you where you see them, and land round it.
+- [x] Places to find in every one: graveyards, woods, pyramids and tombs, stadium, wrecks, temples.
+- [x] 50 species of animals, each only where it would live.
+- [x] Vehicles of each place, and other ways of moving in orbit and on the other side.
+- [x] The night city: up to 380 people, more traffic, and three monuments one helps to build.
+- [x] A voice for everybody, names that fit the person, from many languages.
+- [ ] **Songs** for the underworld and the other side are in; the trip's song and the night city's third wait in Suno until 2027-01-09 (no downloads left).
+- [ ] **The owner walks through all nine** and says what's missing or wrong.
+- [ ] **Later:** mini games in the places to find (the owner's idea; to be chosen with them first).
+
+**Done when** the owner has travelled every way once and says it's one world.
+
+### 18. Day and night
+
+**Why:** "we need to inject more life and add day and night as well" (the owner, 2026-12-23): a clock that shows when it gets dark, daily schedules, only a few people at night, new creatures and things. Rules and contracts: `notes/day-and-night.md`.
+
+- [x] One clock, saved with the game: a day takes 24 minutes. Every place has its own sun.
+- [x] The dial: the day, the time, how long until dark or light.
+- [x] Lamps, windows and signs light up; each place has its own night.
+- [x] People sleep, work and walk home; traffic follows the hour.
+- [x] Animals and sights that only come at night (24 species), and the sounds of the night.
+- [ ] **The owner listens** to the bells, the sirens and the night air: nobody has heard them yet.
+- [ ] **The owner stays up one night** in a few places and says whether 24 minutes is the right length.
+- [ ] **Only an idea:** a bed to sleep in until morning (ask the owner first).
+
+**Done when** the owner has seen a whole day go by and nothing looks out of place.
 
 ### 8. Test everything, then join `main`
 
 - [ ] Play one real project from an empty field to the finished build, with a real `/plan-project` that draws the blueprint and a real `/autopilot`.
 - [ ] Chrome, Safari and Firefox on a Mac; Chrome and Edge on Windows.
 - [ ] A plan with more than 120 tasks stays smooth.
+- [ ] The game's tests on Windows: most load files with `import(join(…))`, which needs `pathToFileURL` there.
 - [ ] Codex in Work, Cursor in Talk and Work, attachments of every allowed kind.
 - [ ] Check whether Codex in Talk can read `.env` files and files outside the project; close it or say it clearly in the chat.
 - [ ] The main flows as an automatic browser test in `test/`, so they're checked on every change.
@@ -246,7 +333,9 @@ Works on the branch `game` (`../specpilot-game`); how it's built is in `notes/ga
 | For | What |
 |-----|------|
 | 1 | The repo's new name; publishing on npm |
-| 4 | Sounds made in code, or recorded |
+| 4 | Your ears on the nine places, the new steps and engines first |
+| 14 | An hour in the city: how many people, what they say, whether free talk stays |
+| 15 | The first two minutes with Sveta, as if you had never seen the game |
 | 9 | The design principles, web apps first |
 | 11 | A yes to the proposed way to connect them |
 | 17 | A copy of an old, larger project to try it on |

@@ -27,9 +27,9 @@ export function roleToRobot(role) {
 export const LINES = {
   mira: {
     greet: ["{owner}, nothing needs you right now. {why}", "Welcome, {owner}. Nothing needs you right now. {why}"],
-    "greet-waiting": ["{owner}, {count} need you. First: {first}", "Welcome, {owner}. {count} need you. First: {first}"],
+    "greet-waiting": ["{owner}, {count} {need} you. First: {first}", "Welcome, {owner}. {count} {need} you. First: {first}"],
     welcome: ["Welcome, {owner}. Nothing needs you right now.", "Welcome, {owner}. Nothing needs you yet."],
-    "welcome-waiting": ["Welcome, {owner}. {count} need you."],
+    "welcome-waiting": ["Welcome, {owner}. {count} {need} you."],
     "welcome-empty": ["Welcome, {owner}. No plan yet. Next: /plan-project."],
     "greet-empty": ["Welcome, {owner}. No plan yet, so nothing to build. Start with /plan-project and tell me what you want to make."],
     idle: ["{counts}", "{counts} Next: {cmd}."],
@@ -39,7 +39,7 @@ export const LINES = {
     "summon-nixie": ["{name}, {m} is built. Go break it."],
     "summon-check": ["{name}, {m}: the milestone check."],
     landed: ["{task} lands.", "Landing {task}."],
-    call: ["{owner}, {count} need you. {first}", "{owner}: {count} need you, at the board."],
+    call: ["{owner}, {count} {need} you. {first}", "{owner}: {count} {need} you, at the board."],
     blocked: ["{task} is blocked. Only you can clear it."],
     clean: ["Mir."],
     who: ["{bio}"],
@@ -130,7 +130,8 @@ export function line(who, situation, ctx = {}) {
   if (!variants?.length) return "";
   const index = ctx.variant != null ? ctx.variant : hashString(`${who}:${situation}:${ctx.task ?? ctx.m ?? ""}:${ctx.n ?? ""}:${ctx.seed ?? ""}`);
   const bio = CREW[who]?.bio?.join(" ");
-  const out = fill(variants[Math.abs(index) % variants.length], { bio, ...ctx });
+  const need = /^1\b/.test(ctx.count ?? "") ? "needs" : "need";
+  const out = fill(variants[Math.abs(index) % variants.length], { bio, need, ...ctx });
   return out && !/[.!?…:]$/.test(out) ? `${out}.` : out;
 }
 
@@ -190,7 +191,7 @@ export function paginate(items, size = 190) {
   return pages;
 }
 
-const ASK_NOTE = "The map can't hear Claude Code. Paste this there:";
+const ASK_NOTE = "The map can't hear Claude Code itself. Paste this there:";
 
 function depsText(task) {
   const names = (task.dependsOn ?? []).flatMap((d) => (d.kind === "task" ? [`${d.reference}${d.label ? ` (${plain(d.label)})` : ""}`] : [`${d.reference}${d.label ? ` (${plain(d.label)})` : ""}`]));
@@ -204,8 +205,10 @@ function waitersOf(state, taskId) {
 }
 const listText = (items) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
+// Writing goes to the robot in front of the owner; at a building or a workshop, to Sveta.
 function options(target, extra, prompt) {
-  return [...extra, { label: "Ask in Claude Code", action: "ask", prompt, note: ASK_NOTE }, { label: "Bye", action: "bye" }];
+  const who = target.type === "robot" ? target.robot : "mira";
+  return [...extra, { label: `Write to ${CREW[who].name}`, action: "chat", who }, { label: "Ask in Claude Code", action: "ask", prompt, note: ASK_NOTE }, { label: "Bye", action: "bye" }];
 }
 
 // target: { type: "robot", robot, taskId?, name?, milestoneId?, topic? } | { type: "thing", id, topic? } | { type: "lot", taskId, topic? }
@@ -303,13 +306,30 @@ function lotTalk(taskId, world, state, docsModel, topic, demo) {
 }
 
 function thingTalk(target, world, state, real, docsModel, waiting, next, topic) {
-  const thing = (world?.things ?? []).find((t) => t.id === target.id) ?? { id: target.id, kind: target.id, title: target.id };
+  const thing = (world?.things ?? []).find((t) => t.id === target.id) ?? { id: target.id, kind: target.id, title: target.id === "site" ? target.build?.name ?? "The build site" : target.id };
   const model = docsModel ?? {};
   const base = { speaker: thing.title, color: "#f6e6c8", robot: null, portrait: null, thing: thing.kind };
   const say = (lines, prompt, extra = []) => ({ ...base, lines: paginate(lines.filter(Boolean)), options: options({}, extra, prompt) });
+  // what has nothing to do with the plan: only the way to the other places
+  const away = (lines) => ({ ...base, lines: paginate(lines), options: [{ label: "Where to?", action: "places" }, { label: "Bye", action: "bye" }] });
   switch (thing.kind) {
+    case "busstop":
+      return away(["The bus stop. The timetable names all the other places, and under it somebody wrote: it comes when it comes."]);
+    case "plotsign": {
+      const { guest } = target;
+      if (guest) return away([`${guest.name}. ${guest.what ?? ""}`.trim(), guest.finishedAt ? `It belongs to ${guest.project}, another project of yours, and every piece is in.` : `It belongs to ${guest.project}, another project of yours: ${guest.placed} of ${guest.total} pieces so far.`]);
+      return away(["A free plot, right in the middle of town.", "What you build stands in one place, and it isn't this one. \"Build here\" moves it. A new project can start here too."]);
+    }
+    case "worksign":
+    case "materials": {
+      const { monument } = target;
+      const percent = Math.round((monument?.share ?? 0) * 100);
+      return away(["A monument for everyone who builds. The city puts it up, and whoever comes by can help.", percent >= 100 ? "It's finished, and it's yours as much as anybody's." : `${percent ? `${percent}% of it stands.` : "Nothing stands yet."} Take a load from the materials and carry it to the marked spot.`]);
+    }
     case "gate":
-      return say(["The Gate. Everyone arrives here.", "This map is drawn from the plan's files. It only reads them: nothing you do here changes the repo."], "/plan-status");
+      // somebody else's town: nothing here is about the plan
+      if (world?.visit) return away(["The Gate. Everyone who comes to town walks through here once.", "You're only looking round: the crew and what you build are at home."]);
+      return say(["The Gate. Everyone arrives here.", "This city is drawn from the plan's files. Playing never changes them. Writing to one of us can, when you switch to Work."], "/plan-status");
     case "stand":
       return say([`Sveta's stand. ${crewCounts(state, waiting)}`], "/plan-status");
     case "dock":
@@ -378,14 +398,12 @@ function thingTalk(target, world, state, real, docsModel, waiting, next, topic) 
       const p = progressOf(tasks);
       return say([`${thing.ref} ${plain(o?.title ?? "")}: ${plain(o?.status ?? "")}.`, `${p.done} of ${p.total} tasks built and checked: ${tasks.map((t) => t.id).join(", ")}.`], `Explain objective ${thing.ref}`);
     }
-    case "pad": {
-      const all = (state?.milestones ?? []).flatMap((m) => m.tasks ?? []);
-      const p = progressOf(all);
-      const bands = (state?.milestones ?? []).map((m) => {
-        const q = progressOf(m.tasks);
-        return q.total ? `${m.id}: ${q.done} of ${q.total}.` : `${m.id}: blueprint, no tasks yet.`;
-      });
-      return say([`The big build: one ${world?.monument?.kind ?? "build"}, one band per milestone, one segment per task. ${p.done} of ${p.total} segments finished.`, ...bands], "/plan-status");
+    case "site": {
+      const b = target.build;
+      if (!b?.total && !b?.name) return say(["The site is empty. What gets built here comes with the plan."], "/plan-project");
+      if (topic === "redraw") return say([`Sveta reads the plan and draws something new instead of ${b.name}. It takes a few minutes.`, "What you placed stays placed: every piece keeps its task and only looks different. docs/plan/blueprint.json is replaced; git keeps the old one if you committed it."], "Draw a different build for this project: replace docs/plan/blueprint.json with the project-build skill", [{ label: "Yes, draw a different one", action: "draw" }]);
+      const parts = [...(b.milestones ?? [])].map(([id, m]) => (m.total ? `${id}: ${m.placed} of ${m.total} in place.` : `${id}: still a drawing, no tasks yet.`));
+      return say([`${b.name}: ${plain(b.what ?? "the project's build")}.`, b.why ? plain(b.why) : "", `${b.placed} of ${b.total} pieces in place${b.ready ? `, ${numberWord(b.ready, "piece", "pieces")} finished and waiting at the workshops` : ""}.`, ...parts, b.drawn ? "" : b.broken ? "docs/plan/blueprint.json can't be drawn, so this one was picked at random." : "Nobody has drawn a blueprint for this project yet, so this one was picked at random."], "Draw this project's build: write docs/plan/blueprint.json with the project-build skill", [{ label: "Show the blueprint", action: "blueprint" }, b.drawn ? { label: "Draw a different one…", next: "redraw" } : { label: "Let Sveta draw one for this project", action: "draw" }]);
     }
     default:
       return say([thing.title ?? thing.id], "/plan-status");

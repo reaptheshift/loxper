@@ -139,8 +139,8 @@ function legend(): string {
   return crewRow((a) => under(a, CREW_NAMES[a], agentColor[a]));
 }
 
-/** The intro: the title, the crew, who's talking, and the version line. */
-function introLines(frame: number, version: string, subtitle: string, still = false): string[] {
+/** The intro: the title, the crew, who's talking, the version line, and where it runs. */
+function introLines(frame: number, version: string, subtitle: string, place: string, still = false): string[] {
   return [
     "",
     ...titleLines(),
@@ -150,7 +150,7 @@ function introLines(frame: number, version: string, subtitle: string, still = fa
     still ? jobsLine() : talkLine(frame),
     "",
     `  ${gold("✦")} ${pc.bold(cream(`${BRAND} v${version}`))} ${pc.dim("·")} ${lavender(subtitle)}`,
-    `  ${pc.dim(`cwd: ${shortPath(process.cwd())}`)}`,
+    `  ${pc.dim(place)}`,
   ];
 }
 
@@ -163,22 +163,41 @@ function canDrawIntro(): boolean {
  * Prints the intro. In an interactive terminal it plays for about 1.5 s (the robots blink and take
  * turns talking), then stays as the last frame. Never animated in pipes, CI or with --yes.
  */
-export async function intro(version: string, subtitle: string, animate: boolean): Promise<void> {
+export async function intro(version: string, subtitle: string, animate: boolean, place?: string): Promise<void> {
   if (!canDrawIntro()) {
-    console.log(`${gold("✦")} ${pc.bold(`${BRAND} v${version}`)} ${pc.dim("·")} ${subtitle}`);
+    console.log(`${gold("✦")} ${pc.bold(`${BRAND} v${version}`)} ${pc.dim("·")} ${subtitle}${place ? `\n  ${place}` : ""}`);
     return;
   }
   const frames = animate ? 14 : 1;
-  const height = introLines(0, version, subtitle).length;
+  const where = place ?? `cwd: ${shortPath(process.cwd())}`;
+  const height = introLines(0, version, subtitle, where).length;
   const restore = () => process.stdout.write("\x1b[?25h");
   process.once("exit", restore);
   process.stdout.write("\x1b[?25l");
   for (let frame = 0; frame < frames; frame++) {
     if (frame > 0) process.stdout.write(`\x1b[${height}A`);
-    process.stdout.write(introLines(frame, version, subtitle, frame === frames - 1).map((l) => `\x1b[2K${l}`).join("\n") + "\n");
+    process.stdout.write(introLines(frame, version, subtitle, where, frame === frames - 1).map((l) => `\x1b[2K${l}`).join("\n") + "\n");
     if (frame < frames - 1) await new Promise((r) => setTimeout(r, 110));
   }
   restore();
+}
+
+/** The game is running: its link, on a line of its own, and how to stop it. */
+export function printGame(link: string, newer: string | null): void {
+  console.log(
+    [
+      "",
+      `  ${t("Open this link in your browser:", "Otvori ovaj link u browseru:")}`,
+      "",
+      `  ${pc.bold(sky(link))}`,
+      "",
+      `  ${violet("✦")} ${pc.bold(t("Happy playing!", "Uživaj u igri!"))}`,
+      "",
+      `  ${pc.dim(t("Ctrl+C stops the game. The link is only for you: it holds your key.", "Ctrl+C gasi igru. Link je samo za tebe: u njemu je tvoj ključ."))}`,
+      ...(newer ? [`  ${pc.dim(newer)}`] : []),
+      "",
+    ].join("\n"),
+  );
 }
 
 /** One line of a summary: the label in its own column, then the value. */

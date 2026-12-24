@@ -161,7 +161,7 @@ _Planned with `/plan-milestone M02`._
 
 Present, in this order: the foundation in a few lines (what it's made of, where it runs, the layout and why), the docs you filled (a short summary per file), the remaining `TBD`s, the default mode and why, the milestone list with dependencies, the coverage table, the brand sheet when there is one (open it for me in the browser and ask: is this you?), the prerequisites (Start now first, then the plans and costs that need my decision), and your assumptions. Then tell me:
 
-> Review it in the plan viewer: `node .claude/tooling/plan-view/server.mjs`, then open the **Plan overview** page (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
+> Review it as a page: `node .claude/tooling/plan-view/server.mjs`, then open the **plan overview** address it prints (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
@@ -171,6 +171,8 @@ Apply every change I ask for and present what changed. When I type `approved`:
 ## 7. Set up
 
 Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**. If the starter already exists (a `Starter app from Loxper`, `Starter app from Specpilot`, `Starter project` or `Empty project` commit, or with a template a `package.json`), skip straight to the project layer: a resumed session never runs setup twice. Otherwise, with a template that has a starter app, run its setup command (it builds the starter app, fills Tech.md's versions, runs the checks and commits); with a template that has none (the website template), prepare the empty project by its `project-setup` skill and commit `Empty project`; without one, the technology's starter command and a `Starter project` commit; in an adopted project, nothing to build: the app that's there is the starter. Then make it ready for parallel building (`project-foundation` skill: the proof tool, the Project-specific notes with the Worktree setup, one probe copy; commit `Ready for parallel work`), so M01's tasks each get their own copy and the live view shows the agents at work. Then write `.claude/rules/project/structure.md` (and, without a template, the stack rule; in an adopted project both describe the code as it is: `project-foundation` § 3), point Tech.md § 2 and § 3 at them, and commit `Project structure rules`. If setup fails, show me what failed and stop: nothing builds on a broken starter.
+
+Last, if there's no `docs/plan/blueprint.json`, design the one big thing this project builds in its world (`project-build` skill), commit `The project's build`, and tell me what it is in the one line the skill gives. It's a gift, not a step I wait for: it asks me nothing, and when it can't be made valid, go on without it.
 
 ## 8. Prepare
 
