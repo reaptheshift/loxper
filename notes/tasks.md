@@ -280,7 +280,26 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 
 **Needs from the owner:** the design principles, in your own words. You decided on 2026-12-22 that you write them, so nobody invents them. For web apps a short list is enough.
 
-- [ ] **Web apps** (first): a design skill in `workflow/packs/web-app/` with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens. Built on 2026-12-24 (`app-design`), not tried on a real app yet; four of its choices are suggestions you haven't confirmed (density from use, what opens where, dark only when asked, short motion).
+- [ ] **Web apps** (first): a design skill with your principles, a theme for shadcn/ui chosen from the answers in planning, and a visual check after the first screens. Built on 2026-12-24 (`app-design`), not tried on a real app yet.
+- [x] **Every app, not only web** (the owner, 2026-12-25): the general rules moved to the core, one sans-serif font, shadcn/ui kept with changed values, a short note for each of six platforms, from the official guidelines (the owner doesn't know them well: they are Claude's, checked on 2026-12-25).
+- [x] **The map of screens** (the owner, 2026-12-25): jobs, screens and navigation in gray, clicked through before the plan, `docs/design/app-map.html`.
+- [x] **The owner answered the 40 questions** about web apps (2026-12-25, `workflow/notes/app-answers.md`), and the answers are the defaults in `app-design`, with a new part about the taste layer (`taste.md`).
+- [x] **The taste layer for web apps** (the owner, 2026-12-25): 46 answers in `workflow/notes/taste-answers.md`, `app-design` → `taste.md` rewritten from them: one idea through everything, three levels (quiet, warm, playful) read from the personality.
+- [x] **How the person whose app it is chooses it** (the owner, 2026-12-25): from three complete dashboards of their own app that play by themselves, `docs/design/taste-ideas.html`, after the map and before the plan. A first version with three small cards was refused: the difference couldn't be seen. The example to start from is `app-design` → `taste-ideas.html` (a bicycle workshop).
+- [ ] The owner tries that page as if they were the customer, and says what's unclear.
+- [x] **What the owner found in the real app** (2026-12-25), fixed there and written into the rules: drawings that are right, parallax only in the scene, the person guesses first, with photographs or without, light and dark, real logos and a password eye that changes.
+- [x] **The owner tried it in three personalities** (2026-12-25) and wants five styles on one palette. What was decided: `workflow/notes/taste-answers.md`, **After trying the app in three personalities**.
+- [x] **The owner's first look at the five styles** (2026-12-25): a side menu in Startup, details from the side in Precise, a logo step, charts with a legend, no empty space. All built into the trial; the list is in `workflow/notes/taste-answers.md`, **After trying the five styles**.
+- [x] **The owner's second look at Precise** (2026-12-25): the day on a phone, the line for now, skeletons made from the page, plus under the thumb. In the trial; details in `workflow/notes/taste-answers.md`.
+- [x] **The thirty rules for movement and speed, and the owner's rules for lines and sizes** (2026-12-25): in every style of the trial and in the pack (`rules/general/interface.md`, `design-quality` → `motion.md`, `speed.md`, check 10 of the UI check). The list: `workflow/notes/taste-answers.md`, **The thirty rules**.
+- [x] **Do agents really have them?** Tried on 2026-12-25: in a trusted folder the main session and the implementer both quote the rule without opening a file (in a folder nobody trusted yet, Claude Code gives them only the preloaded skill). The implementer then built a small screen from a task that didn't mention the rules, read all the references by itself and reported on about twenty rules; check 10 and a slow, a double and a failed request passed. The only miss: 14 px text on a phone, which check 6 finds.
+- [ ] **See them in a whole build** with verifiers, on the first real `/plan-project` run.
+- [ ] **The owner tries the second version of the five styles** (`workflow/notes/workshop-app/index.html`, a trial that isn't shipped): logo, then colors, then pictures, then the style, and a side panel to test everything. Then decide: should an agent in step 4d make screens this real, or keep simpler dashboards?
+- [ ] **Write the five styles into the pack** once the owner says yes: `app-design` (`SKILL.md`, `taste.md`, `screens.md`, `start.md`, `taste-ideas.html`), `design-quality` → `look.md`, `plan-project` step 4d, and the line about three dashboards in `workflow/CLAUDE.md`. Until then those still say three looks with their own colors, a living picture on sign-in and soft shadows.
+- [ ] Try it in a real `/plan-project`: are three new dashboards, drawn by the agent, as good as the example?
+- [ ] **The taste layer for websites:** its own round of questions. The owner's four example sites and what's in them: `workflow/notes/taste-answers.md`. Settle there: thin borders around containers (yes on websites, no on cards in apps).
+- [x] **Film inside an app** (the owner, 2026-12-25): only what's new after an update, and how to use something.
+- [ ] **Try the map in a real `/plan-project`:** are the sketches good enough to decide from, and is the stop worth it?
 - [x] **Websites:** change `site-design` and the core's `design-quality` list the way you want them. With `copywriting` and `marketing`, 2026-12-24.
 - [ ] **When there is a design** (Figma, HTML, pictures): web apps get the same path websites already have, with the design system before any screen.
 - [ ] Build the same small app and the same small site before and after, and compare the pictures.
@@ -359,7 +378,6 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 | 4 | Your ears on the nine places, the new steps and engines first |
 | 14 | An hour in the city: how many people, what they say, whether free talk stays |
 | 15 | The first two minutes with Sveta, as if you had never seen the game |
-| 9 | The design principles, web apps first |
 | 11 | A yes to the proposed way to connect them |
 | 19 | A copy of an old, larger project to try it on |
 | 12 | The domain, and what's public |
@@ -378,8 +396,7 @@ Gathered 2026-12-24 from the notes, the branches and the conversations. ★ is t
 - The domain, and the `loxper` organisation on GitHub.
 
 **Design and planning** (`workflow/notes/design-principles.md`, `workflow/notes/design.md`)
-- Four choices for web apps are suggestions: how dense a screen is comes from how it's used; what opens in a page, a side panel or a dialog; dark mode only when asked for; short motion.
-- Example apps the owner likes and doesn't like, to check those rules against.
+- How many questions somebody without a design gets about their app: seven today (up to ten), or three (★: what they do most and in what today, an app they like and one that annoys them, what exists of the brand), with the rest guessed and corrected on the map and the brand sheet.
 - The ten brand questions, tried on somebody who has never ordered a website: where do they stop?
 - Which heroes and fonts from the lists the owner would never use, and what's missing.
 - Which projects count as having a screen (a terminal program? an admin page on an API?), and whether the design system is part of M01 or a milestone of its own.

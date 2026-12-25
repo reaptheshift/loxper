@@ -1,0 +1,159 @@
+<!doctype html>
+<!-- The owner's opinions about web apps, for the app-design skill. Not shipped. Open in a browser, answer, copy, paste to Claude. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>40 questions about web apps</title>
+<style>
+  :root { --page: #f0f1ef; --card: #fff; --ink: #1b1d1b; --soft: #555a55; --quiet: #e2e4e0; --accent: #14603f; --strong: #0d4a30; --tint: #dcebe2; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; padding-bottom: 96px; }
+  main, footer > div { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 64px 0 24px; } h1 { font-size: 40px; line-height: 1.15; letter-spacing: -.02em; } header p { max-width: 62ch; margin-top: 16px; }
+  h2 { font-size: 26px; line-height: 1.2; margin: 72px 0 8px; }
+  fieldset { border: 0; padding: 40px 0 0; min-width: 0; }
+  legend { font-size: 19px; font-weight: 650; line-height: 1.35; float: left; width: 100%; margin-bottom: 12px; }
+  legend + * { clear: both; } legend:has(+ .why) { margin-bottom: 4px; } legend b { display: inline-block; min-width: 32px; font-variant-numeric: tabular-nums; }
+  .why { color: var(--soft); padding-left: 36px; margin-bottom: 16px; max-width: 68ch; }
+  .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .options.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  label.o { background: var(--card); border-radius: 8px; padding: 16px; cursor: pointer; display: flex; flex-direction: column; gap: 12px; position: relative; transition: background-color 150ms; }
+  label.o:hover { background: #f8f9f7; } label.o:has(:checked) { background: var(--tint); outline: 3px solid var(--accent); }
+  label.o:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .o input { position: absolute; opacity: 0; } .o svg { width: 100%; height: auto; display: block; border-radius: 4px; background: #e9eae8; outline: 1px solid var(--quiet); }
+  .o small { font-size: 14px; color: var(--accent); font-weight: 650; display: block; }
+  textarea, input[type="text"] { width: 100%; font: inherit; color: inherit; border: 0; border-radius: 8px; background: var(--quiet); padding: 10px 16px; margin-top: 16px; resize: vertical; }
+  ::placeholder { color: var(--soft); opacity: 1; } :is(textarea, input[type="text"], button):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .o.own { margin-top: 16px; flex-direction: row; align-items: center; gap: 16px; } .own > span { flex: none; } .own textarea { margin: 0; flex: 1; min-width: 0; field-sizing: content; min-height: 44px; } .own:has(:checked) textarea { background: var(--card); }
+  .open { padding-top: 32px; } .open label { font-size: 19px; font-weight: 650; }
+  footer { position: fixed; inset: auto 0 0; background: var(--ink); color: #fff; } footer > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 12px; }
+  footer span { flex: 1 1 160px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 6px; min-height: 44px; padding: 0 20px; cursor: pointer; background: #434743; color: #fff; } button:hover { background: #565b56; }
+  button.main { background: #fff; color: var(--ink); } button.main:hover { background: var(--quiet); }
+  #out { position: fixed; inset: 5vh 5vw; background: var(--card); width: auto; margin: 0; z-index: 2; }
+  @media (max-width: 720px) { .o.own { flex-direction: column; align-items: stretch; } .options, .options.four { grid-template-columns: 1fr; } .o svg { max-width: 260px; } h1 { font-size: 32px; } }
+  .g0 { fill: #fff; } .g1 { fill: #f1f2f0; } .g2 { fill: #d5d8d4; } .g3 { fill: #a3a8a2; } .g4 { fill: #3a3e3a; } .ac { fill: #14603f; } .tt { fill: #dcebe2; } .rd { fill: #b3382c; } .am { fill: #a86a00; } .ab { fill: #fbeecf; } .pg { fill: #e9eae8; }
+  .bd { fill: none; stroke: #a3a8a2; } .ln { stroke: #d5d8d4; } svg text { font: 600 8px system-ui, sans-serif; fill: #3a3e3a; } svg text.w { fill: #fff; } svg text.s { font-weight: 400; } svg text.m { font-size: 10px; } svg text.l { font-size: 13px; } svg text.r { fill: #b3382c; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>How should a web app be built?</h1>
+    <p>40 questions about apps made without a design. Pick what you'd want in most of them. Loxper still adapts to each project: your answers decide where it starts.</p>
+    <p>“Suggested” marks what I would do. Part of it is already in the rules, none of it is final. If none of the answers is right, choose “My own answer” and write whatever you want, also “A, but…”. Skip what you don't care about. Answers are saved in this browser. At the end, copy them and paste them into our chat.</p>
+  </header>
+  <div id="all"></div>
+</main>
+<footer><div><span id="count" role="status"></span><button type="button" id="rest">The rest: as suggested</button><button type="button" class="main" id="copy">Copy answers</button></div></footer>
+<script>
+/* Drawings, 160 × 100 */
+const r = (x, y, w, h, c = "g2", rx = 1.5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="${c}"/>`;
+const t = (x, y, s, c = "") => `<text x="${x}" y="${y}" class="${c}">${s}</text>`;
+const ln = (x, y, w) => `<line x1="${x}" x2="${x + w}" y1="${y}" y2="${y}" class="ln"/>`;
+const bars = (x, y, ws, gap = 9, c = "g2") => ws.map((w, i) => r(x, y + i * gap, w, 4, c)).join("");
+const page = r(0, 0, 160, 100, "g0", 0);
+const side = (bg = "g1", w = 38, c = "g3") => r(0, 0, w, 100, bg, 0) + bars(7, 14, [22, 18, 24, 16, 20, 18], 11, c);
+const strip = r(0, 0, 22, 100, "g1", 0) + bars(5, 14, [12, 10, 12, 8, 11, 10], 11, "g3");
+const btn = (x, y, w = 28, c = "ac", s = "", tc = "w") => r(x, y, w, 12, c, 3) + (s ? t(x + 5, y + 8.7, s, tc) : "");
+const table = (x, y, w, n = 5, gap = 12, lines = true) => Array.from({ length: n }, (_, i) => bars(x, y + i * gap, [w * .28]) + bars(x + w * .42, y + i * gap, [w * .2]) + bars(x + w * .76, y + i * gap, [w * .16]) + (lines && i < n - 1 ? ln(x, y + i * gap + 8, w) : "")).join("");
+const field = (x, y, w, c = "g1") => r(x, y, w, 11, c, 2);
+const cards = (style) => r(0, 0, 160, 100, style === "step" ? "pg" : "g0", 0) + [[12, 12, 64, 34], [84, 12, 64, 34], [12, 54, 136, 34]].map(([x, y, w, h]) => (style === "shadow" ? [1, 2, 3, 4].map((n) => `<rect x="${x - n / 2}" y="${y + 2 - n / 2}" width="${w + n}" height="${h + n}" rx="${3 + n / 2}" fill="#000" opacity=".045"/>`).join("") : "") + `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="g0"/>` + (style === "line" ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="bd"/>` : "") + bars(x + 8, y + 9, [w * .5, w * .3])).join("");
+const corner = (n) => page + r(16, 16, 128, 68, "g1", n * 1.3) + `<rect x="28" y="28" width="104" height="16" rx="${n}" class="g0"/><rect x="28" y="54" width="46" height="18" rx="${n}" class="ac"/><rect x="82" y="54" width="46" height="18" rx="${n}" class="g2"/>`;
+
+/* [question, why it matters or "", [[answer, drawing or ""], …], index of the suggestion] */
+const GROUPS = [
+["The frame", [
+  ["The app has eight places to go. Where is the navigation?", "", [["A sidebar with words", page + side() + bars(50, 14, [50]) + table(50, 34, 98)], ["On top", page + r(0, 0, 160, 16, "g1", 0) + [0, 1, 2, 3, 4, 5].map((i) => r(8 + i * 22, 6, 16, 4, "g3")).join("") + bars(12, 28, [50]) + table(12, 46, 136, 4)], ["A narrow strip with icons only", page + r(0, 0, 16, 100, "g1", 0) + [0, 1, 2, 3, 4, 5].map((i) => r(5, 10 + i * 13, 6, 6, "g3", 2)).join("") + bars(28, 14, [50]) + table(28, 34, 120)]], 0],
+  ["And when there are only three or four places?", "", [["On top, the content gets the width", page + r(0, 0, 160, 16, "g1", 0) + [0, 1, 2].map((i) => r(8 + i * 26, 6, 18, 4, "g3")).join("") + bars(12, 28, [50]) + table(12, 46, 136, 4)], ["A sidebar anyway, it will grow", page + r(0, 0, 38, 100, "g1", 0) + bars(7, 14, [22, 18, 24], 11, "g3") + bars(50, 14, [50]) + table(50, 34, 98)], ["It depends on the app, decide on the map", ""]], 0],
+  ["How is the sidebar told apart from the content?", "", [["A small step of gray", page + side() + bars(50, 14, [50]) + table(50, 34, 98)], ["Dark sidebar, light content", page + side("g4") + bars(50, 14, [50]) + table(50, 34, 98)], ["Same background, only space", page + side("g0") + bars(50, 14, [50]) + table(50, 34, 98)]], 0],
+  ["Icons in the navigation?", "", [["Next to every word", page + r(0, 0, 60, 100, "g1", 0) + [0, 1, 2, 3, 4].map((i) => r(8, 13 + i * 15, 7, 7, "g3", 2) + r(21, 14.5 + i * 15, 26, 4, "g3")).join("")], ["Only words", page + r(0, 0, 60, 100, "g1", 0) + bars(8, 14, [30, 24, 34, 22, 28], 15, "g3")], ["Icons only for the main group", page + r(0, 0, 60, 100, "g1", 0) + [0, 1, 2].map((i) => r(8, 11 + i * 14, 7, 7, "g3", 2) + r(21, 12.5 + i * 14, 26, 4, "g3")).join("") + bars(8, 64, [28, 22], 12, "g3")]], 0],
+  ["A very wide monitor. What does the content do?", "", [["Grows, up to about 1600 px", page + strip + table(32, 16, 108, 7, 11)], ["Stays in a narrower column in the middle", page + strip + table(56, 16, 70, 7, 11)], ["Fills everything, always", page + strip + table(28, 16, 128, 7, 11)]], 0],
+  ["Where is the main action, like “New booking”?", "", [["Top right, in line with the page's title", page + side() + bars(50, 16, [44]) + btn(120, 11) + table(50, 38, 98, 5)], ["At the top of the sidebar, on every screen", page + r(0, 0, 38, 100, "g1", 0) + btn(5, 8) + bars(7, 32, [22, 18, 24, 16], 11, "g3") + bars(50, 14, [50]) + table(50, 34, 98)], ["Floating, bottom right", page + side() + bars(50, 14, [50]) + table(50, 34, 98) + r(134, 78, 16, 16, "ac", 8)]], 0],
+  ["The path above the title (Clients / Ana Ilić / Visits)?", "", [["Only when it's three levels deep", ""], ["On every screen", page + bars(12, 12, [18]) + bars(36, 12, [22]) + bars(64, 12, [16], 9, "g3") + r(12, 26, 60, 8, "g4") + table(12, 48, 136, 4)], ["Never. A link back is enough", page + t(12, 17, "← Clients", "s") + r(12, 26, 60, 8, "g4") + table(12, 48, 136, 4)]], 0],
+]],
+["The look", [
+  ["How does a card stand out from the page?", "", [["One step lighter, no line", cards("step")], ["A thin line", cards("line")], ["A soft shadow", cards("shadow")]], 0],
+  ["Corners, when the brand says nothing?", "", [["Almost straight, 2 to 4 px", corner(2)], ["Lightly rounded, 6 to 8 px", corner(5)], ["Round, 12 px and more", corner(9)], ["Decide from the personality each time", ""]], 3],
+  ["How much color is there?", "", [["Gray surfaces, the brand's color only on the main action and what's selected", page + side() + r(4, 11, 30, 10, "tt", 2) + bars(7, 14, [22], 11, "ac") + bars(50, 16, [44]) + btn(120, 11) + table(50, 38, 98, 5)], ["Surfaces lightly tinted with the brand's color", r(0, 0, 160, 100, "tt", 0) + bars(7, 14, [22, 18, 24, 16], 11, "ac") + r(42, 6, 112, 88, "g0", 3) + bars(50, 16, [44]) + btn(118, 11) + table(50, 38, 96, 5)], ["A bold part in the brand's color, like the sidebar", page + side("ac", 38, "g0") + bars(50, 16, [44]) + btn(120, 11, 28, "g4") + table(50, 38, 98, 5)]], 0],
+  ["The main button?", "", [["The brand's color", page + btn(47, 42, 66, "ac", "New booking")], ["Almost black, the color is for other things", page + btn(47, 42, 66, "g4", "New booking")], ["Whichever has more contrast on that screen", ""]], 0],
+  ["The second button next to it?", "", [["Filled, in a quiet gray", page + btn(24, 42, 54, "ac", "Save") + btn(84, 42, 54, "g2", "Cancel", "")], ["Only a line around it", page + btn(24, 42, 54, "ac", "Save") + `<rect x="84" y="42" width="54" height="12" rx="3" class="bd"/>` + t(89, 50.7, "Cancel")], ["Only the word", page + btn(24, 42, 54, "ac", "Save") + t(89, 50.7, "Cancel")]], 0],
+  ["Dark mode?", "It roughly doubles the checking of every screen.", [["Only when the owner asks", ""], ["Always both, following the computer", ""], ["Both, for tools used all day or at night", ""]], 0],
+  ["One sans-serif font for everything. Which kind, when the brand says nothing?", "", [["Neutral and quiet, you don't notice it", ""], ["A bit of character, still easy to read small", ""], ["From the personality each time, you choose from three", ""]], 2],
+  ["Text in a table that people use all day?", "", [["13 px, more fits", page + Array.from({ length: 8 }, (_, i) => t(12, 14 + i * 11, "Ana Ilić", "s") + t(64, 14 + i * 11, "Haircut", "s") + t(118, 14 + i * 11, "9:00", "s")).join("")], ["14 px", page + Array.from({ length: 6 }, (_, i) => t(12, 16 + i * 14, "Ana Ilić", "s m") + t(64, 16 + i * 14, "Haircut", "s m") + t(118, 16 + i * 14, "9:00", "s m")).join("")], ["16 px, like everywhere else", page + Array.from({ length: 4 }, (_, i) => t(12, 20 + i * 21, "Ana Ilić", "s l") + t(70, 20 + i * 21, "Haircut", "s l") + t(126, 20 + i * 21, "9:00", "s l")).join("")]], 1],
+  ["Icons inside buttons?", "", [["Only when the word alone isn't clear, or there's no room", ""], ["In the main button always", page + btn(43, 42, 74, "ac", "+  New booking")], ["Never, words only", page + btn(47, 42, 66, "ac", "New booking")]], 0],
+  ["How full is a screen, when we don't know how often it's used?", "", [["Full: 36 px rows", page + table(12, 10, 136, 9, 10)], ["In the middle: 44 px rows", page + table(12, 12, 136, 6, 15)], ["Airy: 56 px rows", page + table(12, 16, 136, 4, 22)]], 1],
+]],
+["Lists and tables", [
+  ["What separates the rows?", "", [["A thin line", page + table(12, 14, 136, 6, 14)], ["Every second row a little darker", page + [0, 2, 4].map((i) => r(6, 9 + i * 14, 148, 14, "g1", 0)).join("") + table(12, 14, 136, 6, 14, false)], ["Only space", page + table(12, 14, 136, 6, 14, false)]], 0],
+  ["You press a row. What happens?", "For something short, like one booking.", [["A panel opens beside the list", page + table(10, 14, 76, 6, 14) + r(94, 0, 66, 100, "g1", 0) + r(102, 12, 36, 7, "g4") + bars(102, 30, [48, 40, 44])], ["A page of its own", page + r(12, 12, 60, 9, "g4") + bars(12, 34, [90, 110, 70, 100], 12)], ["The row opens in place", page + table(12, 12, 136, 2, 14) + r(8, 36, 144, 32, "g1", 2) + bars(14, 42, [70, 90]) + table(12, 78, 136, 2, 14)]], 0],
+  ["Edit, copy, delete for a row. Where?", "", [["One visible, the rest behind “…”", page + [0, 1, 2, 3, 4].map((i) => bars(12, 16 + i * 16, [50]) + btn(104, 12 + i * 16, 24, "g2", "Edit", "") + t(138, 20 + i * 16, "…")).join("")], ["They appear when the mouse is over the row", page + r(6, 24, 148, 16, "g1", 2) + [0, 1, 2, 3, 4].map((i) => bars(12, 14 + i * 16, [50])).join("") + r(112, 28, 8, 8, "g3", 2) + r(125, 28, 8, 8, "g3", 2) + r(138, 28, 8, 8, "g3", 2)], ["Only after you open it", page + table(12, 14, 136, 5, 16)]], 0],
+  ["Where are the filters?", "", [["In one line above the list", page + [0, 1, 2].map((i) => r(12 + i * 32, 10, 27, 10, "g1", 3)).join("") + r(112, 10, 36, 10, "g1", 3) + table(12, 34, 136, 5, 13)], ["In a column on the left", page + r(0, 0, 44, 100, "g1", 0) + [0, 1, 2, 3, 4, 5].map((i) => r(8, 13 + i * 13, 5, 5, "g3") + r(17, 14 + i * 13, 20, 3)).join("") + table(56, 14, 92, 6, 14)], ["Behind a button “Filter”", page + btn(12, 10, 34, "g2", "Filter", "") + table(12, 34, 136, 5, 13)]], 0],
+  ["2,000 rows?", "", [["“Load more”, with how many there are", page + table(12, 12, 136, 5, 13) + btn(52, 82, 56, "g2", "50 of 2,000", "")], ["Pages: 1, 2, 3…", page + table(12, 12, 136, 5, 13) + t(58, 91, "1   2   3   …")], ["It loads by itself while you scroll", ""]], 0],
+  ["How is a state shown (paid, late, waiting)?", "", [["A word with a small colored dot", page + ["Paid", "Late", "Waiting"].map((s, i) => bars(14, 23 + i * 24, [54]) + r(96, 23 + i * 24, 5, 5, ["ac", "rd", "am"][i], 2.5) + t(106, 28 + i * 24, s, "s")).join("")], ["A word on a light color", page + ["Paid", "Late", "Waiting"].map((s, i) => bars(14, 23 + i * 24, [54]) + r(94, 18 + i * 24, 40, 14, ["tt", "ab", "g1"][i], 3) + t(100, 28 + i * 24, s)).join("")], ["Only what's wrong has a color", page + ["Paid", "Late", "Waiting"].map((s, i) => bars(14, 23 + i * 24, [54]) + t(98, 28 + i * 24, s, i === 1 ? "r" : "s")).join("")]], 0],
+  ["A table on a phone?", "", [["A list: name and state, then two facts under it", r(50, 4, 60, 92, "g0", 6) + [0, 1, 2, 3].map((i) => r(56, 13 + i * 21, 24, 4, "g4") + r(92, 13 + i * 21, 12, 4, "ac") + r(56, 20 + i * 21, 36, 3)).join("")], ["Cards", r(50, 4, 60, 92, "pg", 6) + `<rect x="50" y="4" width="60" height="92" rx="6" class="bd"/>` + [0, 1, 2].map((i) => r(55, 10 + i * 28, 50, 24, "g0", 3) + r(60, 15 + i * 28, 24, 4, "g4") + r(60, 23 + i * 28, 34, 3)).join("")], ["The same table, it slides sideways", r(50, 4, 60, 92, "g0", 6) + `<svg x="50" y="4" width="60" height="92">` + table(6, 12, 110, 6, 14) + "</svg>"]], 0],
+  ["Changing one thing, like a phone number?", "", [["Click on it and type", page + r(12, 14, 60, 9, "g4") + bars(12, 38, [24]) + r(52, 33, 62, 14, "g0", 2) + `<rect x="52" y="33" width="62" height="14" rx="2" fill="none" stroke="#14603f" stroke-width="1.5"/>` + t(57, 43, "064 555 01|", "s") + bars(12, 58, [20, 26], 14) + bars(56, 58, [44, 38], 14, "g3")], ["“Edit” turns the whole screen into a form", page + r(12, 14, 60, 9, "g4") + btn(118, 12, 30, "ac", "Save") + [0, 1, 2].map((i) => bars(12, 40 + i * 18, [24]) + field(52, 36 + i * 18, 80)).join("")], ["“Edit” opens a small window", r(0, 0, 160, 100, "g3", 0) + r(34, 18, 92, 64, "g0", 4) + field(44, 30, 72) + field(44, 46, 72) + btn(44, 64)]], 0],
+]],
+["Forms", [
+  ["Where are the names of the fields?", "", [["Above", page + [0, 1, 2].map((i) => bars(34, 12 + i * 28, [28], 9, "g3") + field(34, 20 + i * 28, 92)).join("")], ["To the left", page + [0, 1, 2, 3].map((i) => bars(16, 18 + i * 20, [30], 9, "g3") + field(58, 14 + i * 20, 86)).join("")], ["Inside the field", page + ["Name", "Phone", "Service"].map((s, i) => r(34, 16 + i * 25, 92, 16, "g1", 2) + t(40, 26.5 + i * 25, s, "s")).join("")]], 0],
+  ["A long form, 15 fields?", "", [["One page, in groups with headings", page + [0, 1].map((g) => r(28, 8 + g * 46, 40, 5, "g4") + field(28, 18 + g * 46, 104) + field(28, 33 + g * 46, 104)).join("")], ["Steps, one group at a time", page + [0, 1, 2, 3].map((i) => r(28 + i * 27, 12, 23, 4, i < 2 ? "ac" : "g2")).join("") + r(28, 26, 50, 6, "g4") + field(28, 40, 104) + field(28, 56, 104) + btn(104, 78)], ["Tabs", page + [0, 1, 2].map((i) => r(28 + i * 34, 12, 28, 10, i ? "g1" : "g2", 2)).join("") + [0, 1, 2, 3].map((i) => field(28, 30 + i * 15, 104)).join("")]], 0],
+  ["When is a mistake in a field shown?", "", [["When you leave the field", ""], ["When you press Save", ""], ["While you're typing", ""]], 0],
+  ["How are changes saved?", "", [["Switches at once, fields with a button", ""], ["Everything by itself, with “Saved” in a corner", page + t(118, 16, "Saved", "s") + [0, 1, 2, 3].map((i) => field(28, 26 + i * 16, 104)).join("")], ["Always with a button", page + [0, 1, 2].map((i) => field(28, 14 + i * 17, 104)).join("") + btn(28, 72, 34, "ac", "Save")]], 0],
+  ["Making something new, like a client?", "", [["Short in a side panel, long on a page", page + table(10, 14, 76, 6, 14) + r(94, 0, 66, 100, "g1", 0) + field(102, 14, 50, "g0") + field(102, 32, 50, "g0") + field(102, 50, 50, "g0") + btn(102, 72)], ["Always on a page", page + r(28, 12, 50, 8, "g4") + field(28, 30, 104) + field(28, 47, 104) + btn(28, 68)], ["Always in a window over the screen", r(0, 0, 160, 100, "g3", 0) + r(34, 12, 92, 76, "g0", 4) + field(44, 24, 72) + field(44, 41, 72) + btn(44, 64)]], 0],
+  ["Which fields must be filled in?", "", [["Mark the ones that aren't needed: “optional”", page + t(34, 22, "Name", "s") + field(34, 27, 92) + t(34, 58, "Phone (optional)", "s") + field(34, 63, 92)], ["A star on the ones that are", page + t(34, 22, "Name *", "s") + field(34, 27, 92) + t(34, 58, "Phone", "s") + field(34, 63, 92)], ["Ask only what's needed, so no marks", ""]], 0],
+]],
+["What happens when", [
+  ["Somebody deletes something?", "", [["It's gone at once, with “Undo”. It asks only when it can't be brought back", page + table(12, 14, 136, 4, 14) + r(40, 78, 80, 15, "g4", 3) + t(47, 88, "Deleted", "w s") + t(94, 88, "Undo", "w")], ["It always asks first", r(0, 0, 160, 100, "g3", 0) + r(30, 28, 100, 44, "g0", 4) + t(40, 44, "Delete Ana Ilić?") + btn(40, 53, 32, "g2", "Keep", "") + btn(78, 53, 34, "rd", "Delete")], ["It goes to a bin for 30 days", ""]], 0],
+  ["Something worked. How do we say it?", "", [["A short message in a corner", page + table(12, 14, 136, 5, 14) + r(92, 78, 60, 15, "g4", 3) + t(99, 88, "Booked", "w s")], ["The changed row lights up for a moment", page + r(6, 37, 148, 14, "tt", 2) + table(12, 14, 136, 5, 14)], ["Both", ""]], 0],
+  ["While it's loading?", "", [["Gray shapes where the content will be", page + [0, 1, 2, 3, 4].map((i) => r(12, 14 + i * 16, 136, 9, "g1", 3)).join("")], ["A thin line at the top", page + r(0, 0, 70, 3, "ac", 0) + table(12, 18, 136, 5, 15)], ["A circle that turns", page + `<circle cx="80" cy="50" r="10" fill="none" stroke="#d5d8d4" stroke-width="3"/><path d="M80 40a10 10 0 0 1 10 10" fill="none" stroke="#14603f" stroke-width="3"/>`]], 0],
+  ["The first day, a list with nothing in it?", "", [["One sentence and one button", page + bars(44, 38, [72]) + btn(60, 52, 40, "ac", "Add one")], ["A drawing, a sentence and a button", page + `<circle cx="80" cy="28" r="14" class="tt"/>` + r(72, 20, 16, 18, "g3", 3) + bars(44, 52, [72]) + btn(60, 66, 40, "ac", "Add one")], ["Sample data to play with, one click removes it", page + r(12, 8, 136, 13, "tt", 3) + t(18, 17, "Sample data", "s") + t(112, 17, "Remove") + table(12, 34, 136, 5, 13)]], 0],
+  ["What do people see first after signing in?", "", [["Their work: today's list", page + side() + bars(50, 14, [50]) + table(50, 34, 98)], ["A page with numbers and charts", page + side() + [0, 1, 2].map((i) => r(48 + i * 36, 10, 31, 22, "g1", 3)).join("") + r(48, 40, 103, 50, "g1", 3)], ["Where they were last time", ""]], 0],
+  ["Somebody opens the app for the first time?", "", [["No tour. The empty screen says what to do", ""], ["A short list of first steps that stays until done", page + table(10, 14, 86, 6, 14) + r(104, 12, 50, 56, "g1", 4) + [0, 1, 2, 3].map((i) => r(110, 20 + i * 11, 6, 6, i ? "g2" : "ac", 3) + r(120, 21.5 + i * 11, 26, 3, "g3")).join("")], ["A tour with small bubbles", page + side() + table(50, 34, 98) + r(44, 8, 74, 32, "g4", 4) + t(51, 21, "Your clients", "w s") + t(51, 33, "Next (1 of 5)", "w")]], 0],
+  ["How much does it move?", "", [["Short: panels slide, things fade, a quarter of a second", ""], ["Almost nothing", ""], ["Livelier, it should feel like fun", ""]], 0],
+  ["⌘K, a field that finds everything and does everything?", "", [["Only in apps used all day", r(0, 0, 160, 100, "g3", 0) + r(26, 16, 108, 62, "g0", 4) + t(34, 29, "book ana|", "s") + ln(26, 35, 108) + r(30, 39, 100, 10, "tt", 2) + bars(35, 42, [54, 44, 60], 11, "g3")], ["In every app", ""], ["No, an ordinary search is enough", page + field(12, 10, 136) + table(12, 34, 136, 5, 13)]], 0],
+  ["A card with a number. What's in it?", "", [["Name, number, and the change compared with something", page + r(36, 20, 88, 60, "g1", 4) + t(46, 36, "Visits in March", "s") + t(46, 54, "214", "l") + t(46, 70, "12 more than Feb", "s")], ["With a small chart too", page + r(36, 20, 88, 60, "g1", 4) + t(46, 36, "Visits in March", "s") + t(46, 54, "214", "l") + `<path d="M46 70l12-4 12 3 12-8 12 2 12-7" fill="none" stroke="#14603f" stroke-width="2"/>`], ["Only the name and the number", page + r(36, 20, 88, 60, "g1", 4) + t(46, 40, "Visits in March", "s") + t(46, 62, "214", "l")]], 0],
+]]];
+const OPEN = [
+  ["love", "Two or three apps you like using. What exactly do you like in each?"],
+  ["hate", "One that annoys you. What does it do?"],
+  ["never", "What do you never want to see in an app Loxper builds?"],
+  ["always", "What do you always do when you design an app yourself, that I didn't ask about?"],
+];
+
+const KEY = "loxper-app-questions", all = document.getElementById("all"), list = [];
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} count(); };
+const text = (q) => saved["n" + q.n]?.trim() ?? "", answered = (q) => text(q) || (saved["q" + q.n] != null && saved["q" + q.n] !== "own");
+const count = () => { const n = list.filter((q) => answered(q)).length; document.getElementById("count").textContent = `${n} of ${list.length} answered`; };
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+for (const [group, questions] of GROUPS) {
+  all.append(el("h2", { textContent: group }));
+  for (const [text, why, options, now] of questions) {
+    const n = list.length + 1; list.push({ n, text, options, now });
+    const box = el("div", { className: "options" + (options.length === 4 ? " four" : "") });
+    options.forEach(([answer, drawing], i) => {
+      const input = el("input", { type: "radio", name: "q" + n, value: i, checked: saved["q" + n] === i }); input.onchange = () => { saved["q" + n] = i; save(); };
+      const label = el("label", { className: "o" }, input); if (drawing) label.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 160 100" aria-hidden="true">${drawing}</svg>`);
+      const words = el("span", {}, `${"ABCD"[i]}. ${answer}`); if (i === now) words.append(el("small", { textContent: "Suggested" })); label.append(words); box.append(label);
+    });
+    const pick = el("input", { type: "radio", name: "q" + n, value: "own", checked: saved["q" + n] === "own" }); pick.onchange = () => { saved["q" + n] = "own"; save(); };
+    const note = el("textarea", { rows: 1, placeholder: "Write it here", value: saved["n" + n] ?? "", ariaLabel: `My own answer to question ${n}` }); note.oninput = () => { saved["n" + n] = note.value; if (note.value.trim()) { pick.checked = true; saved["q" + n] = "own"; } save(); };
+    const own = el("label", { className: "o own" }, pick, el("span", { textContent: `${"ABCDE"[options.length]}. My own answer` }), note); own.onclick = (e) => { if (e.target !== pick && e.target !== note) setTimeout(() => note.focus()); };
+    all.append(el("fieldset", {}, el("legend", {}, el("b", { textContent: n }), " " + text), ...(why ? [el("p", { className: "why", textContent: why })] : []), box, own));
+  }
+}
+all.append(el("h2", { textContent: "In your words" }));
+for (const [id, text] of OPEN) { const area = el("textarea", { id, rows: 3, value: saved[id] ?? "" }); area.oninput = () => { saved[id] = area.value; save(); }; all.append(el("div", { className: "open" }, el("label", { htmlFor: id, textContent: text }), area)); }
+document.getElementById("rest").onclick = () => { for (const q of list) if (!answered(q)) { saved["q" + q.n] = q.now; document.querySelector(`[name=q${q.n}][value="${q.now}"]`).checked = true; } save(); };
+document.getElementById("copy").onclick = async (e) => {
+  const lines = list.map((q) => { const i = saved["q" + q.n], note = text(q); if (note && (i == null || i === "own")) return `${q.n}. ${q.text}\n   OWN ANSWER: ${note}`; return `${q.n}. ${q.text}\n   ${i == null || i === "own" ? "–" : `${"ABCD"[i]}. ${q.options[i][0]}${i === q.now ? " (as suggested)" : " (CHANGE)"}`}${note ? `\n   Note: ${note}` : ""}`; });
+  const result = `My answers about web apps\n\n${lines.join("\n")}\n\n${OPEN.map(([id, q]) => `${q}\n   ${saved[id]?.trim() || "–"}`).join("\n")}\n`;
+  const said = e.target.textContent;
+  try { await navigator.clipboard.writeText(result); e.target.textContent = "Copied. Paste it into our chat"; }
+  catch { const out = el("textarea", { id: "out", value: result }); document.body.append(out); out.select(); e.target.textContent = "Copy the text, then press Escape"; out.onkeydown = (k) => { if (k.key === "Escape") out.remove(); }; }
+  setTimeout(() => (e.target.textContent = said), 4000);
+};
+count();
+</script>
+</body>
+</html>
