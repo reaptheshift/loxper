@@ -29,7 +29,7 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 - Keep the accepted requirements intact. If implementation reveals a product decision or an architectural conflict, explain it before changing the agreement: stop, describe the conflict and the options, and wait for my answer.
 - **Do all setup yourself:** installs, configuration, wiring, env variables in the env example file. Only ask me for credentials or decisions, never to run a command.
 - **Check versions before adding anything:** before installing a dependency or writing a setup command, check the current version and usage in the official docs or package registry. Record it in `docs/constitution/Tech.md` with `<!-- verified: <URL>, <date> -->`.
-- **UI tasks:** load the `design-quality` skill before writing markup or styles, and follow it, with the template's own design skill when it has one. **Open the recipe of every component you build** (a header, a menu, an accordion, a dialog, a form, a table) before writing it, and run its test list after.
+- **UI tasks:** before writing markup or styles, read `.claude/skills/design-quality/SKILL.md`, then **the references this task needs, not from memory:** `look.md` always, `motion.md` when something opens, moves or reacts to the pointer, `speed.md` when something loads, is sent, filled in or chosen. With them `app-design` for an app's screen, and the template's own design skill when it has one. Note which M and S rules the task touches: they're checked at the end like criteria. A screen that's on `docs/design/app-map.html` has what the map gives it, in that order, and every button leads where the map says; the map's gray look is never copied. **Open the recipe of every component you build** (a header, a menu, an accordion, a dialog, a form, a table) before writing it, and run its test list after.
 - **Text people read** (a page, a label, an error, an email): load the `copywriting` skill; for a page that has to convince, or a sign-up, also `marketing`. Text that isn't in English is a draft: list the lines you're least sure about in the report.
 - If another agent may be working in the same tree, follow the `parallel-runs` skill.
 
@@ -38,6 +38,7 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 Don't hand over obvious defects; the verifier's time is for what you couldn't see.
 - Run the checks in `docs/constitution/Tech.md` § Checks and fix what fails within scope.
 - For anything a user sees or uses, load the `proof-ladder` skill and prove it with the rung-2 tool `docs/constitution/Tech.md` § How changes are proven lists for it. For web pages, load the `ui-verification` skill, run the UI check on the task's routes with the **core** set, look at the screenshots, and fix Blocker/Major issues. Walk through the interaction checklist (full) or each Done-when item (light). If the tool doesn't exist yet, say so in the report.
+- **UI tasks:** check every M and S rule you noted by its **Done when**. When the task loads or sends something, run the test on a slow network from `design-quality` → `references/speed.md`.
 - Go through every criterion (ACs and DoD in full mode, Done-when items in light mode). Note how you checked each one. For a **Verify: yes** task its own verifier decides PASS or FAIL; for any other task (both modes) your self-check is what lands it, and the milestone check comes later, so be strict and mark anything only a human can confirm as `manual` with exact steps.
 
 ## 4. Implementation report
@@ -52,6 +53,9 @@ Append this section to the task file. Don't tick boxes in the spec sections; the
 
 ### Criteria self-check
 - AC1 / Done when 1 — done | not done | manual — <how you checked it, with the evidence; the test that covers it, and that it failed before the code>
+
+### Interface rules
+<none: no screen | references read; then one line per rule the task touches: `S2 Save: "Saving" after 40 ms, one request for a double press` · `M4 filter menu: grows from its button, also flipped`. A rule broken on purpose: which, and why>
 
 ### Files changed
 - <every path you created, changed, renamed or deleted, one per line; a parallel run is committed from this list>

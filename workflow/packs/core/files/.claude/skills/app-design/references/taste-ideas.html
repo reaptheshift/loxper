@@ -1,0 +1,242 @@
+<!doctype html>
+<!-- The owner chooses their app's personality by watching: copy to docs/design/taste-ideas.html.
+     Three complete main screens of THEIR app: the same content, three different looks and ways of moving.
+     The example is a bicycle workshop. What changes for each app: WORDS, DATA and LOOKS with their styles (all new, drawn
+     from this owner's world. Never keep the road, the wheel or the cat). What stays: THE PAGE. Rules: taste.md, 7.
+     Every look has a light and a dark version (".night"). An app with photographs shows real ones here too: files in
+     docs/design/photos/, cut out, each on the look's own plate (design-quality, look.md: With photographs, or without). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three ways your app could feel</title>
+<style>
+  :root { --spring: linear(0, .37 8%, .82 18%, 1.06 28%, 1.09 34%, 1.03 48%, .99 62%, 1); --bounce: linear(0, .5 9%, 1.12 20%, 1.22 27%, 1.08 40%, .95 52%, .98 64%, 1.02 78%, 1); }
+  * { box-sizing: border-box; margin: 0; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left; padding: 0; }
+  svg { display: block; } .tab { font-variant-numeric: tabular-nums; }
+
+  /* THE PAGE: stays as it is */
+  body { background: #e4e5e7; color: #17191c; font: 16px/1.5 system-ui, sans-serif; padding: 40px max(20px, calc((100vw - 1640px) / 2)) 56px; }
+  body.open { overflow: hidden; }
+  .page:focus-visible, .page :focus-visible, .bar :focus-visible { outline: 2px solid #17191c; outline-offset: 3px; }
+  h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.12; letter-spacing: -.025em; text-wrap: balance; }
+  .intro { max-width: 64ch; margin-top: 12px; color: #4c5259; text-wrap: pretty; }
+  .head { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: end; } .head > div { flex: 1 1 320px; } .ours { width: 100%; padding-right: max(0px, calc(100% - 70ch)); } .ours strong { display: block; font-size: 24px; line-height: 1.25; letter-spacing: -.01em; } .ours:empty { display: none; }
+  .looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 32px; }
+  .look { display: flex; flex-direction: column; }
+  .slot { position: relative; aspect-ratio: 1080 / 760; }
+  .frame { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; transform-origin: 0 0; }
+  .dash { width: 1080px; height: 760px; transform-origin: 0 0; container-type: inline-size; }
+  .opener { position: absolute; inset: 0; border-radius: 14px; } .opener:hover { outline: 3px solid #17191c; outline-offset: 3px; }
+  .look h2 { margin-top: 20px; font-size: 24px; line-height: 1.2; letter-spacing: -.01em; }
+  .look > p { margin-top: 8px; color: #4c5259; } .look q { color: #17191c; }
+  .acts { display: flex; gap: 8px; margin-top: auto; padding-top: 20px; }
+  .btn { min-height: 48px; padding: 0 20px; border-radius: 10px; font-weight: 600; font-size: 15px; background: #d2d4d8; transition: background-color 150ms; white-space: nowrap; } .btn:hover { background: #c3c6cb; }
+  .btn.dark { background: #17191c; color: #fff; } .btn.dark:hover { background: #000; } .acts .choose { flex: 1; text-align: center; } .choose[aria-pressed="true"] { background: #1c6b48; color: #fff; }
+  .end { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-top: 48px; } .end label { flex: 1 1 420px; font-weight: 600; }
+  textarea { display: block; width: 100%; height: 76px; margin-top: 8px; padding: 12px; border: 1px solid #6a7178; border-radius: 10px; background: #fff; font: 16px/1.45 system-ui, sans-serif; resize: vertical; } #told { flex-basis: 100%; min-height: 24px; color: #4c5259; }
+  .bar { display: none; }
+  .frame.big { position: fixed; z-index: 5; border-radius: 0; overflow: auto; background: #17191c; padding-top: 60px; }
+  .frame.big .bar { position: fixed; z-index: 6; inset: 0 0 auto; height: 60px; display: flex; gap: 8px; align-items: center; padding: 0 16px; background: #17191c; color: #fff; }
+  .bar strong { margin-right: auto; padding-left: 8px; } .bar .btn { min-height: 40px; padding: 0 16px; background: #33373c; color: #fff; } .bar .btn:hover { background: #454a50; } .bar .choose { background: #fff; color: #17191c; } .bar .choose:hover { background: #dfe1e4; } .bar .choose[aria-pressed="true"] { background: #2c8a60; color: #fff; } .bar :focus-visible { outline-color: #fff; }
+  .frame.big .dash { width: 100%; height: auto; min-height: 100%; transform: none !important; display: grid; }
+  @media (max-width: 900px) { .looks { grid-template-columns: minmax(0, 560px); justify-content: center; gap: 48px; } .bar .again { display: none; } }
+  @media (max-width: 560px) { .frame.big .bar strong { display: none; } .frame.big .bar .back { margin-right: auto; } }
+
+  /* Numbers that roll, in every look */
+  .n { display: inline-flex; font-variant-numeric: tabular-nums; line-height: 1.1; } .n > span { height: 1.1em; overflow: hidden; } .n > span > span { display: block; transition: transform 600ms cubic-bezier(.3, 0, .1, 1); } .n i { display: block; height: 1.1em; font-style: normal; }
+  .in { height: 100%; min-height: 700px; }
+
+  /* LOOK 1: Precise. White, compact, one blue. Everything quick and exact */
+  .precise { display: grid; grid-template-columns: 196px 1fr; background: #f4f5f7; color: #14171b; font: 14px/1.4 "Helvetica Neue", Inter, system-ui, sans-serif; }
+  .precise nav { background: #e9ebee; padding: 20px 12px; } .precise nav b { display: block; padding: 0 8px 20px; font-size: 15px; }
+  .precise nav span { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: 6px; color: #4d555d; } .precise nav span::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: #b3bac1; } .precise nav .on { background: #fff; color: #14171b; font-weight: 600; } .precise nav .on::before { background: #2456e6; }
+  .precise main { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .precise header { display: flex; align-items: center; gap: 12px; } .precise h3 { font-size: 22px; letter-spacing: -.01em; } .precise .all { color: #146c43; font-weight: 600; opacity: 0; transition: opacity 200ms; } .done .precise .all { opacity: 1; } .precise header .new { margin-left: auto; background: #2456e6; color: #fff; font-weight: 600; padding: 8px 14px; border-radius: 6px; }
+  .precise .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .precise .nums div, .precise .chart, .precise .rows { background: #fff; border-radius: 8px; padding: 14px 16px; }
+  .precise small { display: block; color: #59616a; font-size: 13px; } .precise .n { font-size: 26px; font-weight: 600; letter-spacing: -.02em; margin-top: 4px; }
+  .precise small .n { font-size: inherit; margin: 0; letter-spacing: 0; color: #14171b; } .precise .marks { display: flex; gap: 3px; margin-top: 12px; } .precise .marks i { flex: 1; height: 14px; border-radius: 1px; background: #dfe2e6; transition: background-color 120ms; } .precise .marks .on { background: #2456e6; }
+  .precise .chart svg { width: 100%; height: 190px; overflow: visible; } .precise .rows { padding: 4px 0; flex: 1; display: grid; }
+  .precise .job { display: grid; grid-template-columns: 20px 1.2fr 1fr 1fr 92px 60px; gap: 14px; align-items: center; width: 100%; min-height: 44px; padding: 0 16px; transition: background-color 120ms; } .precise .job + .job { box-shadow: 0 -1px #eceef0; } .precise .job:hover { background: #f4f5f7; } .precise .job b { font-weight: 600; } .precise .job span { color: #59616a; } .precise .job em { font-style: normal; text-align: right; }
+  .precise .job u { text-decoration: none; font-size: 12.5px; font-weight: 600; padding: 3px 8px; border-radius: 5px; justify-self: start; background: #e4ebfd; color: #1d45ba; } .precise [aria-pressed="true"] u { background: #dff2e7; color: #146c43; }
+  .precise .sq { width: 18px; height: 18px; } .precise .sq rect { fill: #fff; stroke: #87909a; stroke-width: 1.5; } .precise [aria-pressed="true"] .sq rect { fill: #146c43; stroke: #146c43; } .sq path, .round path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 200ms; } [aria-pressed="true"] :is(.sq, .round) path { stroke-dashoffset: 0; }
+
+  /* LOOK 2: Homely. Deep green, a living scene, soft springs. The road is the day */
+  .homely { display: grid; grid-template-rows: 340px 1fr; background: #e9efe4; color: #15291f; font: 16px/1.4 "Avenir Next", Nunito, system-ui, sans-serif; }
+  .homely .hero { position: relative; overflow: hidden; background: #cfe5e4; } .done .homely .hero { background: #274a63; } .homely .hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .homely .hero nav { position: relative; display: flex; gap: 28px; align-items: center; padding: 22px 32px; font-weight: 600; } .homely nav b { font-size: 19px; margin-right: auto; } .homely nav .new { background: #15382b; color: #fff; padding: 10px 20px; border-radius: 999px; }
+  .homely .hero p { position: relative; padding: 8px 32px; font-size: 38px; font-weight: 700; line-height: 1.12; letter-spacing: -.015em; } .homely .hero, .homely .hero nav, .homely .hero p { transition: color 1.2s, background-color 1.4s; } .done .homely :is(p, nav) { color: #fdf6e3; } .done .homely nav .new { background: #f3b93c; color: #15291f; }
+  .homely .sky { fill: #cfe5e4; } .homely .h1 { fill: #a8cdbd; } .homely .h2 { fill: #7bb097; } .homely .h3 { fill: #468468; } .homely .sun { fill: #f3b93c; } .homely .win { fill: #46655a; } .homely .stars { opacity: 0; }
+  .homely .hero svg :is(.sky, .h1, .h2, .h3, .sun, .win, .stars) { transition: fill 1.4s, opacity 1.4s, transform 1.4s ease-in-out; }
+  .done .homely .sky { fill: #274a63; } .done .homely .h1 { fill: #345f6b; } .done .homely .h2 { fill: #2a5552; } .done .homely .h3 { fill: #1c4236; } .done .homely .sun { transform: translateY(170px); } .done .homely .win { fill: #ffd76a; } .done .homely .stars { opacity: 1; }
+  .homely .layer { transition: transform 900ms cubic-bezier(.2, .7, .2, 1); } .homely .bike, .homely .spin { transition: transform 1100ms cubic-bezier(.45, 0, .25, 1); }
+  .homely .low { display: grid; grid-template-columns: 1fr 1.25fr; gap: 24px; padding: 24px 32px 32px; } .homely .money { background: #f9fbf6; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; } .homely .money .n { font-size: 44px; font-weight: 700; letter-spacing: -.02em; } .homely .money small { font-size: 16px; color: #48604f; }
+  .homely .bars { flex: 1; min-height: 150px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; align-items: end; margin-top: 16px; } .homely .bars div { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; font-size: 14px; color: #48604f; gap: 6px; } .homely .bars i { align-self: end; height: calc(var(--v) * 1%); border-radius: 10px; background: #b9d3c1; transform-origin: 50% 100%; transition: height 800ms var(--spring); } .homely .bars .on i { background: #f3b93c; }
+  .homely .jobs { display: grid; gap: 8px; align-content: start; } .homely .job { display: grid; grid-template-columns: 32px 1fr auto; gap: 14px; align-items: center; min-height: 62px; padding: 8px 20px 8px 16px; border-radius: 20px; background: #f9fbf6; transition: background-color 300ms; } .homely .job:hover { background: #fff; } .homely .job[aria-pressed="true"] { background: #d3e4d2; } .homely .job b { display: block; font-weight: 650; } .homely .job span { color: #48604f; font-size: 15px; } .homely .job em { font-style: normal; font-weight: 650; }
+  .homely .round { width: 32px; height: 32px; overflow: visible; } .homely .round circle.c { fill: #fff; stroke: #6d8a78; stroke-width: 1.4; } .homely [aria-pressed="true"] .round circle.c { fill: #226044; stroke: #226044; } .homely .round .b { opacity: 0; fill: #f3b93c; }
+
+  /* LOOK 3: Cheeky. Big flat colors, huge numbers, a cat on a wheel. Everything bounces */
+  .cheeky { background: #a9dcff; color: #17171b; font: 400 17px/1.3 "Arial Rounded MT Bold", "SF Pro Rounded", Nunito, system-ui, sans-serif; padding: 20px; display: grid; grid-template-rows: 56px 1fr; gap: 16px; position: relative; overflow: hidden; }
+  .cheeky nav { display: flex; gap: 6px; align-items: center; } .cheeky nav b { font-size: 24px; margin-right: auto; padding-left: 8px; } .cheeky nav span { padding: 12px 18px; border-radius: 99px; } .cheeky nav .on { background: #fff; } .cheeky nav .new { background: #17171b; color: #fff; box-shadow: 0 6px 0 #5a7d96; }
+  .cheeky .tiles { display: grid; grid-template-columns: 1.05fr .85fr 1fr; grid-template-rows: 1fr 1.12fr; gap: 16px; } .cheeky .tile { border-radius: 36px; padding: 24px; position: relative; overflow: hidden; min-width: 0; }
+  .cheeky .cat { grid-row: span 2; background: #ffd23f; padding: 0; transition: background-color 500ms; } .cheeky .cat svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .cheeky .cat .big { position: absolute; left: 28px; top: 24px; font-size: 21px; } .cheeky .cat .big .n { font-size: 88px; line-height: 1; display: inline-flex; } .done .cheeky .cat { background: #ff9ec4; }
+  .cheeky .cash { background: #ff6a45; } .cheeky .cash .n { font-size: 78px; margin-top: 8px; } .cheeky .coins { position: absolute; left: 24px; bottom: 22px; display: flex; } .cheeky .coins i { display: grid; place-items: center; width: 56px; height: 56px; margin-right: -12px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 5px #ff6a45; font-style: normal; font-size: 24px; transform: translateY(-460px) rotate(-200deg); transition: transform 700ms var(--bounce); } .cheeky .coins .on { transform: none; }
+  .cheeky .week { background: #17171b; color: #fff; } .cheeky .wheels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; margin-top: 8px; font-size: 14px; text-align: center; } .cheeky .wheels svg { width: 100%; height: 78px; overflow: visible; } .cheeky .wheels .size { transition: transform 700ms var(--bounce); }
+  .cheeky .todo { grid-column: span 2; background: #fff; padding: 16px; display: grid; gap: 8px; align-content: stretch; } .cheeky .job { display: grid; grid-template-columns: 1fr auto 52px; gap: 12px; align-items: center; min-height: 48px; padding: 0 8px 0 22px; border-radius: 99px; background: #eaf5fd; transition: background-color 200ms, transform 500ms var(--bounce); } .cheeky .job:hover { background: #d3ecfc; transform: translateX(6px) rotate(-.6deg); } .cheeky .job:active { transform: scale(.96); } .cheeky .job[aria-pressed="true"] { background: #bfeccb; } .cheeky .job span { color: #46525d; margin-left: 6px; } .cheeky .job em { font-style: normal; }
+  .cheeky .job svg { width: 44px; height: 36px; overflow: visible; } .cheeky .job .print { transform: scale(0) rotate(-40deg); transition: transform 500ms var(--bounce); } .cheeky .job[aria-pressed="true"] .print { transform: scale(1.5) rotate(12deg); }
+  .cheeky .roller { position: absolute; left: 0; bottom: -10px; width: 300px; height: 300px; transform: translateX(-340px); pointer-events: none; }
+
+  /* IN THE DARK: each look keeps its character. Surfaces go up in light, dark things on them stay visible */
+  .night .precise { background: #111418; color: #eceff3; } .night .precise nav { background: #0c0f12; } .night .precise nav span { color: #a9b3bd; } .night .precise nav span::before { background: #46505b; } .night .precise nav .on { background: #262c34; color: #fff; } .night .precise nav .on::before { background: #7fa0ff; }
+  .night .precise :is(.nums div, .chart, .rows) { background: #1a1f25; } .night .precise small, .night .precise .job span { color: #a3adb7; } .night .precise small .n { color: #eceff3; } .night .precise .marks i { background: #303842; } .night .precise .marks .on { background: #7fa0ff; } .night .precise header .new { background: #7fa0ff; color: #0d1220; } .night .precise .all { color: #6ccf9b; }
+  .night .precise .chart path { stroke: #7fa0ff; } .night .precise .chart path:first-child { stroke: #2a313a; } .night .precise .job + .job { box-shadow: 0 -1px #272d35; } .night .precise .job:hover { background: #20262d; } .night .precise .job u { background: #22386f; color: #c3d2ff; } .night .precise [aria-pressed="true"] u { background: #1c4530; color: #a5ecc3; } .night .precise .sq rect { fill: #1a1f25; stroke: #7a8694; } .night .precise [aria-pressed="true"] .sq rect { fill: #2c8a60; stroke: #2c8a60; }
+  .night .homely { background: #101914; color: #edf3ea; } .night .homely .hero { background: #203a4f; color: #fdf6e3; } .night .homely nav .new { background: #f3b93c; color: #15291f; } .night .homely .sky { fill: #203a4f; } .night .homely .h1 { fill: #2c505c; } .night .homely .h2 { fill: #234744; } .night .homely .h3 { fill: #17362c; } .night .homely .sun { fill: #f2ead2; } .night .homely .stars { opacity: 1; } .night .homely .bike [stroke="#17231e"] { stroke: #dbe6de; } .night .homely .bike [fill="#17231e"] { fill: #dbe6de; }
+  .night .homely :is(.money, .job) { background: #1a2620; } .night .homely .job:hover { background: #22312a; } .night .homely .job[aria-pressed="true"] { background: #264034; } .night .homely :is(.money small, .bars div, .job span) { color: #a3b7aa; } .night .homely .bars i { background: #3a5446; } .night .homely .bars .on i { background: #f3b93c; } .night .homely .round circle.c { fill: #1a2620; stroke: #7c9486; } .night .homely [aria-pressed="true"] .round circle.c { fill: #2f8a61; stroke: #2f8a61; }
+  .night .cheeky { background: #15172e; color: #fff; } .night .cheeky nav .on { background: #ffd23f; color: #17171b; } .night .cheeky nav .new { background: #ffd23f; color: #17171b; box-shadow: 0 6px 0 #9a7a10; } .night .cheeky :is(.cat, .cash) { color: #17171b; } .night .cheeky :is(.week, .todo) { background: #232850; } .night .cheeky .job { background: #30366a; } .night .cheeky .job:hover { background: #3b4280; } .night .cheeky .job span { color: #bcc3ee; } .night .cheeky .job[aria-pressed="true"] { background: #8fe0ab; color: #17171b; } .night .cheeky .job[aria-pressed="true"] span { color: #2b4434; } .night .cheeky .roller :is(circle, path) { stroke: #ffd23f; }
+
+  @container (max-width: 760px) {
+    .precise { grid-template-columns: 1fr; } .precise nav { display: none; } .precise main { padding: 20px 16px; } .precise .nums { grid-template-columns: 1fr 1fr; } .precise .nums div:last-child { grid-column: span 2; } .precise .job { grid-template-columns: 20px 1fr auto 52px; min-height: 52px; gap: 12px; padding: 0 12px; } .precise .job span { display: none; } .precise .all { display: none; }
+    .homely .hero nav span:not(.new) { display: none; } .homely .hero nav, .homely .hero p { padding-inline: 20px; } .homely .hero p { font-size: 30px; } .homely .hero > svg { inset: auto 0 0 auto; width: 760px; height: 240px; } .homely .low { grid-template-columns: minmax(0, 1fr); padding: 20px 16px; }
+    .cheeky nav span:not(.new) { display: none; } .cheeky .tiles { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .cheeky .cat { grid-row: auto; height: 560px; } .cheeky .cash { height: 240px; } .cheeky .todo { grid-column: auto; } .cheeky .job span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .dash *, .frame { transition-duration: 1ms !important; transition-delay: 0s !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head"><div><h1 id="title"></h1><p class="intro" id="intro"></p></div><button class="btn night-b" type="button" aria-pressed="false"></button></div>
+  <div class="looks" id="looks"></div>
+  <div class="end"><p class="ours" id="ours" role="status"></p><label><span id="ask"></span><textarea id="note"></textarea></label><button class="btn dark" id="copy" type="button"></button><p id="told" role="status"></p></div>
+</div>
+
+<script>
+/* WORDS: in the owner's language */
+const WORDS = {
+  title: "We have three styles for your app. Which one is the best for your customers?",
+  intro: "All three show the same day in the workshop. Just watch: they play by themselves. Open one to see it large and to press things yourself. Then take your guess. We'll tell you ours after.",
+  open: "Open it large", back: "Back", again: "Play it again", choose: "This one", chosen: "Chosen", night: "See them in the dark", day: "See them in the light",
+  same: "We'd have chosen the same.", ours: "You chose {yours}. We would have said {ours}.", counts: "You know your customers better than we do, so your choice is what counts.",
+  ask: "Would you mix them, or change something?", hint: "For example: the second one, but with the numbers from the first",
+  copy: "Copy my choice", copied: "Copied. Paste it into the chat.", failed: "Copying didn't work. Write this into the chat: ", nothing: "Choose one, or write what you'd change.",
+  mine: "How my app should feel", none: "None of them yet", note: "Note",
+};
+
+/* DATA: real-looking content of the main screen, the same in all three */
+const JOBS = [["Ana Ilić", "City bike", "New tyre", 45], ["Marko Savić", "Road bike", "Full service", 100], ["Jelena Kos", "Kids' bike", "Brake pads", 35], ["Petar Lukić", "Mountain bike", "Gears", 60], ["Mila Tomić", "Cargo bike", "True the wheel", 48]];
+const START = 2, WEEK = [["Mon", 310], ["Tue", 265], ["Wed", 420], ["Thu", 380], ["Fri", 455]], SUM = WEEK.reduce((s, d) => s + d[1], 0), MAX = 455;
+
+const still = matchMedia("(prefers-reduced-motion: reduce)"), css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), SPRING = css("--spring"), BOUNCE = css("--bounce");
+const go = (el, frames, ms, o = {}) => el.animate(frames, { duration: still.matches ? 1 : ms, delay: still.matches ? 0 : o.wait || 0, easing: o.ease || "ease-out", fill: o.keep ? "both" : "backwards", composite: o.add ? "add" : "replace" });
+const forever = (el, frames, ms, o = {}) => still.matches ? null : el.animate(frames, { duration: ms, iterations: Infinity, direction: o.turn ? "normal" : "alternate", easing: o.turn ? "linear" : "ease-in-out" });
+const num = (name, sign = "") => `<span class="n" data-n="${name}" data-sign="${sign}"></span>`;
+const roll = (el, v) => { const text = el.dataset.sign + v.toLocaleString("en"); if (el.children.length !== text.length) el.innerHTML = [...text].map((c) => `<span><span>${/\d/.test(c) ? "0123456789".replace(/\d/g, "<i>$&</i>") : `<i>${c}</i>`}</span></span>`).join(""); [...text].forEach((c, i) => { el.children[i].firstChild.style.transform = /\d/.test(c) ? `translateY(${c * -10}%)` : ""; }); el.setAttribute("role", "img"); el.setAttribute("aria-label", text); };
+const spokes = (r, n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, p = (k) => `${(Math.cos(a) * r * k).toFixed(1)} ${(Math.sin(a) * r * k).toFixed(1)}`; return `M${p(.14)}L${p(.9)}`; }).join("");
+const wheel = (r, tyre = "#17231e", spoke = "#5d6f66", n = 14) => `<circle r="${r}" fill="none" stroke="${tyre}" stroke-width="${r * .13}"/><path d="${spokes(r, n)}" stroke="${spoke}" stroke-width="${Math.max(1.3, r * .035)}"/><circle r="${r * .13}" fill="${tyre}"/>`;
+const jobs = (html) => JOBS.map((j, i) => `<button class="job" type="button" data-job="${i}">${html(j)}</button>`).join("");
+const paw = `<ellipse cy="4" rx="7.500" ry="6"/><circle cx="-8" cy="-3.500" r="2.900"/><circle cx="-3" cy="-7.500" r="3"/><circle cx="3" cy="-7.500" r="3"/><circle cx="8" cy="-3.500" r="2.900"/>`;
+
+/* LOOKS. html: the screen. start: once. show(el, s): after every change, s = { done, today, week }.
+   tick(el, i): a job was just done. finish(el): the day is done (the class "done" is on). reset(el): the day starts again. */
+const LOOKS = [
+  {
+    id: "precise", name: "Precise", said: "I just want to see what's next.", why: "Everything on one screen, small and sharp. It moves only to show what changed.",
+    html: `<div class="in precise"><nav><b>Ana's Workshop</b><span class="on">Today</span><span>Repairs</span><span>Customers</span><span>Parts</span><span>Numbers</span></nav><main>
+      <header><h3>Saturday</h3><span class="all">All five are done</span><span class="new">New repair</span></header>
+      <div class="nums"><div><small>Earned today</small>${num("today", "€")}</div><div><small>This week</small>${num("week", "€")}</div><div><small>Repairs done, ${num("done")} of 5</small><div class="marks" style="padding:0">${"<i></i>".repeat(40)}</div></div></div>
+      <div class="chart"><small>Earned per day, last two weeks</small><svg viewBox="0 0 780 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40H780M0 95H780M0 150H780" stroke="#eceef0" vector-effect="non-scaling-stroke"/><path class="ln" fill="none" stroke="#2456e6" stroke-width="2.500" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path class="pt" stroke="#2456e6" stroke-width="11" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="rows">${jobs((j) => `<svg class="sq" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="5"/><path d="M7 12.500l3.500 3.500 7-8"/></svg><b>${j[0]}</b><span>${j[1]}</span><span>${j[2]}</span><u></u><em class="tab">€${j[3]}</em>`)}</div></main></div>`,
+    draw(el, today) { const v = [280, 240, 350, 300, 410, 330, 0, 310, 265, 420, 380, 455, today].filter((x) => x), at = (x, i) => [(i / (v.length - 1)) * 770 + 4, 178 - (x / 480) * 165], p = v.map(at); el.querySelector(".ln").setAttribute("d", `M${p.map((q) => q.map((c) => c.toFixed(1)).join(" ")).join("L")}`); el.querySelector(".pt").setAttribute("d", `M${p.at(-1).map((c) => c.toFixed(1)).join(" ")}h.01`); },
+    start(el) { go(el.querySelector(".chart svg"), [{ clipPath: "inset(-10px 100% -10px 0)" }, { clipPath: "inset(-10px -10px -10px 0)" }], 900, { ease: "cubic-bezier(.4,0,.2,1)" }); },
+    show(el, s) {
+      el.querySelectorAll(".marks i").forEach((m, i) => { m.style.transitionDelay = still.matches ? "" : `${(i % 8) * 25}ms`; m.classList.toggle("on", i < s.done * 8); }); el.querySelectorAll(".job").forEach((j) => { j.querySelector("u").textContent = j.getAttribute("aria-pressed") === "true" ? "Ready" : "In work"; });
+      const from = this.at ?? s.today, t0 = performance.now(); this.at = s.today; const f = (t) => { const k = still.matches ? 1 : Math.min(1, (t - t0) / 350), e = 1 - (1 - k) ** 3; this.draw(el, from + (s.today - from) * Math.max(0, e)); if (k < 1 && this.at === s.today) requestAnimationFrame(f); }; f(t0);
+    },
+    tick(el, i) { go(el.querySelectorAll(".job")[i], [{ backgroundColor: "rgb(64 112 240 / .2)" }, { backgroundColor: "rgb(64 112 240 / .2)", offset: .4 }, {}], 900); },
+  },
+  {
+    id: "homely", name: "Homely", best: "People bring you the bike their kids learned on, and you know them by name. Homely is made for that. Precise is for a busier place, Cheeky for a younger crowd.", said: "People drop off a bike and stay for a chat.", why: "The road is your day. Every finished repair brings the bike closer to home, and in the evening the lights go on.",
+    html: `<div class="in homely"><div class="hero"><svg viewBox="0 0 1080 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="sky" width="1080" height="340"/><g class="stars" fill="#fdf6e3">${[[90, 150], [210, 60], [420, 110], [540, 40], [640, 150], [760, 90], [910, 50], [1010, 130], [330, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.500"/>`).join("")}</g>
+      <circle class="sun" cx="610" cy="172" r="46"/><g class="layer" data-k="6"><path class="h1" d="M-60 340V230Q120 130 300 210T640 190T960 200T1150 170V340Z"/></g><g class="layer" data-k="14"><path class="h2" d="M-60 340V270Q80 200 260 250T600 235T900 255T1150 225V340Z"/><g class="h3">${[70, 100, 340, 520, 548, 700].map((x, i) => `<path d="M${x} 262l${13 + (i % 3) * 3}-${44 + (i % 3) * 9} ${13 + (i % 3) * 3} ${44 + (i % 3) * 9}Z"/>`).join("")}</g></g>
+      <g class="layer" data-k="26"><path class="h3" d="M-60 340V300Q200 268 520 290T1150 284V340Z"/></g><path d="M0 318H1080V340H0Z" fill="#24493b"/><path d="M0 329H1080" stroke="#e9efe4" stroke-width="2" stroke-dasharray="22 18" opacity=".5"/>
+      <g transform="translate(905 318)"><path d="M0 0V-92H130V0Z" fill="#f4ead2"/><path d="M-12-88 65-146 142-88Z" fill="#c8512f"/><path d="M14 0V-58H56V0Z" fill="#15382b"/><path class="win" d="M72-62H114V-28H72Z"/><path class="win" d="M22-50H48V-28H22Z"/><path d="M93-62V-28M72-45H114" stroke="#f4ead2" stroke-width="3"/><circle class="win" cx="65" cy="-110" r="9"/></g>
+      <g class="bike"><g transform="scale(.92)"><g transform="translate(-46 -27)"><g class="spin">${wheel(27)}</g></g><g transform="translate(46 -27)"><g class="spin">${wheel(27)}</g></g><path d="M-46-27-19-72 32-76-4-27ZM-4-27-24-80M46-27 29-86" fill="none" stroke="#c8512f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-35-82h22M29-87q12-4 18 5" fill="none" stroke="#17231e" stroke-width="5" stroke-linecap="round"/><path d="M44-78h26l-4 22H48Z" fill="#f3b93c"/></g></g></svg>
+      <nav><b>Ana's Workshop</b><span>Repairs</span><span>Customers</span><span>Parts</span><span class="new">New repair</span></nav><p>${num("done")} of 5 bikes<br>are ready to go home</p></div>
+      <div class="low"><div class="money"><small>Earned today</small>${num("today", "€")}<div class="bars">${[...WEEK, ["Sat", 0]].map(([d, v], i) => `<div class="${i === 5 ? "on" : ""}"><i style="--v:${(v / MAX) * 100}"></i>${d}</div>`).join("")}</div></div>
+      <div class="jobs">${jobs((j) => `<svg class="round" viewBox="0 0 24 24" aria-hidden="true"><g class="b">${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(12 + Math.cos(a * Math.PI / 180) * 12).toFixed(1)}" cy="${(12 + Math.sin(a * Math.PI / 180) * 12).toFixed(1)}" r="1.800"/>`).join("")}</g><circle class="c" cx="12" cy="12" r="10.500"/><path d="M7.500 12.500l3 3 6-7"/></svg><div><b>${j[0]}</b><span>${j[1]}, ${j[2].toLowerCase()}</span></div><em class="tab">€${j[3]}</em>`)}</div></div></div>`,
+    start(el) {
+      el.querySelectorAll(".b").forEach((b) => { b.style.transformOrigin = "12px 12px"; }); el.querySelectorAll(".bars i").forEach((b, i) => go(b, [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], 800, { wait: 200 + i * 70, ease: SPRING }));
+      forever(el.querySelector(".bike > g"), [{ transform: "scale(.92) translateY(0)" }, { transform: "scale(.92) translateY(-2px)" }], 420);
+      if (!still.matches) el.addEventListener("pointermove", (e) => { const b = el.getBoundingClientRect(); this.px = (e.clientX - b.left) / b.width - .5; this.layers(el); }, { passive: true });
+    },
+    layers(el) { el.querySelectorAll(".layer").forEach((l) => { l.style.transform = `translateX(${-(this.px || 0) * l.dataset.k * 2 - (this.d || 0) * l.dataset.k * .35}px)`; }); },
+    show(el, s) { this.d = s.done; const x = el.offsetWidth > 760 ? 70 + s.done * 152 : 590 + s.done * 48; el.querySelector(".bike").style.transform = `translate(${x}px,326px)`; el.querySelectorAll(".spin").forEach((w) => { w.style.transform = `rotate(${(x / 25) * 57.300}deg)`; }); el.querySelector(".bars .on i").style.setProperty("--v", (s.today / MAX) * 100); this.layers(el); },
+    tick(el, i) { const j = el.querySelectorAll(".job")[i]; go(j.querySelector(".b"), [{ opacity: 1, transform: "scale(.7)" }, { opacity: 1, transform: "scale(1.500)", offset: .6 }, { opacity: 0, transform: "scale(1.700)" }], 600); go(j.querySelector(".round"), [{ transform: "scale(.7)" }, { transform: "scale(1)" }], 500, { ease: SPRING }); },
+  },
+  {
+    id: "cheeky", name: "Cheeky", said: "The cat runs this place. We only fix the bikes.", why: "Big colors, big numbers and a cat that has to run whenever you finish something.",
+    html: `<div class="in cheeky"><nav><b>Ana's Workshop</b><span class="on">Today</span><span>Repairs</span><span>People</span><span class="new">New repair</span></nav><div class="tiles">
+      <div class="tile cat"><svg viewBox="0 0 360 640" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M-300 606H700V700H-300Z" fill="#17171b"/><g transform="translate(180 468)"><g class="turn">${wheel(130, "#17171b", "#17171b", 16)}<path d="M-9-112H9V-96H-9Z" fill="#ff6a45"/><path d="M-9 112H9V96H-9Z" fill="#fff"/></g></g>
+        <g transform="translate(180 330)"><g class="kitty"><path class="tail" d="M34-12Q82-8 76-62" fill="none" stroke="#17171b" stroke-width="15" stroke-linecap="round"/><path d="M-44 0Q-50-88 0-88 50-88 44 0Z" fill="#17171b"/><ellipse class="p1" cx="-19" cy="-3" rx="16" ry="10" fill="#3b3b44"/><ellipse class="p2" cx="19" cy="-3" rx="16" ry="10" fill="#3b3b44"/><g transform="translate(0 -104) scale(1.450)"><g class="head"><path d="M-25-12-22-39-7-26h14L22-39l3 27" fill="#17171b"/><ellipse rx="29" ry="24" fill="#17171b"/><g class="eyes"><ellipse cx="-11" cy="-3" rx="8" ry="9" fill="#fff"/><ellipse cx="11" cy="-3" rx="8" ry="9" fill="#fff"/><g class="pupils"><circle cx="-11" cy="-3" r="4.500"/><circle cx="11" cy="-3" r="4.500"/></g></g><path d="M-4 8h8l-4 5Z" fill="#ff9ec4"/></g></g></g></g></svg><div class="big">${num("done")}<br>of 5 bikes ready</div></div>
+      <div class="tile cash">Earned today<br>${num("today", "€")}<div class="coins" aria-hidden="true">${JOBS.map(() => "<i>€</i>").join("")}</div></div>
+      <div class="tile week">This week ${num("week", "€")}<div class="wheels">${[...WEEK, ["Sat", 0]].map(([d, v], i) => `<div><svg viewBox="-40 -40 80 80" aria-hidden="true"><g class="size" data-v="${v}"><g class="turn">${wheel(34, i === 5 ? "#ffd23f" : "#a9dcff", i === 5 ? "#ffd23f" : "#a9dcff", 8)}</g></g></svg>${d}</div>`).join("")}</div></div>
+      <div class="tile todo">${jobs((j) => `<div>${j[0]} <span>${j[1]}, ${j[2].toLowerCase()}</span></div><em class="tab">€${j[3]}</em><svg viewBox="-22 -18 44 36" aria-hidden="true"><circle r="17" fill="#fff"/><g class="print" fill="#17171b">${paw}</g></svg>`)}</div></div>
+      <svg class="roller" viewBox="-150 -150 300 300" aria-hidden="true">${wheel(135, "#17171b", "#17171b", 16)}</svg></div>`,
+    start(el) {
+      const q = (s) => el.querySelector(s); q(".tail").style.transformOrigin = "34px -12px"; q(".eyes").style.transformOrigin = "0 -3px"; this.a = 0;
+      forever(q(".tail"), [{ transform: "rotate(-10deg)" }, { transform: "rotate(12deg)" }], 900); forever(q(".head"), [{ transform: "rotate(-3deg)" }, { transform: "rotate(3deg)" }], 1700); if (!still.matches) q(".eyes").animate([{ transform: "scaleY(1)" }, { transform: "scaleY(1)", offset: .94 }, { transform: "scaleY(.05)", offset: .97 }, { transform: "scaleY(1)" }], { duration: 3600, iterations: Infinity });
+      el.querySelectorAll(".wheels .turn").forEach((w, i) => forever(w, [{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], 5000 + i * 700, { turn: true })); el.querySelectorAll(".tile").forEach((t, i) => go(t, [{ transform: "scale(.8) rotate(-3deg)", opacity: 0 }, { transform: "none", opacity: 1 }], 700, { wait: i * 90, ease: BOUNCE }));
+      addEventListener("pointermove", (e) => { const b = q(".eyes").getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 120); q(".pupils").style.transform = `translate(${(dx / d) * 4 * k}px,${(dy / d) * 4.500 * k}px)`; }, { passive: true });
+    },
+    show(el, s) { el.querySelectorAll(".coins i").forEach((c, i) => c.classList.toggle("on", i < s.done)); el.querySelectorAll(".size").forEach((w, i) => { w.style.transform = `scale(${Math.sqrt((i === 5 ? s.today : +w.dataset.v) / MAX)})`; }); },
+    run(el, turns, ms) {
+      const q = (s) => el.querySelector(s), from = this.a; this.a += turns * 360; go(q(".cat .turn"), [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${this.a}deg)` }], ms, { ease: "cubic-bezier(.3,.1,.2,1)", keep: true }); if (still.matches) return;
+      const hops = Math.round(ms / 170); q(".p1").animate([{ transform: "translateY(0)" }, { transform: "translateY(-13px)" }], { duration: 85, iterations: hops * 2, direction: "alternate" }); q(".p2").animate([{ transform: "translateY(-13px)" }, { transform: "translateY(0)" }], { duration: 85, iterations: hops * 2, direction: "alternate" }); q(".kitty").animate([{ transform: "translateY(0) rotate(-4deg)" }, { transform: "translateY(-9px) rotate(4deg)" }], { duration: 170, iterations: hops, direction: "alternate" });
+    },
+    tick(el) { this.run(el, -1, 1100); go(el.querySelector(".cash"), [{ transform: "scale(1)" }, { transform: "scale(1.060) rotate(1.500deg)" }, { transform: "scale(1)" }], 420); },
+    finish(el) {
+      if (still.matches) return; this.run(el, -4, 3000); const W = el.offsetWidth + 360, r = el.querySelector(".roller"); go(r, [{ transform: "translateX(-340px) rotate(0)" }, { transform: `translateX(${W}px) rotate(${Math.round((W + 340) / 2.400)}deg)` }], 2300, { wait: 700, ease: "linear" });
+      el.querySelectorAll(".tile, .job").forEach((t) => { const x = t.getBoundingClientRect().left - el.getBoundingClientRect().left, k = el.getBoundingClientRect().width || 1; go(t, [{ transform: "translateY(0)" }, { transform: "translateY(-16px) rotate(-1.200deg)" }, { transform: "translateY(0)" }], 460, { wait: 900 + (x / k) * 1700 }); });
+    },
+  },
+];
+
+/* THE PAGE: stays as it is */
+const $ = (s, el = document) => el.querySelector(s), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+document.title = $("#title").textContent = WORDS.title; $("#intro").textContent = WORDS.intro; $("#ask").textContent = WORDS.ask; $("#note").placeholder = WORDS.hint; $("#copy").textContent = WORDS.copy;
+$("#looks").innerHTML = LOOKS.map((l, i) => `<section class="look" id="${l.id}"><div class="slot"><div class="frame"><div class="bar"><button type="button" class="btn back">${WORDS.back}</button><strong>${l.name}</strong><button type="button" class="btn night-b" aria-pressed="false"></button><button type="button" class="btn again">${WORDS.again}</button><button type="button" class="btn choose" data-i="${i}" aria-pressed="false">${WORDS.choose}</button></div><div class="dash" inert>${l.html}</div></div><button type="button" class="opener" aria-label="${WORDS.open}: ${l.name}"></button></div>
+  <h2>${l.name}</h2><p><q>${l.said}</q></p><p>${l.why}</p><div class="acts"><button type="button" class="btn large">${WORDS.open}</button><button type="button" class="btn dark choose" data-i="${i}" aria-pressed="false">${WORDS.choose}</button></div></section>`).join("");
+let opened = null, chosen = null;
+const choose = (i) => { chosen = chosen === i ? null : i; document.querySelectorAll(".choose").forEach((b) => { const on = +b.dataset.i === chosen; b.setAttribute("aria-pressed", on); b.textContent = on ? WORDS.chosen : WORDS.choose; }); };
+/* Our suggestion is `best` of one look, with its reason. It's told only after they chose: first their guess, then ours */
+const tell = () => { const l = LOOKS[chosen], o = LOOKS.find((x) => x.best), p = $("#ours"); p.textContent = ""; if (!l) return; const b = document.createElement("strong"); b.textContent = l === o ? WORDS.same : WORDS.ours.replace("{yours}", l.name).replace("{ours}", o.name); p.append(b, o.best + (l === o ? "" : ` ${WORDS.counts}`)); if (opened) $(".back", document.getElementById(opened.id)).click(); p.scrollIntoView({ block: "center", behavior: still.matches ? "auto" : "smooth" }); };
+document.querySelectorAll(".choose").forEach((b) => b.addEventListener("click", () => { choose(+b.dataset.i); tell(); }));
+const night = (on) => { document.body.classList.toggle("night", on); document.querySelectorAll(".night-b").forEach((b) => { b.setAttribute("aria-pressed", on); b.textContent = on ? WORDS.day : WORDS.night; }); };
+document.querySelectorAll(".night-b").forEach((b) => b.addEventListener("click", () => night(!document.body.classList.contains("night")))); night(false);
+
+LOOKS.forEach((l, n) => {
+  const box = document.getElementById(l.id), slot = $(".slot", box), frame = $(".frame", box), el = $(".dash", box), list = [...el.querySelectorAll(".job")]; let round = 0, seen = false;
+  const fit = () => { if (opened !== l) el.style.transform = `scale(${slot.clientWidth / 1080})`; }; new ResizeObserver(fit).observe(slot); fit();
+  const state = () => { const on = list.map((j) => j.getAttribute("aria-pressed") === "true"), today = JOBS.reduce((s, j, i) => s + (on[i] ? j[3] : 0), 0); return { done: on.filter(Boolean).length, today, week: SUM + today }; };
+  const show = () => { const s = state(); el.querySelectorAll(".n").forEach((x) => roll(x, s[x.dataset.n])); l.show(el, s); return s; };
+  const set = (i, on) => { list[i].setAttribute("aria-pressed", on); const s = show(), all = s.done === JOBS.length; if (on) l.tick?.(el, i); if (all && !el.classList.contains("done")) { el.classList.add("done"); l.finish?.(el); } else if (!all) el.classList.remove("done"); };
+  const fresh = () => { list.forEach((j, i) => j.setAttribute("aria-pressed", i < START)); el.classList.remove("done"); show(); };
+  /* Plays by itself until somebody presses something: three repairs, the end of the day, and again. */
+  const play = async () => { const me = ++round, ok = () => me === round && seen && !document.hidden && (!opened || opened === l), pause = async (ms) => { await wait(ms); while (me === round && !ok()) await wait(300); return me === round; }; if (still.matches) return; while (await pause(1500)) { for (let i = START; i < JOBS.length; i++) { set(i, true); if (!(await pause(1700))) return; } if (!(await pause(3600))) return; fresh(); } };
+  fresh(); l.start?.(el); new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(slot); setTimeout(play, n * 250);
+  list.forEach((j, i) => j.addEventListener("click", () => { round++; set(i, j.getAttribute("aria-pressed") !== "true"); }));
+  const large = (on) => {
+    const small = slot.getBoundingClientRect(); opened = on ? l : null; document.body.classList.toggle("open", on); frame.classList.toggle("big", on); el.inert = !on; $(".opener", box).hidden = on; [...document.querySelectorAll(".head, .end, .look")].forEach((x) => { if (x !== box) x.inert = on; });
+    if (on) { frame.scrollTop = 0; go(frame, [{ transform: `translate(${small.left}px,${small.top}px) scale(${small.width / innerWidth},${small.height / innerHeight})`, opacity: .6 }, { transform: "none", opacity: 1 }], 320, { ease: "cubic-bezier(.2,.8,.2,1)" }); $(".back", box).focus({ preventScroll: true }); } else { fit(); $(".large", box).focus({ preventScroll: true }); } fresh(); play();
+  };
+  $(".opener", box).addEventListener("click", () => large(true)); $(".large", box).addEventListener("click", () => large(true)); $(".back", box).addEventListener("click", () => large(false)); $(".again", box).addEventListener("click", () => { fresh(); play(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && opened === l) large(false); });
+});
+$("#copy").addEventListener("click", async () => {
+  const note = $("#note").value.trim(), l = LOOKS[chosen]; if (!l && !note) { $("#told").textContent = WORDS.nothing; return; }
+  const text = `${WORDS.mine}: ${l ? l.name : WORDS.none}${note ? `\n${WORDS.note}: ${note}` : ""}`;
+  try { await navigator.clipboard.writeText(text); $("#told").textContent = WORDS.copied; } catch { $("#told").textContent = WORDS.failed + text; }
+});
+</script>
+</body>
+</html>

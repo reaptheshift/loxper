@@ -2,7 +2,7 @@
 
 ## Appearing on scroll
 
-Mark a block with `data-reveal`. The script hides only what is still below the first screen, so nothing the visitor already sees ever disappears, and with scripts off everything stays visible.
+Mark a block with `data-reveal data-ui-check="slow-motion"`: the second part tells the UI check that taking longer than 300 ms is meant here. The script hides only what is still below the first screen, so nothing the visitor already sees ever disappears, and with scripts off everything stays visible.
 
 ```ts file=src/lib/reveal.ts
 // Blocks marked data-reveal rise in when they scroll into view, once.

@@ -136,7 +136,7 @@ const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/
     background: var(--color-page);
     color: var(--color-ink);
     translate: 100% 0;
-    transition: translate var(--transition-duration-open) var(--ease-in-soft);
+    transition: translate var(--transition-duration-open) var(--ease-out-soft);
   }
 
   .c-menu::backdrop {
@@ -146,7 +146,6 @@ const isCurrent = (href: string) => (Astro.url.pathname.replace(/\/$/, '') || '/
 
   .c-menu[open]:not([data-closing]) {
     translate: 0 0;
-    transition-timing-function: var(--ease-out-soft);
   }
 
   .c-menu[open]:not([data-closing])::backdrop {

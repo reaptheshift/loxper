@@ -1,0 +1,428 @@
+<!doctype html>
+<!-- The map of an app's screens: copy to docs/design/app-map.html and change only the blocks MAP and WORDS.
+     Gray and the system's font on purpose: this is about what's where, not about the look. Rules: map.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The map of the app</title>
+<style>
+  :root { --page: #e9e9ea; --panel: #ffffff; --ink: #1d1d1f; --soft: #55555a; --line: #8d8d93; --fill: #d9d9dc; --pale: #f1f1f2; --on: #1f5fd0; --warn: #8a4b00; }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; height: 100dvh; display: grid; grid-template-columns: 320px minmax(0, 1fr); background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  aside { background: var(--panel); padding: 24px 16px; overflow: auto; display: flex; flex-direction: column; gap: 24px; }
+  h1 { font-size: 22px; line-height: 1.2; padding: 0 8px; }
+  h2 { font-size: 15px; padding: 0 8px; margin-bottom: 8px; }
+  aside p { padding: 0 8px; color: var(--soft); }
+  h1 ~ p { margin-top: 8px; }
+  .job { display: block; width: 100%; padding: 8px; border-radius: 6px; }
+  .job:hover { background: var(--pale); }
+  .job[aria-pressed="true"] { background: var(--on); color: #fff; }
+  .job small { display: block; font-size: 13px; color: var(--soft); }
+  .job[aria-pressed="true"] small { color: #fff; }
+  .steps { list-style: none; padding: 4px 0 8px; }
+  .steps button { width: 100%; padding: 4px 8px; display: flex; gap: 8px; border-radius: 6px; }
+  .steps button:hover { background: var(--pale); }
+  .steps b { flex: none; min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+  .steps [aria-current] { background: var(--fill); font-weight: 600; }
+  .walk { display: flex; gap: 8px; padding: 0 8px 8px; }
+  .solid { background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 6px; }
+  .quiet { background: var(--fill); padding: 8px 16px; border-radius: 6px; }
+  .solid:hover { background: #000; } .quiet:hover { background: #c9c9cd; }
+  button:disabled { opacity: .45; cursor: default; }
+  #check ul { padding: 0 8px 0 24px; color: var(--warn); }
+
+  #view { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+  #view.drag { cursor: grabbing; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #world.glide { transition: transform 250ms ease-out; }
+  #lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  #lines > path { fill: none; stroke: var(--line); stroke-width: 2; }
+  #lines > path.menu { display: none; stroke-dasharray: 7 6; }
+  #lines > path.near { display: inline; stroke: var(--ink); stroke-width: 3; }
+  #lines > path.on { display: inline; stroke: var(--on); stroke-width: 4; }
+  #lines text { display: none; font-size: 15px; font-weight: 600; fill: var(--on); paint-order: stroke; stroke: var(--page); stroke-width: 6px; stroke-linejoin: round; }
+  #lines text.near { display: inline; fill: var(--ink); } #lines text.on { display: inline; fill: var(--on); }
+  .focus #lines > path:not(.on) { opacity: .25; }
+  .focus .card:not(.on) { opacity: .35; }
+  .area { position: absolute; font-size: 26px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+  .card { position: absolute; }
+  .card > button.name { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 0 8px; font-size: 18px; font-weight: 650; line-height: 1.2; }
+  .card > button.name:hover { text-decoration: underline; }
+  .card .step { flex: none; min-width: 26px; padding: 2px 6px; border-radius: 13px; background: var(--on); color: #fff; text-align: center; font-size: 15px; }
+  .card .step:empty { display: none; }
+  .card .purpose { font-size: 14px; color: var(--soft); padding-top: 8px; }
+  .card.now .frame { outline: 4px solid var(--on); }
+  .zoom { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+  .zoom button { background: var(--panel); min-width: 40px; min-height: 40px; padding: 0 12px; border-radius: 6px; text-align: center; }
+  .zoom button:hover { background: var(--pale); }
+
+  /* A sketch. All sizes in em, so the same one is small on the map and large when opened. */
+  .frame { font-size: 9px; background: #fff; color: var(--ink); overflow: hidden; display: flex; position: relative; line-height: 1.35; border-radius: .8em; }
+  .frame.desktop { width: 44em; min-height: 27em; }
+  .frame.phone { width: 24em; min-height: 46em; flex-direction: column; border-radius: 2em; }
+  .frame.top { flex-direction: column; }
+  .frame.panel { background: #b9b9bd; justify-content: flex-end; }
+  .frame.dialog { background: #b9b9bd; align-items: center; justify-content: center; }
+  .behind { position: absolute; inset: 0; opacity: .4; pointer-events: none; } .behind > .frame { width: 100%; height: 100%; font-size: inherit; }
+  .frame.panel > .main, .frame.dialog > .main { position: relative; }
+  .frame.panel > .main { flex: none; width: 58%; background: #fff; }
+  .frame.dialog > .main { flex: none; width: 62%; background: #fff; border-radius: .8em; }
+  .phone.panel > .main { width: 100%; margin-top: auto; border-radius: 1.4em 1.4em 0 0; min-height: 70%; }
+  .phone.dialog { justify-content: center; } .phone.dialog > .main { width: 84%; }
+  .nav { background: var(--pale); display: flex; gap: .3em; padding: 1em .8em; }
+  .side > .nav { flex-direction: column; width: 10.5em; flex: none; }
+  .bottom > .nav { order: 2; margin-top: auto; justify-content: space-around; padding: .8em .4em; }
+  .nav > * { padding: .45em .7em; border-radius: .5em; }
+  .bottom > .nav > * { text-align: center; padding: .4em; font-size: .9em; }
+  .nav [aria-current] { background: var(--fill); font-weight: 700; }
+  .main { flex: 1; min-width: 0; padding: 1.4em; display: flex; flex-direction: column; gap: 1.1em; }
+  .main > * { min-width: 0; }
+  .t { font-size: 1.7em; font-weight: 700; line-height: 1.2; }
+  .h { font-weight: 700; margin-bottom: .3em; }
+  .row { display: flex; gap: 1em; align-items: center; }
+  .row > * { flex: 1; min-width: 0; } .row > .btn { flex: none; } .row > .chips { flex: 2; } .row.tall { align-items: flex-start; }
+  .btn { align-self: flex-start; background: var(--fill); border-radius: .5em; padding: .55em 1.1em; font-weight: 600; }
+  .btn.main-one { background: var(--ink); color: #fff; }
+  .field { background: var(--pale); border-radius: .5em; padding: .55em .8em; color: var(--soft); }
+  .fields { display: grid; gap: .8em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; } .chips > * { background: var(--pale); border-radius: .5em; padding: .35em .8em; } .chips > :first-child { background: var(--fill); font-weight: 700; }
+  .rows > * { display: flex; gap: 1em; width: 100%; padding: .55em .2em; }
+  .rows > * + * { border-top: 1px solid var(--fill); }
+  .rows span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rows .head { font-weight: 700; color: var(--soft); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: .9em; }
+  .cards > * { background: var(--pale); border-radius: .6em; padding: 1em; } .cards b { display: block; font-size: 1.5em; }
+  .box { background: var(--pale); border-radius: .6em; min-height: 9em; display: grid; place-items: center; color: var(--soft); padding: 1em; text-align: center; }
+  .bars { display: flex; align-items: flex-end; gap: .7em; height: 9em; } .bars i { flex: 1; background: var(--fill); }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .3em; } .week i { height: 3em; background: var(--pale); } .week i:nth-child(4n+2) { background: var(--fill); }
+  .goes { cursor: pointer; } .goes:not(.btn, .nav button):hover { background: #d3def5; } .btn.goes:hover { filter: brightness(.88); }
+  .frame .goes { text-decoration: underline; text-decoration-color: var(--on); text-decoration-thickness: .12em; text-underline-offset: .2em; }
+  .frame .btn.goes { text-decoration-color: currentColor; }
+  .nav .goes, .rows .goes { text-decoration: none; }
+
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--page); color: inherit; padding: 24px; overflow: auto; }
+  dialog .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; max-width: 1100px; margin: 0 auto 24px; }
+  dialog .bar h2 { font-size: 22px; padding: 0; margin: 0; } dialog .bar p { flex: 1 1 260px; color: var(--soft); }
+  dialog .frame { margin: 0 auto; font-size: clamp(9px, 2.2vw, 20px); }
+  dialog .frame.phone { font-size: 15px; }
+  dialog .more { max-width: 1100px; margin: 24px auto 0; display: grid; gap: 8px; color: var(--soft); }
+  dialog .more button { text-decoration: underline; padding: 2px 4px; color: var(--ink); }
+
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 42dvh minmax(0, 1fr); } dialog { padding: 16px; } }
+  @media (prefers-reduced-motion: reduce) { #world.glide { transition: none; } }
+</style>
+</head>
+<body>
+<aside>
+  <div><h1 id="name"></h1><p id="purpose"></p><p id="how"></p></div>
+  <section><h2 id="jobs-title"></h2><div id="jobs"></div></section>
+  <section id="check" hidden><h2></h2><ul></ul></section>
+</aside>
+<div id="view">
+  <div id="world"><svg id="lines" width="1" height="1" aria-hidden="true"></svg></div>
+  <div class="zoom"><button id="out" type="button">−</button><button id="fit" type="button"></button><button id="in" type="button">+</button></div>
+</div>
+<dialog id="open"><div class="bar"><button class="quiet" type="button" id="back"></button><h2></h2><p></p><button class="solid" type="button" id="close"></button></div><div id="big"></div><div class="more"></div></dialog>
+
+<script>
+/* What goes in MAP:
+
+   name, purpose     the app and what it's for, in one line
+   approved          "" until the owner says yes, then the date: "2026-12-25"
+   device            "desktop" or "phone": the size of the sketches. A screen or an area can have its own
+   areas             the parts of the app with their own navigation: { id, name, navigation, nav: [screen ids] }
+                     navigation: "side" | "top" | "bottom" | "none"
+   jobs              { id, name, who, often, path: [screen ids in order] }. The same screen may come twice
+   screens           { id, name, area, purpose, opens, blocks, links, menu }. The first one is where the app starts
+                     opens: "page" (default) | "panel" | "dialog"
+                     menu: another name for this screen in the navigation
+                     links: [{ to, label }], ways on that aren't a thing people press (after saving, from an email)
+
+   A sketch is a list of blocks, from top to bottom. Any block can have  to: "screen id"  when pressing it opens a screen.
+   { title: "Today" }                               { text: "One line" }
+   { button: "New booking", main: true }            { search: "Name or phone" }
+   { filters: ["All", "Mine"] }                     { tabs: ["Details", "History"] }
+   { table: ["Time", "Client"], rows: [["9:00", "Ana Ilić"]], label: "Open a booking" }     (label: what pressing a row does)
+   { list: ["Ana Ilić", "Marko Popov"], label: "Open a client" }
+   { fields: ["Name", "Phone"] }                    { numbers: [["12", "bookings today"]] }
+   { cards: ["Haircut", "Color"] }                  { calendar: "This week" }
+   { chart: "Bookings per week" }                   { picture: "Photo of the client" }
+   { empty: "No bookings yet. The first one goes here." }
+   { row: [block, block] }                          blocks next to each other
+*/
+/* MAP */
+const MAP = {
+  name: "Studio Nit",
+  purpose: "Bookings for a hair salon with four chairs. A sample: replace all of it.",
+  approved: "",
+  device: "desktop",
+  areas: [
+    { id: "salon", name: "The salon's staff", navigation: "side", nav: ["today", "clients", "numbers", "settings"] },
+    { id: "client", name: "The client, on a phone", navigation: "none", nav: [], device: "phone" },
+  ],
+  jobs: [
+    { id: "phone", name: "Book a client who's on the phone", who: "Receptionist", often: "30 times a day", path: ["today", "new", "today"] },
+    { id: "move", name: "Move a booking", who: "Receptionist", often: "5 times a day", path: ["today", "booking", "new", "today"] },
+    { id: "cancel", name: "Cancel from the reminder", who: "Client", often: "once a month", path: ["reminder", "cancelled"] },
+    { id: "month", name: "See how the month went", who: "Owner", often: "once a week", path: ["today", "numbers"] },
+  ],
+  screens: [
+    { id: "today", name: "Today", area: "salon", purpose: "Who comes when, and to whom", blocks: [
+      { row: [{ title: "Thursday, March 12" }, { button: "New booking", main: true, to: "new" }] },
+      { row: [{ filters: ["Everybody", "Jelena", "Marko"] }, { search: "Client or phone" }] },
+      { table: ["Time", "Client", "Service", "With"], rows: [["9:00", "Ana Ilić", "Haircut", "Jelena"], ["9:30", "Petar Savić", "Beard", "Marko"], ["10:15", "Ivana Đurić-Stojanović", "Color", "Jelena"], ["12:00", "Free", "", ""]], to: "booking", label: "Open a booking" } ] },
+    { id: "booking", name: "Booking", area: "salon", opens: "panel", purpose: "Everything about one booking, with the day still in view", blocks: [
+      { title: "Ana Ilić" }, { text: "Haircut with Jelena, 9:00 to 9:45" }, { text: "Last time: shorter at the back" },
+      { row: [{ button: "Move", main: true, to: "new" }, { button: "Cancel booking", to: "sure" }] }, { button: "See the client", to: "client-page" } ] },
+    { id: "sure", name: "Cancel this booking?", area: "salon", opens: "dialog", purpose: "One question before the client gets a message", blocks: [
+      { title: "Cancel Ana's booking?" }, { text: "She gets a message right away." }, { row: [{ button: "Keep it", to: "booking" }, { button: "Cancel booking", main: true, to: "today" }] } ] },
+    { id: "new", name: "New booking", area: "salon", opens: "panel", purpose: "Booked while the client is still on the phone", blocks: [
+      { title: "New booking" }, { fields: ["Client: name or phone", "Service", "With"] }, { calendar: "Free times this week" }, { button: "Book", main: true, to: "today" } ] },
+    { id: "clients", name: "Clients", area: "salon", purpose: "Find a person", blocks: [
+      { title: "Clients" }, { search: "Name or phone" }, { table: ["Name", "Phone", "Last visit"], rows: [["Ana Ilić", "064 555 010", "Feb 12"], ["Petar Savić", "063 555 021", "Mar 2"]], to: "client-page", label: "Open a client" } ] },
+    { id: "client-page", name: "One client", area: "salon", purpose: "What we know about them and what we did", blocks: [
+      { row: [{ title: "Ana Ilić" }, { button: "New booking", main: true, to: "new" }] }, { tabs: ["Visits", "Notes"] }, { list: ["Feb 12, haircut, Jelena", "Jan 9, color, Jelena"] } ] },
+    { id: "numbers", name: "Numbers", area: "salon", purpose: "Is this month better than the last one?", blocks: [
+      { title: "March" }, { numbers: [["214", "visits, 12 more than in February"], ["9%", "didn't come"]] }, { chart: "Visits per week" } ] },
+    { id: "settings", name: "Settings", area: "salon", purpose: "Services, prices, working hours, people", blocks: [
+      { title: "Settings" }, { list: ["Services and prices", "Working hours", "People and what they may see"] } ] },
+    { id: "reminder", name: "Reminder", area: "client", purpose: "Opened from the message, without signing in", blocks: [
+      { title: "See you tomorrow at 9:00" }, { text: "Haircut with Jelena, Studio Nit" }, { picture: "Map with the address" }, { button: "I can't come", to: "cancelled" } ] },
+    { id: "cancelled", name: "Cancelled", area: "client", purpose: "It worked, and how to book again", blocks: [
+      { title: "Your booking is cancelled" }, { text: "The place goes to somebody else." }, { button: "Pick another time", main: true, to: "reminder" } ] },
+  ],
+};
+/* END MAP */
+/* WORDS */
+const WORDS = {
+  how: "Choose a job and press Next. Click a screen to open it, then click its buttons. Drag to move, scroll to zoom.",
+  approved: "Approved on", jobs: "What people come to do", problems: "To fix", next: "Next", back: "Back", fit: "Show all",
+  closer: "Zoom in", further: "Zoom out", close: "Close", from: "Comes from", to: "Leads to", menu: "the menu",
+};
+/* END WORDS */
+
+/* CHECK: also run by .claude/tooling/app-map.mjs */
+function readMap(map) {
+  const screens = new Map(map.screens.map((s) => [s.id, s])), areas = new Map(map.areas.map((a) => [a.id, a]));
+  const problems = [], warnings = [], edges = [];
+  const say = (id) => `“${screens.get(id)?.name ?? id}”`;
+  const flat = (blocks) => (blocks ?? []).flatMap((b) => (b.row ? flat(b.row) : [b]));
+  const label = (b) => b.label ?? b.button ?? b.title ?? b.text ?? b.search ?? b.calendar ?? b.chart ?? b.picture ?? b.empty ?? "";
+  if (screens.size !== map.screens.length) problems.push("Two screens have the same id.");
+  for (const s of map.screens) {
+    if (!areas.has(s.area)) problems.push(`${say(s.id)} is in an area that doesn't exist: ${s.area}`);
+    if (!s.purpose) problems.push(`${say(s.id)} has no purpose.`);
+    if (!s.blocks?.length) problems.push(`${say(s.id)} has no sketch.`);
+    for (const l of [...flat(s.blocks).filter((b) => b.to).map((b) => ({ to: b.to, label: label(b) })), ...(s.links ?? [])]) {
+      if (!screens.has(l.to)) problems.push(`${say(s.id)}: “${l.label}” leads to a screen that doesn't exist: ${l.to}`);
+      else edges.push({ from: s.id, to: l.to, label: l.label ?? "", menu: false });
+    }
+  }
+  for (const a of map.areas) for (const to of a.nav ?? []) {
+    if (!screens.has(to)) { problems.push(`The navigation of “${a.name}” names a screen that doesn't exist: ${to}`); continue; }
+    for (const s of map.screens) if (s.area === a.id && s.id !== to && (s.opens ?? "page") === "page") edges.push({ from: s.id, to, label: "", menu: true });
+  }
+  // Where people arrive: the first screen, and the first screen of each job.
+  const starts = [map.screens[0]?.id, ...map.jobs.map((j) => j.path[0])].filter((id) => screens.has(id));
+  const reached = new Set(starts), queue = [...starts];
+  while (queue.length) { const id = queue.shift(); for (const e of edges) if (e.from === id && !reached.has(e.to)) { reached.add(e.to); queue.push(e.to); } }
+  for (const s of map.screens) {
+    if (!reached.has(s.id)) problems.push(`Nothing leads to ${say(s.id)}.`);
+    if (!edges.some((e) => e.from === s.id) && !(s.opens && s.opens !== "page")) warnings.push(`${say(s.id)} is a dead end.`);
+    if (!map.jobs.some((j) => j.path.includes(s.id))) warnings.push(`No job goes through ${say(s.id)}.`);
+  }
+  for (const j of map.jobs) {
+    if (!j.path.length) problems.push(`The job “${j.name}” has no steps.`);
+    j.path.forEach((id, i) => {
+      if (!screens.has(id)) problems.push(`The job “${j.name}” goes through a screen that doesn't exist: ${id}`);
+      else if (i && screens.has(j.path[i - 1]) && !edges.some((e) => e.from === j.path[i - 1] && e.to === id)) problems.push(`The job “${j.name}”: there's no way from ${say(j.path[i - 1])} to ${say(id)}.`);
+    });
+  }
+  return { edges, problems, warnings };
+}
+/* END CHECK */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const { edges, problems } = readMap(MAP);
+const byId = new Map(MAP.screens.map((s) => [s.id, s])), areaOf = (s) => MAP.areas.find((a) => a.id === s.area) ?? { nav: [], name: "" };
+const deviceOf = (s) => s.device ?? areaOf(s).device ?? MAP.device ?? "desktop";
+
+/* One sketch */
+function sketch(screen, go, bare) {
+  const area = areaOf(screen), opens = screen.opens ?? "page", nav = opens === "page" && area.nav?.length ? area.navigation ?? "side" : "none";
+  const frame = el("div", `frame ${deviceOf(screen)} ${opens} ${nav === "none" ? "side" : nav}`);
+  const link = (node, to, name) => {
+    if (!to || !byId.has(to)) return node;
+    node.classList.add("goes"); node.dataset.to = to;
+    if (go) { if (node.tagName !== "BUTTON") { node.tabIndex = 0; node.setAttribute("role", "button"); node.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(to); } }; } node.onclick = (e) => { e.stopPropagation(); go(to); }; }
+    node.title = `${name ? name + ": " : ""}${byId.get(to).name}`;
+    return node;
+  };
+  const press = (cls, text, to) => link(el(go && to ? "button" : "div", cls, text), to);
+  const rows = (heads, list, b) => { const box = el("div", "rows"); if (heads) { const h = el("div", "head"); heads.forEach((c) => h.append(el("span", "", c))); box.append(h); }
+    list.forEach((cells) => { const r = el("div"); cells.forEach((c) => r.append(el("span", "", c))); box.append(link(r, b.to, b.label)); }); return box; };
+  const titled = (text, node) => { const box = el("div"); if (text) box.append(el("div", "h", text)); box.append(node); return box; };
+  const draw = (b) => {
+    if (b.row) { const r = el("div", "row"); r.append(...b.row.map(draw)); if (b.row.some((x) => x.table || x.list || x.fields || x.chart || x.cards)) r.classList.add("tall"); return r; }
+    if (b.title) return press("t", b.title, b.to);
+    if (b.text) return press("", b.text, b.to);
+    if (b.button) return press("btn" + (b.main ? " main-one" : ""), b.button, b.to);
+    if (b.search) return press("field", b.search, b.to);
+    if (b.filters || b.tabs) { const c = el("div", "chips"); (b.filters ?? b.tabs).forEach((x) => c.append(el("span", "", x))); return link(c, b.to, b.label); }
+    if (b.table) return rows(b.table, b.rows ?? [], b);
+    if (b.list) return rows(null, b.list.map((x) => [x]), b);
+    if (b.fields) { const f = el("div", "fields"); b.fields.forEach((x) => f.append(el("div", "field", x))); return link(f, b.to, b.label); }
+    if (b.numbers) { const c = el("div", "cards"); b.numbers.forEach(([n, t]) => { const d = el("div"); d.append(el("b", "", n), t); c.append(link(d, b.to, b.label)); }); return c; }
+    if (b.cards) { const c = el("div", "cards"); b.cards.forEach((t) => c.append(link(el("div", "", t), b.to, b.label))); return c; }
+    if (b.chart) { const c = el("div", "bars"); [40, 62, 55, 78, 70, 92, 84].forEach((h) => { const i = el("i"); i.style.height = h + "%"; c.append(i); }); return link(titled(b.chart, c), b.to, b.label); }
+    if (b.calendar) { const c = el("div", "week"); for (let i = 0; i < 21; i++) c.append(el("i")); return link(titled(b.calendar, c), b.to, b.label); }
+    return press("box", b.picture ?? b.empty ?? "", b.to);
+  };
+  if (nav !== "none") {
+    const n = el("div", "nav");
+    for (const id of area.nav) { const s = byId.get(id); if (!s) continue; const item = el(go ? "button" : "div", "", s.menu ?? s.name); if (id === screen.id) item.setAttribute("aria-current", "page"); else if (go) link(item, id); n.append(item); }
+    frame.append(n);
+  }
+  if (opens !== "page" && !bare) {
+    // The screen it opens over, faded: the first page that leads here, straight or through another panel.
+    let under = screen, seen = new Set();
+    while (under && (under.opens ?? "page") !== "page" && !seen.has(under.id)) { seen.add(under.id); const ways = edges.filter((e) => !e.menu && e.to === under.id && !seen.has(e.from) && byId.get(e.from).area === screen.area).map((e) => byId.get(e.from)); under = ways.find((w) => (w.opens ?? "page") === "page") ?? ways[0]; }
+    if (under) { const back = el("div", "behind"); back.inert = true; back.append(sketch(under, null, true)); back.querySelectorAll("[data-to]").forEach((n) => delete n.dataset.to); frame.prepend(back); }
+  }
+  const main = el("div", "main"); main.append(...(screen.blocks ?? []).map(draw)); frame.append(main);
+  return frame;
+}
+
+/* The map: a column per step from the start, a band per area */
+const world = $("#world"), view = $("#view"), svg = $("#lines"), cards = new Map(), GAP = 150;
+function build() {
+  const depth = new Map(), bands = MAP.areas.map((a) => MAP.screens.filter((s) => s.area === a.id));
+  for (const band of bands) {
+    const inside = new Set(band.map((s) => s.id));
+    const starts = band.filter((s, i) => s === MAP.screens[0] || (i === 0 && !inside.has(MAP.screens[0].id)));
+    const queue = starts.map((s) => s.id); queue.forEach((id) => depth.set(id, 0));
+    const walk = (menu) => { while (queue.length) { const id = queue.shift(); for (const e of edges) if (e.from === id && e.menu === menu && inside.has(e.to) && !depth.has(e.to)) { depth.set(e.to, depth.get(id) + 1); queue.push(e.to); } } };
+    walk(false);
+    // Places in the navigation start again on the left: people reach them from anywhere.
+    for (const s of band) if (!depth.has(s.id)) { depth.set(s.id, 0); queue.push(s.id); walk(false); }
+  }
+  for (const s of MAP.screens) {
+    const card = el("div", "card"), name = el("button", "name"); name.type = "button";
+    name.append(el("span", "step"), el("span", "", s.name)); name.onclick = () => openScreen(s.id);
+    const frame = sketch(s); frame.style.cursor = "pointer"; frame.onclick = () => openScreen(s.id);
+    card.append(name, frame, el("div", "purpose", s.purpose)); card.style.width = (deviceOf(s) === "phone" ? 216 : 396) + "px";
+    const light = (yes) => { for (const e of edges) if (e.from === s.id || e.to === s.id) { const far = e.menu && e.from !== s.id; e.path?.classList.toggle("near", yes && !far); e.text?.classList.toggle("near", yes && !e.menu); } };
+    card.addEventListener("pointerenter", () => !job && light(true)); card.addEventListener("pointerleave", () => light(false));
+    name.addEventListener("focus", () => !job && light(true)); name.addEventListener("blur", () => light(false));
+    world.append(card); cards.set(s.id, card);
+  }
+  let top = 0;
+  bands.forEach((band, i) => {
+    if (!band.length) return;
+    const title = el("div", "area", MAP.areas[i].name); title.style.top = top + "px"; world.append(title); top += 64;
+    const width = Math.max(...band.map((s) => cards.get(s.id).offsetWidth)), used = new Map();
+    for (const s of band) { const c = cards.get(s.id), d = depth.get(s.id) ?? 0, y = used.get(d) ?? top; c.style.left = d * (width + GAP) + "px"; c.style.top = y + "px"; used.set(d, y + c.offsetHeight + 72); }
+    top = Math.max(...used.values()) + 40;
+  });
+  lines();
+}
+const box = (node) => { let x = 0, y = 0, n = node; while (n && n !== world) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: node.offsetWidth, h: node.offsetHeight }; };
+function lines() {
+  const NS = "http://www.w3.org/2000/svg", make = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const defs = make("defs", {});
+  for (const [id, color] of [["end", "var(--line)"], ["end-on", "var(--on)"]]) { const m = make("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 14, markerHeight: 14, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" }); m.append(make("path", { d: "M0 0L10 5L0 10z", style: `fill:${color};stroke:none;display:inline` })); defs.append(m); }
+  svg.append(defs);
+  const arrivals = new Map(), drawn = new Set();
+  for (const e of edges) {
+    const key = `${e.from}>${e.to}>${e.menu}`; if (drawn.has(key)) continue; drawn.add(key);
+    const from = cards.get(e.from), to = cards.get(e.to), a = box($(".frame", from)), b = box($(".frame", to));
+    const part = !e.menu && $(`[data-to="${e.to}"]`, from), p = part ? box(part) : null, sy = p ? p.y + Math.min(p.h / 2, 60) : a.y + a.h / 2;
+    const n = arrivals.get(e.to) ?? 0; arrivals.set(e.to, n + 1);
+    const ty = b.y + 24 + (n % 6) * 18;
+    let x1, x2, d, bend;
+    if (b.x > a.x) { x1 = a.x + a.w; x2 = b.x; bend = Math.max(60, (x2 - x1) / 2); d = `M${x1} ${sy}C${x1 + bend} ${sy} ${x2 - bend} ${ty} ${x2} ${ty}`; }
+    else if (b.x < a.x) { x1 = a.x; x2 = b.x + b.w; bend = Math.max(60, (x1 - x2) / 2); d = `M${x1} ${sy}C${x1 - bend} ${sy} ${x2 + bend} ${ty} ${x2} ${ty}`; }
+    else { x1 = a.x + a.w; x2 = b.x + b.w; bend = 90; d = `M${x1} ${sy}C${x1 + bend} ${sy} ${x2 + bend} ${ty} ${x2} ${ty}`; }
+    e.path = make("path", { d, "marker-end": "url(#end)" }); if (e.menu) e.path.classList.add("menu");
+    const same = b.x === a.x; e.text = make("text", { x: same ? x1 + 74 : (x1 + x2) / 2, y: (sy + ty) / 2 - 8, "text-anchor": same ? "start" : "middle" }); e.text.textContent = e.label || (e.menu ? WORDS.menu : "");
+    svg.append(e.path, e.text);
+  }
+}
+
+/* Moving around */
+let at = { x: 40, y: 40, k: 1 };
+const place = (glide) => { world.classList.toggle("glide", !!glide); world.style.transform = `translate(${at.x}px,${at.y}px) scale(${at.k})`; };
+function show(nodes, most = 1) {
+  const b = nodes.map(box), x = Math.min(...b.map((r) => r.x)), y = Math.min(...b.map((r) => r.y)), w = Math.max(...b.map((r) => r.x + r.w)) - x, h = Math.max(...b.map((r) => r.y + r.h)) - y;
+  const k = Math.min(most, (view.clientWidth - 96) / w, (view.clientHeight - 96) / h);
+  at = { k, x: (view.clientWidth - w * k) / 2 - x * k, y: (view.clientHeight - h * k) / 2 - y * k }; place(true);
+}
+const everything = () => show([...world.querySelectorAll(".card, .area")]);
+const zoom = (f, cx = view.clientWidth / 2, cy = view.clientHeight / 2) => { const k = Math.min(2.5, Math.max(.08, at.k * f)); at.x = cx - (cx - at.x) * (k / at.k); at.y = cy - (cy - at.y) * (k / at.k); at.k = k; };
+view.addEventListener("wheel", (e) => { e.preventDefault(); const r = view.getBoundingClientRect(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .006), e.clientX - r.left, e.clientY - r.top); place(); }, { passive: false });
+const fingers = new Map(); let moved = 0;
+view.addEventListener("pointerdown", (e) => { if (e.target.closest(".zoom")) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 1) moved = 0; });
+window.addEventListener("pointermove", (e) => {
+  const was = fingers.get(e.pointerId); if (!was) return;
+  const r = view.getBoundingClientRect(), other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+  moved += Math.abs(e.clientX - was.x) + Math.abs(e.clientY - was.y);
+  if (other) zoom(Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y)), (e.clientX + other.x) / 2 - r.left, (e.clientY + other.y) / 2 - r.top);
+  else { at.x += e.clientX - was.x; at.y += e.clientY - was.y; }
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (moved > 6) view.classList.add("drag"); place();
+});
+for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, (e) => { fingers.delete(e.pointerId); if (!fingers.size) view.classList.remove("drag"); });
+view.addEventListener("click", (e) => { if (moved > 6) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+/* Following a job */
+let job = null, step = 0;
+function follow(next, i = 0) {
+  job = next; step = i; world.classList.toggle("focus", !!job);
+  for (const [id, c] of cards) { const nums = job ? job.path.flatMap((p, n) => (p === id ? [n + 1] : [])) : []; c.classList.toggle("on", nums.length > 0); c.classList.toggle("now", !!job && job.path[step] === id); $(".step", c).textContent = nums.join(", "); }
+  for (const e of edges) { e.path?.classList.remove("on"); e.path?.setAttribute("marker-end", "url(#end)"); e.text?.classList.remove("on"); }
+  if (job) {
+    job.path.forEach((id, n) => { if (!n) return; const way = edges.filter((e) => e.path && e.from === job.path[n - 1] && e.to === id), e = way.find((x) => !x.menu) ?? way[0]; if (e) { e.path.classList.add("on"); e.path.setAttribute("marker-end", "url(#end-on)"); e.text.classList.add("on"); svg.append(e.path, e.text); } });
+    const near = [job.path[step], job.path[step + 1] ?? job.path[step - 1]].map((id) => cards.get(id)).filter(Boolean); if (near.length) show(near, 1.1);
+  } else everything();
+  jobs();
+}
+function jobs() {
+  const held = document.activeElement?.dataset?.key, list = $("#jobs"); list.replaceChildren();
+  for (const j of MAP.jobs) {
+    const b = el("button", "job"); b.type = "button"; b.dataset.key = j.id; b.setAttribute("aria-pressed", String(job === j)); b.append(j.name, el("small", "", [j.who, j.often].filter(Boolean).join(", "))); b.onclick = () => follow(job === j ? null : j); list.append(b);
+    if (job !== j) continue;
+    const ol = el("ol", "steps"); j.path.forEach((id, i) => { const li = el("li"), s = el("button"); s.type = "button"; s.dataset.key = "step" + i; s.append(el("b", "", i + 1), el("span", "", byId.get(id)?.name ?? id)); if (i === step) s.setAttribute("aria-current", "step"); s.onclick = () => follow(j, i); li.append(s); ol.append(li); });
+    const w = el("div", "walk"), go = (cls, text, by, key) => { const x = el("button", cls, text); x.type = "button"; x.dataset.key = key; x.disabled = !j.path[step + by]; x.onclick = () => follow(j, step + by); return x; };
+    w.append(go("quiet", WORDS.back, -1, "back"), go("solid", WORDS.next, 1, "next")); list.append(ol, w);
+  }
+  if (held) (list.querySelector(`[data-key="${held}"]:not(:disabled)`) ?? list.querySelector("[aria-current]"))?.focus({ preventScroll: true });
+}
+
+/* One screen, large and clickable */
+const dialog = $("#open"), trail = [];
+function openScreen(id) {
+  const s = byId.get(id); trail.push(id);
+  $("h2", dialog).textContent = s.name; $(".bar p", dialog).textContent = s.purpose; $("#back").disabled = trail.length < 2;
+  $("#big").replaceChildren(sketch(s, openScreen));
+  const more = $(".more", dialog); more.replaceChildren();
+  const ways = (word, list, side) => { const ids = [...new Set(list.map((e) => e[side]))]; if (!ids.length) return; const p = el("p", "", word + ": "); ids.forEach((x) => { const b = el("button", "", byId.get(x).name); b.type = "button"; b.onclick = () => openScreen(x); p.append(b, " "); }); more.append(p); };
+  ways(WORDS.from, edges.filter((e) => e.to === id && !e.menu), "from"); ways(WORDS.to, edges.filter((e) => e.from === id && !e.menu), "to");
+  if (!dialog.open) dialog.showModal(); dialog.scrollTop = 0;
+}
+$("#back").onclick = () => { trail.pop(); openScreen(trail.pop()); };
+$("#close").onclick = () => dialog.close(); dialog.addEventListener("close", () => (trail.length = 0));
+
+document.title = MAP.name; $("#name").textContent = MAP.name; $("#purpose").textContent = MAP.purpose + (MAP.approved ? ` ${WORDS.approved} ${MAP.approved}.` : ""); $("#how").textContent = WORDS.how;
+$("#jobs-title").textContent = WORDS.jobs; $("#fit").textContent = WORDS.fit; $("#back").textContent = WORDS.back; $("#close").textContent = WORDS.close;
+$("#in").setAttribute("aria-label", WORDS.closer); $("#out").setAttribute("aria-label", WORDS.further);
+$("#in").onclick = () => { zoom(1.3); place(true); }; $("#out").onclick = () => { zoom(1 / 1.3); place(true); }; $("#fit").onclick = () => follow(null);
+if (problems.length) { $("#check").hidden = false; $("#check h2").textContent = WORDS.problems; $("#check ul").append(...problems.map((p) => el("li", "", p))); }
+build(); jobs(); everything(); world.classList.remove("glide");
+window.addEventListener("resize", () => (job ? follow(job, step) : everything()));
+</script>
+</body>
+</html>

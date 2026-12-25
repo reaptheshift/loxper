@@ -19,6 +19,22 @@
       button {
         font-size: 16px;
       }
+      #slow-box {
+        transition: translate 500ms ease-out;
+      }
+      #late-box {
+        transition: opacity 200ms ease-in;
+      }
+      #overlap-a:hover {
+        scale: 1.05;
+      }
+      #overlap-b:active {
+        scale: 0.97;
+      }
+      #lined-box {
+        border: 1px solid #b91c1c;
+        background: #fecaca;
+      }
     </style>
     <script>
       console.error("fixture");
@@ -107,6 +123,12 @@
         type="button"
         style="width: 48px; height: 48px"
       ></button>
+
+      <!-- 10: slow, ease-in, hover without its media query, buttons that don't
+           answer a press, movement with "reduce motion" on, a line around a color -->
+      <div id="slow-box">Slow</div>
+      <div id="late-box">Late</div>
+      <div id="lined-box">Lined</div>
     </main>
   </body>
 </html>

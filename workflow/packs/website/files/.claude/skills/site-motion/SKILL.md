@@ -51,7 +51,7 @@ GSAP weighs about 30 KB compressed with its plugins on a test site: it has to ea
 ## Rules
 
 - Animate `transform` (`translate`, `scale`, `rotate`), `opacity`, `clip-path` and color. Never `top`, `width`, `margin`; `grid-template-rows` only for small panels.
-- **Three times, one curve, one distance,** all tokens: 150 ms to react, 350 to open, 600 to arrive, 24 px of rise. A new number needs a reason. The brand's own movement may be different on purpose.
+- **Three times, one curve, one distance,** all tokens: 150 ms to react, 280 to open and close, 600 to arrive on scroll (the one place over 300: people read it, they don't wait for it), 24 px of rise. A new number needs a reason. The brand's own movement may be different on purpose.
 - **CSS moves, the script only says when:** it sets an attribute, CSS does the rest.
 - **Content never depends on motion.** With scripts off or failed, everything is visible. Nothing waits for an animation to become readable or clickable.
 - **`prefers-reduced-motion`**: nothing moves, everything is there. The base styles handle CSS; every script checks it too.

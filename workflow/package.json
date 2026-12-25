@@ -45,7 +45,7 @@
     "dev": "tsc -p tsconfig.json --watch",
     "game": "tsc -p tsconfig.json && node dist/index.js game",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm build && node --test test/cli.test.mjs test/update.test.mjs test/language.test.mjs test/staging-tool.test.mjs test/migrate.test.mjs test/forwarder.test.mjs test/overview.test.mjs test/game.test.mjs test/e2e.test.mjs test/website-recipes.test.mjs",
+    "test": "pnpm build && node --test test/cli.test.mjs test/update.test.mjs test/language.test.mjs test/staging-tool.test.mjs test/migrate.test.mjs test/forwarder.test.mjs test/overview.test.mjs test/app-map.test.mjs test/interface-rules.test.mjs test/game.test.mjs test/e2e.test.mjs test/website-recipes.test.mjs",
     "test:e2e": "pnpm build && LOXPER_E2E=1 node --test --test-timeout=900000 test/e2e.test.mjs test/website-recipes.test.mjs",
     "prepublishOnly": "pnpm test"
   },

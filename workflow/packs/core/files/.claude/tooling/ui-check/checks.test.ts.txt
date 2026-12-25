@@ -1,4 +1,4 @@
-// The nine checks against a page that passes them all and one that fails each.
+// The ten checks against a page that passes them all and one that fails each.
 import { chromium, type Browser } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -67,11 +67,11 @@ describe("good fixture at 360×800", () => {
     ({ checks, network } = await inspect("good.html"));
   }, 60_000);
 
-  it("returns the nine checks in order", () => {
-    expect(checks.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  it("returns the ten checks in order", () => {
+    expect(checks.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])("check %i passes", (id) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])("check %i passes", (id) => {
     const result = check(checks, id);
     expect(result.pass, result.details).toBe(true);
   });
@@ -150,5 +150,21 @@ describe("bad fixture at 360×800", () => {
     expect(check(checks, 9).details).toMatch(
       /button-name \(critical\)[\s\S]*image-alt \(critical\)/,
     );
+  });
+
+  it.each([
+    ["hover outside its media query", /hover on touch screens too: #overlap-a:hover/],
+    ["a slow transition", /div#slow-box "Slow" transition takes 500 ms/],
+    ["ease-in", /div#late-box "Late" transition uses ease-in/],
+    ["a button that doesn't answer a press", /button#overlap-a "A" looks the same/],
+    ["movement with reduce motion on", /"reduce motion" on, div#slow-box "Slow" still moves/],
+    ["a line around a color, as minor", /minor: div#lined-box "Lined"/],
+  ])("check 10 names %s", (_, message) => {
+    expect(check(checks, 10)).toMatchObject({ pass: false, atMost: "Major" });
+    expect(check(checks, 10).details).toMatch(message);
+  });
+
+  it("check 10 leaves out the button that does answer", () => {
+    expect(check(checks, 10).details).not.toContain("button#overlap-b");
   });
 });

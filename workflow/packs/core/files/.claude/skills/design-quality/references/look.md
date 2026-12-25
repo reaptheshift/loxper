@@ -1,12 +1,12 @@
 # The look: values and rules
 
-Defaults for when the project's design doesn't say. Sizes are for a desktop unless it says otherwise.
+Defaults for when the project's design doesn't say. Sizes are for the web, on a desktop, unless it says otherwise. **An app follows the `app-design` skill first,** and one that runs on a phone or a computer outside the browser its platform's file there: the system's font, its text sizes, its lines and its controls are right in it, also where this page says no.
 
 ## Space
 
 1. Everything divides by 4: margins, padding, gaps, heights of controls, container widths. Font sizes follow **Type**.
 2. The stronger the connection, the closer two things stand. More space between groups than inside one.
-3. The same things get the same size: rows in a list, cards in a row.
+3. **The same things get the same size and keep it:** rows in a list, cards in a row, the cells of a table. When there are few of them, the space below stays empty: they're never stretched to fill it. A picture in a row is as tall as the row allows, not a small stamp in a tall one.
 4. Start with plenty of space, then reduce. Space leads attention.
 5. **The eye beats the ruler.** Text carries empty space above its letters, so 18 px above a heading can look equal to 24 px beside it. A circle needs to be slightly larger than a square to look the same size.
 
@@ -35,7 +35,7 @@ Defaults for when the project's design doesn't say. Sizes are for a desktop unle
 ## Type
 
 1. **Not a default font:** Inter, Roboto, Poppins, Open Sans, Montserrat, Geist or the framework's own, unless the brand uses it. Choose by character (`fonts.md`).
-2. **Body text is always sans serif.** Headings may be serif, sans or display. Display fonts only big, and only in headings.
+2. **Body text is always sans serif.** Headings may be serif, sans or display; in an app they're sans serif too. Display fonts only big, and only in headings.
 3. **One style per heading level,** the same on every page. Sizes come from a scale (1.25 or 1.333) that starts at 16 px. A website's section heading is around 48 px; an app's page title is 24 to 30.
 4. Fonts differ in size at the same number: compare the height of the capital letters with a common sans, and go up or down the scale until they match.
 5. **Body:** large 18, normal 16, small 14, micro 12. Anything meant to be read is 16, above all on phones. 14 is for secondary things, 12 for tiny labels only. Form fields are always 16 on phones, or iPhones zoom in.
@@ -54,17 +54,19 @@ Defaults for when the project's design doesn't say. Sizes are for a desktop unle
 
 1. Part of the look, not taken from a kit.
 2. Text 16 with a capital first letter, or 14 in all caps. A button in the navigation is 14 and a bit smaller. At least 44 px high on touch.
-3. **Hover:** the color goes darker, with a short transition. A dark button goes lighter.
+3. **Hover:** the color goes darker, with a short transition. A dark button goes lighter. Only with a mouse. **What stands on it stays readable:** initials, icons and labels are checked on the hover color too.
 4. **The second button is filled too,** in a softer color. Not an outline.
-5. Hover, focus, pressed, disabled and loading all exist. Touch has no hover, so pressed answers there.
+5. Hover, focus, pressed, disabled, working, done and failed all exist. Pressed shrinks to 97% (`motion.md`, M1); touch has no hover, so that's its answer.
 6. One main button per section or view.
 
 ## Shape, lines, icons
 
 1. **Corners follow the style.** Nested corners: the inner radius is the outer one minus the padding between them.
 2. **No borders on cards and sections.** The exception: a card with the same color as its background that can't be told apart gets one barely visible line.
-3. **No dividers by default.** A line needs a job: rows of a list, leading the eye, a line-based style. It goes between items, never above the first or below the last.
-4. One icon pack for the whole project, SVG, one size and line weight per use. Not Google's Material Icons.
+3. **What has a color has no line around it:** a filled button, a colored state, a tinted card, a message. Least of all a line in another color. The color already says where it ends.
+4. **What floats** (a menu, a popover) has its own surface and at most one soft shadow. No line, no see-through band, no ring around it.
+5. **No dividers by default.** A line needs a job: rows of a list, leading the eye, a line-based style. It goes between items, never above the first or below the last.
+6. One icon pack for the whole project, SVG, one size and line weight per use. Not Google's Material Icons.
 
 | Style | Headings | Corners | Lines | Icons |
 |---|---|---|---|---|
@@ -82,6 +84,25 @@ Defaults for when the project's design doesn't say. Sizes are for a desktop unle
 5. A face or an object looks toward the text, not off the page.
 6. No text, buttons or logos baked into pictures.
 7. A generated picture: show the prompt and the price first.
+
+### With photographs, or without
+
+Decided once, early, because lists, cards and empty screens all follow from it. It comes from what they already said, and they confirm it:
+
+| ★ | When |
+|---|---|
+| **With** | People recognize it by looking: products, food, rooms, places, vehicles, clothes, before and after, the person they'll meet |
+| **Without** | It's names, numbers, dates and text: invoices, tasks, bookings of an hour. Drawings and type carry the look |
+
+**With:**
+- **They're where people look for the thing:** in the row, on the card, large in the detail. Not one big photograph on top and gray lists below.
+- **One set:** the same angle, light and distance. A thing is cut out, on a plate in the project's color, always whole and never outside its plate. A place fills its frame.
+- **In the dark** the plate stays light enough for a black object to be seen. A place gets an evening photograph, or stays as it is; never a gray layer over everything.
+- **Text isn't on the busy part.** On a narrow screen it stands above the photograph.
+- **People add them too:** the form takes one from the camera or a file. A thing without one gets a plate with a drawing of its kind, never a broken frame.
+- **They have none yet:** generate stand-ins with the tool they have (Higgsfield, ChatGPT, another), the number, the prompt and the whole price shown first. They're for the design and for what isn't sold: **a real product, room, person or result is shown to customers only in its own photograph.** Every stand-in goes into `PREREQUISITES.md`, to be replaced before going live.
+
+**Without:** the drawings are the project's own, in one style. No stock photograph to fill a hole.
 
 ## Composition
 

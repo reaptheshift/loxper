@@ -1,4 +1,4 @@
-// The nine automated checks from .claude/skills/ui-verification/SKILL.md.
+// The ten automated checks from .claude/skills/ui-verification/SKILL.md.
 // Each check is `(page, ctx) => Promise<CheckResult>` and never throws:
 // runChecks() turns an exception into a failed result with the message.
 import AxeBuilder from "@axe-core/playwright";
@@ -330,10 +330,25 @@ export const tapTargets: CheckFn = async (page, ctx) => {
     const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
       .__uiCheck;
     const MIN = 44 - 0.01;
+    // A small icon may have a larger area to tap: an absolute ::before or ::after.
+    const area = (el: Element): { width: number; height: number } => {
+      const r = el.getBoundingClientRect();
+      const size = { width: r.width, height: r.height };
+      const own = getComputedStyle(el);
+      if (own.overflow !== "visible") return size;
+      for (const pseudo of ["::before", "::after"]) {
+        const style = getComputedStyle(el, pseudo);
+        if (style.content === "none" || style.position !== "absolute") continue;
+        if (style.pointerEvents === "none" || style.display === "none") continue;
+        size.width = Math.max(size.width, parseFloat(style.width) || 0);
+        size.height = Math.max(size.height, parseFloat(style.height) || 0);
+      }
+      return size;
+    };
     const els = h.interactive();
     const out: string[] = [];
     for (const el of els) {
-      const r = el.getBoundingClientRect();
+      const r = area(el);
       const inlineLink = el.tagName === "A" && el.closest("p, li, td") !== null;
       if (inlineLink) {
         if (h.flag(el, "inline-link")) continue;
@@ -619,6 +634,272 @@ export const accessibility: CheckFn = async (page) => {
   };
 };
 
+const MAX_MOTION_MS = 300;
+
+/**
+ * 10. The part of `.claude/rules/general/interface.md` a tool can see: hover
+ * only for a mouse, nothing slower than 300 ms, no ease-in, every button
+ * answers a press, nothing travels with "reduce motion" on. A line around a
+ * colored element is listed as minor.
+ */
+export const interfaceRules: CheckFn = async (page) => {
+  await ensureHelpers(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const data = await page.evaluate((maxMs) => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const failures = new Set<string>();
+    const minor = new Set<string>();
+    const cut = (text: string) =>
+      text.length > 90 ? `${text.slice(0, 90)}…` : text;
+
+    // The style sheets, with nested rules: Tailwind writes hover as
+    // `.x { &:hover { @media (hover: hover) { … } } }`.
+    const HOVER = /(^|[^\\]):hover(?![-\w])/;
+    const ACTIVE = /(^|[^\\]):active(?![-\w])/g;
+    const PRESSED = /\[data-(?:pressed|active)(?:=[^\]]*)?\]/g;
+    const pressed: string[] = [];
+    // `.row:active:not(:has(.menu:active))` is a style for the press of a row.
+    const withoutNotActive = (selector: string): string => {
+      let out = "";
+      for (let i = 0; i < selector.length; i += 1) {
+        if (!selector.startsWith(":not(", i)) {
+          out += selector[i];
+          continue;
+        }
+        let end = i + 5;
+        for (let depth = 1; depth > 0 && end < selector.length; end += 1) {
+          if (selector[end] === "(") depth += 1;
+          if (selector[end] === ")") depth -= 1;
+        }
+        const part = selector.slice(i, end);
+        if (!part.includes(":active")) out += part;
+        i = end - 1;
+      }
+      return out;
+    };
+    const walk = (
+      rules: CSSRuleList,
+      parent: string,
+      hover: boolean,
+      mouse: boolean,
+    ): void => {
+      for (const rule of Array.from(rules)) {
+        let selector = parent;
+        let isHover = hover;
+        let isMouse = mouse;
+        if (rule instanceof CSSImportRule) {
+          try {
+            if (rule.styleSheet) {
+              walk(rule.styleSheet.cssRules, parent, hover, mouse);
+            }
+          } catch {
+            // Another origin: not ours to read.
+          }
+          continue;
+        }
+        if (rule instanceof CSSMediaRule) {
+          isMouse ||= /hover|pointer/.test(rule.conditionText);
+        }
+        if (rule instanceof CSSStyleRule) {
+          const own = rule.selectorText;
+          selector = !parent
+            ? own
+            : own.includes("&")
+              ? own.replaceAll("&", `:is(${parent})`)
+              : `:is(${parent}) ${own}`;
+          isHover ||= HOVER.test(own.replace(/:not\(:hover\)/g, ""));
+        }
+        // Declarations stand in a style rule, or loose in a nested @media.
+        const style = (rule as Partial<CSSStyleRule>).style;
+        if (style && style.length > 0) {
+          const names = Array.from(style);
+          if (
+            isHover &&
+            !isMouse &&
+            names.some((name) => name !== "cursor" && !name.startsWith("--"))
+          ) {
+            failures.add(
+              `hover on touch screens too: ${cut(selector)} (put it in @media (hover: hover) and (pointer: fine))`,
+            );
+          }
+          const still = withoutNotActive(selector)
+            .replace(ACTIVE, "$1")
+            .replace(PRESSED, "")
+            .replace(/&/g, "");
+          if (still !== withoutNotActive(selector)) pressed.push(still);
+        }
+        const inner = (rule as Partial<CSSGroupingRule>).cssRules;
+        if (inner && inner.length > 0) walk(inner, selector, isHover, isMouse);
+      }
+    };
+    for (const sheet of [
+      ...Array.from(document.styleSheets),
+      ...document.adoptedStyleSheets,
+    ]) {
+      try {
+        const mouse = /hover|pointer/.test(sheet.media?.mediaText ?? "");
+        walk(sheet.cssRules, "", false, mouse);
+      } catch {
+        // Another origin: not ours to read.
+      }
+    }
+
+    const toMs = (value: string): number[] =>
+      value
+        .split(",")
+        .map((v) => parseFloat(v) * (v.trim().endsWith("ms") ? 1 : 1000) || 0);
+    // Slow at the start and fast at the end.
+    const easesIn = (value: string): boolean => {
+      if (/(^|[\s,])ease-in($|[\s,])/.test(value)) return true;
+      return [...value.matchAll(/cubic-bezier\(([^)]*)\)/g)].some((match) => {
+        const [x1, y1, x2, y2] = match[1].split(",").map(Number);
+        return y1 < x1 && 1 - y2 >= 1 - x2 && x2 > 0;
+      });
+    };
+    for (const el of Array.from(document.querySelectorAll("body, body *"))) {
+      const slowIsMeant = h.flag(el, "slow-motion");
+      for (const pseudo of [null, "::before", "::after"]) {
+        const style = getComputedStyle(el, pseudo);
+        if (pseudo && style.content === "none") continue;
+        const name = `${h.describe(el)}${pseudo ?? ""}`;
+        const moves = Math.max(...toMs(style.transitionDuration));
+        if (style.transitionProperty !== "none" && moves > 0) {
+          if (moves > maxMs && !slowIsMeant) {
+            failures.add(`${name} transition takes ${Math.round(moves)} ms`);
+          }
+          if (easesIn(style.transitionTimingFunction)) {
+            failures.add(`${name} transition uses ease-in`);
+          }
+        }
+        if (style.animationName !== "none") {
+          const plays = Math.max(...toMs(style.animationDuration));
+          const loops = style.animationIterationCount.includes("infinite");
+          if (plays > maxMs && !loops && !slowIsMeant) {
+            failures.add(`${name} animation takes ${Math.round(plays)} ms`);
+          }
+          if (plays > 0 && easesIn(style.animationTimingFunction)) {
+            failures.add(`${name} animation uses ease-in`);
+          }
+        }
+      }
+    }
+
+    // Every button has a style for the press: its own, on something in it, or on
+    // what it stands in (a press on a button also makes its row `:active`).
+    const answers = (el: Element): boolean =>
+      pressed.some((selector) => {
+        try {
+          return (
+            el.closest(selector) !== null || el.querySelector(selector) !== null
+          );
+        } catch {
+          return false;
+        }
+      });
+    for (const el of Array.from(
+      document.querySelectorAll('button, [role="button"], input[type="submit"]'),
+    )) {
+      if (!h.isVisible(el) || el.matches(':disabled, [aria-disabled="true"]')) {
+        continue;
+      }
+      if (h.flag(el, "pressed") || answers(el)) continue;
+      failures.add(`${h.describe(el)} looks the same while it's pressed`);
+    }
+
+    // A line around something that has a color of its own.
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const brush = canvas.getContext("2d", { willReadFrequently: true });
+    const rgba = (color: string): number[] => {
+      if (!brush) return [0, 0, 0, 0];
+      brush.clearRect(0, 0, 1, 1);
+      brush.fillStyle = color;
+      brush.fillRect(0, 0, 1, 1);
+      return Array.from(brush.getImageData(0, 0, 1, 1).data);
+    };
+    for (const el of Array.from(document.body.querySelectorAll("*"))) {
+      const style = getComputedStyle(el);
+      const lined = ["Top", "Right", "Bottom", "Left"].every((side) => {
+        const at = (what: string) =>
+          style.getPropertyValue(`border-${side.toLowerCase()}-${what}`);
+        return parseFloat(at("width")) >= 1 && at("style") !== "none";
+      });
+      if (!lined || el.matches("input, select, textarea")) continue;
+      if (el.closest('[aria-hidden="true"]')) continue; // a drawing
+      if (!h.isVisible(el) || h.flag(el, "line")) continue;
+      const fill = rgba(style.backgroundColor);
+      const line = rgba(style.borderTopColor);
+      const colorful = Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3));
+      const differs = Math.max(
+        ...[0, 1, 2].map((i) => Math.abs(fill[i] - line[i])),
+      );
+      if (fill[3] > 127 && line[3] > 25 && colorful > 40 && differs > 24) {
+        minor.add(`minor: ${h.describe(el)} has a color and a line around it`);
+      }
+    }
+    return { failures: [...failures], minor: [...minor] };
+  }, MAX_MOTION_MS);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let travels: string[];
+  try {
+    travels = await page.evaluate(() => {
+      const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+        .__uiCheck;
+      const MOVES =
+        /^(all|transform|translate|scale|rotate|top|right|bottom|left|inset.*|width|height|margin.*|padding.*|grid-template.*|offset.*)$/;
+      const kebab = (name: string) =>
+        name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      const toMs = (value: string): number[] =>
+        value
+          .split(",")
+          .map((v) => parseFloat(v) * (v.trim().endsWith("ms") ? 1 : 1000) || 0);
+      const out = new Set<string>();
+      for (const el of Array.from(document.querySelectorAll("body, body *"))) {
+        const style = getComputedStyle(el);
+        const times = toMs(style.transitionDuration);
+        const moving = style.transitionProperty
+          .split(",")
+          .map((name) => name.trim())
+          .find((name, i) => MOVES.test(name) && times[i % times.length] > 10);
+        if (moving) {
+          out.add(
+            `with "reduce motion" on, ${h.describe(el)} still moves (transition of ${moving})`,
+          );
+        }
+        for (const animation of el.getAnimations()) {
+          if (!(animation instanceof CSSAnimation)) continue;
+          const effect = animation.effect;
+          if (!(effect instanceof KeyframeEffect)) continue;
+          if (Number(effect.getComputedTiming().activeDuration) <= 10) continue;
+          const frames = effect.getKeyframes();
+          if (frames.some((f) => Object.keys(f).some((k) => MOVES.test(kebab(k))))) {
+            out.add(
+              `with "reduce motion" on, ${h.describe(el)} still moves (animation ${animation.animationName})`,
+            );
+          }
+        }
+      }
+      return [...out];
+    });
+  } finally {
+    await page.emulateMedia({ reducedMotion: null });
+  }
+
+  const failures = [...data.failures, ...travels];
+  const lines = data.minor.slice(0, MAX_LISTED).join("\n");
+  return {
+    id: 10,
+    name: "interface-rules",
+    pass: failures.length === 0,
+    details: [listed(failures), lines].filter(Boolean).join("\n"),
+    atMost: "Major",
+    ...(data.minor.length > 0 ? { minor: true } : {}),
+  };
+};
+
 export const CHECKS: readonly { id: number; name: string; run: CheckFn }[] = [
   { id: 1, name: "no-horizontal-scroll", run: noHorizontalScroll },
   { id: 2, name: "nothing-escapes-viewport", run: nothingEscapesViewport },
@@ -629,9 +910,10 @@ export const CHECKS: readonly { id: number; name: string; run: CheckFn }[] = [
   { id: 7, name: "images", run: images },
   { id: 8, name: "console-and-network", run: consoleAndNetwork },
   { id: 9, name: "accessibility", run: accessibility },
+  { id: 10, name: "interface-rules", run: interfaceRules },
 ];
 
-/** Run all nine checks in order. A check that throws is recorded as failed. */
+/** Run all ten checks in order. A check that throws is recorded as failed. */
 export async function runChecks(
   page: Page,
   ctx: CheckContext,

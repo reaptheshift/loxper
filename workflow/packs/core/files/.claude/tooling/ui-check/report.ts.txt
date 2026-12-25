@@ -13,6 +13,8 @@ export interface CheckResult {
   details: string;
   /** Informational findings that never fail the run (axe moderate/minor). */
   minor?: boolean;
+  /** A failure of this check is a Major at every size, never a Blocker. */
+  atMost?: "Major";
 }
 
 /** A check as written to report.json. */
@@ -68,14 +70,17 @@ export function screenshotName(route: string, viewport: Viewport): string {
 }
 
 /**
- * Failure on a core viewport → Blocker, on a full-only viewport → Major.
+ * Failure on a core viewport → Blocker, on a full-only viewport (or of a check
+ * that is `atMost` Major) → Major.
  * A passing check with informational findings → Minor. Otherwise null.
  */
 export function severityFor(
   result: CheckResult,
   viewport: Viewport,
 ): Severity | null {
-  if (!result.pass) return viewport.core ? "Blocker" : "Major";
+  if (!result.pass) {
+    return viewport.core && !result.atMost ? "Blocker" : "Major";
+  }
   return result.minor ? "Minor" : null;
 }
 

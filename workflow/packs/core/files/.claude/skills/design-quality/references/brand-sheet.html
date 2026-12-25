@@ -46,6 +46,10 @@
   button:hover { background: var(--accent-strong); }
   button.second { background: var(--quiet); color: var(--ink); }
   button.second:hover { background: var(--quiet-strong); }
+  .fonts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 32px; }
+  .fonts figure { margin: 0; font-family: var(--try); } figcaption { margin-bottom: 16px; }
+  .fonts table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .fonts th, .fonts td { padding: 8px 0; text-align: left; } .fonts :is(th, td):last-child { text-align: right; } .fonts tr + tr td { border-top: 1px solid var(--quiet); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   @media (max-width: 760px) {
     dl { grid-template-columns: 1fr; gap: 4px; } dd { margin-bottom: 16px; }
@@ -68,6 +72,7 @@
     <dt>Character</dt><dd>{{Two or three concrete words}}</dd>
     <dt>World</dt><dd>{{The place or material it belongs to}}</dd>
     <dt>Moments</dt><dd>{{The one or two places that get the most craft}}</dd>
+    <!-- In an app: the idea of the look they chose on docs/design/taste-ideas.html (app-design, taste.md, 7). -->
     <dt>Signature</dt><dd>{{One detail only this product would have}}</dd>
   </dl>
 </section>
@@ -112,6 +117,17 @@
   <h3>{{A real smaller heading}}</h3>
   <p>{{Two or three real sentences, at the size people will read them.}}</p>
   <p>{{Heading font}} and {{body font}}. {{Do they have every letter the languages need?}}</p>
+</section>
+
+<!-- Only for an app: the same piece of its main screen in the recommended font and in two others (app-design skill, start.md).
+     Load all three. Set --try on each. Delete the section for a website. -->
+<section>
+  <h2>The font, on your own screen</h2>
+  <div class="fonts">
+    <figure style="--try: var(--body)"><figcaption>{{Font}}, recommended: {{why, in one line}}</figcaption>
+      <table><tr><th>{{Column}}</th><th>{{Column}}</th><th>{{Number}}</th></tr><tr><td>{{Real name}}</td><td>{{Value}}</td><td>{{1.240}}</td></tr><tr><td>{{The longest name}}</td><td>{{Value}}</td><td>{{980}}</td></tr></table></figure>
+    <!-- Two more figures, the same rows, another --try. -->
+  </div>
 </section>
 
 <section>

@@ -34,7 +34,7 @@ const { items, level: Heading = 'h3', id } = Astro.props;
       <Heading class="text-title">
         <button
           type="button"
-          class="group flex min-h-14 w-full items-center justify-between gap-6 py-4 text-left transition-colors duration-hover hover:text-accent"
+          class="group flex min-h-14 w-full items-center justify-between gap-6 py-4 text-left transition-colors duration-hover hover:text-accent active:scale-99"
           aria-expanded="false"
           aria-controls={`${id}-${index}`}
           id={`${id}-${index}-button`}

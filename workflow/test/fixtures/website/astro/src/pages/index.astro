@@ -29,7 +29,7 @@ const items = [1, 2, 3, 4].map((n) => ({ question: `Question number ${n}?`, answ
     />
   </section>
   <section class="wrap py-section" aria-labelledby="faq-title">
-    <h2 id="faq-title" class="text-heading" data-reveal>Questions</h2>
+    <h2 id="faq-title" class="text-heading" data-reveal data-ui-check="slow-motion">Questions</h2>
     <Accordion {items} id="faq" />
   </section>
 </Base>

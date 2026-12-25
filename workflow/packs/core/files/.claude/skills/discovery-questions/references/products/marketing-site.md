@@ -15,7 +15,7 @@ For every website: marketing and company sites, landing pages, portfolios, blogs
 - **Does the design show phones?** yes, every page · some pages · no, make them (then you show the first ones) · there's no design
 - **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
 - **How much may it move?** as you recommend: menus, sections, and films of what we do ★ · quieter, only what reacts to a click · with one big moment on the home page · as in the design
-- **Pictures?** we have good photos · we have some, need more · generate them with <the tool they have> · drawings and type, no photos
+- **Will you use real photographs?** yes, we have good ones · yes, but we need more · generate them with <the tool they have> · no, drawings and type (★ from what they do: `design-quality` → `look.md`, **With photographs, or without**. A real product, place or person is never a generated one)
 - **A tool for generating images or video?** ChatGPT · Higgsfield · another one · none
 - **Favicon?** we have one · make it from the logo · make a new one · show us options
 

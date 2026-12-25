@@ -21,8 +21,8 @@ import { tv } from '@/lib/variants';
 const button = tv({
   base: [
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-control text-center font-body',
-    'transition-[background-color,color,translate] duration-hover ease-out-soft',
-    'active:translate-y-px',
+    'transition-[background-color,color,scale] duration-hover ease-out-soft',
+    'active:scale-97',
     'disabled:opacity-60 aria-disabled:opacity-60',
   ],
   variants: {

@@ -50,7 +50,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **QA** (Sveta, with you) | `/qa M02` · `/qa all` | Walks you through your tour, one sitting per milestone (or one objective when you ask), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, copywriting, marketing, parallel runs, the crew).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, app design, copywriting, marketing, parallel runs, the crew).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
@@ -242,7 +242,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 - Every criterion is PASS with evidence, or manual and confirmed in manual QA. Each criterion a test can prove has a test named after it, written from the criterion before the code.
 - The docs say what the code does: a change to features, stack, structure, data or a shared contract is written into PRD, Tech, DB or the project rules in the same task (checked again at the milestone check).
 - All checks in [docs/constitution/Tech.md § Checks](docs/constitution/Tech.md#checks) pass.
-- **What a user sees or uses** is proven at the highest rung [docs/constitution/Tech.md § How changes are proven](docs/constitution/Tech.md#how-changes-are-proven) gives for it (`proof-ladder` skill): for web pages, the UI check passes at the core breakpoint set with no Blocker/Major findings. The interaction checklist (full) or the Done-when list (light) is walked through, and UI follows the `design-quality` rules.
+- **What a user sees or uses** is proven at the highest rung [docs/constitution/Tech.md § How changes are proven](docs/constitution/Tech.md#how-changes-are-proven) gives for it (`proof-ladder` skill): for web pages, the UI check passes at the core breakpoint set with no Blocker/Major findings. The interaction checklist (full) or the Done-when list (light) is walked through, and UI follows the `design-quality` rules and the always-on `interface` rule: when things may move, how they answer, one size, no lines around color.
 - Only in-scope changes, following the coding conventions in [docs/constitution/Tech.md](docs/constitution/Tech.md#3-coding-conventions) and the task's Decisions or Notes.
 - The docs are updated if the task changed the stack, structure or schema.
 - The task file contains the implementation report, the verification (where one ran), and the QA result.

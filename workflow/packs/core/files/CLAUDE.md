@@ -12,7 +12,7 @@ This project uses Loxper without a template: it can be built with any language o
 
 ## Always-on principles
 
-Follow `.claude/rules/general/`: `code-writing` (small files with one job, clear names), `simplicity` and `folder-structure` (code grouped by feature).
+Follow `.claude/rules/general/`: `code-writing` (small files with one job, clear names), `simplicity`, `folder-structure` (code grouped by feature) and `interface` (every screen: movement, waiting, forms, sizes, lines).
 
 **The project's own rules win.** Once the plan is approved, `/plan-project` writes `.claude/rules/project/`: the structure (surfaces, where code lives, what may import what) and the chosen technology's rules. Where they differ from the general rules, follow them.
 

@@ -9,7 +9,7 @@
 
 ## Always-on principles
 
-Follow `.claude/rules/general/` (`code-writing`, `simplicity`, `folder-structure`) and the website rules: `design-system`, `markup`, `interaction`, `content`, `site-code`, `delivery`.
+Follow `.claude/rules/general/` (`code-writing`, `simplicity`, `folder-structure`, `interface`) and the website rules: `design-system`, `markup`, `interaction`, `content`, `site-code`, `delivery`.
 
 **The project's own rules win.** `.claude/rules/project/` holds what the approved plan decided for this website. Where they differ from the template's rules, follow the project's.
 

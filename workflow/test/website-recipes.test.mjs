@@ -4,7 +4,7 @@
 // The browser part also needs Playwright's Chromium: it runs on GitHub, or with LOXPER_E2E_BROWSER=1.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -14,6 +14,7 @@ const skip = !process.env.LOXPER_E2E && "set LOXPER_E2E=1 to run (pnpm test:e2e)
 const skipBrowser = !process.env.CI && !process.env.LOXPER_E2E_BROWSER && "set LOXPER_E2E_BROWSER=1 to run in Chromium";
 const SKILLS = fileURLToPath(new URL("../packs/website/files/.claude/skills", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("./fixtures/website", import.meta.url));
+const TOOLING = fileURLToPath(new URL("../packs/core/files/.claude/tooling", import.meta.url));
 const recipe = (rel) => readFileSync(join(SKILLS, rel), "utf8");
 
 /** Runs a shell command in the project. Rejects with its output when it fails. */
@@ -97,7 +98,7 @@ describe("the Astro recipes build a real site", { skip, concurrency: true }, () 
     await ok(root, commands(setup, "## 1. Create it")[0].replace("create-astro@<version>", "create-astro@latest").replace(".loxper/setup/<name>", "site"));
     extract(app, (path) => path === "pnpm-workspace.yaml");
     for (const command of commands(setup, "## 2. Packages")) await ok(app, command);
-    await ok(app, "pnpm add -D @playwright/test vitest @types/node");
+    await ok(app, "pnpm add -D @playwright/test @axe-core/playwright vitest @types/node");
     rmSync(join(app, "src"), { recursive: true });
     extract(app);
     cpSync(join(SKILLS, "project-setup/references/eslint.astro.mjs"), join(app, "eslint.config.mjs"));
@@ -128,7 +129,28 @@ describe("the Astro recipes build a real site", { skip, concurrency: true }, () 
   test("the shipped end-to-end tests pass on the build, with a real form and database", { skip: skipBrowser }, async () => {
     if (process.env.CI) await ok(app, "pnpm exec playwright install --with-deps chromium");
     await ok(app, "pnpm db:local");
+    // A port of its own: on 4321 the tests would open whatever site the owner is working on.
+    const config = join(app, "playwright.config.ts");
+    writeFileSync(config, readFileSync(config, "utf8").replaceAll("4321", "4328"));
     await ok(app, "pnpm test:e2e");
+    // The recipes keep our own rules for movement, hover and buttons: check 10 of the UI check every project gets.
+    const checker = join(root, "ui-check");
+    mkdirSync(checker);
+    writeFileSync(join(checker, "package.json"), '{ "type": "module" }');
+    symlinkSync(join(app, "node_modules"), join(checker, "node_modules"));
+    cpSync(join(TOOLING, "ui-check.ts.txt"), join(checker, "ui-check.ts"));
+    for (const name of ["checks", "cli", "report", "viewports"]) cpSync(join(TOOLING, "ui-check", `${name}.ts.txt`), join(checker, "ui-check", `${name}.ts`));
+    const site = spawn("pnpm preview --mode staging --port 4329", { cwd: app, shell: true, detached: true, stdio: "ignore", env: { ...process.env, ASTRO_PREVIEW_BACKGROUND: "0" } });
+    try {
+      const address = "http://localhost:4329";
+      for (let i = 0; i < 60 && !(await fetch(address).catch(() => null)); i++) await new Promise((r) => setTimeout(r, 500));
+      await sh(checker, `node ui-check.ts --base-url ${address} --routes /,/contact --set core --out out`);
+      const report = JSON.parse(readFileSync(join(checker, "out", "report.json"), "utf8"));
+      const broken = report.results.flatMap((r) => r.checks.filter((c) => c.id === 10 && !c.pass).map((c) => `${r.route} ${r.viewport.width}: ${c.details}`));
+      assert.deepEqual(broken, []);
+    } finally {
+      process.kill(-site.pid);
+    }
   });
   test("tests that write are never offered for production", async () => {
     const list = (address, more = "") => sh(app, `pnpm exec playwright test --list ${more}`, { E2E_BASE_URL: address });

@@ -4,6 +4,7 @@ Add a category **Store**, and drop the general questions it replaces (interactio
 
 - **Catalog structure?** flat · categories · nested categories · collections
 - **Variants?** none · size · size + color · configurable products
+- **Product photographs?** we have good ones · we have some, need more · somebody has to take them · from the supplier (★ always real photographs: a generated one shows what the buyer won't get. `design-quality` → `look.md`)
 - **Inventory?** none · simple stock · stock per variant · synced from an ERP
 - **Checkout?** guest only · accounts only · both · quote request instead of checkout
 - **Shipping cost?** flat · by weight · by zone · from the courier's API

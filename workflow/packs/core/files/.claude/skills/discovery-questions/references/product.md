@@ -17,6 +17,7 @@ The intake already covered the problem, the people, the business model and succe
 - **Where does content live?** in code or Markdown · a headless CMS · a custom admin over the database · an existing platform through its API
 - **How many main items (products, bookings, records) in the first year?** < 1k · 1k–100k · 100k–10M · more
 - **Media?** a few images · many images · video · uploads by users
+- **Will people see real photographs in it?** yes, we have them · yes, we need to make them · no, drawings and text (★ from what the product is about: `design-quality` → `look.md`, **With photographs, or without**)
 - **Languages?** one · two · three or more · includes right-to-left
 - **Data that must never be lost or must be kept?** nothing special · daily backups · legal retention (invoices, records) · an export the owner can take anywhere
 - **Data from somewhere else at launch?** none · a spreadsheet · an old system's database · an outside API
@@ -47,6 +48,6 @@ Only when people look at it, and never for a website: `products/marketing-site.m
 - **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
 - **Does the design cover every screen and phones?** yes · the main screens only · desktop only · there's no design
 
-A design that exists is a prerequisite like a password: ask for the file itself. With none, the look is made with the owner after round 2: a short conversation, then a brand sheet they approve with the plan (`design-quality` skill, `brand.md`; for a web app, `app-design`). Don't ask about style here.
+A design that exists is a prerequisite like a password: ask for the file itself. With none, the look is made with the owner after round 2: a short conversation, then a brand sheet they approve with the plan (`design-quality` skill, `brand.md`; for an app, `app-design`). Don't ask about style here, or which screens there should be: an app's screens are drawn and clicked through after round 2 (`app-design` → `map.md`).
 
 Every account, key, login and test resource the project needs is collected **before building starts**, like a client handing a project to an agency. Don't ask whether; ask only who owns and pays (above).

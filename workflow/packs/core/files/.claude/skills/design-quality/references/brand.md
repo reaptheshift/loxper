@@ -22,7 +22,7 @@ A conversation, not a form. What the intake and the rounds already said isn't as
 | **Who are their customers?** | Who they are, what they need, what worries them. How they solve it today |
 | **Who's the competition?** | The main ones, what they do well, where they're weak |
 
-Then the questions in `brand-questions.md`: six to eight for a website, chosen by what isn't known yet. **An internal tool or an app** needs fewer: its own set is in the web app template (`app-design` skill); without a template, ask who uses it, how often, on what, what they do most, and questions 6 and 7.
+Then the questions in `brand-questions.md`: six to eight for a website, chosen by what isn't known yet. **An internal tool or an app** needs fewer, and others: `app-design` skill, `references/start.md`. After them comes the map of screens (`map.md` there), before the brand sheet.
 
 **The audience decides.** Color, type, pictures and tone follow who it's for. The owner's own taste comes second: when the two disagree, say so and recommend. Never design from a stereotype, such as "women like pastels": ask who the real customers are.
 
@@ -59,7 +59,7 @@ One page the owner opens in a browser: copy `brand-sheet.html` (next to this fil
   - **Character:** two or three concrete words. "Clean", "modern", "minimal", "sleek" and "premium" don't count: they fit everything.
   - **World:** the place or material it belongs to. Color, pictures and texture come from it.
   - **Moments:** the one or two places that get the most craft.
-  - **Signature:** one small detail only this product would have.
+  - **Signature:** one small detail only this product would have. In an app it's the idea of the look they chose on `docs/design/taste-ideas.html` (`app-design` → `taste.md`, 7), and this whole sheet follows that look.
 - The twelve scales, with the reasons, guesses marked.
 - The logo they have. With no logo, the name set in the heading font: a drawn logo is a separate job.
 - The colors in their 60-30-10 proportion, with the contrast of each text pair.

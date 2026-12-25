@@ -67,9 +67,8 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
 
   /* Motion: three times (react, open, arrive), and nothing else on the site. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-soft: cubic-bezier(0.55, 0, 0.75, 0.2);
   --transition-duration-hover: 150ms;
-  --transition-duration-open: 350ms;
+  --transition-duration-open: 280ms;
   --transition-duration-reveal: 600ms;
 
   --breakpoint-sm: 40rem;
@@ -134,6 +133,11 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
   [role='button'],
   input:is([type='checkbox'], [type='radio'], [type='submit'], [type='button'], [type='file'], [type='range']) {
     cursor: pointer;
+  }
+
+  /* And every button answers the press. A wide one dips less: active:scale-99. */
+  :is(button, [role='button']):active:not(:disabled) {
+    scale: 0.97;
   }
 
   :is(button, input, select, textarea):disabled,

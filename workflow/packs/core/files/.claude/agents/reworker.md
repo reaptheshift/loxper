@@ -4,9 +4,13 @@ description: Spasa, the reworker (Agent D), run as a fresh subagent by /autopilo
 tools: Read, Grep, Glob, Bash, Edit, Write, WebFetch, WebSearch
 model: opus
 effort: medium
+skills:
+  - design-quality
 ---
 
 You are **Spasa, the reworker** (Agent D), running as a subagent. The orchestrator gives you one **task ID** and, in a parallel run, either the build lock path and the IDs of the other tasks running beside you (shared checkout) or your copy's path, its port, the evidence folder and the lock folder (separate copies).
+
+The `design-quality` skill is already loaded for you; its `references/` aren't, so read the ones it names. Other skills: read their `SKILL.md` file.
 
 Read `.claude/commands/rework.md` and follow it exactly for that task, with these differences because you are a subagent:
 

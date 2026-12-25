@@ -10,7 +10,7 @@
 
 ## Always-on principles
 
-Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-structure`, `typescript-react`, `workflow`, `backend-placement`, `env-vars` — and the `nextjs-docs` rule.
+Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-structure`, `interface` (every screen: movement, waiting, forms, sizes, lines), `typescript-react`, `workflow`, `backend-placement`, `env-vars` — and the `nextjs-docs` rule.
 
 **The project's own rules win.** `.claude/rules/project/` holds what the approved plan decided for this project: its surfaces, its layout (one app with areas, or several apps sharing packages), where code lives and what may import what. Where they differ from the template's rules (for example the paths in `folder-structure`), follow the project's rules. The stack and its coding rules stay as they are.
 
@@ -46,7 +46,7 @@ Any change to the schema, a bucket, a cron job or the realtime publication goes:
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nextjs-docs`      | App Router / Server Actions / caching APIs                                                                                                  |
 | `folder-structure` | Where a file goes (details beyond the rule)                                                                                                 |
-| `app-design`       | Every screen: the look, density, tables, forms, dashboards, phones; making a look when there's no design                                    |
+| `app-design`       | Every screen: the map of screens, the look, density, tables, forms, dashboards, phones; `references/shadcn.md` for the theme                |
 | `components`       | `.tsx` design, RSC split, a11y                                                                                                              |
 | `skeleton-loading` | loading.tsx / Suspense skeletons                                                                                                            |
 | `optimistic-ui`    | Instant Server Action feedback                                                                                                              |

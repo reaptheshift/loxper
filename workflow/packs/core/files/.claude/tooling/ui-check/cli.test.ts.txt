@@ -130,6 +130,11 @@ describe("severity (AC5)", () => {
     expect(recordCheck(failing, FULL_ONLY_VIEWPORTS[0]).severity).toBe("Major");
   });
 
+  it("a check that is at most Major is never a Blocker", () => {
+    const rule = { ...failing, atMost: "Major" as const };
+    expect(recordCheck(rule, CORE_VIEWPORTS[0]).severity).toBe("Major");
+  });
+
   it("a Major alone makes the exit code 1", () => {
     const entry = {
       route: "/",
@@ -261,7 +266,7 @@ describe("a run on the bad fixture at the core set", () => {
       routes: 1,
       viewports: 6,
       blockers: expect.any(Number),
-      majors: 0,
+      majors: 6,
       minors: expect.any(Number),
     });
     expect(report.results).toHaveLength(6);
@@ -273,7 +278,7 @@ describe("a run on the bad fixture at the core set", () => {
         viewport: { label: expect.any(String), core: true },
       });
       expect(entry.checks.map((c) => c.id)).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
       ]);
       for (const c of entry.checks) {
         expect(Object.keys(c).sort()).toEqual([
@@ -283,7 +288,9 @@ describe("a run on the bad fixture at the core set", () => {
           "pass",
           "severity",
         ]);
-        expect(c.severity).toBe(c.pass ? null : "Blocker");
+        expect(c.severity).toBe(
+          c.pass ? null : c.id === 10 ? "Major" : "Blocker",
+        );
       }
     }
   });

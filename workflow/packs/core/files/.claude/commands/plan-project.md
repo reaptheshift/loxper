@@ -26,6 +26,8 @@ Input: $ARGUMENTS
 | No `round-1.md` | 3. Round 1 |
 | No `round-2.md` | 4. Round 2 |
 | People look at it, there's no design, and `docs/discovery/brand.md` is missing | 4b. The look |
+| It's an app people work in, and `docs/design/app-map.html` is missing or its `approved` is empty | 4c. The map of screens |
+| An app without a design, its map is approved, and `docs/discovery/brand.md` doesn't say which look I chose | 4d. Three dashboards |
 | No `docs/plan/PLAN.md` | 5. Write the plan |
 | `PLAN.md` 🟡 Draft | 6. Present it, apply my changes, ask for approval |
 | `PLAN.md` 🔵 Approved, no `.claude/rules/project/structure.md` | 7. Set up |
@@ -55,7 +57,17 @@ About 15 follow-ups from the gaps, contradictions and implications of round 1 (`
 
 Only when people look at the product and there's no design to follow. Skip it with a design, for a tool without screens, and in an adopted project that keeps its look.
 
-Follow the `design-quality` skill's `references/brand.md`, step 1 and 2: say in one sentence why you're asking, then talk with me, **one question at a time**, explained as to somebody who has never ordered a design (`brand-questions.md`; for a web app, `app-design` → `references/start.md`). What I don't know, you guess and mark. Save the answers, the personality with its reasons, and what's a guess to `docs/discovery/brand.md`, then go on to step 5.
+Follow the `design-quality` skill's `references/brand.md`, step 1 and 2: say in one sentence why you're asking, then talk with me, **one question at a time**, explained as to somebody who has never ordered a design (`brand-questions.md`; for an app, `app-design` → `references/start.md`). What I don't know, you guess and mark. Save the answers, the personality with its reasons, and what's a guess to `docs/discovery/brand.md`, then go on.
+
+## 4c. The map of screens, for an app
+
+For anything people work in: a web app, a desktop or mobile app, an admin side. With a design too: then the map is made from it and shows what's missing. Skip it for a website people only read, an app with one or two screens, a tool without screens, and in an adopted project when what comes next adds or changes no screen.
+
+Follow the `app-design` skill's `references/map.md`: the main jobs, the screens, the navigation, gray sketches, all in `docs/design/app-map.html`. Check it with `node .claude/tooling/app-map.mjs`, open it for me in the browser, and ask its three questions, one at a time. **Stop** and wait. Change it until I say yes, write the date in `approved`, then go on. The plan is made from it, so it comes before the plan, not with it.
+
+## 4d. Three dashboards, for an app without a design
+
+Only when both 4b and 4c happened. Follow the `app-design` skill's `references/taste.md`, section 7: `docs/design/taste-ideas.html`, my main screen three times, in three personalities read from what I told you, playing by itself, in light and in dark. If it isn't settled yet, first ask me whether people will see real photographs in it, with your suggestion. If they will and I have none, tell me what you'd generate, with which tool and for how much, and wait for my yes. Then open the page in the browser and ask me: "We have three styles for your app. Which one is the best for your customers?" **Stop, and don't say which one you'd choose:** the page tells me after my guess. Save my choice, and whether there are photographs, to `docs/discovery/brand.md`, then go on to step 5.
 
 ## 5. Write the plan
 
@@ -63,13 +75,13 @@ Everything below is one package for one approval.
 
 1. **Check on the web before writing any version, price, setup command, API key format or sign-up step.** Use the official docs or registry, annotate `<!-- verified: <URL>, <date> -->`, trust the search over memory, and tell me when something was deprecated or replaced.
 2. **The foundation:** `docs/discovery/foundation.md` per the `project-foundation` skill: surfaces, where it runs, every piece with what it does for me, why and the cost, the code layout with its reason, environments, how it's proven, what I'll provide. Without a template it proposes the whole stack, the checks, the folder structure and the proof tools (`references/technology.md`). In an adopted project it shows what's there and what this plan adds; nothing that works is replaced unless I asked for it.
-3. **The constitution:** fill every section of `docs/constitution/PRD.md`, `Tech.md` and `DB.md`, keeping each file's structure (if one is missing, create it with the sections the other commands reference: Tech.md needs § 1 stack, § 2 structure, § 3 conventions, § 4 services with the Prerequisites table, § 5 Checks and How changes are proven, and a decisions log). Write only what discovery supports; anything unknown stays `TBD` in that file's open questions. **Write what doesn't exist yet as planned, with the milestone that builds it** ("Planned, M02: the seed holds an admin, two educators…"), never in the present tense as if it were already there: every later task and verifier reads these docs as the truth about the code. Rows marked Decided stay as they are; in a template's Tech.md, keep the `{{…}}` placeholders in the Version column: setup fills them with the installed versions.
+3. **The constitution:** fill every section of `docs/constitution/PRD.md`, `Tech.md` and `DB.md`, keeping each file's structure; with a map of screens, the PRD uses its jobs and its screens' names (if one is missing, create it with the sections the other commands reference: Tech.md needs § 1 stack, § 2 structure, § 3 conventions, § 4 services with the Prerequisites table, § 5 Checks and How changes are proven, and a decisions log). Write only what discovery supports; anything unknown stays `TBD` in that file's open questions. **Write what doesn't exist yet as planned, with the milestone that builds it** ("Planned, M02: the seed holds an admin, two educators…"), never in the present tense as if it were already there: every later task and verifier reads these docs as the truth about the code. Rows marked Decided stay as they are; in a template's Tech.md, keep the `{{…}}` placeholders in the Version column: setup fills them with the installed versions.
    - **DB.md:** under § 1, a `### Core tables` section with a Mermaid `erDiagram` of the core tables known now (the things the product stores, their key fields, how they connect), marked "draft: columns are settled per milestone".
    - **Tech.md § 5:** the Checks table with the commands that will exist after M01 (at least one command that runs the type check, lint, format check, unit tests and build in sequence, as far as the technology has them), marked "planned (M01)", and **How changes are proven** with a row per interface and its rung-2 tool (`proof-ladder` skill).
    - **Tech.md § 4:** the Prerequisites table: every credential, key, login, MCP access, account, dashboard step and test resource, where it goes, who provides it, which milestone needs it first.
 4. The one-line project description at the top of `AGENTS.md`, if it's still a placeholder.
 5. **Mode and milestones** (below), written to `docs/plan/PLAN.md` and one `MILESTONE.md` per milestone.
-   **Without a design:** also `docs/design/brand-sheet.html`, per `brand.md` step 3, made from `docs/discovery/brand.md`. It's approved together with the plan.
+   **Without a design:** also `docs/design/brand-sheet.html`, per `brand.md` step 3, made from `docs/discovery/brand.md`. For an app it follows the look I chose in step 4d. It's approved together with the plan.
 6. **The prerequisites checklist:** `docs/plan/PREREQUISITES.md` per the `prerequisites` skill, every item for every milestone. In an adopted project with real data, its first item is the backup.
 7. Don't overwrite decisions already in the docs. If an answer contradicts one, list the conflict and ask.
 
@@ -99,7 +111,7 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
 - **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole. The **first public** release task also starts the `stage` branch for the work after it and updates the Git notes in `AGENTS.md` (an internal tool stays on `main`; a template that works on a staging branch from the start, like the website template, already has both, and so does an adopted project that's live).
 - **Branches only where they're needed** (AGENTS.md, Project-specific notes → Git): everything before the first public release is built on `main`, unless the template's `project-setup` skill names another working branch (the website template: `staging`, with `main` as the live site) or the adoption Decision does: in an adopted project that's live, nothing is built on the branch that deploys it. Never plan a branch per milestone or feature.
 - No discovery milestone: this command is the discovery.
-- **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone. A feature split across milestones names each part in the coverage table.
+- **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone, and so does every screen of the map (each milestone's Includes names its screens). A feature split across milestones names each part in the coverage table.
 - **No dates, deadlines, estimates or owners.** Those are for people and live in the PM tool.
 
 `docs/plan/PLAN.md`:
@@ -197,5 +209,7 @@ Classify each request:
 1. **Fits an existing milestone** → add it to that milestone's Includes. If that milestone is 🔵 Approved, its tasks get planned by `/plan-milestone` as appended tasks.
 2. **New, but part of this project** → propose a new or extended milestone and the PRD change; apply after I approve.
 3. **A separate project** → don't add it; tell me.
+
+When 1 or 2 adds, removes or reconnects a screen of an app, change `docs/design/app-map.html` first (`app-design` skill, `map.md`) and show me: the plan follows from it.
 
 Never change an approved milestone's scope without telling me what it affects. A change that adds a service, account, content input or decision adds its items to `docs/plan/PREREQUISITES.md`, and they're provided before the work that needs them starts.
