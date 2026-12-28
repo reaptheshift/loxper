@@ -678,6 +678,8 @@ export const interfaceRules: CheckFn = async (page) => {
       }
       return out;
     };
+    // The shared values that movements get their times and curves from.
+    const shared = new Set<string>();
     const walk = (
       rules: CSSRuleList,
       parent: string,
@@ -714,6 +716,14 @@ export const interfaceRules: CheckFn = async (page) => {
         const style = (rule as Partial<CSSStyleRule>).style;
         if (style && style.length > 0) {
           const names = Array.from(style);
+          for (const what of ["transition", "animation"]) {
+            for (const longhand of ["", "-duration", "-delay", "-timing-function"]) {
+              const value = style.getPropertyValue(what + longhand);
+              for (const match of value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                shared.add(match[1]);
+              }
+            }
+          }
           if (
             isHover &&
             !isMouse &&
@@ -782,6 +792,22 @@ export const interfaceRules: CheckFn = async (page) => {
             failures.add(`${name} animation uses ease-in`);
           }
         }
+      }
+    }
+
+    // A time that shares its name with a color: the browser then drops the whole
+    // movement without a word, and everything looks as if it had never been written.
+    for (const name of shared) {
+      const el = Array.from(document.querySelectorAll("html, body, body *")).find(
+        (one) => {
+          const value = getComputedStyle(one).getPropertyValue(name).trim();
+          return value !== "" && CSS.supports("color", value);
+        },
+      );
+      if (el) {
+        failures.add(
+          `${name} is a color on ${h.describe(el)}, but movements take their time from it, so they're off`,
+        );
       }
     }
 

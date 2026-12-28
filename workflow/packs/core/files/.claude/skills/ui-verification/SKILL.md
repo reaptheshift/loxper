@@ -50,7 +50,7 @@ Automated (from the UI check tooling):
 7. **Images:** every image loads, isn't distorted (aspect ratio kept), and has `alt`.
 8. **Console and network:** no console errors, no failed requests (4xx/5xx), no broken links on the page.
 9. **Accessibility:** automated a11y scan (axe) shows no critical or serious issues.
-10. **Interface rules** (`.claude/rules/general/interface.md`, the part a tool can see): hover styles only inside `@media (hover: hover)`, no transition or animation over 300 ms, no ease-in, every button answers a press, and with "reduce motion" on nothing travels. A line around a colored element is listed as Minor.
+10. **Interface rules** (`.claude/rules/general/interface.md`, the part a tool can see): hover styles only inside `@media (hover: hover)`, no transition or animation over 300 ms, no time whose name is also a color, no ease-in, every button answers a press, and with "reduce motion" on nothing travels. A line around a colored element is listed as Minor.
 
 Visual (the verifier looks at the screenshots):
 11. **Matches the design reference** (Figma or screenshots in the task): spacing, typography, colors, alignment.

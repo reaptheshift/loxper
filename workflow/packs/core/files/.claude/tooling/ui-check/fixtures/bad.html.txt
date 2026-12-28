@@ -22,6 +22,10 @@
       #slow-box {
         transition: translate 500ms ease-out;
       }
+      #lost-box {
+        --press: #1745d5;
+        transition: opacity var(--press) ease-out;
+      }
       #late-box {
         transition: opacity 200ms ease-in;
       }
@@ -127,6 +131,7 @@
       <!-- 10: slow, ease-in, hover without its media query, buttons that don't
            answer a press, movement with "reduce motion" on, a line around a color -->
       <div id="slow-box">Slow</div>
+      <div id="lost-box">Lost</div>
       <div id="late-box">Late</div>
       <div id="lined-box">Lined</div>
     </main>

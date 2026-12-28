@@ -155,6 +155,7 @@ describe("bad fixture at 360×800", () => {
   it.each([
     ["hover outside its media query", /hover on touch screens too: #overlap-a:hover/],
     ["a slow transition", /div#slow-box "Slow" transition takes 500 ms/],
+    ["a time that is a color somewhere", /--press is a color on div#lost-box "Lost"/],
     ["ease-in", /div#late-box "Late" transition uses ease-in/],
     ["a button that doesn't answer a press", /button#overlap-a "A" looks the same/],
     ["movement with reduce motion on", /"reduce motion" on, div#slow-box "Slow" still moves/],

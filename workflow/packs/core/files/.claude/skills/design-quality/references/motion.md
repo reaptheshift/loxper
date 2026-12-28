@@ -27,7 +27,7 @@ Once, in the design tokens, before the first component:
 }
 ```
 
-A project that has these under other names keeps its names. With the Motion library also `<MotionConfig reducedMotion="user">`; a script that moves things asks `matchMedia` itself.
+A project that has these under other names keeps its names. **No other value may have one of these names, least of all a color** (`--press` for a pressed button): the browser then drops the whole movement without an error. With the Motion library also `<MotionConfig reducedMotion="user">`; a script that moves things asks `matchMedia` itself.
 
 ## When nothing moves
 
@@ -140,7 +140,7 @@ For the first success, the end of the day, something added to a cart. How loud t
 
 ## Before handing over
 
-1. The UI check's **check 10** passes: it finds hover outside its media query, times over 300 ms, ease-in, buttons that don't answer a press, and movement that stays with "reduce motion" on.
+1. The UI check's **check 10** passes: it finds hover outside its media query, times over 300 ms, a time whose name is also a color, ease-in, buttons that don't answer a press, and movement that stays with "reduce motion" on.
 2. By hand, because no tool sees it: M2, M4 and M16 at a tenth of the speed (the browser's Animations panel), M3 and M7 with a fast pointer, M6 with a held arrow key.
 
 <!-- Source, in our own words: the owner's handoff "Animation rules", kept in workflow/notes/rules/ of the Loxper repository. -->
