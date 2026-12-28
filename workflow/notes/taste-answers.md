@@ -129,6 +129,8 @@ The owner gave two articles as chart rules (uxdesign.cc, "Designing charts: prin
 | Cheeky: the bar and notifications have a border that's too dark; one solid color, the whole width | The bar is one light color from edge to edge, the open page solid blue, no line. Dark lines are gone from its menus, help and sign-in too |
 | No see-through cards | All solid. Homely's words stood on the dark page, now they're on white. In dark mode what opens is a step lighter than the page |
 | What does it look like with one action? | The button says it: "New repair +". After scrolling only the plus stays. A tap opens the form at once |
+| The red number on Repairs only when something new exists | It counts repairs nobody opened here yet, with a dot after the name in the list. In the pack too (`dashboard.md`, rule 19). To try it: "A new repair comes in" in the studio |
+| Cheeky's bar in neutral colors, the open page too. **The brand's color is for buttons,** so the eye goes there first | A light gray bar, the open page white. **Replaces** the blue bar above. Open: does the same hold for Artistic, Precise and Homely, where the open page is still blue? |
 
 ### The thirty rules (2026-12-25): in the pack
 

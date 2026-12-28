@@ -34,7 +34,7 @@
 16. Places are in groups by what they're about, with a small label when there's more than one group. A small icon (16 to 20 px) stands before every word, always at the same distance. Rarely used places can go without one, under "More".
 17. Its background is one step from the content's. Dark, or the same as the content, when the look asks for it.
 18. Its rows are 32 to 36 px with 2 to 4 between them; a group's label has 24 px above and 8 below. The active item is a small step of the surface, without a colored bar at its edge.
-19. **What's waiting is a red circle with a number,** in the sidebar, on the bell and in the bottom bar, the same everywhere; on the closed sidebar it sits on the icon. Only for what waits for this person: a number that's always there says nothing.
+19. **What's new is a red circle with a number,** in the sidebar, on the bell and in the bottom bar, the same everywhere; on the closed sidebar it sits on the icon. It counts what this person hasn't opened yet, never how much there is: a number that's always there says nothing. In the list each new one has a small dot after its name. Opening one takes away its dot and lowers the number; with nothing new there's no circle. What people add themselves isn't new to them.
 20. A table's row has a hover, a selected and a focus state, and they differ. The header stays in view when the table is long.
 21. **Thin lines between rows.** With many columns, or in a loose and open look, every second row a little darker instead: the eye follows it from left to right. Both only when one isn't enough.
 
