@@ -63,7 +63,7 @@ Built into the trial app (`workshop-app/`), **not in the pack yet**: the rules t
 | Four or five styles | Precise, Homely, Cheeky, Artistic (playful, 3D, a button like a real key) and Startup (B2B: divided by lines, few grays, a button of its own, its own empty screens) |
 | Tables with borders on the sides | The default for tables |
 | One logo in all versions | The logo belongs to the brand, not to the style |
-| No shadows | A panel pushes the content with an animation, or the rest goes darker. Replaces the soft shadows of answers 18 and 27 |
+| No shadows | The rest goes darker behind a panel. (Pushing the content was dropped on 2026-12-28.) Replaces the soft shadows of answers 18 and 27 |
 | A real picture for the profile | A photograph by default, initials when there is none |
 | Pictures were cropped | A picture of a thing is always shown whole |
 | Test things like notifications at the side | The trial has a side panel for every choice, message and state |
@@ -109,6 +109,26 @@ The owner gave two articles as chart rules (uxdesign.cc, "Designing charts: prin
 | **No lines around things that have a color,** least of all in another color | Gone in all five styles |
 | **A table that can't be filled isn't stretched. One size, always that size.** Forget the earlier note about white space | Rows, parts and cells have one size; the summary follows right after the last one |
 | Startup: details open like in Precise, the most native and useful way | From the side, the rest darker, also for the delete question |
+
+### Panels, windows and the plus, fourth look (2026-12-28)
+
+**In the pack too** (`app-design` → `screens.md`, `dashboard.md`), because it holds in every style.
+
+| The owner said | Now in the trial and the pack |
+|---|---|
+| Details open at the side in every style, sliding, the page dark behind, **nothing pushed** | Yes. The page behind is off, and focus goes back to what opened the panel |
+| A second kind in the middle, for little content like a confirmation | A question and two buttons. With fields or a list it's a side panel. **Replaces** the delete question from the side |
+| Added while building it | A filled form asks before it closes; the page is never darkened twice |
+| Homely needs no button that opens the menu: its words stand under the icons | Gone there. Styles with words next to the icons keep it |
+| On phones support goes to the top bar, and the plus takes its corner | In four: the corner. **In Startup the middle of the bar** (the same day), 48 px with room around it. A switch in the trial changes it for each style. **Replaces** the third look's places |
+| Several actions: no popover, something creative, separate ideas | Each comes out as its own picture with a line that's true now. Rows, joined fields, pills with round pictures in an arc, tilted cards or small windows, by style |
+| On phones nothing that opens touches the edges | 12 px for everything small. Details and forms **fill the whole screen** (their next message, the same day) |
+| **Small things on phones: a drawer from the bottom,** in the middle only what's really small | A deletion, notifications, the account, "more" and help come from the bottom and go with a pull down. "Throw away this repair?" stands in the middle, because the keyboard may be open |
+| Customer and Phone are too far apart, in every style | An empty line was kept for errors. Now 14 px inside a group and 32 between groups, with headings; errors stand next to the label. Details regrouped too: the phone number is with the customer |
+| "New repair" is too large | 15 px instead of 17, the button 52 px high instead of 58. It wasn't on purpose |
+| Cheeky: the bar and notifications have a border that's too dark; one solid color, the whole width | The bar is one light color from edge to edge, the open page solid blue, no line. Dark lines are gone from its menus, help and sign-in too |
+| No see-through cards | All solid. Homely's words stood on the dark page, now they're on white. In dark mode what opens is a step lighter than the page |
+| What does it look like with one action? | The button says it: "New repair +". After scrolling only the plus stays. A tap opens the form at once |
 
 ### The thirty rules (2026-12-25): in the pack
 

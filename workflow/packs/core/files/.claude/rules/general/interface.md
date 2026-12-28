@@ -36,9 +36,10 @@ Stop at the first yes. **M3, M6 and M7 take movement away, and they win over eve
 
 ## Sizes, lines, color
 
+- **What belongs together stands together:** clearly less space inside a group than between groups (about 14 px against 32), each group with its own heading. Check it on forms and details too, with the numbers, not by eye.
 - **What has a color has no line around it,** least of all in another color. No bands, rings or halos around menus and panels either.
 - **Rows, cards and columns of one kind have one size and keep it.** Few of them leave empty space below; they're never stretched to fill it.
-- **No holes inside them either:** a picture is large enough to recognize, and what belongs together stands together.
+- **No holes inside them either:** a picture is large enough to recognize.
 - **Something under the pointer stays readable:** initials, icons and labels keep their contrast on the hover color.
 
 The report names the rules a task used and how each was checked (`implement.md`, `### Interface rules`). A verifier fails a breach.

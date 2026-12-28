@@ -5,13 +5,29 @@
 | It is | Open it in |
 |---|---|
 | Something with its own content, to read, share or come back to | **A page,** on the web with its own address |
-| A short edit or a look at one row, while the list stays in view | **A side panel:** it slides in from the right and the rest goes darker. On the web with an address too, so refresh and back work |
+| A short edit or a look at one row, while the list stays in view | **A side panel:** it slides in from the right over the page, and the page goes dark behind it. In every style the same. On the web with an address too, so refresh and back work |
 | A long form, or several steps | **A page** |
-| One question that must be answered now: delete, leave without saving | **The same panel from the side** when the app opens its details there, so people learn one way. Otherwise a dialog in the middle |
+| One question that must be answered now: delete, leave without saving | **A small window in the middle:** the question, one sentence, two buttons. As soon as it has fields or a list, it's a side panel |
 | A few choices about one thing | **A menu or a popover** next to it |
 | One value: a name, a phone number | **In place:** click it, change it, Save and Cancel next to it (Enter and Escape do the same) |
 
-Never a dialog over a dialog. On phones a side panel covers the whole screen and has a clear way back. A native app opens the same things its platform's way (`platforms/`).
+**Both kinds work the same way, whatever the style:**
+- **They never push or squeeze the page.** Nothing behind them moves, so people find it where they left it.
+- The page behind is off: no clicks, no Tab, no scrolling. A click on the dark, Escape and the cross close, and the focus goes back to what opened it.
+- **A form with something in it asks before it closes:** "Throw away this repair?" An empty one just closes.
+- That question is the only thing that may stand over a panel. The page isn't darkened a second time, and Escape closes only the question.
+
+Never a dialog over a dialog. **On a phone the size decides,** and there are three:
+
+| It is | On a phone |
+|---|---|
+| Whatever is a side panel on a large screen: details, a form | **The whole screen,** edge to edge, with the title and the cross on top and the main button at the bottom |
+| Short, with something to read or choose: a deletion, notifications, the account, a few choices, a message to support | **A drawer from the bottom,** near the thumb, 12 px from the three edges, the page dark behind. It goes away with a pull down, a tap on the dark, its handle and Escape, and that always means "no". When the keyboard opens, it stands above it |
+| One line and two short answers, asked while people type: "Throw away this repair?" | **A small window in the middle,** at most 320 px wide |
+
+So on a phone there are no menus or popovers hanging from the top bar: they're drawers. What was being written in a drawer is still there when it's opened again.
+
+**What opens is solid, without a dark line around it.** The dark page already sets it apart; on a large screen a menu has a light line. No see-through or blurred cards, and no words standing on the darkened page without a surface of their own: only the dark behind is see-through. In dark mode the card is one step lighter than the page, or its edge can't be seen. A native app opens the same things its platform's way (`platforms/`).
 
 ## The kinds of screens
 
@@ -28,11 +44,13 @@ Never a dialog over a dialog. On phones a side panel covers the whole screen and
 - **Many values** (settings, a profile): the page itself is the form. As soon as something changes, a bar with Save and Cancel stays in view at the bottom, so nobody scrolls to save.
 
 **A form**
-- One column. Labels above the fields. Related fields together, with a small heading.
+- One column. Labels above the fields.
+- **What belongs together stands together, and it's measured:** about 6 px from a label to its field, 12 to 16 between fields of one thing, 32 or more between things. Each thing has a heading larger than the labels in it: Customer (name, phone), Bicycle (kind, photo), What to do. The same in details: the phone number is with the customer, not with the state and the date.
+- **No empty line waits under a field for its error.** It pulls the fields apart, and a label ends up nearer to the wrong field.
 - **Must be filled in: a star after the label,** and one line at the top that says what it means.
 - **More than about ten fields: steps,** one group at a time. All steps are listed with their names and which are done; people go back to any of them without losing a word, and see everything together before sending. What's typed is kept if they leave.
 - As few fields as the job needs. Choose what's known, suggest what's likely, say why something is asked when it isn't obvious.
-- The error is next to the field, after leaving it and on sending, and goes the moment it's fixed; a field that's right gets a tick (`speed.md`, S6). On sending, focus goes to the first one. Nothing typed is ever lost.
+- The error is in the label's line, on the right, so nothing moves when it comes. It shows after leaving it and on sending, and goes the moment it's fixed; a field that's right gets a tick (`speed.md`, S6). On sending, focus goes to the first one. Nothing typed is ever lost.
 - The button says what happens and shows that it's working. Leaving with changes asks first.
 - A field is as wide as what goes into it: a postcode isn't as wide as an address.
 
@@ -64,7 +82,7 @@ Never a dialog over a dialog. On phones a side panel covers the whole screen and
 
 - **Everything that changes something says so, twice:** a small message (toast) with what happened, and the changed row lights up for a moment. Several at once become one: "3 bookings moved". Opening, filtering and sorting need no message.
 - A toast stays about 5 seconds, 10 with Undo, and longer while the pointer or focus is on it. A screen reader hears it. An error doesn't disappear by itself, and what must not be missed isn't a toast: it stays on the page.
-- **The bottom right corner is for chat support.** Nothing else floats there, no main button and no toasts: those come at the bottom in the middle, and make room when the chat is open. On a phone the support button stands above the bar and steps aside while people scroll down to read.
+- **The bottom right corner is for chat support.** Nothing else floats there, no main button and no toasts: those come at the bottom in the middle, and make room when the chat is open. **On a phone that corner is for the plus** (*Where the main action is*), and support is an icon in the top bar, because people need it rarely.
 
 ## Deleting
 
@@ -79,7 +97,9 @@ Undo has to be real: the data is only marked as deleted until the time is up.
 ## Where the main action is
 
 - **It belongs to one screen** (New client, on Clients): top right, in line with the title.
-- **It's what the whole app is about** (New booking): at the top of the sidebar, on every screen. **On a phone** a plus in the middle of the bottom bar, near the thumb. When there are several such actions and none is the one: a plus at the top right that opens them as a short menu.
+- **It's what the whole app is about** (New booking): at the top of the sidebar, on every screen. **On a phone** a plus, in one of two places the style decides: in the bottom right corner above the bar, under the thumb, or in the middle of the bar when the style's bar is made of joined, equally wide fields. In both it keeps its distance from the edges, the cross stands exactly in the middle of it, and the end of the page scrolls clear of it.
+- **One such action:** the plus opens it at once, with nothing in between. In the corner the button also says it ("New repair +"), and when people scroll only the plus stays, in the same place. In the bar it's the plus alone.
+- **Several such actions** (New repair, Hand over, Order a part): one plus, and **not a menu or a popover.** The page goes dark and each action comes out of the button as a thing of its own: a picture of what it's about, its name, and one short line that's true now ("4 running low"). The most frequent one is nearest to the thumb. Two to four of them, never more. The plus becomes the cross in the same place. How they look and lie comes from the app's style. One with nothing to do now stays, turned off, and says why.
 - An icon in a button only when the word alone isn't clear, or there's no room for the word.
 - **The path above the title** (Clients / Ana Ilić / Visits) only from the third level. Before that, a link back.
 

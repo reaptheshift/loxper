@@ -45,7 +45,7 @@ const press = () => start(async () => {
 
 ## Filling in and choosing
 
-**S6. A field is checked when people leave it,** not while they first type and not only at the end. Once it was wrong, it's checked with every key, so the error goes the moment it's right. A few words under the field: "Missing a dot, like in .com". A tick on what's right. `aria-invalid` and `aria-describedby`; the server checks everything again.
+**S6. A field is checked when people leave it,** not while they first type and not only at the end. Once it was wrong, it's checked with every key, so the error goes the moment it's right. A few words next to the field's label: "Missing a dot, like in .com". There it needs no empty line kept free and moves nothing. A tick on what's right. `aria-invalid` and `aria-describedby`; the server checks everything again.
 *Not for* an empty field people only passed through: "required" waits for sending.
 *Done when* a wrong address shows its error on leaving, loses it when fixed, and never shows it during the first typing.
 

@@ -57,7 +57,7 @@ How each of these is built and checked: `design-quality` → `references/speed.m
 | **A number changes** because of what people did | The digits roll, like on a meter | The same | The same |
 | **A chart, the first time** | The bars grow | The bars grow, or the line is drawn | The line is drawn and people ride along it |
 | **Something is deleted** | Fades, the others move up | The same | It turns to dust, crumples, whatever fits the idea |
-| **A mistake in a field** | The message unfolds under it | The same | The field shakes its head, or the character notices; then the message |
+| **A mistake in a field** | The message appears next to the label | The same | The field shakes its head, or the character notices; then the message |
 | **Something is dragged** | Snaps to the grid | It lifts, the others make room | It hangs from the pointer and swings |
 | **A message** | Its small picture does what happened: the envelope closes, the bin shuts | The same | The same |
 

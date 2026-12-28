@@ -29,7 +29,7 @@
 
 ## The sidebar and the table
 
-14. **The sidebar opens and closes:** 240 to 280 px with icons and words, about 64 with icons only. **Always, in every style.** The app remembers it. The icons don't move when it closes, and each then shows its word on hover and on focus. At its top stands the logo, and closed only its square sign. A brand without a sign gets its first letter there; one whose logo has no name next to it keeps the name as text.
+14. **The sidebar opens and closes:** 240 to 280 px with icons and words, about 64 with icons only. **In every style where the words stand next to the icons.** Where they stand under the icons it's already narrow, so there's no button for it. The app remembers it. The icons don't move when it closes, and each then shows its word on hover and on focus. At its top stands the logo, and closed only its square sign. A brand without a sign gets its first letter there; one whose logo has no name next to it keeps the name as text.
 15. Also for three or four places: they become eight. On top only when it's certain that they won't.
 16. Places are in groups by what they're about, with a small label when there's more than one group. A small icon (16 to 20 px) stands before every word, always at the same distance. Rarely used places can go without one, under "More".
 17. Its background is one step from the content's. Dark, or the same as the content, when the look asks for it.
