@@ -5,7 +5,8 @@ The first conversation. The owner is the expert on their business, their users a
 ## How it runs
 
 1. **The description.** Save the owner's first description word for word to `docs/discovery/description.md`, with the date. If there's none yet, ask for one in a single open question ("Tell me about the project in your own words: what is it, who is it for, and why now?") and stop.
-2. **Follow-ups**, a few at a time, until the checklist below is complete:
+2. **"Do you have a design for this?"** Right after the description, when people will look at it, and before any other question: *Yes, all of it · part of it · no.* A design they have is read first, whole (`design-quality` → `references/given.md`), and nothing it answers is asked. "No" is a full answer: say that you'll design it together once you both know what it is.
+3. **Follow-ups**, a few at a time, until the checklist below is complete:
    - **3–5 questions per message**, the most important first. Each one in plain words, with an example answer so nobody faces a blank page.
    - **Easy to scan**, laid out like this, with a blank line between questions:
 
@@ -24,8 +25,8 @@ The first conversation. The owner is the expert on their business, their users a
    - "I don't know" is a valid answer: note it as open. The rounds bring it back later with a ★.
    - They can paste documents, links, screenshots or an existing site: read them and ask only what they don't answer.
    - Usually 2–4 messages. Stop asking when the checklist is complete, not after a fixed number.
-   - **Accounts, money, content and design are asked in every intake** they can apply to: they decide what the project is built with (`shape.md`), and owners rarely bring them up. Ask by what people do, not by feature: "Does anyone need to log in, and what do they see that others don't?", "Does anybody pay here, and for what?", "A month after launch, who changes a text or a price, and how?", "Do you have a design, or sites you like?".
-3. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. In the message, a heading per section and short bullets; no tables (a terminal breaks tables with long cells into stacked blocks). The saved brief keeps its table. When they confirm, save `docs/discovery/brief.md`.
+   - **Accounts, money, content and design are asked in every intake** they can apply to: they decide what the project is built with (`shape.md`), and owners rarely bring them up. Ask by what people do, not by feature: "Does anyone need to log in, and what do they see that others don't?", "Does anybody pay here, and for what?", "A month after launch, who changes a text or a price, and how?", "Are there apps or sites you like?" (the design itself was asked at the start).
+4. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. In the message, a heading per section and short bullets; no tables (a terminal breaks tables with long cells into stacked blocks). The saved brief keeps its table. When they confirm, save `docs/discovery/brief.md`.
 
 ## An adopted project
 
@@ -52,7 +53,7 @@ The intake is complete when each item has an answer (or is noted as open):
 | **Accounts** ◆ | Whether anyone signs in. Who (customers, staff, an admin), who lets them in, and what each one may see and do that others may not |
 | **Money** ◆ | Whether anyone pays through it: for what, once or every month, how many different things, which payment provider they already use, and which country the business is in |
 | **Content** ◆ | What changes after launch (texts, pictures, products, prices, records), who changes it, how often, and whether that person is technical |
-| **Design** ◆ | Only when people look at it: a design they have (Figma, HTML and CSS, pictures), sites they like, or nothing yet; and what exists of the brand (logo, colors, fonts) |
+| **Design** ◆ | Only when people look at it: a design they have (asked and read at the start: `docs/design/given/reading.md`), sites they like, or nothing yet; and what exists of the brand (logo, colors, fonts) |
 | **What exists** | Data, an old system, code, other accounts, a domain |
 | **Outside parties** | Systems, providers or people it depends on: payments, a supplier's API, a fiscal or legal system, a partner |
 | **Constraints** | Budget for running costs, legal or industry rules, where data must live, a team or a client who must approve, deadlines that change scope (not dates for the plan) |
@@ -94,7 +95,7 @@ _Confirmed by the owner: <date>_
 - **Content:** <what changes after launch, and who changes it>
 
 ## Design
-<What they have, what they like, what exists of the brand. "Nothing yet" is an answer. Left out when nobody looks at it.>
+<What they have (`docs/design/given/reading.md`: what it covers, how it feels, what's missing in it), what they like, what exists of the brand. "Nothing yet" is an answer. Left out when nobody looks at it.>
 
 ## What exists
 - ...

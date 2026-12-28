@@ -1,0 +1,6 @@
+node_modules/
+# What was chosen on the board while trying an app that lives in this repository
+sample/look.json
+sample/ready/
+examples/*/look.json
+examples/*/ready/

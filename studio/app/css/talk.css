@@ -1,0 +1,26 @@
+/* The conversation with the designer, and the box beside a part */
+.say { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.him { flex: none; display: flex; align-items: center; gap: 16px; padding: 20px 20px 16px; } .him .robot { --px: 4; } .him h2 { font-size: 21px; } .him p { color: var(--soft); line-height: 1.35; }
+/* Next to the app the robots have no color either: only the app has */
+:is(.him, .stands) .robot { filter: grayscale(1); }
+.first .him { flex-direction: column; align-items: flex-start; padding-top: 28px; } .first .him .robot { --px: 6; } .first .him h2 { font-size: 28px; }
+.lines { flex: 1; min-height: 0; overflow: auto; padding: 4px 20px 20px; scrollbar-width: thin; } .lines ul { display: grid; gap: 28px; } .lines li { display: grid; gap: 2px; }
+.mine, .his { padding: 12px 14px; overflow-wrap: anywhere; line-height: 1.4; } .mine { margin-left: 28px; background: var(--ink); color: var(--page); } .mine :is(b, small) { display: block; font-size: 14px; } .mine b { font-weight: 600; } .mine :is(b, small) { opacity: .75; } .mine p { margin-top: 6px; }
+.his { margin-right: 28px; background: var(--step); } .his > div, .said > div { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 10px; } .his button, .said button { min-height: 44px; padding: 0 14px; font-weight: 700; background: var(--page); } .said button { background: var(--step); }
+.undone .mine { opacity: .55; } .how { font-size: 21px; line-height: 1.4; font-weight: 500; text-wrap: pretty; } ul + .how { margin-top: 28px; font-size: 16px; }
+.oops { margin-top: 16px; padding: 12px 14px; background: var(--ink); color: var(--page); overflow-wrap: anywhere; }
+:is(.his, .says) i { display: inline-block; width: 5px; height: 5px; margin-left: 4px; background: currentColor; animation: dot 1s infinite; } :is(.his, .says) i:nth-of-type(2) { animation-delay: .15s; } :is(.his, .says) i:nth-of-type(3) { animation-delay: .3s; } @keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+.write { flex: none; padding: 10px 20px 12px; background: var(--step); } .write:focus-within { box-shadow: inset 0 3px var(--ink); }
+.to { display: flex; align-items: center; min-height: 44px; } .to p { flex: 1; min-width: 0; line-height: 1.35; } .to b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .to small { display: block; font-size: 14px; color: var(--soft); } .to button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+:is(.write, .box) textarea { display: block; width: 100%; padding: 8px 0; border: 0; background: none; resize: none; line-height: 1.45; } :is(.write, .box) textarea:focus { outline: none; } textarea::placeholder { color: var(--soft); opacity: 1; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .send { flex: none; margin-left: auto; width: 48px; height: 48px; display: grid; place-items: center; background: var(--ink); color: var(--page); } .send:disabled { background: var(--more); color: var(--soft); }
+.point { min-height: 44px; padding: 0 12px 0 10px; margin-left: -10px; display: flex; align-items: center; gap: 8px; font-weight: 600; } .point[aria-pressed=true] { background: var(--ink); color: var(--page); margin-left: 0; }
+.boxing .write { display: none; }
+
+.box { position: fixed; z-index: 8; width: 344px; padding: 8px 16px 12px; background: var(--page); box-shadow: 0 16px 48px -12px rgb(0 0 0 / .45); transform-origin: 40px 0; } .box:focus-within { box-shadow: inset 0 3px var(--ink), 0 16px 48px -12px rgb(0 0 0 / .45); }
+.stands { position: absolute; left: 16px; bottom: 100%; pointer-events: none; } .stands .robot { --px: 3.500; } .box .to button { margin-right: -10px; } .box .to button + button { margin-left: 10px; }
+.said { padding: 8px 0 4px; line-height: 1.4; overflow-wrap: anywhere; } .said p { color: var(--soft); } .said .says { margin-top: 8px; color: var(--ink); font-weight: 600; }
+
+@media (hover: hover) { .to button:hover, .point:not([aria-pressed=true]):hover, .said button:hover { background: var(--more); } .his button:hover { background: var(--more); } .send:not(:disabled):hover { background: var(--ink-over); } }
+@media (max-width: 860px) { .low p { flex: 1; display: flex; align-items: center; padding: 0 16px; font-weight: 600; background: var(--page); } .low p + button { flex: none; padding: 0 20px; } }

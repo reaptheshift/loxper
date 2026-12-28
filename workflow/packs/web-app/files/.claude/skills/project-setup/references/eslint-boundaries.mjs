@@ -101,6 +101,7 @@ const eslintConfig = defineConfig([
   },
   globalIgnores([
     ".claude/**",
+    "docs/**",
     ".next/**",
     "out/**",
     "build/**",

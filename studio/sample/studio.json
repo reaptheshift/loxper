@@ -1,0 +1,63 @@
+{
+  "name": "Stalls",
+  "lang": "en",
+  "home": "now",
+  "missing": "lost",
+  "colors": [["#b0304c", "Velvet"], ["#1f6b57", "Old green"], ["#4a4fb5", "Midnight"], ["#8a3f8f", "Plum"], ["#b4552d", "Copper"]],
+  "fonts": [
+    { "id": "parkinsans", "name": "Parkinsans", "head": "Parkinsans", "body": "Parkinsans", "why": "Our pick", "pros": ["Round and a little odd, like letters on an old cinema front", "Big titles look like posters by themselves", "Has letters for most of Europe"] },
+    { "id": "onest", "name": "Onest", "head": "Onest", "body": "Onest", "why": "Quieter", "pros": ["Calm letters that stay out of the way", "Small text and long lists read well", "Has letters for most of Europe"] }
+  ],
+  "look": { "color": "#b0304c", "second": "#f3b63f", "tone": "warm", "dark": true, "font": "parkinsans", "shape": "sharp", "ratio": 1.25, "text": 16, "track": -2, "hw": 640, "wide": 1280, "button": "ticket", "btn2": "fill", "field": "fill", "nav": "under", "tabs": "under", "tag": "dot", "ava": "soft", "prog": "seats", "toast": "light", "place": "right", "speed": "quick", "wait": "breathe", "bh": 54, "bpad": 26 },
+  "kinds": {
+    "button": [["ticket", "Ticket", "A bite out of each side"]],
+    "prog": [["seats", "Seats"]]
+  },
+  "about": {
+    "say": "A box office for small cinemas with two or three rooms. People choose their seat in the room itself, and whoever works that evening sees who's in and who's still coming.",
+    "people": [
+      { "face": "drawings/nora.svg", "name": "Nora, who goes to the cinema", "say": "She picks two seats on her phone and shows the ticket at the door." },
+      { "face": "drawings/sam.svg", "name": "Sam, at the box office", "say": "Lets people in, and keeps an eye on all the rooms at once." },
+      { "face": "drawings/logo.svg", "name": "You, the owner", "say": "You plan the week and see what sells." }
+    ],
+    "why": [
+      ["You see how full it is", "A taken seat has somebody in it. Nobody has to read a number to know it's a good evening."],
+      ["Yellow is a ticket", "Your seat, your ticket, and everyone Sam is still waiting for. Nothing else is yellow."],
+      ["Every film fits in", "The pictures are drawn in the app's own colors, so three different films look like one cinema."]
+    ],
+    "idea": "In our pick you always sit in the last row, and see the whole room."
+  },
+  "rules": [
+    { "id": "room", "kind": "always", "rule": "Show how full it is as the room", "why": "A head in a seat, a ticket on a seat, or an empty seat. No charts and no percentages." },
+    { "id": "yellow", "kind": "always", "rule": "Yellow is a ticket", "why": "The person's own seats, the ticket itself, and seats that are sold but still empty." },
+    { "id": "words", "kind": "always", "rule": "Say it like someone at the door would", "why": "“Almost yours”, never “Checkout”. Short, warm, and never a joke when something went wrong." }
+  ],
+  "own": [
+    { "id": "crowd", "key": "crowd", "group": "Basics", "name": "The room", "title": "Who's in it", "say": "The room from the last row. It shows how full a film is, everywhere in the app.", "sel": "[data-slot=room]", "list": [["heads", "People", "A head in every taken seat"], ["seats", "Only seats", "Taken ones are dark"]], "size": "large" },
+    { "id": "ticket", "group": "Content", "name": "The ticket", "say": "The one yellow thing. Its small part has what they look at on the way to their seat.", "sel": "[data-slot=ticket]", "lines": true },
+    { "id": "films", "group": "Basics", "name": "Film pictures", "say": "Every film is drawn in the same four colors, and they come from the main and the second one.", "everywhere": "Wherever a film is" }
+  ],
+  "flows": [
+    { "id": "buy", "name": "Nora's tickets", "say": "She sees the room, presses the seats she wants, and has a ticket.", "face": "drawings/nora.svg", "screens": [["now", "What's on"], ["seats/bus-2045", "Choosing seats"], ["pay/bus-2045", "Paying"], ["ticket", "Her ticket"], ["give-back", "Giving it back", "view"]] },
+    { "id": "desk", "name": "Sam's evening", "say": "He sees every room at once, and lets people in at the door.", "face": "drawings/sam.svg", "screens": [["tonight", "Tonight"], ["door/bus-1830", "At the door"], ["programme", "This week"], ["adding", "Adding a showing", "view"]] },
+    { "id": "mail", "name": "Emails", "say": "What lands in Nora's inbox, the way she sees it there.", "sign": "letter", "screens": [["mail", "The ticket"], ["mail/back", "Given back"]] },
+    { "id": "wait", "name": "While it loads", "say": "What people see for a moment on a slow connection. Press one to watch it load.", "sign": "waits", "screens": [["loading/now", "Loading what's on"], ["loading/tonight", "Loading tonight"], ["loading/programme", "Loading the week"]] },
+    { "id": "rare", "name": "Help, empty or wrong", "say": "What people need rarely, and what they see when there's nothing there.", "sign": "lost", "screens": [["help", "Help"], ["no-ticket", "No ticket yet"], ["day-off", "Nothing on tonight"], ["lost", "A page that isn't there"]] }
+  ],
+  "under": { "give-back": "ticket", "adding": "programme" },
+  "links": [
+    ["now", "[data-go='seats/bus-2045']", "seats/bus-2045"],
+    ["seats/bus-2045", "[data-go='pay/bus-2045']", "pay/bus-2045"],
+    ["pay/bus-2045", "[data-go='ticket']", "ticket"],
+    ["now", "footer a[href='#/help']", "help"],
+    ["tonight", "[data-go='door/bus-1830']", "door/bus-1830"],
+    ["tonight", "nav a[href='#/programme']", "programme"],
+    ["programme", "[data-go='adding']", "adding"],
+    ["mail", "[data-go='ticket']", "ticket"],
+    ["mail/back", "[data-go='now']", "now"],
+    ["no-ticket", "[data-slot=button][data-variant=default]", "now"],
+    ["day-off", "[data-slot=button][data-variant=default]", "adding"],
+    ["lost", "[data-slot=button][data-variant=default]", "now"]
+  ],
+  "loading": ["now", "seats", "ticket", "tonight", "door", "programme"]
+}

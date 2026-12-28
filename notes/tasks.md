@@ -43,7 +43,7 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 - [ ] Rename the repo on GitHub, or start a new one. **Owner decides** (★ rename to `reaptheshift/loxper`: the history, the stars and the old links stay).
 - [ ] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
 - [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet. Nothing since then has run on Windows, the game's own tests never.)
-- [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` first (without it, choosing the game ends in "couldn't get it"), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
+- [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
 
 **Done when**
@@ -298,6 +298,37 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 - [x] **The plus on phones** (the owner, 2026-12-28): in the middle of the bar in Startup, in the corner in the others. Details fill the screen, small things come from the bottom, nothing is see-through.
 - [x] **The five styles are approved** (the owner, 2026-12-28), after trying them in `workflow/notes/workshop-app/index.html` (a trial that isn't shipped). Each is the bare bones of a look that carries an emotion, not a big template: people see their own app in all five, and the app's other screens are made in the style they chose.
 - [ ] **The visual builder** (the owner, 2026-12-28): a guided, interactive way for people without a design to find their look, in Loxper's own branding, which has to be defined too. For web apps first, then websites, then the rest. It replaces the question whether an agent in step 4d draws screens this real. Notes: `workflow/notes/visual-builder.md`, the owner's answers to 40 questions: `workflow/notes/builder-answers.md`, and it starts with `/visual-builder` in the root of the repository.
+  - [x] What was left to settle: 11 answers, all as suggested (2026-12-28, `builder-answers.md`, **Settled**).
+  - [x] The first gray flow: too much, the owner didn't understand it (2026-12-28, their words in `builder-answers.md`).
+  - [x] The short flow (three questions, five looks): easier to use, but the looks are too rough and too much of a template (2026-12-28).
+  - [x] How it works when the agent designs the app instead of five ready looks: agreed with the owner (2026-12-28, `builder-answers.md`, **Agreed, and tried on a real app**).
+  - [x] The trial on Yeti, five working screens: the right direction, but too few to understand the app (the owner, 2026-12-28).
+  - [ ] **The board:** 45 screens of Yeti, emails and loading included, next to each other on desktop, tablet and phone, each one usable, with arrows from every button to the screen it opens, and the look always open, `workflow/notes/jeti-look/index.html`. Waits for the owner's judgement.
+  - [ ] **The style guide, the chat and the design agent** (same folder): every part of the app on one page, one type scale, pieces inside a part, shadcn's Select, a chat that reaches the agent in VS Code. The guide comes first, and confirming it writes the app's design rule. Waits for the owner's judgement. Open: whether the agent may listen to the Studio page.
+  - [x] The design agent is **Bojan, a robot** (the owner, 2026-12-28).
+  - [x] Can the parts come from shadcn? Yes, tried on the hardest screen: `workflow/notes/jeti-shadcn/`.
+  - [ ] Before anything is public: replace the faces and `scene.jpg` in `jeti-look/photos`, their origin isn't known.
+  - [x] **When to ask about the design:** after the milestones are drafted and before they're approved, for websites lighter (the owner, 2026-12-28, `builder-answers.md`). First how we understood the app, then what we recommend, then the board.
+  - [ ] On the board: people say what we understood wrong, and change what's on a screen, not only its look. Needs the agent to answer.
+  - [ ] New screens drawn by several agents at once, from the finished ones: do they hold the same quality? (All 45 were drawn by one.)
+  - [ ] One of the screens moved into the real app: how much is reused as it is?
+  - [ ] Voice in the page with Whisper Large V3 Turbo, tried with the owner's own voice.
+  - [x] The owner's seven answers (28 December 2026): Close up, a wave, yes to the plan, fix it and ask at the end, Studio on its own, Bojan may answer, start with step 1. In `builder-answers.md`.
+  - [ ] **Step 1: the rule, the script and the judge** is built in the workflow's own files and its tests pass. Waits for the owner's look, before step 2. Not tried yet: a real build with agents, and whether the judge's scores help.
+  - [x] Jeti's screens are clean: 38 screens in light and dark, on a phone and a computer, and the script finds nothing (28 December 2026). The schools' own colors are marked with their reason.
+  - [x] No wireframes: a short list per role and the real screens instead (the owner, 28 December 2026).
+  - [x] **Step 2: Loxper Studio as a package** (`studio/`), approved by the owner on 28 December 2026. **Built, seen and liked by the owner the same day:** `pnpm studio` opens the sample, `pnpm --filter loxper-studio jeti` opens Jeti.
+  - [ ] **Step 3: Bojan, notes on the screens, and the new order in `/plan-project`.** Built on 29 December 2026 and tried on an invented app, Bisque: `pnpm --filter loxper-studio bisque`. Waits for the owner's look, before step 4. What Claude decided alone is in `workflow/notes/builder-answers.md`, **Step 3 is built**.
+  - [ ] **One font or two?** The rule says an app has one sans-serif family. Bojan's first choice for Bisque has a heavy one for headings and another for text, and it looks good. Keep the rule, or allow a heading font when the app is loud?
+  - [ ] Bojan in the game and in the CLI's intro picture. Until then both show five robots.
+  - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
+  - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.
+  - [ ] **Before this branch is ever pushed:** Jeti's photographs of unknown origin are in its commits (`studio/examples/jeti/photos`, `workflow/notes/jeti-look/photos`). Replacing the files isn't enough, they'd stay in the history.
+  - [ ] Before Studio is published: is the name `loxper-studio` free on npm, and does the owner want a picture for its README?
+  - [ ] Studio on Windows and Linux, Firefox, a real phone and with a screen reader. On this Mac: Chrome and WebKit.
+  - [ ] The seven emails (`workflow/notes/jeti-look/mails/*.eml`) opened in real mail programs: Gmail, Outlook, Apple Mail.
+  - [x] **Loxper's look:** three directions, `workflow/notes/studio-look/index.html`. **Close up** (the owner, 28 December 2026).
+  - [x] **The plan for building it:** `workflow/notes/studio-plan.md`. Yes on 28 December 2026. Then the builder, then one complete app made with it.
 - [ ] **Write the five styles into the pack,** together with the visual builder, because it decides how they're used: `app-design` (`SKILL.md`, `taste.md`, `screens.md`, `start.md`, `taste-ideas.html`), `design-quality` → `look.md`, `plan-project` step 4d, and the line about three dashboards in `workflow/CLAUDE.md`. Until then those still say three looks with their own colors, a living picture on sign-in and soft shadows.
 - [ ] Try it in a real `/plan-project`: are three new dashboards, drawn by the agent, as good as the example?
 - [ ] **The taste layer for websites:** its own round of questions. The owner's four example sites and what's in them: `workflow/notes/taste-answers.md`. Settle there: thin borders around containers (yes on websites, no on cards in apps).

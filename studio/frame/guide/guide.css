@@ -1,0 +1,47 @@
+/* The style guide's own page. Its labels are in Studio's letters, so nobody takes them for the app's */
+@font-face { font-family: "Studio"; font-weight: 400 900; src: url(/fonts/schibstedgrotesk-latin.woff2) format("woff2"); }
+.g { --g: "Studio", system-ui, sans-serif; --g-soft: color-mix(in srgb, var(--foreground) 70%, var(--background)); --g-step: color-mix(in srgb, var(--foreground) 6%, var(--background)); }
+.g-page { max-width: 1240px; margin: 0 auto; padding: 40px 40px 120px; }
+.g-page > header { padding: 0 24px; }
+.g-page > header h1 { font: 800 50px/1.06 var(--g); letter-spacing: -.03em; }
+.g-page > header p { font: 400 21px/1.45 var(--g); color: var(--g-soft); margin-top: 16px; max-width: 58ch; text-wrap: pretty; }
+.g-page > h2 { font: 800 28px/1.2 var(--g); letter-spacing: -.015em; padding: 72px 24px 12px; }
+.g-part { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; padding: 28px 24px 32px; scroll-margin: 8px; cursor: pointer; }
+.g-part.g-on { outline: 3px solid var(--foreground); }
+.g-about h3 { font: 700 16px/1.5 var(--g); letter-spacing: 0; } .g-about button { font-weight: 700; text-align: left; }
+.g-about p { font: 400 14px/1.45 var(--g); color: var(--g-soft); margin-top: 4px; } .g-about p + p { margin-top: 12px; }
+.g-about .g-none { color: var(--warning); }
+.g-show { min-width: 0; align-self: center; }
+.g :is(.g-colors, .g-sizes, .g-spaces, .g-corners, .g-wide) { font: 400 14px/1.4 var(--g); color: var(--g-soft); }
+.g h4:is(.g-colors *, .g-rules *) { font: 700 14px/1.4 var(--g); letter-spacing: 0; color: var(--foreground); }
+
+.g-colors + .g-colors { margin-top: 24px; }
+.g-colors > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 16px 8px; margin-top: 8px; }
+.g-colors button { text-align: left; } .g-colors i { display: block; height: 64px; margin-bottom: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent); }
+.g-colors [data-on] i { outline: 3px solid var(--foreground); outline-offset: 3px; }
+.g-colors :is(b, code) { display: block; } .g-colors b { font-weight: 700; color: var(--foreground); } .g-colors code { font: inherit; font-variant-numeric: tabular-nums; }
+.g-sizes > button { width: 100%; display: grid; grid-template-columns: 168px minmax(0, 1fr) 64px; gap: 20px; align-items: center; padding: 10px 14px; text-align: left; }
+.g-sizes [data-on] { background: var(--foreground); color: var(--background); } .g-sizes [data-on] :is(b, code) { color: inherit; }
+.g-sizes b { display: block; font-weight: 700; color: var(--foreground); } .g-sizes span { color: var(--foreground); font-family: var(--family); overflow-wrap: anywhere; } .g-sizes [data-on] span { color: inherit; }
+.g-sizes .g-head { font-family: var(--family-head); font-weight: var(--weight-heading); }
+.g-sizes code { font: inherit; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.g-spaces { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; } .g-spaces span { display: grid; justify-items: center; gap: 8px; } .g-spaces i { display: block; background: var(--primary); }
+.g-corners { display: flex; flex-wrap: wrap; gap: 24px; } .g-corners i { display: block; width: 150px; height: 92px; margin-bottom: 8px; background: var(--selected); } .g-corners b { display: block; font-weight: 700; color: var(--foreground); }
+.g-wide { background: var(--g-step); } .g-wide i { width: min(100%, var(--part)); height: 130px; margin: 0 auto; display: grid; place-items: center; background: var(--selected); font: 700 16px var(--g); color: var(--foreground); } .g-wide p { background: var(--background); padding-top: 8px; }
+.g-rules { display: grid; gap: 28px; font: 400 16px/1.5 var(--g); } .g-rules ul { display: grid; gap: 14px; margin-top: 10px; } .g-rules b { display: block; font-weight: 700; } .g-rules span { color: var(--g-soft); }
+
+/* A small window for what opens: inside it "fixed" means this window */
+.g-stage { position: relative; height: 380px; overflow: hidden; contain: layout paint; border-radius: var(--radius-row); box-shadow: 0 0 0 1px var(--border); }
+.g-low { height: 260px; }
+.g-toast { left: 50%; bottom: 20px; translate: -50%; width: max-content; max-width: calc(100% - 24px); }
+[data-place="right"] .g-toast { left: auto; right: 20px; translate: none; } [data-place="top"] .g-toast { bottom: auto; top: 20px; }
+.g-track { flex: 1; min-width: 180px; height: 56px; background: var(--g-step); } .g-track i { display: block; width: 48px; height: 48px; margin: 4px; background: var(--primary); position: absolute; } .g-track { position: relative; }
+.g-mark { background: var(--mark, var(--primary)); color: var(--mark-ink, var(--primary-foreground)); }
+.g-ring [data-slot="button"] { outline: var(--ring-width) solid var(--ring-color, var(--ring)); outline-offset: var(--ring-away); }
+.g-counting { position: fixed; left: 0; top: 0; width: 1440px; height: 900px; opacity: 0; pointer-events: none; z-index: -1; }
+@media (hover: hover) { .g-part:not(.g-on):hover { background: var(--g-step); } .g-sizes button:not([data-on]):hover { background: var(--g-step); } }
+@media (max-width: 860px) {
+  .g-page { padding: 24px 12px 96px; } .g-page > header { padding: 0 8px; } .g-page > header h1 { font-size: 28px; } .g-page > header p { font-size: 16px; margin-top: 10px; }
+  .g-page > h2 { font-size: 21px; padding: 48px 8px 4px; } .g-part { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 20px 8px 24px; }
+  .g-sizes > button { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 8px; } .g-sizes small b { display: inline; margin-right: 8px; } .g-sizes span { grid-row: 2; grid-column: 1 / 3; }
+}

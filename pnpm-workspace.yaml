@@ -1,3 +1,8 @@
 packages:
   - workflow
   - game
+  - studio
+
+# esbuild works without its install script, so it doesn't get to run one
+allowBuilds:
+  esbuild: false

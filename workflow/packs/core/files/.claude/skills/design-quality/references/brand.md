@@ -11,6 +11,8 @@ The look comes from the answers, never from habit. For anything people look at, 
 | 3 | **Brand sheet** | With the plan | The owner's yes, together with the plan |
 | 4 | **First screens:** two or three real ones | The end of M01 | The owner's yes. From here on they are the design |
 
+**An app in a browser takes only steps 1 and 2 from here.** Then the owner sees every screen in Studio (`studio.md`), and that replaces the brand sheet and the first screens.
+
 ## 1. The briefing
 
 A conversation, not a form. What the intake and the rounds already said isn't asked again.
@@ -69,11 +71,13 @@ One page the owner opens in a browser: copy `brand-sheet.html` (next to this fil
 - How it moves: the one movement that belongs to this brand.
 - How it talks: two or three real sentences, and one it would never say.
 
-Take screenshots on a phone and a desktop width and look at them before showing it. Then ask **one question: is this you?** What they correct changes the scales first, then the look that follows from them.
+Take screenshots on a phone and a desktop width and look at them. Then the judge does (`judge.md`): a fresh subagent that doesn't know how it was made. What scores under 4 is changed before the owner sees it. Then ask **one question: is this you?** What they correct changes the scales first, then the look that follows from them.
+
+**With their yes the sheet becomes a rule:** write its values to `docs/design/style.json` and run `confirm` (`style.md`, 1). From then on every agent has it, and every screen is checked against it.
 
 ## 4. The first screens
 
 1. The first screen and one or two parts of a different kind, in real words, on a phone and on a desktop. For an app: the main screen, one form, one empty state.
 2. They're the last design task of M01. **The run stops there for the owner's yes** (the plan says `**Look:** approve after M01`), whatever was chosen about manual QA.
 3. Ask what feels right and what doesn't. "I don't like it" is an answer: ask which part, then change the shared values (colors, type, space), not that one section.
-4. After the yes, screenshots go to `docs/design/screens/`. The rest follows them, and nothing about the look is asked again.
+4. After the yes, screenshots go to `docs/design/screens/`, and what they changed goes into `docs/design/style.json`, with `confirm` again (`style.md`). The rest follows them, and nothing about the look is asked again.

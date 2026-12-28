@@ -1,5 +1,5 @@
 ---
-description: Agent A1 · Project Planner. Intake conversation → what it is and which template it starts from, if any → two question rounds → one plan (foundation, PRD, Tech, DB, milestones, prerequisites) → your approval → starter project set up → every prerequisite provided → how to plan the tasks. Resumable.
+description: Agent A1 · Project Planner. Intake conversation → what it is and which template it starts from, if any → two question rounds → one plan (foundation, PRD, Tech, DB, milestones, prerequisites) → an app's screens, seen and shaped in Loxper Studio → your approval → starter project set up → every prerequisite provided → how to plan the tasks. Resumable.
 argument-hint: "[your description of the project, in your own words] | [a change request]"
 ---
 
@@ -26,9 +26,10 @@ Input: $ARGUMENTS
 | No `round-1.md` | 3. Round 1 |
 | No `round-2.md` | 4. Round 2 |
 | People look at it, there's no design, and `docs/discovery/brand.md` is missing | 4b. The look |
-| It's an app people work in, and `docs/design/app-map.html` is missing or its `approved` is empty | 4c. The map of screens |
-| An app without a design, its map is approved, and `docs/discovery/brand.md` doesn't say which look I chose | 4d. Three dashboards |
+| An app Studio isn't for (step 5b), and `docs/design/app-map.html` is missing or its `approved` is empty | 4c. The map of screens |
+| The same app without a design, its map is approved, and `docs/discovery/brand.md` doesn't say which look I chose | 4d. Three dashboards |
 | No `docs/plan/PLAN.md` | 5. Write the plan |
+| `PLAN.md` 🟡 Draft, an app Studio is for, and `docs/design/style.json` is missing or its `confirmed` is empty | 5b. The screens |
 | `PLAN.md` 🟡 Draft | 6. Present it, apply my changes, ask for approval |
 | `PLAN.md` 🔵 Approved, no `.claude/rules/project/structure.md` | 7. Set up |
 | Unticked items in `docs/plan/PREREQUISITES.md` (not marked "Started without") | 8. Prepare |
@@ -39,7 +40,7 @@ Tell me in one line which step you're starting from.
 
 ## 1. Intake
 
-Follow `discovery-questions` → `references/intake.md`: save my description word for word, then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words and stop. **In an adopted project** the conversation is about what comes next, not about the product from the beginning: `intake.md` → **An adopted project**.
+Follow `discovery-questions` → `references/intake.md`: save my description word for word, **ask at once whether I have a design, and read it before asking anything else** (`design-quality` → `references/given.md`), then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words and stop. **In an adopted project** the conversation is about what comes next, not about the product from the beginning: `intake.md` → **An adopted project**.
 
 ## 2. Shape: what it is, and what it starts from
 
@@ -57,21 +58,23 @@ About 15 follow-ups from the gaps, contradictions and implications of round 1 (`
 
 Only when people look at the product and there's no design to follow. Skip it with a design, for a tool without screens, and in an adopted project that keeps its look.
 
-Follow the `design-quality` skill's `references/brand.md`, step 1 and 2: say in one sentence why you're asking, then talk with me, **one question at a time**, explained as to somebody who has never ordered a design (`brand-questions.md`; for an app, `app-design` → `references/start.md`). What I don't know, you guess and mark. Save the answers, the personality with its reasons, and what's a guess to `docs/discovery/brand.md`, then go on.
+Follow the `design-quality` skill's `references/brand.md`, step 1 and 2: say in one sentence why you're asking, then talk with me, **one question at a time**, explained as to somebody who has never ordered a design (`brand-questions.md`; for an app, `app-design` → `references/start.md`). What I don't know, you guess and mark. Save the answers, the personality with its reasons, and what's a guess to `docs/discovery/brand.md`, then go on. For an app that goes to Studio (step 5b), settle here too whether people will see real photographs, and end by saying what comes: "Next I draft the plan, and then we design the app together."
 
-## 4c. The map of screens, for an app
+## 4c. The map of screens, for an app without Studio
 
-For anything people work in: a web app, a desktop or mobile app, an admin side. With a design too: then the map is made from it and shows what's missing. Skip it for a website people only read, an app with one or two screens, a tool without screens, and in an adopted project when what comes next adds or changes no screen.
+**Skip 4c and 4d when step 5b applies:** there I see the real screens instead. They're for a desktop or mobile app, and for any app when Studio doesn't start.
+
+For anything people work in: an app, an admin side. With a design too: then the map is made from it and shows what's missing. Skip it for a website people only read, an app with one or two screens, a tool without screens, and in an adopted project when what comes next adds or changes no screen.
 
 Follow the `app-design` skill's `references/map.md`: the main jobs, the screens, the navigation, gray sketches, all in `docs/design/app-map.html`. Check it with `node .claude/tooling/app-map.mjs`, open it for me in the browser, and ask its three questions, one at a time. **Stop** and wait. Change it until I say yes, write the date in `approved`, then go on. The plan is made from it, so it comes before the plan, not with it.
 
-## 4d. Three dashboards, for an app without a design
+## 4d. Three dashboards, for an app without a design and without Studio
 
 Only when both 4b and 4c happened. Follow the `app-design` skill's `references/taste.md`, section 7: `docs/design/taste-ideas.html`, my main screen three times, in three personalities read from what I told you, playing by itself, in light and in dark. If it isn't settled yet, first ask me whether people will see real photographs in it, with your suggestion. If they will and I have none, tell me what you'd generate, with which tool and for how much, and wait for my yes. Then open the page in the browser and ask me: "We have three styles for your app. Which one is the best for your customers?" **Stop, and don't say which one you'd choose:** the page tells me after my guess. Save my choice, and whether there are photographs, to `docs/discovery/brand.md`, then go on to step 5.
 
 ## 5. Write the plan
 
-Everything below is one package for one approval.
+Everything below is one package for one approval. With step 5b ahead it's a **draft** until I've seen the screens: write it whole, say in a few lines what the milestones are, and don't ask me to approve it yet.
 
 1. **Check on the web before writing any version, price, setup command, API key format or sign-up step.** Use the official docs or registry, annotate `<!-- verified: <URL>, <date> -->`, trust the search over memory, and tell me when something was deprecated or replaced.
 2. **The foundation:** `docs/discovery/foundation.md` per the `project-foundation` skill: surfaces, where it runs, every piece with what it does for me, why and the cost, the code layout with its reason, environments, how it's proven, what I'll provide. Without a template it proposes the whole stack, the checks, the folder structure and the proof tools (`references/technology.md`). In an adopted project it shows what's there and what this plan adds; nothing that works is replaced unless I asked for it.
@@ -81,7 +84,9 @@ Everything below is one package for one approval.
    - **Tech.md § 4:** the Prerequisites table: every credential, key, login, MCP access, account, dashboard step and test resource, where it goes, who provides it, which milestone needs it first.
 4. The one-line project description at the top of `AGENTS.md`, if it's still a placeholder.
 5. **Mode and milestones** (below), written to `docs/plan/PLAN.md` and one `MILESTONE.md` per milestone.
+   **With step 5b ahead,** skip the next two: the look comes from Studio.
    **Without a design:** also `docs/design/brand-sheet.html`, per `brand.md` step 3, made from `docs/discovery/brand.md`. For an app it follows the look I chose in step 4d. It's approved together with the plan.
+   **For anything people look at,** with a design or without: the values it stands on go into `docs/design/style.json` (`design-quality` → `references/style.md`, 1). On my approval you run `node .claude/tooling/design-check.mjs confirm`, which writes the project's design rule for every agent. If my design isn't complete enough for the values, ask me now, never during the build.
 6. **The prerequisites checklist:** `docs/plan/PREREQUISITES.md` per the `prerequisites` skill, every item for every milestone. In an adopted project with real data, its first item is the backup.
 7. Don't overwrite decisions already in the docs. If an answer contradicts one, list the conflict and ask.
 
@@ -101,7 +106,8 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
   - the proof tools from Tech.md § How changes are proven that setup didn't already install (`project-foundation` skill, **Ready for parallel building**; the web's UI check is installed there), each in an early task that the tasks needing it depend on,
   - the env example file and every outside service connected and verified (the values come from the Prepare step),
   - for a project with a UI: base layout per surface, design tokens (from the design, or from the approved brand sheet) and shared components,
-  - **without a design, the look, as M01's last tasks:** the first screen and one or two parts of a different kind, in real words (`brand.md` step 4). `PLAN.md`'s status line gets `· **Look:** approve after M01`, and every build waits there for my yes,
+  - **with screens from Studio:** the parts, styles, fonts and the frame with the navigation, taken from `docs/design/studio/ready/` (`design-quality` → `references/studio.md`, 5). The look has its yes, so there's no `**Look:**` line,
+  - **without a design and without Studio, the look, as M01's last tasks:** the first screen and one or two parts of a different kind, in real words (`brand.md` step 4). `PLAN.md`'s status line gets `· **Look:** approve after M01`, and every build waits there for my yes,
   - the way a change reaches people: a deploy pipeline to preview or staging (web), a release build (apps, tools), a package publish (libraries), as far as M01 can go without production. The task that sets it up proves it once and writes the steps into the Project-specific notes; there is no "final deploy" task, because `/verify-milestone` deploys each verified milestone to staging,
   - the Checks table in Tech.md updated,
   - **the Project-specific notes in `AGENTS.md` kept current**: setup already wrote the run commands, the proof tools and the **Worktree setup**, so M01 runs each task in its own copy from the start. Each M01 task that adds something the notes describe (the all-checks command, the local database, the staging deploy) updates them in the same task. No separate notes task.
@@ -111,7 +117,7 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
 - **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole. The **first public** release task also starts the `stage` branch for the work after it and updates the Git notes in `AGENTS.md` (an internal tool stays on `main`; a template that works on a staging branch from the start, like the website template, already has both, and so does an adopted project that's live).
 - **Branches only where they're needed** (AGENTS.md, Project-specific notes → Git): everything before the first public release is built on `main`, unless the template's `project-setup` skill names another working branch (the website template: `staging`, with `main` as the live site) or the adoption Decision does: in an adopted project that's live, nothing is built on the branch that deploys it. Never plan a branch per milestone or feature.
 - No discovery milestone: this command is the discovery.
-- **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone, and so does every screen of the map (each milestone's Includes names its screens). A feature split across milestones names each part in the coverage table.
+- **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone, and so does every screen of the map or of Studio (each milestone's Includes names its screens). A feature split across milestones names each part in the coverage table.
 - **No dates, deadlines, estimates or owners.** Those are for people and live in the PM tool.
 
 `docs/plan/PLAN.md`:
@@ -169,7 +175,15 @@ What this milestone delivers and why (2–4 sentences). What the user can do onc
 _Planned with `/plan-milestone M02`._
 ```
 
+## 5b. The screens, for an app in a browser
+
+Only for an app people use in a browser, with a design or without. Not for a website people only read, a native app, one or two screens, something without screens, or an adopted project that keeps its look.
+
+Follow the `design-quality` skill's `references/studio.md`: Bojan draws every screen of the drafted plan (from my design when I have one), somebody who didn't draw them judges them, and then Loxper Studio opens. **I look, use, change and leave notes, and press Confirm.** You listen the whole time. After it, correct the PRD, the milestones and the prerequisites by the screens and the notes, then go on to step 6. If Studio doesn't start, say so in one sentence and do 4c, 4d and the brand sheet instead.
+
 ## 6. Present and approve
+
+After Studio, begin with **what changed in the plan because of the screens**, then the rest, shorter: I've seen what it is.
 
 Present, in this order: the foundation in a few lines (what it's made of, where it runs, the layout and why), the docs you filled (a short summary per file), the remaining `TBD`s, the default mode and why, the milestone list with dependencies, the coverage table, the brand sheet when there is one (open it for me in the browser and ask: is this you?), the prerequisites (Start now first, then the plans and costs that need my decision), and your assumptions. Then tell me:
 
@@ -177,6 +191,7 @@ Present, in this order: the foundation in a few lines (what it's made of, where 
 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
+- for anything people look at: `node .claude/tooling/design-check.mjs confirm` (step 5). After Studio it's done already,
 - commit everything this command wrote, and in an adopted project the adoption docs too, on its working branch: `Plan approved`. If Loxper's own files aren't committed yet, commit them first, on their own (`Add Loxper`): the copies agents work in hold only what's committed (approving is asking you to commit it),
 - go on with step 7. If this session is already long (the intake, both rounds and the plan), suggest I continue in a new session with `/plan-project`: it resumes at setup.
 
@@ -210,6 +225,6 @@ Classify each request:
 2. **New, but part of this project** → propose a new or extended milestone and the PRD change; apply after I approve.
 3. **A separate project** → don't add it; tell me.
 
-When 1 or 2 adds, removes or reconnects a screen of an app, change `docs/design/app-map.html` first (`app-design` skill, `map.md`) and show me: the plan follows from it.
+When 1 or 2 adds, removes or reconnects a screen of an app, the design comes first and the plan follows from it: with `docs/design/studio/`, Bojan draws it and I see it in Studio (`design-quality` → `references/studio.md`, 1 to 4, only for what changes); with `docs/design/app-map.html`, change the map (`app-design` skill, `map.md`) and show me.
 
 Never change an approved milestone's scope without telling me what it affects. A change that adds a service, account, content input or decision adds its items to `docs/plan/PREREQUISITES.md`, and they're provided before the work that needs them starts.

@@ -1,0 +1,112 @@
+[
+  {
+    "id": "n1",
+    "by": "designer",
+    "state": "open",
+    "route": "shelf",
+    "at": "[data-slot=\"board\"]",
+    "name": "The shelves",
+    "text": "",
+    "words": "Each step has a shelf of its own: A for drying, B for ready to glaze, D for glazed and waiting, C for pots that are out. Can the shelves in the studio get these letters?"
+  },
+  {
+    "id": "n2",
+    "by": "designer",
+    "state": "open",
+    "route": "new-pot",
+    "at": "[aria-label=\"How big it is\"]",
+    "name": "How big?",
+    "text": "",
+    "words": "The app asks how big a pot is, in three steps. Nothing else can tell it how full a kiln will be. Is one more press all right?"
+  },
+  {
+    "id": "n3",
+    "by": "designer",
+    "state": "open",
+    "route": "glaze/owl-7",
+    "at": "[data-name=\"Wipe the foot\"]",
+    "name": "Wipe the foot",
+    "text": "",
+    "words": "Nobody can put a glazed pot on shelf D before ticking that its foot is clean. A dirty foot is what ruins kiln shelves. Should it stay required?"
+  },
+  {
+    "id": "n4",
+    "by": "designer",
+    "state": "open",
+    "route": "glaze/owl-7",
+    "at": "[value=\"frog\"]",
+    "name": "Only to look at",
+    "text": "",
+    "words": "Frog and Soot aren't safe for food. On a bowl or a mug the app only says so, and still lets people choose them. Is that enough?"
+  },
+  {
+    "id": "n5",
+    "by": "designer",
+    "state": "open",
+    "route": "at-home/hare-31",
+    "at": "[data-slot=\"hero\"]",
+    "name": "At home",
+    "text": "",
+    "words": "Pots that were taken home stay in the app, on a shelf called \"At home\". It means every photo is kept for as long as somebody is a member. All right?"
+  },
+  {
+    "id": "n6",
+    "by": "designer",
+    "state": "open",
+    "route": "wheels/sat",
+    "at": "[data-name=\"The line\"]",
+    "name": "The line",
+    "text": "",
+    "words": "When a wheel gets free, it goes to the first in line, and somebody has to tell them. That would be a fourth message, next to the three you chose. All right?"
+  },
+  {
+    "id": "n7",
+    "by": "designer",
+    "state": "open",
+    "route": "member/leo",
+    "at": "[data-name=\"Their clay\"]",
+    "name": "The clay",
+    "text": "",
+    "words": "Somebody has to write down how much clay people take. Here you can correct it, one kilo at a time. Should members enter it themselves on their phone when they take it?"
+  },
+  {
+    "id": "n8",
+    "by": "designer",
+    "state": "open",
+    "route": "members",
+    "at": "[data-name=\"Not paid\"]",
+    "name": "Not paid",
+    "text": "",
+    "words": "Nothing stops for somebody who hasn't paid: they can still book wheels, and their pots are still fired. You only see it here and can write to them. Is that right?"
+  },
+  {
+    "id": "n9",
+    "by": "designer",
+    "state": "open",
+    "route": "load/bertha",
+    "at": "[data-name=\"What can't go in\"]",
+    "name": "These can't go in",
+    "text": "",
+    "words": "Every pot counts as dry after five days, thick or thin. Nora can still put a younger one in, after a warning that wet clay bursts. Is that right?"
+  },
+  {
+    "id": "n10",
+    "by": "designer",
+    "state": "open",
+    "route": "kilns/silent",
+    "at": "[data-name=\"Don't open it\"]",
+    "name": "Don't open it",
+    "text": "",
+    "words": "When a sensor goes silent, Nora types in what the display on the kiln itself says, and the lid stays shut until somebody has read less than 60 °C. Does each kiln have such a display?"
+  },
+  {
+    "id": "n11",
+    "by": "designer",
+    "state": "open",
+    "route": "broke/snail-9",
+    "at": "#tell",
+    "name": "What happened?",
+    "text": "",
+    "words": "Typing in gloves is hard, so one press on what happened writes the first sentences, and every word can be changed. Is it all right that the app suggests them?"
+  }
+]

@@ -1,5 +1,7 @@
 # UI check tooling
 
+(`design-check.mjs` next to this file needs no installing: it runs from here, and its page part uses the Playwright installed below. How: `design-quality` skill, `references/style.md`. `studio.mjs` opens Loxper Studio: `references/studio.md` there.)
+
 A ready implementation of the UI check contract in `.claude/skills/ui-verification/SKILL.md`. It is framework-agnostic: it only needs a running site at a base URL. Setup installs it right after the starter is built (`project-foundation` skill, **Ready for parallel building**), so every UI task proves its pages with it from the first milestone.
 
 ## Install (done by the agent at setup)

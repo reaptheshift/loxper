@@ -1,0 +1,142 @@
+/* The other ways each part can look. What isn't here is how the part files draw it. A part takes the look of the nearest data-… around
+   it: <html> in a screen, one small sample in Studio's panel. It stands outside Tailwind's layers, so it wins over the parts' own classes.
+   When the style guide is confirmed, only the chosen lines are written into the project */
+
+/* Words */
+[data-link="color"] [data-slot="link"] { text-decoration: none; }
+[data-link="color"] [data-slot="link"]:hover { text-decoration: underline; }
+[data-link="quiet"] [data-slot="link"] { color: var(--foreground); text-decoration-color: var(--switch-off); }
+[data-high="second"] { --mark: var(--second); --mark-ink: var(--second-foreground); }
+[data-high="soft"] { --mark: var(--selected); --mark-ink: var(--foreground); }
+[data-ring="ink"] { --ring-color: var(--foreground); }
+[data-ring="second"] { --ring-color: var(--second); }
+
+/* Buttons */
+[data-button="soft"] [data-slot="button"][data-variant="default"]:not(:disabled) { box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--primary) 75%, transparent); }
+[data-button="key"] [data-slot="button"][data-variant="default"]:not(:disabled) { box-shadow: 0 5px 0 var(--primary-deep); transition: translate var(--time-press), box-shadow var(--time-press), background-color var(--time-press); }
+[data-button="key"] [data-slot="button"][data-variant="default"]:not(:disabled):active { scale: 1; translate: 0 5px; box-shadow: none; }
+[data-btn2="line"] [data-slot="button"][data-variant="secondary"]:not(:disabled) { background: var(--background); box-shadow: inset 0 0 0 1.5px var(--input); }
+[data-btn2="line"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); }
+[data-btn2="text"] [data-slot="button"][data-variant="secondary"]:not(:disabled) { background: none; color: var(--link); padding-inline: --spacing(3); }
+[data-btn2="text"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); }
+
+/* Fields are designed together, so a form never looks mixed */
+[data-field="fill"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):not([aria-invalid="true"]) { border-color: transparent; background: var(--secondary); }
+[data-field="under"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]) { border-color: transparent; border-bottom: 2px solid var(--input); border-radius: 0; background: none; padding-inline: 0; }
+[data-field="under"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus { border-bottom-color: var(--primary); }
+[data-field="under"] :is([data-slot="input"], [data-slot="textarea"])[aria-invalid="true"] { border-bottom-color: var(--destructive); }
+[data-drop="dash"] [data-slot="upload"] { background: none; outline: 2px dashed var(--input); outline-offset: -2px; }
+[data-drop="dash"] [data-slot="upload"]:hover { background: var(--ghost-hover); outline-color: var(--primary); }
+
+/* Ticks, circles and switches */
+[data-check="round"] [data-slot="checkbox"] { border-radius: 50%; }
+[data-radio="dot"] [data-slot="radio-group-item"] { border: 0; background: none; box-shadow: inset 0 0 0 2px var(--input); }
+[data-radio="dot"] [data-slot="radio-group-item"][data-state="checked"] { background: var(--primary) content-box; padding: 7.5px; box-shadow: inset 0 0 0 2px var(--primary); }
+[data-radio="ring"] [data-slot="radio-group-item"][data-state="checked"] { border: 0; background: none; box-shadow: inset 0 0 0 8px var(--primary); }
+:is([data-radio="dot"], [data-radio="ring"]) [data-slot="radio-group-indicator"] { visibility: hidden; }
+[data-switch="slim"] [data-slot="switch"] { height: 14px; padding: 0; margin-block: 8px; }
+[data-switch="slim"] [data-slot="switch-thumb"] { width: 24px; height: 24px; background: var(--background); box-shadow: 0 0 0 1.5px var(--input), 0 3px 8px -3px rgb(0 20 40 / .5); }
+[data-switch="slim"] [data-slot="switch"][data-state="checked"] { background: var(--selected); }
+[data-switch="slim"] [data-slot="switch-thumb"][data-state="checked"] { background: var(--primary); box-shadow: none; translate: 26px; }
+
+/* Bars and menus */
+[data-nav="under"] [data-slot="top-bar"] nav a { border-radius: 0; }
+[data-nav="under"] [data-slot="top-bar"] nav [aria-current] { background: none; box-shadow: inset 0 -3px 0 var(--primary); }
+[data-nav="bold"] [data-slot="top-bar"] nav [aria-current] { background: none; color: var(--link); font-weight: var(--weight-bold); }
+[data-side="solid"] [data-slot="side-menu"] nav [aria-current] { background: var(--primary); color: var(--primary-foreground); }
+[data-side="plain"] [data-slot="side-menu"] nav [aria-current] { background: none; color: var(--link); font-weight: var(--weight-bold); }
+[data-bar="tint"] :is([data-slot="top-bar"], [data-slot="side-menu"]) { background: var(--tint); }
+[data-bar="tint"] [data-slot="top-bar"] nav [aria-current] { background: var(--background); }
+[data-bar="main"] :is([data-slot="top-bar"], [data-slot="side-menu"]) { background: var(--primary); color: var(--primary-foreground); --muted-foreground: var(--primary-foreground); --ghost-hover: var(--primary-hover); --secondary: var(--primary-hover); }
+[data-bar="main"] :is([data-slot="top-bar"], [data-slot="side-menu"]) nav [aria-current] { background: var(--primary-deep); color: var(--primary-foreground); box-shadow: none; }
+:is([data-bar="tint"], [data-bar="main"]) [data-slot="top-bar"] { margin-bottom: --spacing(6); }
+[data-tabs="under"] [data-slot="tabs-list"] { gap: --spacing(5); box-shadow: inset 0 -1px 0 var(--border); }
+[data-tabs="under"] [data-slot="tabs-trigger"] { padding-inline: 0; border-radius: 0; background: none; }
+[data-tabs="under"] [data-slot="tabs-trigger"]:hover { color: var(--link); }
+[data-tabs="under"] [data-slot="tabs-trigger"][data-state="active"] { box-shadow: inset 0 -3px 0 var(--primary); }
+[data-tabs="joined"] [data-slot="tabs-list"] { gap: 0; background: var(--secondary); border-radius: var(--radius); padding: 4px; max-width: 100%; }
+[data-tabs="joined"] [data-slot="tabs-trigger"] { border-radius: calc(var(--radius) * .7); }
+[data-tabs="joined"] [data-slot="tabs-trigger"][data-state="active"] { background: var(--background); }
+
+/* The end of a page */
+[data-foot="block"] [data-slot="footer-row"] { background: var(--card); border-radius: var(--radius-card); padding: --spacing(8); align-items: flex-start; }
+[data-foot="block"] [data-slot="footer-row"] nav { flex-direction: column; }
+[data-foot="block"] [data-slot="footer-row"] [data-slot="brand"] { font-size: var(--size-h4); flex: 1; }
+[data-foot="picture"] [data-slot="footer-picture"] { display: block; overflow: hidden; border-radius: var(--radius-card) var(--radius-card) 0 0; margin-bottom: -1px; }
+[data-foot="picture"] [data-slot="footer-picture"] + [data-slot="footer-row"] { background: var(--footer-ground, var(--tint)); color: var(--foreground); padding: --spacing(4) --spacing(6) --spacing(5); border-radius: 0 0 var(--radius-card) var(--radius-card); }
+
+/* What holds things */
+[data-card="line"] [data-slot="card"] { background: var(--background); box-shadow: inset 0 0 0 1px var(--border); }
+[data-card="lift"] [data-slot="card"] { background: var(--background); box-shadow: var(--shadow-lift); }
+.dark[data-card="lift"] [data-slot="card"], .dark [data-card="lift"] [data-slot="card"] { background: var(--card); }
+[data-table="stripes"] [data-slot="table-row"] { border-color: transparent; }
+[data-table="stripes"] [data-slot="table-body"] [data-slot="table-row"]:nth-child(odd) { background: var(--card); }
+[data-table="stripes"] [data-slot="table-body"] [data-slot="table-row"]:hover { background: var(--secondary); }
+:is([data-table="stripes"], [data-table="rows"]) [data-slot="table-cell"]:first-child { border-radius: var(--radius-row) 0 0 var(--radius-row); }
+:is([data-table="stripes"], [data-table="rows"]) [data-slot="table-cell"]:last-child { border-radius: 0 var(--radius-row) var(--radius-row) 0; }
+[data-table="rows"] [data-slot="table"] { border-collapse: separate; border-spacing: 0 6px; }
+[data-table="rows"] [data-slot="table-row"] { border: 0; background: none; }
+[data-table="rows"] [data-slot="table-cell"] { background: var(--card); }
+[data-table="rows"] [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"] { background: var(--secondary); }
+[data-tag="solid"] [data-slot="badge"][data-variant="secondary"] { background: var(--muted-foreground); color: var(--background); }
+[data-tag="solid"] [data-slot="badge"][data-variant="success"] { background: var(--success); color: var(--background); }
+[data-tag="solid"] [data-slot="badge"][data-variant="warning"] { background: var(--warning); color: var(--background); }
+[data-tag="solid"] [data-slot="badge"][data-variant="info"] { background: var(--link); color: var(--background); }
+[data-tag="dot"] [data-slot="badge"]:not([data-variant="photo"], [data-variant="count"]) { background: none; color: var(--foreground); padding-inline: 0; gap: --spacing(2); }
+[data-tag="dot"] [data-slot="badge"]:not([data-variant="photo"], [data-variant="count"])::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--switch-off); }
+[data-tag="dot"] [data-slot="badge"][data-variant="success"]::before { background: var(--success); }
+[data-tag="dot"] [data-slot="badge"][data-variant="warning"]::before { background: var(--warning); }
+[data-tag="dot"] [data-slot="badge"][data-variant="info"]::before { background: var(--primary); }
+[data-ava="soft"] :is([data-slot="avatar"], [data-slot="avatar-fallback"]) { border-radius: 30%; }
+[data-prog="steps"] [data-slot="progress"][data-steps] { width: calc(var(--steps) * (var(--step) + var(--step-gap)) - var(--step-gap)); height: var(--step-height); border-radius: 0; mask: var(--step-shape) 0 0 / calc(var(--step) + var(--step-gap)) 100% repeat-x; }
+
+/* Questions that open */
+[data-faqi="arrow"] [data-slot="accordion-sign"] { mask-image: var(--shape-arrow); }
+[data-faqi="arrow"] [data-slot="accordion-trigger"][data-state="open"] [data-slot="accordion-sign"] { rotate: 180deg; }
+[data-faq="cards"] [data-slot="accordion"] { display: grid; gap: --spacing(2); }
+[data-faq="cards"] [data-slot="accordion-item"] { border: 0; background: var(--card); border-radius: var(--radius-row); padding-inline: --spacing(5); }
+[data-faq="cards"] [data-slot="accordion-item"][data-state="open"] { background: var(--tint); }
+[data-faq="plain"] [data-slot="accordion-item"] { border: 0; }
+[data-faq="plain"] [data-slot="accordion-trigger"] { min-height: 48px; }
+
+/* What opens and what speaks up */
+[data-toast] { --toast-bg: var(--foreground); --toast-ink: var(--background); }
+[data-toast="light"] { --toast-bg: var(--popover); --toast-ink: var(--foreground); }
+[data-toast="light"] :is([data-sonner-toast], [data-slot="toast"]) { box-shadow: 0 0 0 1px var(--border), var(--shadow-over) !important; }
+[data-toast="main"] { --toast-bg: var(--primary); --toast-ink: var(--primary-foreground); }
+[data-modal="center"] [data-slot="dialog-content"] { text-align: center; }
+[data-modal="center"] [data-slot="dialog-footer"] { justify-content: center; }
+[data-veil="color"] :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) { background: color-mix(in srgb, var(--primary-deep) 62%, transparent); }
+[data-veil="blur"] :is([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) { background: color-mix(in srgb, var(--overlay) 52%, transparent); backdrop-filter: blur(9px); }
+[data-panel="float"] [data-slot="sheet-content"] { inset: 14px 14px 14px auto; height: auto; width: calc(100% - 28px); border-radius: var(--radius-card); }
+[data-tip="light"] [data-slot="tooltip-content"] { background: var(--popover); color: var(--foreground); box-shadow: var(--shadow-over); }
+[data-tip="light"] [data-slot="tooltip-content"] svg { fill: var(--popover); }
+[data-tip="main"] [data-slot="tooltip-content"] { background: var(--primary); color: var(--primary-foreground); }
+[data-tip="main"] [data-slot="tooltip-content"] svg { fill: var(--primary); }
+
+/* Scroll bars */
+[data-scroll] { --bar: 8px; --bar-color: var(--switch-off); scrollbar-color: var(--switch-off) transparent; }
+[data-scroll="wide"] { --bar: 14px; }
+[data-scrollc="main"] { --bar-color: var(--primary); scrollbar-color: var(--primary) transparent; }
+@supports selector(::-webkit-scrollbar) {
+  [data-scroll], [data-scroll] * { scrollbar-width: auto; scrollbar-color: auto; }
+  [data-scroll]::-webkit-scrollbar, [data-scroll] ::-webkit-scrollbar { width: calc(var(--bar) + 6px); height: calc(var(--bar) + 6px); }
+  [data-scroll]::-webkit-scrollbar-thumb, [data-scroll] ::-webkit-scrollbar-thumb { background: var(--bar-color); border: 3px solid transparent; background-clip: padding-box; border-radius: 99px; min-height: 48px; }
+  [data-scroll]::-webkit-scrollbar-corner, [data-scroll] ::-webkit-scrollbar-corner { background: none; }
+  [data-scroll="quiet"] :not(:hover)::-webkit-scrollbar-thumb { background-color: transparent; }
+}
+
+/* A button that works: the same size, and its words come back when it's done */
+[data-slot="button"][data-working] { pointer-events: none; color: transparent; }
+[data-slot="button"][data-working] > * { visibility: hidden; }
+[data-slot="button"][data-working]::after { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--foreground); border-right-color: transparent; animation: working .8s linear infinite; }
+[data-slot="button"][data-working][data-variant="default"]::after { border-color: var(--primary-foreground); border-right-color: transparent; }
+@keyframes working { to { rotate: 1turn; } }
+@media (max-width: 760px) {
+  [data-tabs="joined"] [data-slot="tabs-list"] { width: 100%; }
+  [data-tabs="joined"] [data-slot="tabs-trigger"] { flex: 1; padding-inline: 6px; }
+  [data-panel="float"] [data-slot="sheet-content"] { inset: 8px; width: auto; }
+}
+
+/* In the dark a panel is as light as a quiet button on the page. So inside it, what's filled is one step lighter again */
+.dark :is([data-slot="sheet-content"], [data-slot="dialog-content"]) { --secondary: var(--raised); --secondary-hover: var(--raised-hover); --switch-off: var(--raised-off); }

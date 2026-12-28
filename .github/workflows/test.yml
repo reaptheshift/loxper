@@ -1,6 +1,6 @@
 name: Tests
 
-# The quick tests of both parts, the workflow and the game, on every push and pull request.
+# The quick tests of all three parts, the workflow, the game and Studio, on every push and pull request.
 on:
   push:
     branches: [main]
@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node: [22]
-        part: [workflow, game]
+        part: [workflow, game, studio]
         include:
           - os: ubuntu-latest
             node: 20
@@ -23,6 +23,9 @@ jobs:
           - os: ubuntu-latest
             node: 20
             part: game
+          - os: ubuntu-latest
+            node: 20
+            part: studio
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

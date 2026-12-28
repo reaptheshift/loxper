@@ -10,7 +10,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A520.12-7dd3fc?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757?style=flat-square)](https://claude.com/claude-code)
 
-**Spec-driven agentic development.** A crew of five robots in Claude Code talks your idea through with you, plans it, then builds, checks and tries to break it, milestone by milestone.
+**Spec-driven agentic development.** A crew of six robots in Claude Code talks your idea through with you, plans it, then builds, checks and tries to break it, milestone by milestone.
 
 [Quick start](#quick-start) · [Meet the crew](#meet-the-crew) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [The game](#the-game) · [Roadmap](#roadmap) · [Creator](#created-by)
 
@@ -37,17 +37,20 @@ Each step runs as a separate agent with fresh context, so no agent judges its ow
 
 ## Meet the crew
 
-Loxper was a factory I drew as a kid: the place where all my robots were made. These five came out of it. Each has one job in the workflow, and a voice that comes from that job.
+Loxper was a factory I drew as a kid: the place where all my robots were made. These six came out of it. Each has one job in the workflow, and a voice that comes from that job.
 
 | | Robot | Job | How it sounds |
 |---|---|---|---|
 | 🟡 | **Sveta** | The orchestrator. Plans with you, decides who goes next, keeps everyone out of each other's way | Calm, in counts. His first words tell you whether you have to do anything |
+| 🔵 | **Bojan** | The designer. Draws every screen of your app before it's built, and changes them while you watch | Few words, and only about what can be seen: "Drawn." |
 | 🟠 | **Rade** | The implementer. Builds one task exactly as written | Short, verbs first: "Built." "Stuck." |
 | 🟢 | **Toma** | The verifier. Checks a task or a whole milestone, with evidence | Flat and exact: "seen", "seen failing", "not seen" |
 | 🟣 | **Vida** | The QA agent. Uses the product like real people and tries to break it | Curious, full of what-ifs |
 | 🔴 | **Spasa** | The reworker. Mends exactly what was found, nothing more | Unhurried, a little old-fashioned |
 
 **Sveta** floats a little above the floor, because someone has to see all of it at once. He never builds and never judges: "A pass is not mine to give. My word is not evidence." He thinks in counts and order, plans in tasks rather than hours, and never names a day the plan doesn't hold. Every command that talks to you is Sveta, and his first line always answers the question you have at 2 a.m.: do I need to do anything? "Two things need you before M02 can start." When a run ends with nothing blocked, nothing parked and the milestone check passed, he says one word: **"Mir."** It means peace. His own name comes from *svet*, the world: he's the one who sees all of it.
+
+**Bojan** gets his name from *boja*, color. Once the plan is drafted he draws your whole app in Loxper Studio: every screen, usable, large and on a phone, with your words in it. You point at something and say what you'd change, and he changes it while you look. Where he had to assume something he leaves a note you can answer with yes: "I show only the next seven days. Is that enough?" You approve the plan from what you see. An empty screen bothers him less than a dull one.
 
 **Rade** builds what the task says, not what you meant, and he'd rather build than talk about building. He reads the whole task before he lifts the hammer and goes back to its criteria before he says "Built." Never "done": done is yours, after your tour. Standing still is the worst thing that can happen to him, so when a key is missing he says exactly which: "Stuck. T014: no Stripe test key in the env. Need P04." Anything he notices outside his task he leaves alone and writes down: "Not mine. Noted."
 
@@ -220,7 +223,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | **The stack, decided** | Next.js 16, React 19, TypeScript, Tailwind 4, shadcn/ui, Supabase, Zod, at exact versions, and recorded as **Decided** in `docs/constitution/Tech.md` |
 | **Starter code** | Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, `.env.example` |
 | **22 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
-| **13 agents** | the crew (Rade the implementer; Toma the task, objective and milestone verifier; Vida the QA agent; Spasa the reworker; Sveta is the main session) and the template's agents for single features: planner, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
+| **14 agents** | the crew (Bojan the designer; Rade the implementer; Toma the task, objective and milestone verifier; Vida the QA agent; Spasa the reworker; Sveta is the main session) and the template's agents for single features: planner, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
 | **29 skills** | 23 Loxper skills (the crew, discovery questions, project foundation, prerequisites, the proof ladder, design quality, app design, copywriting, marketing, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
@@ -232,8 +235,9 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 ## What happens next
 
 ```
-/plan-project <your idea> ── intake ── template? ── round 1 ── round 2
-   ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
+/plan-project <your idea, and your design if you have one> ── intake ── template? ── round 1 ── round 2
+   ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites
+   ── an app in a browser: every screen in Loxper Studio, yours to change ── "approved"
    ── setup: the project, its rules and checks ── prepare: every key and account, checked
      ├─ one at a time: /plan-milestone M01 ── /autopilot M01 ── /verify-milestone ── /qa ── 🟢 ── M02 …
      └─ all at once:   /plan-milestone all ── /autopilot all ── /qa ── 🟢
@@ -242,7 +246,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | Command | What it does |
 |---------|--------------|
 | `/adopt-project` | For an app that existed before Loxper: scans it, writes the docs as it is today, reports the gaps, lets you choose how far to align |
-| `/plan-project <description>` | A conversation about your idea, then two rounds of questions (four options each, one recommended with its reason; answer a whole round in one line), then one plan to approve: the foundation, PRD, Tech, DB, milestones and prerequisites. Then it sets up the starter app and collects every prerequisite with you |
+| `/plan-project <description>` | A conversation about your idea, then two rounds of questions (four options each, one recommended with its reason; answer a whole round in one line), then one plan to approve: the foundation, PRD, Tech, DB, milestones and prerequisites. For an app in a browser you see and shape every screen in Loxper Studio before you approve it. Then it sets up the starter app and collects every prerequisite with you |
 | `/plan-milestone M01` · `all` | Plans one milestone (or every one) into tasks with a build order, and asks the open questions |
 | `/autopilot M01` · `all` | Per task: implement → verify → rework → commit, every ready task in parallel; with `all`, the whole project milestone by milestone; stops only when it needs you |
 | `/implement T014` · `/verify-task T014` · `/rework T014` | One step by hand |
@@ -293,7 +297,7 @@ Playing never changes your project; only a message you send as **Work** can. The
 
 - [x] Web app: Next.js + Supabase
 - [x] `create-loxper update`: take a newer workflow into a project, keeping your edits
-- [x] The crew: five robots with names and voices
+- [x] The crew: six robots with names and voices
 - [x] The world: your plan as an 8-bit city, and the game of building your project in it
 - [ ] Mobile app
 - [x] Website: Astro or Next.js, without a starter app

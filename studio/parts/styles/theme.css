@@ -1,0 +1,94 @@
+/* Gives the look's values their Tailwind names. Tailwind's own colors, letters, corners and shadows are switched off, so a class like
+   bg-blue-500 or shadow-md doesn't exist here: only the app's look does */
+
+@custom-variant dark (&:is(.dark *));
+/* The tooltip next to an open one is there at once */
+@custom-variant delayed (&[data-state="delayed-open"]);
+
+@theme {
+  --color-*: initial; --text-*: initial; --font-*: initial; --font-weight-*: initial; --radius-*: initial; --shadow-*: initial; --ease-*: initial; --breakpoint-*: initial; --container-*: initial;
+  --breakpoint-md: 761px;
+  --breakpoint-lg: 1101px;
+}
+@theme inline {
+  --color-transparent: transparent; --color-current: currentColor;
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground); --color-secondary-hover: var(--secondary-hover); --color-ghost-hover: var(--ghost-hover);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-destructive-fill: var(--destructive-fill);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-selected: var(--selected); --color-tint: var(--tint); --color-link: var(--link); --color-second: var(--second); --color-second-foreground: var(--second-foreground); --color-switch-off: var(--switch-off); --color-primary-deep: var(--primary-deep);
+  --color-success: var(--success); --color-success-soft: var(--success-soft); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
+  --color-knob: var(--knob); --color-overlay: var(--overlay); --color-photo: #15181c; --color-photo-foreground: #ffffff;
+  --color-check: var(--check-fill, var(--primary)); --color-check-foreground: var(--check-sign, var(--primary-foreground));
+
+  --font-sans: var(--family); --font-head: var(--family-head);
+  --font-weight-words: var(--weight-words); --font-weight-medium: var(--weight-medium); --font-weight-label: var(--weight-label); --font-weight-semibold: var(--weight-semibold); --font-weight-current: var(--weight-current); --font-weight-bold: var(--weight-bold); --font-weight-heading: var(--weight-heading); --font-weight-brand: var(--weight-brand); --font-weight-normal: 400;
+  /* shadcn's sizes stand on the app's scale */
+  --text-xs: var(--size-tiny); --text-xs--line-height: var(--size-tiny-line);
+  --text-sm: var(--size-small); --text-sm--line-height: var(--size-small-line);
+  --text-base: var(--size-text); --text-base--line-height: var(--size-text-line);
+  --text-h4: var(--size-h4); --text-h4--line-height: var(--size-h4-line); --text-h4--letter-spacing: var(--size-h4-track);
+  --text-h3: var(--size-h3); --text-h3--line-height: var(--size-h3-line); --text-h3--letter-spacing: var(--size-h3-track);
+  --text-h2: var(--size-h2); --text-h2--line-height: var(--size-h2-line); --text-h2--letter-spacing: var(--size-h2-track);
+  --text-h1: var(--size-h1); --text-h1--line-height: var(--size-h1-line); --text-h1--letter-spacing: var(--size-h1-track);
+  --text-huge: var(--size-huge); --text-huge--line-height: var(--size-huge-line); --text-huge--letter-spacing: var(--size-huge-track);
+  --text-big: var(--size-big); --text-big--line-height: var(--size-big-line); --text-big--letter-spacing: var(--size-big-track);
+  --text-h5: var(--size-h5); --text-h5--line-height: var(--size-h5-line);
+  --text-brand: var(--size-h4); --text-brand--line-height: 1.15;
+
+  --radius-md: var(--radius); --radius-row: var(--radius-row); --radius-box: var(--radius-box); --radius-tool: var(--radius-tool); --radius-card: var(--radius-card);
+  --shadow-over: var(--shadow-over); --shadow-lift: var(--shadow-lift);
+
+  --spacing: var(--space);
+  --spacing-control: var(--control); --spacing-control-x: var(--control-x); --spacing-control-quiet: var(--control-quiet); --spacing-control-quiet-x: var(--control-quiet-x); --spacing-field: var(--field-height); --spacing-tap: var(--tap);
+  --spacing-icon: var(--icon); --spacing-icon-small: var(--icon-small); --spacing-box: var(--box); --spacing-check: var(--check-size);
+  --spacing-switch-w: var(--switch-width); --spacing-switch-h: var(--switch-height); --spacing-knob: var(--switch-knob);
+  --spacing-avatar: var(--avatar); --spacing-avatar-sm: var(--avatar-small); --spacing-avatar-lg: var(--avatar-large);
+  --spacing-progress: var(--progress); --spacing-progress-h: var(--progress-height); --spacing-row: var(--row);
+  --spacing-card-x: var(--card-x); --spacing-card-y: var(--card-y); --spacing-work-x: var(--work-x); --spacing-work-y: var(--work-y);
+  --spacing-side: var(--side); --spacing-aside: var(--aside); --spacing-film: var(--film);
+  --container-wide: var(--wide); --container-dialog: var(--dialog); --container-sheet: var(--sheet);
+
+  --ease-out: var(--ease-out); --default-transition-duration: var(--time-press); --default-transition-timing-function: ease-out;
+  --transition-duration-show: var(--time-show); --transition-duration-travel: var(--time-travel);
+}
+
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+  body { background: var(--background); color: var(--foreground); font: 400 var(--size-text) / var(--size-text-line) var(--family); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--mark, var(--primary)); color: var(--mark-ink, var(--primary-foreground)); }
+  h1, h2, h3, h4 { font-family: var(--family-head); font-weight: var(--weight-heading); text-wrap: balance; }
+  h1 { font-size: var(--size-h1); line-height: var(--size-h1-line); letter-spacing: var(--size-h1-track); }
+  h2 { font-size: var(--size-h2); line-height: var(--size-h2-line); letter-spacing: var(--size-h2-track); }
+  h3 { font-size: var(--size-h3); line-height: var(--size-h3-line); letter-spacing: var(--size-h3-track); }
+  h4 { font-size: var(--size-h4); line-height: var(--size-h4-line); letter-spacing: var(--size-h4-track); }
+  button, [role="switch"], [role="checkbox"], [role="radio"], label { cursor: pointer; }
+  ::placeholder { color: var(--muted-foreground); opacity: 1; }
+  /* One focus for everything. The components have none of their own */
+  :focus-visible { outline: var(--ring-width) solid var(--ring-color, var(--ring)); outline-offset: var(--ring-away); }
+}
+
+/* A pressed button answers at once */
+@utility press {
+  transition: scale var(--time-press) ease-out, background-color var(--time-press);
+  &:active { scale: var(--press-scale); }
+}
+/* What a ticked box shows. Another shape can stand in the same place */
+@utility check-sign {
+  background: currentColor; mask: var(--check-shape, var(--shape-tick)) center / contain no-repeat;
+}
+@utility plus-sign {
+  background: currentColor; mask: var(--shape-plus) center / contain no-repeat;
+}
+
+/* The keyboard moves nothing */
+[data-input="keyboard"] *, [data-input="keyboard"] *::before { animation-duration: 0s !important; transition-duration: 0s !important; }
+/* Less motion: what fades still fades */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { --tw-enter-scale: 1 !important; --tw-exit-scale: 1 !important; --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important; --tw-exit-translate-x: 0 !important; --tw-exit-translate-y: 0 !important; transition-property: opacity, background-color, color !important; }
+}

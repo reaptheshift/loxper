@@ -11,7 +11,7 @@ For every website: marketing and company sites, landing pages, portfolios, blogs
 
 ## Design
 
-- **Do you have a design?** Figma · HTML and CSS, or pictures · sites we like, no design · nothing yet
+- **Do you have a design?** (only if the intake didn't settle it) Figma · HTML and CSS, or pictures · sites we like, no design · nothing yet
 - **Does the design show phones?** yes, every page · some pages · no, make them (then you show the first ones) · there's no design
 - **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
 - **How much may it move?** as you recommend: menus, sections, and films of what we do ★ · quieter, only what reacts to a click · with one big moment on the home page · as in the design

@@ -1,0 +1,35 @@
+/* The mail program around an email. It's Studio's, never the app's: gray, in the computer's own letters */
+.mail-program { --m-ink: #26262b; --m-soft: #62626b; --m-bar: #f3f3f5; --m-on: #e1e1e6; --m-page: #ffffff; --m-ground: #ececf0; --m-open: #e6ebf3; --m-face: #d9dae0;
+  display: grid; grid-template-columns: 216px 340px minmax(0, 1fr); min-height: max(900px, 100vh); background: var(--m-page); color: var(--m-ink); font: 400 15px/1.45 system-ui, sans-serif; }
+.dark .mail-program { --m-ink: #ececf0; --m-soft: #a5a6af; --m-bar: #202126; --m-on: #303239; --m-page: #16171a; --m-ground: #0b0c0e; --m-open: #2a303c; --m-face: #3a3c44; }
+.mail-program i { font-style: normal; }
+.mail-program h2 { font: 700 22px/1.25 system-ui, sans-serif; letter-spacing: -.01em; }
+.mail-program aside { background: var(--m-bar); padding: 22px 12px; }
+.mail-program aside p { padding: 0 12px 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.mail-program aside span { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; }
+.mail-program aside i { margin-left: auto; color: var(--m-soft); }
+.mail-program aside [data-on] { background: var(--m-on); font-weight: 600; }
+.mail-program aside svg { width: 19px; }
+.mail-list { padding: 20px 10px; }
+.mail-list h2 { padding: 0 12px 14px; }
+.mail-list > :is(a, div) { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 12px; }
+.mail-list > a:hover { background: var(--m-bar); }
+.mail-list > a[aria-current] { background: var(--m-open); }
+.mail-list :is(b, small) { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-list b + b { font-weight: 500; }
+.mail-list i { float: right; margin-left: 8px; font-weight: 400; font-size: 14px; color: var(--m-soft); }
+.mail-list small { font-size: 14px; font-weight: 400; color: var(--m-soft); }
+.mail-face { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; background: var(--m-face); font-weight: 600; }
+.mail-face :is(img, [data-slot="avatar"]) { width: 100%; height: 100%; object-fit: cover; }
+.mail-open { background: var(--m-ground); padding-bottom: 40px; }
+.mail-open > header { display: grid; gap: 14px; padding: 22px 32px 20px; background: var(--m-page); }
+.mail-open > header > div { display: flex; align-items: center; gap: 12px; }
+.mail-open > header p { flex: 1; }
+.mail-open > header p > * { display: block; }
+.mail-open > header :is(p span, time) { color: var(--m-soft); font-size: 14px; }
+/* The letter keeps nothing of the app's own styles: it looks the way it's sent */
+.mail-letter, .mail-letter :where(*) { all: revert; }
+.mail-letter { display: block; max-width: 600px; margin: 32px auto 0; }
+.mail-letter a { cursor: pointer; }
+@media (max-width: 1100px) { .mail-program { grid-template-columns: 300px minmax(0, 1fr); } .mail-program aside { display: none; } .mail-open > header { padding: 22px 20px 18px; } .mail-letter { margin: 16px 16px 0; } }
+@media (max-width: 760px) { .mail-program { display: block; } .mail-list { display: none; } .mail-open { min-height: 100vh; } .mail-letter { margin: 10px 10px 0; } .mail-letter .m-pad { padding: 24px 20px 28px !important; } }

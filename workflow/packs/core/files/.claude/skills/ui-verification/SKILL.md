@@ -74,6 +74,10 @@ Interaction (for the task's interaction checklist): click, hover, keyboard focus
 
 Several values go in one attribute, separated by spaces. A mark is a design decision: the task (or the component's owner) adds it, and never to make a real finding disappear. Clipped text that hides something a person needs is a finding, marked or not.
 
+## The design check
+
+When `docs/design/style.json` exists, the owner has confirmed how this project looks, and a second tool looks for what isn't in it: a color, size, corner, shadow, gradient, divider, or a field the browser draws. Run `node .claude/tooling/design-check.mjs` `code` and `pages` with the same base URL, routes and evidence folder as the UI check (`design-quality` → `references/style.md`, 2). Its findings are **Major**. It doesn't open menus and dialogs: look at those yourself.
+
 ## Severity
 
 - **Blocker:** a user can't complete the flow at this size, or a check from 1–9 fails on a core-set size.

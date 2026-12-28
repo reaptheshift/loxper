@@ -1,0 +1,61 @@
+/* Stalls' own part of the look: its letters, the colors of the room, and the ways its parts can look that no other app has */
+@import "./fonts.css";
+
+/* .dark too: a room that stays dark in the light app then has its dark colors */
+:root, .dark {
+  /* It's always dark in the room, also when the app is light */
+  --house: color-mix(in oklab, var(--primary) 20%, #0d0b0d);
+  --house-lit: color-mix(in oklab, var(--primary) 34%, #120d0c);
+  --seat: color-mix(in oklab, var(--primary) 88%, #2a0008);
+  --seat-taken: color-mix(in oklab, var(--primary) 46%, var(--house));
+  --plate: color-mix(in oklab, var(--primary) 62%, #0d0b0d);
+  --on-plate: #ffffff;
+  /* Yellow is a ticket, and what's yours. Nothing else in the app has it */
+  --ticket: var(--second);
+  --on-ticket: var(--second-foreground);
+  /* Every film is drawn in these four, so new ones fit in by themselves */
+  --film-dark: color-mix(in oklab, var(--primary) 32%, #14101a);
+  --film-mid: color-mix(in oklab, var(--primary) 82%, #14101a);
+  --film-light: color-mix(in oklab, var(--second) 42%, #fff6ea);
+  --film-lamp: var(--second);
+  --hair-1: #1d1716; --hair-2: #4a2d22; --hair-3: #8a5630; --hair-4: #d9b476; --hair-5: #b9b4b0; --hair-6: #a4442a;
+  --skin-1: #f0c7a4; --skin-2: #b97d56; --skin-3: #7a4a32;
+  --shape-seat: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 14 18%27%3E%3Cpath d=%27M1 18V6C1 2.500 3 1 6 1S11 2.500 11 6V18Z%27/%3E%3C/svg%3E");
+}
+/* In the dark the main color gets lighter, so buttons can be read. The velvet doesn't have to */
+.dark { --seat: color-mix(in oklab, var(--primary) 78%, #2a0008); --film-mid: color-mix(in oklab, var(--primary) 72%, #1a0a14); }
+@theme inline {
+  --color-house: var(--house); --color-house-lit: var(--house-lit); --color-seat: var(--seat); --color-seat-taken: var(--seat-taken); --color-plate: var(--plate); --color-on-plate: var(--on-plate);
+  --color-ticket: var(--ticket); --color-on-ticket: var(--on-ticket);
+  --color-film-dark: var(--film-dark); --color-film-mid: var(--film-mid); --color-film-light: var(--film-light); --color-film-lamp: var(--film-lamp);
+  --color-hair-1: var(--hair-1); --color-hair-2: var(--hair-2); --color-hair-3: var(--hair-3); --color-hair-4: var(--hair-4); --color-hair-5: var(--hair-5); --color-hair-6: var(--hair-6);
+  --color-skin-1: var(--skin-1); --color-skin-2: var(--skin-2); --color-skin-3: var(--skin-3);
+}
+
+/* The main button is a ticket: a bite out of each side. It's cut out of a layer behind the words, so the focus around it stays whole */
+[data-button="ticket"] [data-slot="button"][data-variant="default"]:not(:disabled) { isolation: isolate; background: none; }
+[data-button="ticket"] [data-slot="button"][data-variant="default"]:not(:disabled)::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--primary); mask: radial-gradient(circle 7px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat; }
+[data-button="ticket"] [data-slot="button"][data-variant="default"]:hover:not(:disabled)::before { background: var(--primary-hover); }
+
+/* How full a room is: a row of seats instead of a bar */
+[data-prog="seats"] [data-slot="progress"][data-steps] { width: calc(var(--steps) * 14px); height: 18px; border-radius: 0; background: var(--switch-off); mask: var(--shape-seat) 0 0 / 14px 18px repeat-x; }
+
+/* A ticket torn from the roll. --stub: how wide its small part is */
+.ticket { --hole: 11px; mask: radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, transparent 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, transparent 97%, #000) bottom / 100% 51% no-repeat; }
+@media (max-width: 760px) {
+  /* On a phone the small part is under the big one */
+  .ticket { mask: radial-gradient(circle var(--hole) at 0 calc(100% - var(--stub)), transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% calc(100% - var(--stub)), transparent 97%, #000) right / 51% 100% no-repeat; }
+}
+
+/* Someone sits down: the head comes up from behind the seat */
+.room-live [data-part="person"] { animation: sit var(--time-show) var(--ease-out); }
+@keyframes sit { from { translate: 0 34px; opacity: 0; } }
+@media (hover: hover) { [data-seat="free"][role]:hover [data-part="back"] { fill: var(--primary-hover); } }
+[data-seat][role] { cursor: pointer; outline: none; }
+[data-seat][role]:focus-visible [data-part="back"] { stroke: var(--on-plate); stroke-width: 6px; }
+/* Only seats: a taken one is dark, and nobody sits in it */
+[data-crowd="seats"] [data-part="person"] { display: none; }
+[data-crowd="seats"] [data-seat="here"] [data-part="back"] { fill: var(--seat-taken); }
+/* While a page loads the room is there with nobody in it, and nothing on the screen yet */
+.load-quiet[data-slot="room"] :is([data-part="person"], [data-part="film"], [data-part="stub"]) { opacity: 0; }
+.load-quiet[data-slot="room"] [data-part="back"] { fill: var(--seat-taken); }

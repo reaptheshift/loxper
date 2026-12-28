@@ -146,9 +146,9 @@ export const scaffold: Step[] = [
       copyFileSync(join(refs(ctx), "prettierignore"), join(ctx.target, ".prettierignore"));
       copyFileSync(join(refs(ctx), "eslint-boundaries.mjs"), join(ctx.target, "eslint.config.mjs"));
       copyFileSync(join(refs(ctx), "env.example"), join(ctx.target, ".env.example"));
-      // The agents' task copies live in .claude/worktrees/: never part of this project's type check.
+      // Never part of this project's type check: the agents' task copies, and the screens drawn in Loxper Studio (docs/design/studio).
       const tsconfig = join(ctx.target, "tsconfig.json");
-      if (existsSync(tsconfig)) editJson(tsconfig, (ts) => (ts.exclude = [...new Set([...(ts.exclude ?? []), ".claude/worktrees"])]));
+      if (existsSync(tsconfig)) editJson(tsconfig, (ts) => (ts.exclude = [...new Set([...(ts.exclude ?? []), ".claude/worktrees", "docs"])]));
       editJson(join(ctx.target, "package.json"), (pkg) => {
         pkg.scripts = {
           ...pkg.scripts,
@@ -180,6 +180,7 @@ export const scaffold: Step[] = [
       if (existsSync(from)) {
         mkdirSync(join(ctx.target, "src/styles"), { recursive: true });
         renameSync(from, join(ctx.target, "src/styles/globals.css"));
+        leaveOutDocs(ctx, join(ctx.target, "src/styles/globals.css"));
         const layout = join(ctx.target, "src/app/layout.tsx");
         writeFileSync(layout, readFileSync(layout, "utf8").replace(/["']\.\/globals\.css["']/, '"@/styles/globals.css"'));
         const components = join(ctx.target, "components.json");
@@ -189,6 +190,14 @@ export const scaffold: Step[] = [
     },
   },
 ];
+
+/** Adds what Tailwind leaves out, after the last import. */
+function leaveOutDocs(ctx: Ctx, globals: string) {
+  const css = readFileSync(globals, "utf8");
+  const imports = css.match(/^@import [^\n]+;$/gm);
+  const sources = readFileSync(join(refs(ctx), "tailwind-sources.css"), "utf8").trim();
+  if (imports) writeFileSync(globals, css.replace(imports.at(-1)!, [imports.at(-1), "", sources].join("\n")));
+}
 
 /** Fills docs/constitution/Tech.md with the versions this project actually has. */
 export const decideStack: Step = {

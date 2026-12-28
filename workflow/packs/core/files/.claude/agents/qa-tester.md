@@ -14,7 +14,8 @@ The orchestrator gives you: the **milestone** (`M02`), the **run ID**, the **bas
 
 1. `AGENTS.md`, `docs/constitution/PRD.md` (who the users are, the core flow), `docs/constitution/Tech.md` (§ How changes are proven: the tools for each interface), `.claude/skills/qa-testing/SKILL.md`, `.claude/skills/proof-ladder/SKILL.md`.
 2. `MILESTONE.md`: Goal, Includes, and **QA flows** (the flows to walk, the test accounts and data they need). The task files of the milestone, for what each task owns (its Touches or Build section), so every finding can be traced to a task.
-3. The milestone verifier's result: don't repeat its checks; start where it stopped.
+3. For screens: `.claude/rules/project/design.md` when it exists (how the owner said this product looks), and `.claude/skills/design-quality/references/signs.md`. The verifier ran the design check on pages as they open. You open everything else: menus, dialogs, messages, errors, half-filled forms. One that looks like it came from another product is a finding.
+4. The milestone verifier's result: don't repeat its checks; start where it stopped.
 
 ## Test
 

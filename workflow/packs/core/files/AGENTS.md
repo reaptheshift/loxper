@@ -34,12 +34,13 @@ If a task conflicts with these docs, stop and ask instead of guessing.
 
 Each step runs **in a new session** (or, under `/autopilot` and batch `/implement`, in a fresh subagent), so no agent judges its own work and none carries stale context.
 
-**The crew.** Five robots from the Loxper factory do these jobs, each with its own voice (`crew` skill): **Sveta** (gold) is the orchestrator and every command that talks to you; **Rade** (orange) builds; **Toma** (teal) verifies; **Vida** (violet) tries to break it; **Spasa** (red) mends what was found. When several of one kind work at once they carry their bay's number: Rade 1, Rade 2. A robot's voice is one `says:` line in its return block and Sveta's messages to you; it never changes a report's format, a file or a fact.
+**The crew.** Six robots from the Loxper factory do these jobs, each with its own voice (`crew` skill): **Sveta** (gold) is the orchestrator and every command that talks to you; **Bojan** (light blue) draws an app's screens before it's built; **Rade** (orange) builds; **Toma** (teal) verifies; **Vida** (violet) tries to break it; **Spasa** (red) mends what was found. When several of one kind work at once they carry their bay's number: Rade 1, Rade 2. A robot's voice is one `says:` line in its return block and Sveta's messages to you; it never changes a report's format, a file or a fact.
 
 | Agent | Command | Job | Never does |
 |-------|---------|-----|------------|
 | **A0 · Project Adopter** (Sveta) | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
 | **A1 · Project Planner** (Sveta) | `/plan-project` | Intake conversation → what it is and which template it starts from, if any → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
+| **G · Designer** (Bojan) | in `/plan-project`, for an app in a browser | Draws every screen of the drafted plan in `docs/design/studio/`, usable and on every size, and changes them while you look at them in Loxper Studio | Touch application code, build a plan, ask you outside Studio |
 | **A2 · Milestone Planner** (Sveta) | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
 | **B · Implementer** (Rade) | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
 | **C · Verifiers** (Toma) | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier` (Verify: yes tasks, when built), `milestone-verifier` (the milestone check, covering every other task) and `objective-verifier` (only on request) judge with evidence. A check that passed isn't repeated | Edit code, criteria or decisions; repeat a check that already passed |
@@ -56,9 +57,10 @@ Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.c
 |-------|----------------------------|------|
 | A0, A1, A2 · Adopter and planners | strongest model · extra high | Default (not Plan mode: they must write discovery and plan files) |
 | Orchestrators: E · Autopilot and the `/verify-*` sessions. They launch and coordinate the subagents and never do their work | strongest model (Fable today) · high | Auto |
+| `designer` | Opus (5.5 today) · high, set in its definition: the look of the whole app comes from it | Auto |
 | Subagents: `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`, `qa-tester` | Opus (5.5 today) · medium, set by `model:` and `effort:` in their definitions | Auto |
 
-**Subagents run on Opus at medium effort unless something says otherwise.** The orchestrator gives a single launch a stronger model or a higher effort only when you ask for it, when the task file names one, or when the task is clearly harder than the rest of its milestone: a recovery or concurrency flow, an integration nobody has run before, or a rework that medium effort did not fix. Risk alone is not the reason: in a milestone about money or legal rules every task is risky, and the verifier is the control for that. Its report lists every launch it raised and why. `/implement` and `/rework` run by hand use the session's own model.
+**Subagents run on Opus at medium effort, the designer at high, unless something says otherwise.** The orchestrator gives a single launch a stronger model or a higher effort only when you ask for it, when the task file names one, or when the task is clearly harder than the rest of its milestone: a recovery or concurrency flow, an integration nobody has run before, or a rework that medium effort did not fix. Risk alone is not the reason: in a milestone about money or legal rules every task is risky, and the verifier is the control for that. Its report lists every launch it raised and why. `/implement` and `/rework` run by hand use the session's own model.
 
 ## 2. Process modes: light and full
 
@@ -84,10 +86,11 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 **From idea to build (both modes)**
 
 ```
-/plan-project   1. intake: you describe the project, we talk it through → the brief, confirmed by you
+/plan-project   1. intake: you describe the project, show a design if you have one, we talk it through → the brief
                 2. shape: what kind of thing it is, and what it starts from (★ one of our templates or none; you decide)
                 3. round 1 (~30 Q) · 4. round 2 (~15 Q): 4 options, one ★ each
                 5. one plan: foundation · PRD · Tech · DB · mode · all milestones · prerequisites
+                   an app in a browser: every screen in Loxper Studio, yours to change, note and confirm
                 6. you: "approved" → commit "Plan approved"
                 7. setup: the starter project in the approved layout + the project's own rules (a check, no approval)
                 8. prepare: every account, key, MCP access and sandbox, for every milestone, provided and checked
@@ -324,4 +327,4 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and twelve skills listed in § 1, and `.claude/tooling/`) come from the Loxper pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the agents and skills listed in § 1, and `.claude/tooling/`) come from the Loxper pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.

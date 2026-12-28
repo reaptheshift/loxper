@@ -1,0 +1,39 @@
+{
+  "name": "loxper-studio",
+  "version": "0.1.0",
+  "description": "Loxper Studio: see and shape your whole app before it's built. Every screen next to each other, one look that changes them all, and a style guide your agents follow. Runs on your computer.",
+  "keywords": ["loxper", "design", "style-guide", "shadcn", "agents", "claude-code"],
+  "author": "Miksadev",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/reaptheshift/specpilot.git", "directory": "studio" },
+  "type": "module",
+  "bin": { "loxper-studio": "bin/loxper-studio.mjs" },
+  "files": ["app", "bin", "frame", "look", "parts", "sample", "!sample/look.json", "!sample/ready", "server", "CHANGELOG.md", "FORMAT.md", "LICENSES.md"],
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node bin/loxper-studio.mjs",
+    "jeti": "node bin/loxper-studio.mjs --app examples/jeti",
+    "bisque": "node bin/loxper-studio.mjs --app examples/bisque",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.sample.json && tsc -p tsconfig.bisque.json",
+    "test": "pnpm check && node scripts/run-tests.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "esbuild": "0.28.2",
+    "radix-ui": "1.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.5.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

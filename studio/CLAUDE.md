@@ -1,0 +1,59 @@
+# Working on Loxper Studio
+
+The npm package `loxper-studio`. The root `CLAUDE.md` says how it meets the workflow; this file is about Studio itself, and `FORMAT.md` has the format of an app's folder. The plan, step by step: `../workflow/notes/studio-plan.md`. The owner's words: `../workflow/notes/builder-answers.md`. Open work: `../notes/tasks.md`.
+
+## Layout
+
+```
+bin/loxper-studio.mjs   the command: open, and what agents use (format, check, pictures, notes, wait, say, done)
+FORMAT.md               how an app's folder is written. `loxper-studio format` prints it, with every part
+server/                 the local server, plain Node
+  server.mjs            addresses, who may ask what, building again after a change
+  app-folder.mjs        finds an app's folder and says what's missing in it
+  bundle.mjs            the app as one script and one style file, in memory
+  requests.mjs          what was asked, done and undone. Kept in the computer's temporary folder
+  notes.mjs             the notes on the screens, the designer's and the owner's (notes.json in the app's folder)
+  browser.mjs           the Chrome, Edge or Chromium that's already here, driven without any package
+  screens.mjs           pictures of the screens, and trying every screen and link
+  format.mjs            FORMAT.md and the list of parts, for the agent that draws
+  confirm.mjs           the yes: ready/, style.json and the rule
+  chosen-css.mjs        leaves only the chosen ways in the styles
+  style-guide.mjs       the look in the format of the workflow's design-check
+look/                   the look as numbers. The server, the page and the screens all read these four
+app/                    Studio's own page: plain JavaScript, no build step, the Close up look
+frame/                  what runs inside every screen: the look, loading, pointing, the style guide (guide/)
+parts/                  shadcn/ui, changed. The only parts an app has, and what a project gets
+  styles/kinds.css      every way a part can be drawn, as [data-card="line"]
+sample/                 Stalls, the app that ships with Studio
+examples/bisque/        Bisque, an invented app drawn by agents from half a page, to try the workflow's step 5b. Not shipped
+examples/jeti/          Jeti, the owner's app. Not shipped: the origin of its photographs isn't known
+```
+
+## Decisions (the owner's; don't reopen)
+
+- **The design first, the style guide after it.** No wireframes.
+- **One question on a screen,** three at most, and nothing extra on the page.
+- **Every design is unique.** An app brings its own ways and its own idea; Studio has no templates.
+- **Studio's own page is Close up:** Schibsted Grotesk, square corners, filled Phosphor icons, neutral grays, light and dark.
+- **What people see is what gets built.** The finished styles draw the same pixels as the board.
+- **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
+
+## Rules
+
+- `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
+- **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
+- **Nothing about one app outside its folder.** Try every change on all three apps: Jeti is light with photographs, Stalls dark, and Bisque draws its own thing in every screen.
+- `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.
+
+## Tests
+
+```sh
+pnpm test                                       # types and everything without a browser
+LOXPER_PLAYWRIGHT=<node_modules with it> pnpm test    # also every link and every screen in a browser
+```
+
+`test/confirm.test.mjs` holds Studio and the workflow together: it takes the workflow's own `design-check.mjs` and `style.md`. Never leave a server running after a test, and leave one you didn't start alone.
+
+## Release
+
+A line under `## Unreleased` in `CHANGELOG.md` for every change people notice. The owner publishes; tags are `studio-vx.y.z`.

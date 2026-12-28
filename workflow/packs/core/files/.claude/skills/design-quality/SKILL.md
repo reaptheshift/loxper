@@ -1,6 +1,6 @@
 ---
 name: design-quality
-description: How anything people look at should look and work - space, color, type, buttons, shape, icons, pictures, composition, how people use a screen, twenty rules for movement and ten for feeling fast, and the signs that give away a generated design. Also how a look is made when there is no design - the briefing, the brand personality, the brand sheet the owner approves. Load for every UI task, in verifiers when judging UI, and in /plan-project when there's no design.
+description: How anything people look at should look and work - space, color, type, buttons, shape, icons, pictures, composition, how people use a screen, twenty rules for movement and ten for feeling fast, and the signs that give away a generated design. Also how a look is made when there is no design - the briefing, the brand personality, the brand sheet the owner approves - and how a design they already have is read. Load for every UI task, in verifiers when judging UI, and in /plan-project for anything people look at.
 ---
 
 # Design quality
@@ -17,6 +17,10 @@ Generated pages have a recognizable look, and the client's audience recognizes i
 | A form, a menu, a list, a flow, anything people do | `references/ux.md` |
 | **Anything that moves, opens, closes or reacts to the pointer** | `references/motion.md`, M1 to M20 |
 | **Anything that loads, sends, waits, or is filled in or chosen** | `references/speed.md`, S1 to S10, with the test on a slow network |
+| **The project's own values,** and the check against them | `references/style.md`. The rule made from them, `.claude/rules/project/design.md`, is already loaded when it exists |
+| Judging what somebody else drew, before the owner sees it | `references/judge.md` |
+| **They have a design:** reading it before the first question | `references/given.md` |
+| **An app in a browser:** all its screens, seen and shaped with the owner before the plan is approved | `references/studio.md` |
 | **There's no design,** and the look has to be made | `references/brand.md` (planning), with `references/brand-questions.md` |
 | **An app:** its screens and how they connect, its font, what its platform expects | `app-design` skill |
 | Choosing fonts | `references/fonts.md` |
@@ -41,12 +45,13 @@ Generated pages have a recognizable look, and the client's audience recognizes i
 
 ## How to apply
 
-1. Read the project's design reference and tokens, then `references/look.md`.
-2. Put every color, font, size, space, corner and duration in the design tokens, not in components.
-3. Look at the UI check's screenshots on a phone and on a desktop. Go through `references/signs.md` line by line. Fix what you find before handing over.
-4. Go through M1 to M20 and S1 to S10: which of them does this task touch? Check each by its **Done when**, and write them into the report under `### Interface rules`.
-5. A rule that has to be broken for this brand: break it on purpose, and say why in the report.
+1. Read the project's design reference and tokens, then `references/look.md`. With `docs/design/studio/`, the screen is already drawn: build that one (`references/studio.md`, 5).
+2. Put every color, font, size, space, corner and duration in the design tokens, not in components. When `docs/design/style.json` exists, use only what's in it: a missing part is made from existing ones and waits for the owner's yes, a new color is never added (`references/style.md`, 3).
+3. Run the design check, `code` and `pages` (`references/style.md`, 2), and fix what it finds.
+4. Look at the UI check's screenshots on a phone and on a desktop. Go through `references/signs.md` line by line. Fix what you find before handing over.
+5. Go through M1 to M20 and S1 to S10: which of them does this task touch? Check each by its **Done when**, and write them into the report under `### Interface rules`.
+6. A rule that has to be broken for this brand: break it on purpose, and say why in the report.
 
-Verifiers: a breach is **Minor** unless a criterion covers it. **A breach of `rules/general/interface.md` (M and S) is Major:** it holds for every task without being written into it. Contrast, text that can't be read and controls that are too small are judged by the UI check's severity.
+Verifiers: a breach is **Minor** unless a criterion covers it. **What the design check finds is Major:** the owner confirmed those values. **A breach of `rules/general/interface.md` (M and S) is Major:** it holds for every task without being written into it. Contrast, text that can't be read and controls that are too small are judged by the UI check's severity.
 
 <!-- Sources, in our own words: Miksadev's design rules; the list of signs builds on unslop by Damir Sokolovsky (github.com/heydamir/unslop, CC BY 4.0, changed and extended) and the pixelslop catalog (github.com/gabelul/pixelslop, Apache-2.0); references/ux.md is organized by the laws collected at lawsofux.com. -->

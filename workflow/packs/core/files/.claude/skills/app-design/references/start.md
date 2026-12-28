@@ -1,6 +1,6 @@
 # An app without a design
 
-The method is `design-quality` → `brand.md`: a short conversation, the personality, a brand sheet approved with the plan, then the first screens. An app needs other questions than a website, and fewer of them. Between the conversation and the brand sheet comes the map of screens (`map.md`): **what's where is agreed before how it looks.**
+The method is `design-quality` → `brand.md`: a short conversation, the personality, a brand sheet approved with the plan, then the first screens. An app needs other questions than a website, and fewer of them. **An app in a browser:** after these questions the plan is drafted, and then its screens are drawn in Studio (`design-quality` → `studio.md`), which replaces the rest. **Otherwise** the map of screens (`map.md`) comes between the conversation and the brand sheet: what's where is agreed before how it looks.
 
 ## The questions
 

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loxper Studio</title>
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/schibstedgrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/board.css"><link rel="stylesheet" href="css/panel.css"><link rel="stylesheet" href="css/talk.css"><link rel="stylesheet" href="css/notes.css"><link rel="stylesheet" href="css/hello.css">
+</head>
+<body>
+<header class="top">
+  <button type="button" class="back" data-do="leave" hidden></button>
+  <button type="button" class="home" data-do="hello:1" aria-label="Loxper Studio: read again how we understood the app"></button>
+  <h1></h1>
+  <p class="hint"></p>
+  <div class="modes seg" role="group" aria-label="What to look at"></div>
+  <div class="devices seg" role="group" aria-label="Device"></div>
+  <div class="tools"></div>
+</header>
+<nav class="list"></nav>
+<main class="view" tabindex="-1" aria-label="Every screen of the app. Arrow keys move the board, plus and minus zoom, zero shows everything">
+  <div class="world"></div>
+  <div class="zoom">
+    <button type="button" data-do="zoom:out" aria-label="Farther"></button><span id="percent" aria-hidden="true"></span><button type="button" data-do="zoom:in" aria-label="Closer"></button>
+    <button type="button" class="all" data-do="everything">See everything</button>
+    <button type="button" data-do="arrows" aria-label="Arrows between the screens"></button>
+  </div>
+</main>
+<section class="live" aria-label="The screen you're using" hidden></section>
+<section class="guide" aria-label="Style guide" hidden></section>
+<aside class="panel" aria-label="Look and conversation">
+  <div class="tabs seg" role="group" aria-label="Change it yourself, or ask"></div>
+  <div class="look"></div>
+  <div class="say" hidden></div>
+  <div class="notes" hidden></div>
+</aside>
+<div class="low"></div>
+<div class="exit" hidden></div>
+<form class="box" hidden></form>
+<div class="problem" role="alert" hidden></div>
+<section class="hello" aria-labelledby="hello-title" hidden></section>
+<p id="status" class="sr" role="status"></p>
+<script type="module" src="main.js"></script>
+</body>
+</html>

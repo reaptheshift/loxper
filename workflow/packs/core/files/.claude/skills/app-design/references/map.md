@@ -4,6 +4,8 @@ Before colors and fonts, the owner sees **the whole app in gray, and clicks thro
 
 It's one page, `docs/design/app-map.html`: every screen as a sketch, lines from the button that's pressed to the screen it opens, each main job as a path to follow step by step, and any sketch opened large and clickable.
 
+**An app in a browser doesn't need it:** there the owner sees the real screens in Studio (`design-quality` → `studio.md`). Section 1 below, the main jobs, holds there too. The map is for native apps, and for when Studio doesn't start.
+
 **When:** `/plan-project`, after the conversation about the look and before the plan is written. **Not** for a website people only read (its sitemap does this), an app with one or two screens, or a command-line tool.
 
 | Start | What the map does |

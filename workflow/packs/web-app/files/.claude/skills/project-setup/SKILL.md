@@ -121,7 +121,7 @@ Recommended extensions:
 pnpm add -D eslint-plugin-boundaries
 ```
 
-Merge boundaries into `eslint.config.mjs` using `references/eslint-boundaries.mjs` (shared / feature / app / neverImport). Scripts: `"lint": "eslint"`, `"typecheck": "next typegen && tsc --noEmit"`. Boundaries errors → move/promote file; never disable the rule.
+Merge boundaries into `eslint.config.mjs` using `references/eslint-boundaries.mjs` (shared / feature / app / neverImport). Scripts: `"lint": "eslint"`, `"typecheck": "next typegen && tsc --noEmit"`. Boundaries errors → move/promote file; never disable the rule. `docs/` stays out of the type check (`"exclude"` in `tsconfig.json`), of lint, and of Tailwind (`references/tailwind-sources.css`, after the last import in the global styles): it holds the drawn screens.
 
 ## 6. Vendor skills (fresh)
 

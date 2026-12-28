@@ -1,0 +1,571 @@
+{
+  "name": "Bisque",
+  "lang": "en",
+  "home": "shelf",
+  "missing": "lost",
+  "colors": [
+    [
+      "#1f3f9e",
+      "Cobalt"
+    ],
+    [
+      "#0d6147",
+      "Copper"
+    ],
+    [
+      "#6a2a4a",
+      "Manganese"
+    ]
+  ],
+  "fonts": [
+    {
+      "id": "dela",
+      "name": "Dela Gothic",
+      "head": "Dela Gothic One",
+      "body": "Familjen Grotesk",
+      "why": "Our pick",
+      "pros": [
+        "Heavy and cut by hand, like letters on a sign over a workshop",
+        "One word says it from across the room, with clay on your hands",
+        "The small text next to it stays calm"
+      ]
+    },
+    {
+      "id": "familjen",
+      "name": "Familjen Grotesk",
+      "head": "Familjen Grotesk",
+      "body": "Familjen Grotesk",
+      "why": "Quieter",
+      "pros": [
+        "One family for everything",
+        "Long lists and numbers read well",
+        "The pots and animals do all the talking"
+      ]
+    },
+    {
+      "id": "gabarito",
+      "name": "Gabarito",
+      "head": "Gabarito",
+      "body": "Hanken Grotesk",
+      "why": "Friendlier",
+      "pros": [
+        "Round and light-hearted",
+        "Titles take less room on a phone",
+        "Still easy to read when it's small"
+      ]
+    }
+  ],
+  "look": {
+    "color": "#1f3f9e",
+    "second": "#f2611c",
+    "tone": "cool",
+    "tok": "background=#dcdfdc,card=#e9ebe8,popover=#eceeeb,secondary=#cbd0cc,secondary-hover=#bec4bf,ghost-hover=#d0d5d1,muted=#e3e6e3,border=#bfc5c1,input=#767d79,switch-off=#a5aca8,muted-foreground=#474e4b,foreground=#1a1e1c,dark background=#191c1b,dark card=#232726,dark popover=#2b302e,dark secondary=#343a38,dark secondary-hover=#404745,dark ghost-hover=#2a2f2d,dark muted=#232726,dark border=#383e3c,dark input=#7d8682,dark switch-off=#56605c,dark muted-foreground=#abb3af,dark foreground=#eef0ee",
+    "font": "dela",
+    "shape": "sharp",
+    "ratio": 1.25,
+    "hw": 700,
+    "track": -1,
+    "text": 17,
+    "line": 1.5,
+    "wide": 1280,
+    "icon": 2.1,
+    "bh": 54,
+    "bpad": 26,
+    "fh": 52,
+    "button": "brush",
+    "btn2": "fill",
+    "field": "line",
+    "radio": "tick",
+    "check": "box",
+    "drop": "dash",
+    "nav": "brush",
+    "side": "plain",
+    "tabs": "joined",
+    "tag": "soft",
+    "ava": "round",
+    "prog": "dabs",
+    "card": "slab",
+    "table": "lines",
+    "toast": "dark",
+    "place": "bottom",
+    "panel": "edge",
+    "wait": "breathe",
+    "ring": "ink"
+  },
+  "kinds": {
+    "button": [
+      [
+        "brush",
+        "Brush",
+        "One pull of cobalt, dry at the end"
+      ]
+    ],
+    "nav": [
+      [
+        "brush",
+        "Brush",
+        "A painted line under the word"
+      ]
+    ],
+    "prog": [
+      [
+        "dabs",
+        "Dabs"
+      ]
+    ],
+    "card": [
+      [
+        "slab",
+        "Slab",
+        "Cut by hand, no two corners the same"
+      ]
+    ]
+  },
+  "about": {
+    "say": "An app for a shared pottery studio. Members see where every pot of theirs is and book a wheel, and whoever loads the kilns knows what goes in, what's too young, and what's too hot.",
+    "people": [
+      {
+        "face": "drawings/fox.svg",
+        "name": "Juno, who makes pots",
+        "say": "Looks for ten seconds, on the bus or with clay on both hands: is my mug out yet?"
+      },
+      {
+        "face": "drawings/goat.svg",
+        "name": "Nora and Teo, by the kilns",
+        "say": "They load and unload with gloves on, at a tablet on the wall."
+      },
+      {
+        "face": "drawings/owl.svg",
+        "name": "Ines, who owns the studio",
+        "say": "Sees everything, and the money, in the evening."
+      }
+    ],
+    "why": [
+      [
+        "Gray clay and cobalt",
+        "“It mustn't look like a yoga app.” So nothing is beige. Old stoneware jars were gray, with an animal and a number painted in blue. Your tags are exactly that."
+      ],
+      [
+        "Every pot looks the way it is today",
+        "“Pots get lost, or somebody glazes a thing that wasn't fired.” Wet is dark, fired once is pink, glazed is dusty, finished shines. You see it before you read it."
+      ],
+      [
+        "Orange burns",
+        "“Safe near the kiln.” Orange is only ever heat: the kiln, its temperature, and the shelf a pot stands on while it's inside. What you press is cobalt."
+      ]
+    ],
+    "show": "shelf",
+    "idea": "An animal and a number, painted in cobalt on gray clay, go with a pot from the first shelf to somebody's hand."
+  },
+  "rules": [
+    {
+      "id": "heat",
+      "kind": "always",
+      "rule": "Orange is heat, and nothing else",
+      "why": "A kiln, its temperature and what stands in it. Near the kiln nobody has to think what a color means."
+    },
+    {
+      "id": "state",
+      "kind": "always",
+      "rule": "Draw a pot the way it really looks at that step",
+      "why": "Wet, dry, pink, dusty or shiny. A pot that isn't there yet is only an outline."
+    },
+    {
+      "id": "when",
+      "kind": "always",
+      "rule": "Say when, not only what",
+      "why": "“Out tomorrow at 8:00” instead of “In progress”. That's the question people really have."
+    },
+    {
+      "id": "jokes",
+      "kind": "never",
+      "rule": "Never joke when something is hot, broken or refused",
+      "why": "The rest may smile. A burnt hand and a broken gift are serious."
+    }
+  ],
+  "own": [
+    {
+      "id": "animals",
+      "key": "animal",
+      "group": "Basics",
+      "name": "The animals",
+      "title": "How they're made",
+      "say": "Twelve of them, for the tags. An animal is found faster on a full shelf than a number.",
+      "sel": "[data-slot=animal]",
+      "list": [
+        [
+          "brush",
+          "Painted",
+          "With a full brush"
+        ],
+        [
+          "needle",
+          "Scratched",
+          "Only lines, as in the clay"
+        ]
+      ]
+    },
+    {
+      "id": "pots",
+      "group": "Basics",
+      "name": "The pots",
+      "say": "Seven shapes in five states and eight glazes, all in their real size next to each other.",
+      "everywhere": "Wherever a pot is"
+    },
+    {
+      "id": "board",
+      "group": "Content",
+      "name": "The shelf",
+      "say": "Where a pot stands. The letter is painted on it, and it turns orange inside a kiln.",
+      "sel": "[data-slot=board]",
+      "lines": true
+    },
+    {
+      "id": "under",
+      "group": "Content",
+      "name": "The bottom of a pot",
+      "say": "With its tag scratched in. Press any pot on its page and it turns over.",
+      "sel": "[data-slot=underside]"
+    },
+    {
+      "id": "kiln",
+      "group": "Content",
+      "name": "The kiln",
+      "say": "Cut open, with everything that's in it. It glows in the color it really has at that heat.",
+      "sel": "[data-slot=kiln]",
+      "lines": true
+    },
+    {
+      "id": "way",
+      "group": "Content",
+      "name": "Its way",
+      "say": "From mud to a hand, with the pot as it looked at every step.",
+      "sel": "[data-slot=way]"
+    }
+  ],
+  "flows": [
+    {
+      "id": "pot",
+      "name": "A pot, from the shelf to the hand",
+      "say": "Juno makes a mug, scratches a tag into it, glazes another one, and takes a third one home.",
+      "face": "drawings/fox.svg",
+      "screens": [
+        [
+          "shelf",
+          "My pots"
+        ],
+        [
+          "new-pot",
+          "A new pot"
+        ],
+        [
+          "tag/fox-12",
+          "Its tag"
+        ],
+        [
+          "pot/goat-4",
+          "In the kiln"
+        ],
+        [
+          "glaze/owl-7",
+          "Picking a glaze"
+        ],
+        [
+          "pot/hare-31",
+          "It's out"
+        ],
+        [
+          "at-home/hare-31",
+          "At home"
+        ],
+        [
+          "pot/snail-9",
+          "One that broke"
+        ]
+      ]
+    },
+    {
+      "id": "in",
+      "name": "Coming in",
+      "say": "A link in an email, and a shelf with nothing on it yet.",
+      "face": "drawings/snail.svg",
+      "screens": [
+        [
+          "sign-in",
+          "Signing in"
+        ],
+        [
+          "sign-in/sent",
+          "Look in your email"
+        ],
+        [
+          "first",
+          "The first time"
+        ]
+      ]
+    },
+    {
+      "id": "member",
+      "name": "Wheels, kilns and me",
+      "say": "Juno books a wheel, waits for one on Saturday, and looks how hot it is.",
+      "face": "drawings/duck.svg",
+      "screens": [
+        [
+          "wheels",
+          "Booking a wheel"
+        ],
+        [
+          "wheels/sat",
+          "A full Saturday"
+        ],
+        [
+          "kiln",
+          "The kilns now"
+        ],
+        [
+          "me",
+          "Me and my membership"
+        ]
+      ]
+    },
+    {
+      "id": "kilns",
+      "name": "Nora and Teo at the kilns",
+      "say": "What's hot, what comes out, and what goes in next.",
+      "face": "drawings/goat.svg",
+      "screens": [
+        [
+          "kilns",
+          "Both kilns"
+        ],
+        [
+          "load/bertha",
+          "Planning a firing"
+        ],
+        [
+          "unload/pip",
+          "Taking pots out"
+        ],
+        [
+          "broke/duck-15",
+          "Telling its maker",
+          "view"
+        ],
+        [
+          "broke/snail-9",
+          "What the maker was told",
+          "view"
+        ]
+      ]
+    },
+    {
+      "id": "ines",
+      "name": "Ines in the evening",
+      "say": "Who has paid, who took more clay, and what nobody comes for.",
+      "face": "drawings/owl.svg",
+      "screens": [
+        [
+          "members",
+          "Members"
+        ],
+        [
+          "member/leo",
+          "One member",
+          "view"
+        ],
+        [
+          "unclaimed",
+          "Unclaimed pots"
+        ]
+      ]
+    },
+    {
+      "id": "mail",
+      "name": "Emails",
+      "say": "The only three messages there are, the way Juno sees them.",
+      "sign": "letter",
+      "screens": [
+        [
+          "mail",
+          "Ready to glaze"
+        ],
+        [
+          "mail/out",
+          "It's out"
+        ],
+        [
+          "mail/broke",
+          "It broke"
+        ]
+      ]
+    },
+    {
+      "id": "rare",
+      "name": "When it isn't as usual",
+      "say": "A kiln that stops answering, a slow connection, and a wrong address.",
+      "sign": "waits",
+      "screens": [
+        [
+          "kilns/silent",
+          "A kiln that doesn't answer"
+        ],
+        [
+          "loading/shelf",
+          "Loading my pots"
+        ],
+        [
+          "lost",
+          "A page that isn't there"
+        ]
+      ]
+    }
+  ],
+  "under": {
+    "broke/duck-15": "unload/pip",
+    "broke/snail-9": "unload/pip",
+    "member/leo": "members"
+  },
+  "links": [
+    [
+      "shelf",
+      "[data-slot=button][data-go='new-pot']",
+      "new-pot"
+    ],
+    [
+      "new-pot",
+      "[data-go='tag/fox-12']",
+      "tag/fox-12"
+    ],
+    [
+      "tag/fox-12",
+      "[data-slot=button][data-go='shelf']",
+      "shelf"
+    ],
+    [
+      "shelf",
+      "[data-go='pot/goat-4']",
+      "pot/goat-4"
+    ],
+    [
+      "shelf",
+      "[data-go='glaze/owl-7']",
+      "glaze/owl-7"
+    ],
+    [
+      "shelf",
+      "[data-slot=button][data-go='pot/hare-31']",
+      "pot/hare-31"
+    ],
+    [
+      "shelf",
+      "[data-go='pot/snail-9']",
+      "pot/snail-9"
+    ],
+    [
+      "pot/hare-31",
+      "[data-go='at-home/hare-31']",
+      "at-home/hare-31"
+    ],
+    [
+      "at-home/hare-31",
+      "[data-go='new-pot']",
+      "new-pot"
+    ],
+    [
+      "shelf",
+      "nav a[href='#/wheels']",
+      "wheels"
+    ],
+    [
+      "shelf",
+      "nav a[href='#/kiln']",
+      "kiln"
+    ],
+    [
+      "shelf",
+      "a[href='#/me']",
+      "me"
+    ],
+    [
+      "sign-in",
+      "[data-go='sign-in/sent']",
+      "sign-in/sent"
+    ],
+    [
+      "first",
+      "[data-slot=button][data-variant=default]",
+      "new-pot"
+    ],
+    [
+      "wheels",
+      "[data-go='wheels/sat']",
+      "wheels/sat"
+    ],
+    [
+      "kiln",
+      "[data-go='pot/goat-4']",
+      "pot/goat-4"
+    ],
+    [
+      "kilns",
+      "[data-go='unload/pip']",
+      "unload/pip"
+    ],
+    [
+      "kilns",
+      "[data-go='load/bertha']",
+      "load/bertha"
+    ],
+    [
+      "load/bertha",
+      "[data-go='kilns']",
+      "kilns"
+    ],
+    [
+      "unload/pip",
+      "[data-go='broke/snail-9']",
+      "broke/snail-9"
+    ],
+    [
+      "unload/pip",
+      "[data-go='broke/duck-15']",
+      "broke/duck-15"
+    ],
+    [
+      "members",
+      "[data-go='member/leo']",
+      "member/leo"
+    ],
+    [
+      "mail",
+      "[data-go='glaze/owl-7']",
+      "glaze/owl-7"
+    ],
+    [
+      "mail/out",
+      "[data-go='pot/hare-31']",
+      "pot/hare-31"
+    ],
+    [
+      "mail/broke",
+      "[data-go='pot/snail-9']",
+      "pot/snail-9"
+    ],
+    [
+      "lost",
+      "[data-slot=button][data-variant=default]",
+      "shelf"
+    ]
+  ],
+  "loading": [
+    "shelf",
+    "pot",
+    "wheels",
+    "kiln",
+    "kilns",
+    "load",
+    "unload",
+    "members",
+    "unclaimed"
+  ]
+}

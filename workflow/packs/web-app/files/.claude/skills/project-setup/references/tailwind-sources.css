@@ -1,0 +1,2 @@
+/* Tailwind reads every file in the project for class names. The ones in docs/ belong to drawings, not to the app. */
+@source not "../../docs";

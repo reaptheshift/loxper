@@ -3,7 +3,7 @@
 //   pnpm test:e2e
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -50,6 +50,9 @@ describe("a new web app project", { skip }, () => {
   test("setup builds the starter app: every step and every check passes, with no warnings", () => {
     // What /plan-project commits before it runs setup: the approved plan.
     writeFileSync(join(app, "docs/plan/PLAN.md"), "# Plan: e2e-app\n\n**Status:** 🔵 Approved\n");
+    // And the screens from Loxper Studio: code of its own, which none of the app's checks may touch.
+    mkdirSync(join(app, "docs/design/studio"), { recursive: true });
+    writeFileSync(join(app, "docs/design/studio/app.tsx"), 'import { Nowhere } from "@/screens/nowhere";\nexport const screens = { today: () => <Nowhere className="mt-[1234px]" /> };\n');
     for (const args of [["add", "-A"], ["commit", "-qm", "Plan approved"]]) assert.equal(sh("git", args).status, 0);
     const res = spawnSync(process.execPath, [CLI, "setup", "--yes"], { cwd: app, encoding: "utf8", timeout: 600_000 });
     output = res.stdout + res.stderr;
@@ -57,6 +60,10 @@ describe("a new web app project", { skip }, () => {
     assert.match(output, /lint ✓ · typecheck ✓ · format ✓ · build ✓/);
     assert.doesNotMatch(output, /failed|✗|▲/);
     assert.ok(!existsSync(join(app, ".loxper/setup")), "the staging folder is gone");
+    assert.match(read("src/styles/globals.css"), /@source not "\.\.\/\.\.\/docs";/);
+    const styles = readdirSync(join(app, ".next/static"), { recursive: true }).filter((f) => String(f).endsWith(".css"));
+    assert.ok(styles.length, "the build left its styles");
+    for (const f of styles) assert.doesNotMatch(read(join(".next/static", String(f))), /1234px/, "Tailwind doesn't read docs/");
     const again = spawnSync(process.execPath, [CLI, "setup", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(again.status, 1);
     assert.match(again.stdout + again.stderr, /already set up/);

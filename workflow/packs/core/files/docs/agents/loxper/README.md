@@ -11,11 +11,12 @@ This project was created with `npx create-loxper`. It has two parts:
 
 ## The crew
 
-Five robots from the Loxper factory do the work, each with one job and its own voice (`.claude/skills/crew/SKILL.md`):
+Six robots from the Loxper factory do the work, each with one job and its own voice (`.claude/skills/crew/SKILL.md`):
 
 | Robot | Job | How you hear it |
 |-------|-----|-----------------|
 | **Sveta** (gold) | Plans with you, decides who goes next, keeps everyone apart | Every command that talks to you. His first line says whether you need to do anything; a clean run ends with "Mir." (peace) |
+| **Bojan** (light blue) | Draws every screen of an app before it's built, and changes them while you watch | "Drawn." · "Half drawn." · his notes in Studio |
 | **Rade** (orange) | Builds one task exactly as written | "Built." · "Stuck." · "Not mine. Noted." |
 | **Toma** (teal) | Verifies with evidence: *neverni Toma*, doubting Thomas | "seen" · "seen failing" · "not seen" · "needs a person" |
 | **Vida** (violet) | Uses the product like real people and tries to break it | "Found one." · "Boring. Good boring." |
@@ -48,11 +49,13 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 | `AGENTS.md` | core | The rulebook every agent reads: roles, modes, work order, naming, statuses, criteria rules, sizing, Definition of Done, what agents may and may not do, and a **Project-specific notes** template at the end |
 | `CLAUDE.md` | template | The stack guidance and a pointer to `AGENTS.md` |
 | `.claude/commands/` | both | The slash commands below |
-| `.claude/agents/` | both | Core, the crew: `implementer` (Rade), `reworker` (Spasa), `task-verifier`, `objective-verifier` and `milestone-verifier` (Toma), `qa-tester` (Vida); Sveta is the main session of every command. Web app: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator`. The website template adds none |
+| `.claude/agents/` | both | Core, the crew: `designer` (Bojan), `implementer` (Rade), `reworker` (Spasa), `task-verifier`, `objective-verifier` and `milestone-verifier` (Toma), `qa-tester` (Vida); Sveta is the main session of every command. Web app: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator`. The website template adds none |
 | `.claude/skills/` | both | Core: `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `qa-testing`, `ui-verification`, `verification-orchestration`, `design-quality`, `app-design`, `copywriting`, `marketing`, `parallel-runs`, `crew`. With the game: `game`, `project-build`. Web app: `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Website: `website-planning`, `project-setup` and the `site-…` skills (`design`, `components`, `motion`, `content`, `seo`, `agents`, `forms`, `services`, `admin`, `testing`). Vendor skills, installed fresh with the web app template (the website template installs the last two): `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
 | `.claude/rules/`, `conventions.md`, `validation-preferences.yaml` | both | Core, always on: `code-writing`, `simplicity`, `folder-structure`, `interface`. Website: `design-system`, `markup`, `interaction`, `content`, `site-code`, `delivery`. Web app: more always-on rules (backend placement, env vars, workflow, TypeScript and React), frontend/server/test rules, staged-agent conventions and validation preferences |
 | `.claude/settings.json` | core | Guard rails: force pushes refused, `git push` and PR merges ask. A template brings its own: web app refuses raw Supabase pushes and deploys, website lets agents push only `staging` |
 | `.claude/tooling/` | core | A ready `ui-check` (Playwright + axe, screenshots at 6 or 21 viewports, JSON report); M01 copies it into `scripts/` |
+| `.claude/tooling/design-check.mjs` | core | Your **style guide's guard**: writes the rule every agent follows from `docs/design/style.json`, and finds a color, size, corner or line that isn't in it, in the code, on the finished pages and in emails |
+| `.claude/tooling/studio.mjs` | core | Opens **Loxper Studio**: every screen of your app before it's built. A package of its own (`loxper-studio`), which npx gets the first time; without it planning goes on with a map of screens |
 | `.claude/tooling/plan-view/` | core | The **Plan overview**: your plan as a page. `node .claude/tooling/plan-view/server.mjs` prints its address. It only reads |
 | `.claude/tooling/game.mjs` | game | Starts the Loxper game for this project. Only there when you follow builds in the game |
 | `docs/constitution/PRD.md`, `Tech.md`, `DB.md` | core | Templates with the sections the commands rely on |
@@ -67,7 +70,7 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 | Command | Agent | What it does |
 |---------|-------|--------------|
 | `/adopt-project` | A0 Project Adopter | For an app that already existed before Loxper: scans the code, writes PRD/Tech/DB as the project is today, reports the gaps against the rules, records how far to align. Never changes code. Resumable |
-| `/plan-project <description>` | A1 Project Planner | An intake conversation, a proposal (what it is, and which template it starts from, if any), two question rounds (~30 + ~15, 4 options each, one ★ with its reason, answer with `1: a` or `accept`), then one plan for your approval: foundation, PRD/Tech/DB with web-verified versions, mode, milestones, prerequisites. Then it sets up the starter project and its rules, collects every prerequisite with you, and asks how to plan the tasks. Resumable |
+| `/plan-project <description>` | A1 Project Planner | An intake conversation, a proposal (what it is, and which template it starts from, if any), two question rounds (~30 + ~15, 4 options each, one ★ with its reason, answer with `1: a` or `accept`), then one plan for your approval: foundation, PRD/Tech/DB with web-verified versions, mode, milestones, prerequisites. For an app in a browser you first see and shape every screen in Loxper Studio, and approve the plan from there. Then it sets up the starter project and its rules, collects every prerequisite with you, and asks how to plan the tasks. Resumable |
 | `/plan-milestone M02` · `all` | A2 Milestone Planner | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, adds prerequisites with a step-by-step guide for each one that's yours, checks the permissions the build needs, approves on `approved`. It's the last time you're asked anything before the build |
 | `/implement T014` | B Implementer | Builds one task, self-checks, writes the report |
 | `/implement M02` | B, batch | Every task of the milestone in order, one fresh subagent each, no verification, no commits |
@@ -98,9 +101,9 @@ You can open the game whichever you chose: `npx create-loxper game`, or `npx cre
 
 ```
 you: description
-  └─ /plan-project ── intake ── what it is + template? ── round 1 ── round 2
-       ── no design: the look, in a conversation ── an app: the map of screens, clicked through ── "yes"
-       ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
+  └─ /plan-project ── do you have a design? (read first) ── intake ── what it is + template? ── round 1 ── round 2
+       ── no design: the look, in a conversation ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites
+       ── an app in a browser: every screen in Loxper Studio ── you use, change, note, Confirm ── "approved"
        ── setup: starter project + project rules ── prepare: every key and account, checked
        ├─ one at a time: /plan-milestone M01 ── "approved" ── /autopilot M01 (builds, then runs the milestone check) ── /qa ── 🟢 Done ── M02 …
        └─ all at once:   /plan-milestone all ── "approved" ── /autopilot all ── /qa ── 🟢 Done
@@ -116,6 +119,7 @@ you: description
 - **Nothing noticed is lost.** What an agent sees outside its task goes into the milestone's `NOTES.md` and is sorted with you: fix now, your decision, later, or no action.
 - **Ask what must be true, not what to build.** Discovery and planning questions have four options and a recommended one, so a whole round answers in one line.
 - **Understand first, then ask.** An open conversation about the idea comes before any multiple-choice question; options with a ★ come where the agent is the expert. A ★ always says why, from your answers.
+- **See it, then approve it.** An app's plan is approved from its screens: all of them, usable, with your words on them. What you point at and what you note goes into the plan, and the built screens are compared with what you saw.
 - **Decide, then build.** Nothing is built before you approve the plan: with a template, the starter app comes after, in the layout the plan chose, and the project's own rules (`.claude/rules/project/`) win over the general ones.
 - **Prerequisites up front, all of them.** `docs/plan/PREREQUISITES.md` lists every account, key, login, MCP access, dashboard step, permission and content input, with who pays and a check the agent can run. Anything longer than copying a key has a guide in `docs/plan/guides/`: what it is and why, which project to open, each click with its exact label, what you'll see, and how to tell it worked. The agent walks you through it one part at a time. They're all provided and checked before building starts, long-lead items first. Nothing is mocked and nothing blocks halfway.
 - **Plain task names.** "The form saves the lead in the mailing list", not "Form backend".
@@ -128,8 +132,8 @@ you: description
 - `docs/constitution/Tech.md` § 5 **Checks**: the real commands. Every agent runs what's listed there, so this is where the stack plugs in.
 - `.claude/skills/discovery-questions`: the intake checklist and the question banks, one file per kind of project (`references/kinds/`) and product (`references/products/`).
 - `.claude/rules/general/interface.md`: how every screen behaves, whatever its style: when things may move and for how long, how they answer, load and check what's typed. It's short and always loaded; the explanations are in `design-quality` (`motion.md`, `speed.md`), and the UI check measures part of it.
-- `.claude/skills/design-quality`: the design rules, and how a look is made with you when there's no design (a conversation, then a brand sheet you approve).
-- `.claude/skills/app-design`: how an app is organized and looks, on any technology: the map of screens you click through before the plan (`docs/design/app-map.html`), one sans-serif font, the kinds of screens, and a short note for web, Mac, Windows, Linux, iPhone and Android.
+- `.claude/skills/design-quality`: the design rules, how your design is read (`given.md`), how an app's screens are made with you in Studio (`studio.md`), and how a look is made without either (a conversation, then a brand sheet you approve).
+- `.claude/skills/app-design`: how an app is organized and looks, on any technology: the map of screens for apps Studio isn't for (`docs/design/app-map.html`), one sans-serif font, the kinds of screens, and a short note for web, Mac, Windows, Linux, iPhone and Android.
 - `.claude/skills/copywriting` and `marketing`: how texts are written and cleaned, and what a page or a sign-up has to say. Text that isn't in English waits for your word.
 - Model choice per agent: the `model:` and `effort:` lines in `.claude/agents/*.md` (Opus at medium effort by default) and the table in `AGENTS.md` § 1.
 

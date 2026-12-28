@@ -1,0 +1,98 @@
+/* Bisque's own part of the look: its letters, the colors of clay, glaze and heat, and the brush that paints the main button */
+@import "./fonts.css";
+
+:root, .dark {
+  /* What's painted: animals, numbers, shelf letters. Cobalt on gray clay */
+  --paint: var(--primary);
+  /* The same paint on things that are as light in the dark as by day: the door, a wheel */
+  --paint-on-light: var(--primary);
+  /* Chosen, and somebody's initials: a thin wash of the same cobalt over the clay */
+  --picked: color-mix(in oklab, var(--primary) 20%, var(--card));
+
+  /* Clay as it really looks on its way: wet, dry, fired once, and the bare foot after the second fire. The same in light and dark, because
+     a pot doesn't change when somebody switches the light off */
+  --clay-wet: #7b7670; --clay-dry: #b7b1a6; --clay-bisque: #e3b9a3; --clay-stone: #a89e92;
+  --clay-speck: #3f3a35; --clay-shade: #1c1512; --clay-shine: #ffffff;
+
+  /* The eight glazes in the buckets. A glaze is dull powder until the kiln melts it: --raw says how much paler it is then */
+  --glaze-night: #20409a; --glaze-pond: #7fb39c; --glaze-penny: #6d3b22; --glaze-milk: #f3efe4;
+  --glaze-yolk: #e8aa2c; --glaze-frog: #2f7a4d; --glaze-soot: #2a2928; --glaze-plum: #7d3350;
+  --glaze-powder: #ded6d0;
+
+  /* Heat, the way it looks through the peephole. Below 500 °C a kiln is dark, and still burns a hand */
+  --heat: var(--second); --on-heat: var(--second-foreground);
+  --heat-cold: #353b39; --heat-black: #3b2622; --heat-red: color-mix(in oklab, var(--second) 34%, #3c0c08); --heat-cherry: color-mix(in oklab, var(--second) 72%, #7a0c04);
+  --heat-orange: var(--second); --heat-yellow: color-mix(in oklab, var(--second) 34%, #fff0a4);
+
+  /* The hours of a firing as bars on the page, each at least 3 : 1 against it. Later: nobody has measured it yet. Cold: painted, like the time it opens */
+  --hour-black: var(--heat-black); --hour-red: var(--heat-red); --hour-later: #7b746f; --hour-cold: var(--paint);
+
+  /* A pale pot would melt into a light page, and a dark one into a dark page or a dark kiln. Only those get an edge, in a deeper or a paler
+     shade of their own color. In pixels, and half of it lies under the pot */
+  --edge-pale: 3px; --edge-dark: 0px;
+
+  /* The kiln and the shelves */
+  --steel: #9aa3a0; --steel-dark: #5e6664; --brick: #e3e0d8; --plank: #59605e; --plank-front: #464d4b;
+}
+/* The one glaze that a dark page would swallow is a little paler there */
+.dark { --hour-black: #96594a; --hour-red: #b5452b; --hour-later: #8c8580; --edge-pale: 0px; --edge-dark: 3px; --paint-on-light: var(--primary-deep); --glaze-soot: #4a4744; --paint: color-mix(in oklab, var(--primary) 62%, #ffffff); --picked: color-mix(in oklab, var(--primary) 42%, var(--card)); --plank: #6d7573; --plank-front: #59605e; }
+
+@theme inline {
+  --color-paint: var(--paint); --color-paint-on-light: var(--paint-on-light); --color-picked: var(--picked);
+  --color-clay-wet: var(--clay-wet); --color-clay-dry: var(--clay-dry); --color-clay-bisque: var(--clay-bisque); --color-clay-stone: var(--clay-stone);
+  --color-clay-speck: var(--clay-speck); --color-clay-shade: var(--clay-shade); --color-clay-shine: var(--clay-shine);
+  --color-heat: var(--heat); --color-on-heat: var(--on-heat);
+  --color-steel: var(--steel); --color-steel-dark: var(--steel-dark); --color-brick: var(--brick); --color-plank: var(--plank); --color-plank-front: var(--plank-front);
+}
+
+/* The main button is one pull of a loaded brush: it lands round on the left and runs dry on the right. The paint lies behind the words, so
+   the focus around the button stays whole */
+:root { --brush-start: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 52' preserveAspectRatio='none'%3E%3Cpath d='M22 0H12C5 0 6 5 3 8 0 13 3 19 1 26 0 34 4 40 3 45 6 52 13 52 22 52Z'/%3E%3C/svg%3E"); --brush-middle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 52' preserveAspectRatio='none'%3E%3Cpath d='M0 0C18 2.200 34-.500 52 1.400 70 2.600 84 0 100 0V52C82 49.800 66 52.500 44 50.800 26 49.600 14 52 0 52Z'/%3E%3C/svg%3E"); --brush-end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 52' preserveAspectRatio='none'%3E%3Cpath d='M0 0H11C17 1 15 4 20 6L12 9.500 24 13 15 18.500C22 20 20 25 25.500 28L14 31.500 22 36.500 12 41C18 43 15 48 9 51L0 52Z'/%3E%3C/svg%3E"); }
+[data-button="brush"] [data-slot="button"][data-variant="default"]:not(:disabled) { isolation: isolate; background: none; border-radius: var(--radius); }
+[data-button="brush"] [data-slot="button"][data-variant="default"]:not(:disabled)::before { content: ""; position: absolute; z-index: -1; inset: -1px -5px -1px -3px; background: var(--primary); mask: var(--brush-start) left / 22px 100% no-repeat, var(--brush-end) right / 26px 100% no-repeat, var(--brush-middle) 21px 0 / calc(100% - 46px) 100% no-repeat; transition: background-color var(--time-press); }
+@media (hover: hover) { [data-button="brush"] [data-slot="button"][data-variant="default"]:hover:not(:disabled)::before { background: var(--primary-hover); } }
+
+/* Where you are in the menu: a short line of the same brush under the word */
+:is([data-nav="brush"] [data-slot="top-bar"] nav, [data-nav="brush"] [data-slot="bottom-bar"]) [aria-current] { position: relative; background: none; }
+:is([data-nav="brush"] [data-slot="top-bar"] nav, [data-nav="brush"] [data-slot="bottom-bar"]) [aria-current]::after { content: ""; position: absolute; inset: auto 12px 2px; height: 7px; background: var(--paint); mask: var(--stroke) center / 100% 100% no-repeat; }
+:root { --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6C1 3 5 1.500 12 2 40 3.500 66 1 98 2.500L92 5 97 6.500C70 6.500 48 9.500 14 9 7 9 3 8.500 2 6Z'/%3E%3C/svg%3E"); --dab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 6C5 2 11 1 14 4 17 7 16 13 12 15.500 8 17.500 3 15.500 2 11 1.600 9 2 8 3 6Z'/%3E%3C/svg%3E"); }
+
+/* How far something is: one painted dab for each step */
+[data-prog="dabs"] [data-slot="progress"][data-steps] { width: calc(var(--steps) * 20px); height: 16px; border-radius: 0; background: var(--switch-off); mask: var(--dab) 0 0 / 20px 16px repeat-x; }
+
+/* A card is a slab cut by hand: no two corners are the same */
+[data-card="slab"] [data-slot="card"] { border-radius: 10px 26px 14px 30px / 24px 12px 28px 14px; }
+
+/* What needs you is a red number. Orange stays for heat */
+[data-slot="badge"][data-variant="count"] { background: var(--destructive-fill); color: var(--knob); }
+
+/* A board that things stand on, seen from the front: its top and its edge */
+.plank { height: 14px; background: linear-gradient(var(--plank) 5px, var(--plank-front) 5px); border-radius: 2px; }
+.plank[data-hot] { background: linear-gradient(color-mix(in oklab, var(--heat) 80%, #ffffff) 5px, var(--heat) 5px); }
+
+/* Something lands on its board, a little too hard. Once, when it's new there. 420 ms, because people came to see it arrive */
+@keyframes land { from { translate: 0 -46px; opacity: 0; } 62% { translate: 0 0; scale: 1.05 .93; } 82% { scale: .98 1.03; } }
+.lands { transform-origin: 50% 100%; animation: land 420ms var(--ease-out) both; }
+/* The needle draws the tag, line after line. Slow on purpose: it shows what to do, and nobody waits for it */
+@keyframes scratch { from { stroke-dashoffset: 1; } }
+.scratching [data-part="scratch"] { stroke-dasharray: 1; animation: scratch 160ms linear calc(var(--n) * 70ms + var(--late, 0) * 700ms) both; }
+/* A pot is turned over like a page: one side leaves, the other comes */
+.turn { display: grid; }
+.turn > * { grid-area: 1 / 1; transition: opacity var(--time-show) var(--ease-out), scale var(--time-show) var(--ease-out); }
+.turn > [data-away] { opacity: 0; scale: 1 .9; pointer-events: none; }
+
+/* Inside a kiln it's dark, also by day */
+.edges-in-the-dark { --edge-pale: 0px; --edge-dark: 3px; }
+
+/* A pot in a kiln that can be pressed */
+.kiln-pot { cursor: pointer; outline: none; }
+.kiln-pot:focus-visible > rect { stroke: var(--clay-shine); stroke-width: 6px; }
+
+/* The animals can also be only scratched */
+[data-animal="needle"] [data-slot="animal"] [data-part="brush"] { display: none; }
+[data-animal="needle"] [data-slot="animal"] [data-part="needle"] { display: block; }
+/* Small words on a chosen tile get their color from the tile, not gray over blue */
+[data-slot="tile"]:has([data-state="checked"]) .text-muted-foreground { color: color-mix(in oklab, var(--foreground) 82%, var(--picked)); }
+/* A last word never stands alone on its line */
+main p { text-wrap: pretty; }
+[data-slot="avatar-fallback"] { background: var(--picked); }

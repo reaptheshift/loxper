@@ -94,7 +94,7 @@ Words are crossed out only in a list of things to do. Elsewhere a tick is enough
 
 One per app, and **most of the effort goes where people arrive, wait and finish.** Rows, fields and tables get sections 2 to 4 and nothing more.
 
-It comes from the look the owner chose:
+In Studio the owner sees it on their own screens (`design-quality` → `studio.md`). Without Studio it comes from the look they chose:
 
 ### Three dashboards to choose from
 
