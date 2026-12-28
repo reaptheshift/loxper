@@ -158,7 +158,274 @@ What counts as "works really good" is Claude's suggestion:
 - **Questions are sentences people recognize themselves in** ("They're a little afraid of the bill"), never design words.
 - **The result goes straight to the agents.** Nobody copies a prompt by hand.
 
-## To settle in the next session
+## Settled (the owner, 2026-12-28: "Yes to all and go")
+
+This wins over everything above where it differs. The list it answers is below, kept as it was.
+
+1. **When it opens:** after the map of screens, before the plan.
+2. **The test app is a landlord with 12 flats** (who paid, what's broken, which contract ends), not the dentist: a day by chair is almost the workshop's day by stand. **Twelve building blocks:** menu, header, main button, big number, row, card or cell, view over time (a day or months), state label, details, form, empty screen, message. Sign-in is made from them.
+3. **No agent draws their main screen at the end of the builder.** The real first screens come at the end of M01. Replaces answer 30.
+4. **The website version comes later.** The builder reads one data file and nothing else, so the same code can work there.
+5. **The small film is the app itself playing,** not a video file.
+6. **What they already have:** three answers (keep it, could be better, don't have it) for the logo, colors, font and photographs. The name is final or a working name. A website and a brand book are yes or no. Added: **an app or design they already have**, and **what it must not look like**.
+7. **Seven steps, about 9 minutes** as a guess: what we know ½, what you have 1, feeling 2, logo and colors 2, style 1½, details 1½, finish ½. The gray version measures it.
+8. **The one idea that's only theirs:** the agent draws one thing from their world before the builder opens. In Artistic their own sign is the 3D object. While people choose, nothing is drawn.
+9. **Nobody is asked twice.** The chat keeps the questions about the work (who, how often, on what, mistakes). Apps they like, the brand and photographs move to the builder.
+10. **Sveta guides them.**
+11. **The open page in the menu is neutral in all five styles.**
+
+### Found while making the gray flow (Claude's, for the owner to judge)
+
+`builder-flow.html`: every step with its real words, two made-up apps (12 flats, the workshop), three people (has nothing, a few things, everything).
+
+- **One arrangement per style makes siblings.** With the same arrangement, the two apps looked like one app with other words. So the data file also says **what leads the main screen** (the day, or who is late), and each style arranges itself around that. The gray version has two such leads. How many the real one needs is for the plan.
+- **The idea and the sign do most of the work.** The key cabinet and the wheel are what people remember, so the drawing the agent makes before the builder opens has to be good. In the gray version both were drawn by hand.
+- **The same guess as ours needs no second press.** Only when they differ do people choose: stay, or take ours.
+- **A choice that changes nothing visible is a dead button.** How lively it is shows only when something happens, so choosing it makes something happen.
+- **Their words stay theirs:** whoever chose "with a smile" keeps it in every style, unless they make it calmer.
+
+## The first gray flow was too much (the owner, 2026-12-28)
+
+This wins over everything else in this file where it differs, also over **Settled**.
+
+> It doesn't look right because it's too, I must say, I don't understand what is the screen on the right and what does it do. What is the point of it? Like, it's not good. The UI UX is not good. I don't understand what the banner is. I don't understand it. You can change, you can type the font, which is stupid. I don't understand. What is the point? I cannot, I don't honestly understand what you wanted to ask me. The UX is, most of the things I do not understand how do they work. It's just bad overall, you know. I honestly don't understand. How does it work and what is the point? It was so confusing for me to use. Like, multi-step, question by question. No more than 2 questions asked. Or let's say 3. No more than 3 questions asked. Remove all the unnecessary detail. Don't show the screen until we fill up all the details. Make sure color picker is there. Make sure that the font selection is visible and like brand book or something like that. Not sure how we should progress with this. Like, we should, there is so much things that it confuses me. I don't even know how to use it.
+
+**What the owner decided:** one question per screen, three at most, no app on screen before they're answered, a real color picker, fonts people can see, a brand book, and nothing that isn't needed.
+
+**What Claude made of it** (`builder-flow.html`, waits for the owner's yes):
+
+1. **Do you already have a logo or a brand book?** Add it, or start fresh. The first color comes from the logo.
+2. **What's your color?** A color picker, five to start from, or the colors of their logo.
+3. **Which font feels like you?** Five fonts with their app's name written in each, or their own file.
+
+Then **their app in five looks**, one large and five small to choose from, and at the end **one page like a brand book**: logo, color, font, look, each with "Change".
+
+**What this drops:** the questions about feelings and the pairs (answers 14 and 24), the app next to the questions (23), apps they like and what it must not look like (27, Settled 6), mixing two styles and the details (17 to 19), our own recommendation (21), the app playing by itself and the small film (15, 32, 33, Settled 5), Sveta as the guide (6, Settled 10; can come back with Loxper's look), and the seven steps (Settled 7). People find the feeling by seeing their app in the five looks, not by answering questions about it.
+
+**Still to do in the real one:** the agent reads the brand book (the draft only takes the file), and the fonts come with the builder (the draft loads them from Google). Check that each font has numbers of equal width and every letter their language needs.
+
+## After the short flow: the agent designs it, no templates (the owner, 2026-12-28)
+
+**In discussion, nothing here is settled yet except the owner's own words.** Dictated.
+
+> These screens are like really low fidelity, and I think people can decide and will decide the most creative ones, which is not like the best possible thing for them to see, you know. And the name Ključar is not like the best. I mean, I'm not even sure how is the name decided. It needs to be asked by an AI agent before he comes to the design studio, you know. And the low fidelity version, precise, homely, etc. I see what you have in your mind, and there is a problem that I also, for example, I choose precise, and when I click change the color, the font, the everything else, like a lot of different things are like changing, etc. Not honestly sure, like I need to go back and do everything instead of like changing it on the spot. And also one of the like really cool things is regarding the button design. You have like a million different button designs with shadows, without shadows, appearing in this sense, appearing in this sense. We need to like have that figured out, so not every single button looks the same. They like all look different, etc. And we need to like choose how are we trying to build everything, in which specific order, and how does it actually work. You know, the screens are too low fidelity, if you ask me. Like, and for example, homely for the active rents, like it has, I'm not sure, man. It has like grayed out version, which doesn't fit at all. You know what I'm trying to say here, what I'm trying to tell you. Like, we really need to sit down and just think how we can, in the best possible way, present the solution to the user, so he knows what is he selecting and what is he building exactly. That is like the most important thing that we're trying to convey here, but I'm not sure how it will actually behave. Maybe we can try it with a app straight from the bottom, but I would love to discuss this with you. And is this enough for the choices that we're selecting? Because you're not asking now, hey, what about the user who comes? Like, you're not asking those questions about statements and other things like, hey, do you feel this? Do you feel this? Etc. Who uses it? Who is the target persona? Like, who is the people who are gonna use it? Is this for you? Is this client project? Is this MVP? Which branch does it support? Like, and on that you can get like recommended colors and recommended fonts and all the different things based on the questions that you answered, and the AI can figure that out. Like, we don't need to templatize this. This is extremely important. The agent, like, we should communicate through HTML to an agent, whichever one we're using, based on the answers that we give, based on our skills and rules, everything that we told in the HTML about our brand, what are we trying to build, who are the people, what is the most important, when all the brand questions and everything else is filled up, when you present the font, when you present the logo if you have, and everything else, and the fonts if you already have them, and all the questions, it should start working. The agents should start like planning out, fidgeting, etc. Like, we should show like a loading screen, something like that. And then we should have the option to like basically present, hey, we think this is the best possible route for you to go, and then maybe you could change each and every one of them, and maybe some we should show the first glimpse of his app, like how does it actually look like, etc. But I'm not sure if that's even possible, and will it actually fit and work with our workflow, which is also really important. And for the questions where you need to type, I would really suggest to have voice input through one of the open models, such as I think one of the open models is like Whisper Large V3 Turbo, or Whisper, like something like that, or Parakeet V3, something that has a lot of that can help us talk nicely and work nicely, so we don't have to copy paste and write anything by hand. That is something that I had in my mind, and maybe I'm just thinking, I'm not sure if this is an overkill, having a small grammar LLM that will just improve the grammar if something doesn't sound correct, or if something is misspelled, or if I'm mentioning 5 times one word or something like that, you know.
+
+**Checked for the discussion:** planning's intake checklist (`discovery-questions` → `intake.md`) never asks for the app's name. The game already starts Claude, Codex and Cursor from a page on the person's own computer (`game/app/game-agents.mjs`). Parakeet TDT 0.6b v3 (CC BY 4.0) covers 25 languages, Croatian but not Serbian. Whisper Large V3 Turbo (MIT) lists Serbian, 1.5 GB, or 547 MB compressed for whisper.cpp. How well it hears the owner's Serbian isn't tested.
+
+### Agreed, and tried on a real app (2026-12-28)
+
+The owner: "Yes, I agree. I think this is a really nice way of building". So: the agent designs the app and recommends **one** direction with reasons, others only when asked; more than three questions in all are fine, still one per screen; everything can be changed on the spot. What they added:
+
+- **People see it before they press build:** "Not like low fidelity wireframes, but everything without backend, without any functionality." The front-end screens are made first, by several agents at once, and reused in the build.
+- **Voice: Whisper Large V3 Turbo,** which the owner already uses. Loxper suggests the download, because people will talk a lot in the forms.
+- **Fonts come from Google Fonts, searched again for each app,** never the same one again and again. The agent says why this one, lists its pros, and **checks that it has the letters the people use**, Latin and Cyrillic.
+- **The test app is Yeti** (in Serbian Jeti; `../yeti`, built with an earlier Loxper). Its own screens aren't used, only its PRD and brief. Nothing in it was changed.
+
+**The first trial** (it became the board, see the next part)**:** a proposal, then five working screens in Serbian (my courses, a lesson, homework review, where the students are, the course builder), light, dark and on a phone. Color, font, buttons and corners change on the spot.
+
+**Learned:**
+
+- **Google's list isn't enough to know the letters.** Fredoka is listed with extended Latin, but its file has no č, ć or đ (it was in the short flow, wrongly). Nata Sans has every letter, but its Đ is drawn wrong. So: read the font file, then look at the letters.
+- **One idea that also does a job makes it theirs.** The mountain is progress for the student, and shows the teacher where people get stuck.
+- **All buttons from one place** (`btn()` in `draw.js`), so one choice changes every one of them.
+- **Whisper runs with whisper.cpp:** one sentence in a synthetic Croatian voice, written down without a mistake in 2.3 seconds on the owner's Mac. Real speech and the microphone in the page aren't tried yet.
+
+**Not proven yet:** whether another agent draws the next screens this well from the finished ones, and how much of this HTML and CSS survives in the real build (Next.js).
+
+### The owner on the five screens, and the board (2026-12-28)
+
+> Okay, it's good, but listen. I see what you did. I see what you did and what's up, but it was like unimaginable for me to see what you actually, how does it actually work, and like what is the actual point there. I mean, I don't understand it, to be honest. I see my account, but I honestly do not understand, because not a lot of screens have been built. I think it's fine, but the overall app is not interactive, and I would really appreciate to have like a lot of different screens, like you have it in Framer or Webflow. You have like different screens placed, like different devices, mobile, tablet, desktop, and then you can have like all the different screens you can actually see, and the change the look needs to be more, how can I say it? It needs to be pointed out more, you know, it needs to be pointed out more so we can actually see how does it look. I understand that it looks like, that I have a different look for student, teacher, it's fine, but you know, like we should definitely like see. I like what you did, I cannot lie, but the overall design preview and how can you actually see it, that should be a really good thing that you should have. And I think you didn't, I'm just thinking about this, you didn't cover some of the aspects. Maybe that's not written in the PRD or in the app plan or whatever you have on your mind. Because of this, like student, teacher, like for teacher, what if I want to open another course or something like that? What happens there? Then what happens if I wanted to what happens if I wanted to see like different screens? I'm not sure how to present this. We're definitely going the right idea. We're definitely going the right direction, I must say. Yeah. So with that in mind, can we like try to see what you can come up with? And I'm just thinking, what is the exact part where we should ask for a design? Because when you explain like the whole app and when you explain like a lot of different things, this is really important. I'm not sure if we should do that when we plan out all the milestones and where the whole app idea is just there, or should we do that before the milestones? The most logical decision to me is after we plan out all the milestones, we'll exactly know what the app needs to have in order for it to function correctly. And then we can ask, hey, do you have a design for this or not? Like, etc. If you don't have a design, of course, we can build it for you. And then we can like create mock-up screens before committing to a full build. This is how I'm actually imagining it, you know. The same thing goes for the website, but of course it's much lighter because websites can be built 10 times faster. This is what I'm thinking about. I like what you did. I cannot lie. I really like what you did.
+
+**What it means:** the direction is right, but five screens one at a time don't explain an app. People need to see all of it, on every device, and see that changing the look changes all of it.
+
+**What was made of it:** `jeti-look/index.html` is now a board, `jeti-look/app.html` is the app it shows.
+
+- **26 screens in five stories** (getting in, Marko learns, Ana teaches, you run Jeti, empty or wrong), next to each other, on a desktop, a tablet, a phone or all three. Drag, scroll, pinch, or press a name in the list. Pressing a screen opens it, and the app works from there.
+- **"Change the look" is always open and big:** color, light and dark, buttons, letters, corners, and how much of the yeti people see. Every choice is on every screen at once, and "Show me where" makes the screens point at what it changes.
+- **What was missing:** a teacher's several courses (a new one, publishing, sections that open later), editing a lesson, adding students one by one or from a list, one student, the school's own name, logo and color, the owner's side (schools, accounts), signing in, and what people see when there's nothing. The PRD had all of these; the first trial just didn't draw them.
+- **Still not drawn:** the legal pages, and the emails besides "you're enrolled".
+
+**Learned:** the board is how people check the plan, not only the look. The question about a second course came from looking at screens. So the screens have to come before the plan is approved.
+
+**When to ask about the design. Settled (the owner, 2026-12-28: "when they're drafted but not approved. I think that's the most reasonable"):** the owner's idea (after the milestones), with one change: after the milestones are **drafted**, before they're **approved**.
+
+1. The idea, what exists of the brand, the features. One early question stays: do you already have a design? It decides the template (`intake.md`, Design ◆).
+2. The milestones as a draft, so it's known which screens are needed.
+3. No design: the agent makes the mock-up screens. First it says **how it understood the app** (from the milestones and the answers), then **what it recommends and why**, and only then comes the board, where the person changes the look.
+4. What the screens show to be missing goes back into the milestones.
+5. The plan and the screens are approved together. Then the tasks, then the build, which starts from these screens.
+
+For a website the same order, lighter: the pages on one board, one round. In `/plan-project` this would replace steps 4b to 4d and sit between 5 and 6. It changes what was settled below in point 1 (after the map of screens).
+
+**The owner on the board (2026-12-28):**
+
+> One thing, we should have the option to expand the whole screen and view it full screen if we don't have.
+>
+> Yeah, I also agree with you about the design when they're drafted but not approved. I think that's the most reasonable. Approach to have in this scenario. I think this is a pretty good approach, but we need to orient the user and tell him, hey, based on all the milestones and everything that you answered, etc., here is how we understood your app should look like, and here is our recommendation. And you should have like the design or visual picker somewhere where you can actually like plan out and change different and certain things about your app and things like that, you know.
+
+Made: **Full screen** for the board and for any single screen (Escape or a button goes back), and two short pages before the board: how we understood it, then what we recommend. "Why we recommend this" in the look panel opens them again. **Not there yet:** saying that we understood something wrong, and changing what's *on* a screen, not only its look. Both need the agent to answer.
+
+**The owner on the arrows (2026-12-28):**
+
+> Okay, so here is another thing that I would love to tell you. You need to use arrows, like flow arrows, going from direct point of interaction to the screen. Like if you click a button, it should start from that button and it should lead to another screen. This is how I view it, you know? This is how I view it. Can you please implement that?
+
+Made: 25 arrows, each from the exact button to the screen it opens, on every device (`LINKS` in `board.js`). They run between the screens, never over another one, and they can be switched off. **The rule for Studio:** an arrow is only drawn when pressing that button really opens that screen, and a test presses every one of them. That check also found a real mistake: two buttons that were invisible on phones.
+
+> Hey, just one small correction. The lines are like dark. I see what you did there. But can we make them not as dark as possible? I mean, if we highlight, I'm not sure how it's working, but if we highlight and hover over the screen, then the arrows and the lines should appear. I mean, it works like that, but the hover is not like really precise, if I must add, you know what I'm trying to say here. And this should go for all of it, you know?
+
+Made: the lines are quiet by default, and only what's pointed at comes forward. A button brings up its one arrow and marks the screen it opens, a line brings up itself, and anywhere else on a screen brings up the arrows that start in it.
+
+### Speed, a chat on the screens, and the style guide (the owner, 2026-12-28)
+
+> Hey, is there a way how can we make this more performant, especially the page viewer side of things? How does it actually view? How does it actually perform? I would love to see that. Do I have an idea how we can do this? What is the best possible approach here? And how do you actually view this? It's going to be a lot useful to me. And also, I wanted to ask you another thing. This is pretty good if you view the screens. Now, my question is, do you think, because probably the user will see his whole app before he starts building it out, etc. I wanted to see, is it possible to have Sveta somewhere, an agent, where you can when you hover over the screen, you can ask AI about the changes, and it will actually communicate with the agent that you're currently running in VS Code, whatever, and you can ask him directly, hey, can you maybe do changes for this exact file, do changes for this, and you can select smaller and different elements of the page itself, because maybe you want to animate this, you want to make this better, you want to do all of the changes before you progress with a full-blown design. This is what I wanted to ask you, because the point is we can improve the design and the overall animation bit up till one certain step, and then probably the user will love to have something animated, something on his own, something that he's like. And I would love to have some Sveta chat where you can select his screen, ask an AI agent to do the changes, and then the AI agent will do the changes exactly on that page. And also what I would really love, this, and I think this is really important, is to build a style guide. Regardless what we're building, we need a style guide, how every single traditional app works. You'll have a style guide where you can actually see all the buttons, all the headings from H1 to H6, all the spacing system used, the colors, color tokens, all the different things there, animations, maybe not animations, but let's say we really need to build out the style guide, headings, containers, with them being visual, for example, nav bars, footers, notifications, modals. You have a style guide, a visual representation of everything that you built, and you can change them. You can change them immediately, and you can do all the things there. You can change them immediately. You don't have to go into smaller details, etc. But you can change them immediately and change certain things. You can also see scroll bars, highlights of the text and the app that you're using, because somebody would love to highlight the text, checkboxes, radio buttons, FAQs, accordions, all the different components that we're going to use in the app need to be put in the style guide page. And you also need to have Sveta as your orchestrator agent or your design agent. You might have a specialized design agent called David or something like that. I don't know how to call him. And he can have his own character where you will communicate with him and he will do all the changes for the app itself and the screens that you're presented with before you commit to a full-blown build. This is how I imagine it working out, basically.
+
+Made:
+
+- **Speed.** What was slow: the browser painted every screen again at every step of a zoom. Now it moves one finished picture and draws sharp when the board stops, and only 40 screens out of sight stay alive. Zooming out with 78 screens went from 50 to 17 ms a picture (17 is as smooth as a 60 Hz screen gets). With 312 screens (an app four times bigger) it loads and rests, but the movement there wasn't measured after the change. `index.html?speed` shows the numbers live.
+- **A chat on the screens.** Point at a screen or at a part of it and say what should change. `studio.mjs`, a small server only for this computer, hands the words to the agent in VS Code and brings the answer back, with Undo. The agent hasn't listened to the owner's words yet: it waits for their yes.
+- **The style guide:** every part of the app on one page, each changed at once on all screens, with the number of screens it's really on.
+- **The design agent:** a pixel robot with a beret and a brush. Working name David, in one place (`david.js`, `WHO`). Suggested: **Bojan** (*boja* is color), so it sits with Sveta, Rade, Toma, Vida and Spasa. Not decided.
+
+### The type scale, the pieces, the list and shadcn (the owner, 2026-12-28)
+
+> Hey, just one thing. Fonts, like the majority of what fonts you're actually using, especially like smaller fonts, etc., and headings. If we should have a heading scale, and we should have a respectable heading scale that we are like using for our own purposes. You know what I'm trying to do here, what I'm trying to convey here. So that's like a really, I would say, a really, really important thing, if I may add. Also, what I would love to see is on the style guide page, I should be also able to select like different specific elements like text inside of the bottom or something like that, you know, what I'm trying to convey. That's like really important. Also for screens and style guide, we should also have like different, how may I say this, like different icons there, and the tab on the left side, like the side menu, I'm not sure how can we structure them so they actually appear to look really good and behave like really, really good. For example, like pages should be listed out, and then each and every page should have like different flows, because in the end, I think those are flows, but correct me if I'm being wrong, don't just blindly implement. For the style guides, we should have like all the different things listed better. I'm not sure how to go with this, but you know, like I'm just thinking like inputs, buttons, text fields. Right now it's, you have field, but you see what I'm trying to do, you know, and as I can see, for some reason, the selects weren't done natively using shadcn, which was one of my core recommendations if you're gonna build something, which I think it's like really important, especially if you're gonna view how your app looks like. So do you have like any ideas how we can make this like appear better and just work, I don't know, better? I mean, we need to test it out with the whole app. How does it actually work? But yeah, I'm just speaking it out here. I'm just giving you some of the ideas that were on my mind.
+>
+> And also, do you think we'll get a massive increase in speed if we run with WebAssembly for the viewer and all the other elements, or do you think that would be an overkill?
+
+Made:
+
+- **One type scale.** There were 13 sizes chosen by hand, and H4 was as big as text. Now text is the base (17) and every step is 1.2 times the one below: H5 17, H4 20, H3 24, H2 29, H1 35, the big one 51; Small 15 and Tiny 14 below. Nothing is smaller than 14, line heights and room between letters follow the size, and phones get smaller steps. How fast it grows is one choice (Quiet, Clear, Loud), and any size can still be set by hand. Studio's own screens have a scale too (15, times 1.2).
+- **Pieces inside a part.** The words in a button, the name of a field, the arrow in a Select: point at it, press it, and change its size (steps of the scale), boldness and color (the app's named colors, so nothing falls out of the system). It says when words can't be read.
+- **The list.** The owner asked for pages with flows under them, and to be corrected if that's wrong. Turned around, because a flow goes through several pages and one page can be in several flows: **flow → its pages → what opens on a page**, and the page you're at says where it leads. Flows have the person's face, parts have signs.
+- **The parts by their usual names:** Button, Text field, Text area, Select, Checkbox… "Field" is now three parts that are designed together.
+- **shadcn's real Select** (Radix underneath, `ui.src.jsx`, built into `ui.js`: 333 KB, 110 KB compressed). It's loaded only where the app is used, so the board stays as fast as it was. **The other parts are still ours in HTML.**
+
+**WebAssembly: no.** The time goes into painting, not into our code, and WebAssembly can't paint HTML. Figma gains from it because it draws everything itself; then the screens would no longer be the real thing.
+
+**Suggested, waits for the owner:** in the real Studio every part comes from shadcn, dressed in the app's look, and the style guide shows the app's own component files. Then what people approve is what gets built, not a copy of it.
+
+**Mistakes found on the way:** a big app loaded one screen over and over without end; screens kept the old look after coming back from the style guide. Both fixed.
+
+### Bojan, the emails, the browser view, and the way into the workflow (the owner, 2026-12-28)
+
+> I think Boyan is a good choice, but Boyan also needs to be a robot. And why did I choose David? Because David was the famous artist, if you remember. No, Da Vinci. I don't remember. So Boyan is a good thing to have in mind. So yeah, every part should come for a CDN. And I think there is realistic opportunity to work on this and have it like placed, etc. And how does it actually work? I think it is fine. Pretty much. It looks like pretty fine. Like a lot of the parts, etc. Email design and supporting designs. Like we should really see it. How does it actually look in the email part of thing? And we should have the expand button where we can see how the whole screen looks like expanded, like we are actually viewing it from the browser. Full screen is okay, but sometimes full screen is not the best option because it doesn't convey how we would actually realistically use the app. That is like really important. Now, style guide, I think, should be built first, and that is when we confirm the style guide and how everything is being used. A rule should be written or skill, like always use this, do not invent new colors, do not invent new styles, etc. This is like really important. And also maybe regarding the style guide, we should have some like agentic notes or something like that. For example, like do not use dividers, do not use this, etc. So that is really important when it comes to the design. Also, I would say one realistically really important thing and really important decision here that I would love to have in mind is animations and pictures inside of the app itself. For example, I really do like what you did right now, but it doesn't feel realistic. You have the logo, but you always use the logo and you didn't create your own character based on the logo. And the overall web app is playful. That is, it has a mascot, so we should try to do this. If we have some realistic images inside of the app, etc., we should use like the free and open source versions just to represent on the app itself and how does it actually look and behave. Now, what is also, I think this version is pretty good. You should have like Ask David. You should have his small, or when we hover over the screen, you should have like Ask David and he should be animating, like doing something like that. And if you click Ask David, you can immediately type inside of the browser because I cannot type right now. So yeah, I'm just thinking what is the best possible option to do here. And if I am seeing this correct, everything here that I view should be fine. I hope, one thing, I really do need a concrete way. How can we apply all the design rules and skills and everything that we talked about anti-AI slop design and all the other things? How can we implement it in our own workflow? So it's actually there, so it actually can help us build better apps during the design phase. I think we should have, like when we do plan out all the things, all the milestones, it should ask us, okay, do you have the design for this already or not? Maybe the thing is, we should ask the user, hey, do you have a design for this or not? If they say, hey, I don't have a design, then you say, okay, no problem. We're going to plan out the whole app and then you're going to see what design that we came up with. And if they have a design, they can like put the context so we have a bigger context when deciding. That is like a really important decision. And the thing is, sometimes their design can be like unfulfilled. When I say unfulfilled, I mean sometimes it can miss some of the screens. Based on their design and their design system and everything that they provided, we also need to invent some screens if they're missing, especially some smaller elements like pop-ups, tooltips, etc. That is what I would love to see and have in mind. And the third thing, using this same mechanism and everything that we have, let's invent and let's think of how the whole loxper studio should look like. Which colors should we use? Which fonts should we use? You have all the capacity, so you can prepare everything so we can run a separate agent and we can run this self-improving loop and self-creation loop, okay?
+
+**Decided by this message:** the design agent is **Bojan, a robot**. The **style guide is built and confirmed first**, and confirming it writes a rule every agent follows. The question "do you have a design?" comes **after the milestones are planned**, and missing screens and small parts are made from the design people gave us.
+
+"Every part should come for a CDN" was dictated, and read as **from shadcn**. To confirm with the owner.
+
+Made (`jeti-look/`, 37 screens, 33 arrows):
+
+- **Bojan the robot** (`bojan.js`), standing on the box where people type. **Ask Bojan** appears on the screen they point at, he waves, and typing works at once. If the page is opened as a file, the words go along to the running Studio.
+- **Browser view** next to full screen: a browser window with an address, back, forward and reload, at its real size. A tablet and a phone get their own frame.
+- **Seven emails** in a mail program, light and dark, and pages for help, terms and privacy. The texts of the last two are invented.
+- **The style guide first:** the opening leads to it, then **Confirm**. That writes `design-rules.md`: always, never, the owner's own rules, and every value. Rules can be added, taken away and put back.
+- **Jeti himself** (`yeti.js`): the logo's head with a body, in nine poses. He walks up the mountain, cheers at the top, and stands on the empty, lost and closed pages. The logo is only a logo again.
+- **Photographs** on the courses, CC0 according to Openverse, listed in `photos/SOURCES.md`. The older faces and `scene.jpg` have no known origin: replace them before anything is public.
+- **No dividers** outside tables and the accordion.
+- **shadcn, proven** (`jeti-shadcn/`): Jeti's hardest screen from shadcn's parts, at most 0.01% of the picture clearly different, the keyboard works everywhere. Not carried over yet: the kinds of buttons, tabs, tables, tags and messages, and the pieces inside a part.
+- **The plan:** `studio-plan.md`. Waits for the owner's yes.
+- **Loxper's own look:** three directions by a separate agent, four rounds against `studio-look/judge.md`: Close up, Block by block, Taking turns (`studio-look/index.html`). The owner chooses first, then hears Claude's suggestion. Bojan is newly drawn there, in light blue.
+
+**Not checked:** real phones, Firefox, a screen reader.
+
+## Expand, loading, emails that work, and questions on a page (28 December, later)
+
+> Okay, here is one thing that I want to tell you. When we click expand, it should expand and hide like lessons and everything, and it should be like we are viewing the app, the whole app, you know? Like we shouldn't have a separate like nav bar, not like browser navigation inside or something like that. That's not what I had on my mind, but rather you understood what was on my mind, you know. And what is really important is having a preview of skeleton loaders, because you didn't show them anywhere, and they're, I think, really important for the apps themselves. How does it look? How does it feel, etc. You know, that is how I see it. And if you're presenting emails or something like that, make sure that those emails can really be rendered inside of the browser and other email clients. I'm not sure if the button that you have can be easily rendered. You know, that's what I have on my mind. But this is just, I'm just asking. So that is what I had on my mind. Okay. That is what I had on my mind, basically, as I understood this and as I understood everything. And can you open like a visual preview so I can answer all of the questions and everything that you prepared for me?
+
+**Decided by this message:** Expand shows only the app, with nothing of ours around it (this replaces the browser window from the message before). Loading is shown for every app. An email is shown only as it can really be sent.
+
+Made (`jeti-look/`, now 45 screens, 33 arrows):
+
+- **Expand:** the list, the top bar and the drawn browser window are gone. One small button stays, to ask Bojan or make it smaller.
+- **Loading:** a story of its own, "While it loads", with eight screens; "Slow connection" at the top, which makes the whole app load slowly while you click through it; a part "Loading" in the style guide. The gray shapes are measured on the finished screen, so nothing moves when the content arrives, and they appear only after 0.3 seconds.
+- **Emails:** the owner was right about the button. It was SVG and modern CSS, and Gmail and Outlook don't show that. All seven are made again from tables, pictures and written-out colors, with a separate button for old Outlook, checked against caniemail.com's data. `jeti-look/mails/` has each as `.html` and `.eml`.
+- **The questions on a page:** `studio-questions/` (`node ask.mjs`, then http://127.0.0.1:4641/): seven, one per screen, each with something to look at.
+
+**Not checked:** the emails in real mail programs, real phones, Firefox, a screen reader.
+
+## The seven answers from the questions page (28 December, 18:35)
+
+| Question | Answer |
+|---|---|
+| Which one is Loxper Studio? | **Close up** (also Claude's pick) |
+| How should it look while it loads? | **A wave** |
+| Is this the way through planning? | **Yes, like this,** with the note below |
+| How strict should the check be? | **Fix it, ask at the end** |
+| Is Studio a program of its own, and does Bojan join the crew? | **Yes, on its own** |
+| May Bojan answer in the Studio? | **Yes, while it's open** |
+| Shall I start building it into the workflow? | **Yes, start with step 1** |
+
+> The style guide should not be visible first. Like, we should first see the design, then the style guide. That is what I had in my mind. And I'm just thinking, like, are low-fidelity and medium-fidelity wireframes really needed here or not? I'm thinking maybe they are needed just to see if the whole functional part is correct. But I don't want to confuse people. by how everything works.
+
+And in the chat, right after:
+
+> And as the additional thing that I would love to tell you is definitely Studio should be a thing on its own, because sometimes we're going to use this workflow to build something that doesn't have a design. So it does make sense, if you ask me, for this to be a Studio. As I am currently viewing it and of course seeing it. So yeah, have that in mind, and yep, should be fine.
+
+**What it means:**
+
+- **People see their design first, then the style guide.** This replaces "the style guide is confirmed first" from earlier the same day. The values still exist before the first screen is drawn, as a draft only the agents see, so all screens agree with each other. Confirming the style guide is the last step, and it writes the rule. Jeti's board already goes this way.
+- **Wireframes: suggested no,** neither low nor medium fidelity. What they'd check, whether the app does the right things, is checked on the real screens, which can be clicked through with the arrows. In front of them stands one short list per role, in plain words ("Marko opens the email, chooses a password, sees his courses"), with one question: is anything missing? Confirmed the same day, see below.
+- **Studio is a thing of its own.** A project without screens never meets it, and the workflow works without it.
+
+## No wireframes, and step 2 starts (28 December)
+
+Asked: "Shall I leave wireframes out and start step 2, which turns Jeti's board into Loxper Studio, a program of its own that works for any app?"
+
+> yeah, please go and proceed with it.
+
+**Decided by this message:** no wireframes of any kind. One short list per role in plain words, then the real screens. And step 2 of `studio-plan.md`: Loxper Studio as a package, in `studio/`. Step 3 starts only after the owner has seen it.
+
+**What building it taught us** (28 December):
+
+- **The second app found what the first one hid.** Stalls is dark, has square corners and an underlined menu, and the script stopped at things Jeti never had: an avatar whose corner grows with it, a line drawn as a shadow, a room that stays dark in a light app. The script knows them now.
+- **Every color needs a name,** also the veil behind a dialog and a quiet button inside a panel. Without one, the project's own check calls Studio's work a mistake.
+- **An agent that draws screens makes small slips too:** a line between a sum and its total, a time field drawn by the browser. The script found both.
+- **Not tried yet:** Bojan answering for a whole conversation, a real build from `ready/`, several agents drawing at once, real phones, Firefox, and a screen reader.
+
+## The owner on step 2: both apps (28 December)
+
+> I like them both. Yet, of course, it's much better because it has a lot more ideas written there, but both are, I must say, really nicely done, both of them.
+
+("Yet" is most likely Yeti, dictated: the app shown as Jeti.)
+
+**What it means:**
+
+- **The look of step 2 is liked,** in both apps. Whether step 3 starts was asked separately.
+- **What makes an app good to look at is the ideas in it,** not only the finish. Jeti has 45 screens made from a real product's plan, Stalls 18 made to test Studio (Claude's reading). So Bojan should take ideas from the plan for every screen, and not just draw the screens that are needed.
+
+## The design earlier, and notes on the screens: step 3 starts (28 December)
+
+Asked: "Shall I start step 3, which adds Bojan and these design steps to the workflow's own files, without committing or publishing anything?"
+
+> Okay, but the part about the design, like sometimes if you have the design, it can be really cool and really useful to provide design earlier for context purposes, so you can understand how everything works and how everything is behaving, as I see. And if you don't have a design, first you can explain the app, and then you can be asked, hey, do you want us, hey, let's design the app together using the studio, where you can actually design all the screens, approve the whole plan based on the screens that you're seeing, and have some notes. That could be also really important on the design screen, like in reality what you would see in Figma. Approve some notes, and can be pretty awesome if you ask me. If you have the design, you can provide a design. The feel and look and feel should be remembered. Then you should be asked the questions. Then when all the questions are asked, Design Studio is again turned on, where all the screens that you have are designed, where you actually have the responsive design, and where you have the style guide and everything that was basically pulled from the design that you provided. That is how I see it.
+
+**Decided by this message:** step 3 starts, with a new order.
+
+- **The design is asked for at the very start,** not after the draft milestones (this replaces "asked only after the milestones"). It's read before any question, so the questions build on it and never ask what it already shows. How it looks and feels is written down and stays.
+- **Without a design:** they explain the app, answer the questions, and then hear "let's design your app together". Studio opens.
+- **With a design:** Studio opens after the questions too. Every screen they have is there, on a computer, a tablet and a phone, with the style guide taken from their design. What's missing is made from what's theirs.
+- **The plan is approved from the screens.** The milestones are drafted before, corrected by what the screens showed, and approved after.
+- **Notes on the screens, as in Figma.** Claude's reading: two kinds in one list. The person leaves a note on a part, and it goes into the plan ("only managers see this"). Bojan leaves one wherever he had to assume something or made something they didn't have, and they press "Yes" or correct him.
+
+## Step 3 is built (29 December)
+
+The owner, the evening before, while it was being built:
+
+> Maybe after you finish this, you can commit, push locally, and also, because I'm gonna go and lie to sleep, shut down my PC as well. You have my full access and control of that, okay?
+
+So nobody was asked anything during it. **These are Claude's decisions, not the owner's.** Each can be changed:
+
+- **Studio is for apps in a browser.** Websites, phone and computer apps, and existing projects that keep their look go the way they did.
+- **Without Studio** (no network, or it isn't on npm yet) planning uses the map of screens and the three dashboards, as before.
+- **Bojan is an agent of his own** (`designer`), on Opus with high effort. First one draws the base and the main flow, then up to three draw the rest at once, then one joins the ends, and somebody who knows nothing about it judges.
+- **At most about ten notes from Bojan** in a whole app, only where the answer changes what gets built.
+- **The built screens are compared with pictures of the approved ones** (`docs/design/screens/`). A visible difference without a reason goes back.
+- **Bojan's voice:** "Drawn." "Half drawn." "Blank." In Serbian: "Nacrtano." "Pola nacrtano." "Prazan papir." He isn't in the CLI's intro picture or in the game yet.
+
+**Tried on Bisque,** an invented shared pottery studio, from half a page of description (`studio/examples/bisque`; its owner and answers are invented too). `pnpm --filter loxper-studio bisque` opens it.
+
+## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.
 2. **Which complete app is the test.** Suggested: nothing like the workshop, with a main screen of another kind (a dentist's day, for example), so it shows whether the style holds on screens nobody drew before. And its main screen also in a second style, next to the first.
