@@ -1,0 +1,162 @@
+<!doctype html>
+<!-- The owner's questions about the visual builder (notes/visual-builder.md). Not shipped. Open in a browser, answer, copy, paste to Claude. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The visual builder: questions</title>
+<style>
+  :root { --page: #fff; --card: #f3f4f6; --over: #eaecef; --ink: #16181c; --soft: #50565f; --accent: #2456e6; --tint: #dfe7fd; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; padding-bottom: 120px; }
+  main, footer > div { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.08; letter-spacing: -.03em; padding-top: 64px; max-width: 20ch; text-wrap: balance; }
+  header p { max-width: 64ch; margin-top: 16px; font-size: 18px; }
+  h2 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin-top: 88px; } h2 + p { color: var(--soft); max-width: 64ch; margin-top: 6px; }
+  fieldset { border: 0; padding: 44px 0 0; min-width: 0; }
+  legend { padding: 0; font-size: 19px; font-weight: 650; line-height: 1.35; float: left; width: 100%; } legend + * { clear: both; }
+  .why { color: var(--soft); max-width: 70ch; padding-top: 2px; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
+  label.o { background: var(--card); border-radius: 12px; padding: 14px 16px; cursor: pointer; position: relative; display: block; }
+  label.o:has(:checked) { background: var(--tint); } label.o:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (hover: hover) { label.o:not(:has(:checked)):hover { background: var(--over); } }
+  .o input { position: absolute; opacity: 0; } .o svg { display: block; width: 100%; height: auto; border-radius: 8px; margin-bottom: 12px; }
+  .o small { display: block; font-size: 14px; font-weight: 650; color: var(--accent); }
+  .own { margin-top: 10px; display: block; } textarea { display: block; width: 100%; font: inherit; color: inherit; background: var(--card); border: 0; border-radius: 12px; padding: 12px 16px; resize: vertical; min-height: 48px; field-sizing: content; }
+  ::placeholder { color: var(--soft); opacity: 1; } :is(textarea, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .open { padding-top: 32px; } .open label { display: block; font-size: 19px; font-weight: 650; margin-bottom: 10px; } .open textarea { min-height: 88px; }
+  footer { position: fixed; inset: auto 0 0; background: var(--ink); color: #fff; } footer > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 12px; } footer span { flex: 1 1 150px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; min-height: 44px; padding: 0 18px; cursor: pointer; background: #3a3f47; color: #fff; } button.main { background: #fff; color: var(--ink); } button:active { transform: scale(.97); }
+  #out { position: fixed; inset: 5vh 5vw; width: auto; z-index: 2; }
+  svg text { font-family: system-ui, sans-serif; }
+  @media (max-width: 700px) { .options { grid-template-columns: 1fr; } footer span { flex-basis: 100%; } footer button { flex: 1; padding: 0 8px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>The builder where people find their look</h1>
+    <p>Pick an answer or write your own under it. What you don't care about, leave: “The rest: as suggested” fills it in. Your answers stay in this browser.</p>
+    <p>When you're done, press “Copy answers” and paste them into the new chat.</p>
+  </header>
+  <div id="all"></div>
+</main>
+<footer><div><span id="count" role="status"></span><button type="button" id="rest">The rest: as suggested</button><button type="button" class="main" id="copy">Copy answers</button></div></footer>
+<script>
+/* ---- Small drawings: only where a picture says more than the words ---- */
+const box = (x, y, w, h, f, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+const word = (x, y, t, f, s = 15, w = 650, a = "start") => `<text x="${x}" y="${y}" fill="${f}" font-size="${s}" font-weight="${w}" text-anchor="${a}">${t}</text>`;
+const pic = (inside) => `<svg viewBox="0 0 440 240" aria-hidden="true">${inside}</svg>`;
+const ROBOT = ["..aaaa..", ".aaaaaa.", ".a.aa.a.", ".aaaaaa.", "..aaaa..", ".aaaaaa.", "a.aaaa.a", "..a..a.."];
+const robot = (x, y, u, c) => `<g shape-rendering="crispEdges">${ROBOT.map((row, j) => [...row].map((p, i) => (p === "a" ? box(x + i * u, y + j * u, u, u, c) : "")).join("")).join("")}</g>`;
+const LETTERS = { L: ["1..", "1..", "1..", "1..", "111"], O: ["111", "1.1", "1.1", "1.1", "111"], X: ["1...1", ".1.1.", "..1..", ".1.1.", "1...1"], P: ["111", "1.1", "111", "1..", "1.."], E: ["111", "1..", "11.", "1..", "111"], R: ["111", "1.1", "11.", "1.1", "1.1"] };
+const pixels = (x, y, u, c) => { let at = 0; return `<g shape-rendering="crispEdges">${[..."LOXPER"].map((l) => { const from = at; at += LETTERS[l][0].length + 1; return LETTERS[l].map((row, j) => [...row].map((p, i) => (p === "1" ? box(x + (from + i) * u, y + j * u, u, u, c) : "")).join("")).join(""); }).join("")}</g>`; };
+const choice = (x, y, w, on, fill, text, r) => box(x, y, w, 34, fill, r) + word(x + 14, y + 22, on, text, 13, 600);
+/* A stand-in for the person's own app */
+const app = (x, y, w, h, c = "#e2560f", r = 6) => box(x, y, w, h, "#fff", r) + box(x + 10, y + 12, w * .2, h - 24, "#eceef1", r) + box(x + w * .2 + 22, y + 14, w * .3, 10, "#2b2f36", 3) + box(x + w - (w < 150 ? 32 : 58), y + 11, w < 150 ? 22 : 46, 17, c, Math.min(r / 1.5, 8)) + [0, 1, 2].map((i) => box(x + w * .2 + 22, y + 42 + i * ((h - 54) / 3), w * .8 - 34, (h - 54) / 3 - 8, "#f0f1f4", r)).join("");
+const LOOKS = [
+  pic(box(0, 0, 440, 240, "#16121f") + pixels(103, 34, 9, "#ffcf4d") + robot(48, 112, 10, "#ff9a2e") + box(150, 106, 250, 92, "#fff4dc") + box(156, 112, 238, 80, "#1f1a3a") + word(172, 144, "What is your app about?", "#f6e6c8", 15) + word(172, 170, "&gt; Bicycles", "#6ff0dc", 15)),
+  pic(box(0, 0, 440, 240, "#ffffff") + pixels(28, 24, 4, "#16181c") + word(28, 92, "What is your app about?", "#16181c", 24, 700) + choice(28, 114, 120, "Bicycles", "#16181c", "#fff", 8) + choice(158, 114, 120, "Clients", "#eff0f3", "#16181c", 8) + choice(28, 158, 120, "Food", "#eff0f3", "#16181c", 8) + choice(158, 158, 120, "Money", "#eff0f3", "#16181c", 8) + robot(334, 106, 10, "#ff9a2e")),
+  pic(box(0, 0, 440, 240, "#1b1730") + word(28, 42, "Loxper", "#f2c661", 19, 750) + word(28, 92, "What is your app about?", "#f5f0ff", 24, 700) + choice(28, 114, 120, "Bicycles", "#f2c661", "#1b1730", 8) + choice(158, 114, 120, "Clients", "#2f2950", "#f5f0ff", 8) + choice(28, 158, 120, "Food", "#2f2950", "#f5f0ff", 8) + choice(158, 158, 120, "Money", "#2f2950", "#f5f0ff", 8)),
+  pic(box(0, 0, 440, 240, "#f3f4f6") + `<circle cx="220" cy="106" r="46" fill="none" stroke="#a9afb9" stroke-width="3" stroke-dasharray="7 7"/>` + word(220, 118, "?", "#7a828e", 34, 700, "middle") + word(220, 192, "Something new", "#50565f", 17, 650, "middle"))];
+const COLORS = [["#16121f", "#ffcf4d", "#6ff0dc", "#ff5fa2"], ["#7c5cdb", "#b7862b", "#efe9ff", "#17202a"], ["#16181c", "#ffffff", "#ff9a2e", "#1fa088"], ["#e4e6ea", "#d5d8dd", "#c5c9d0", "#b4b9c2"]].map((four) => pic(box(0, 0, 440, 240, "#e9ebee") + four.map((c, i) => box(i ? 220 + (i - 1) * 73.4 : 0, 0, i ? 73.8 : 220, 240, c)).join("")));
+const LAYOUTS = [
+  pic(box(0, 0, 440, 240, "#dde0e5") + box(16, 16, 150, 208, "#fff", 8) + box(30, 34, 96, 11, "#2b2f36", 3) + [0, 1, 2, 3].map((i) => box(30, 62 + i * 36, 122, 28, i === 1 ? "#2456e6" : "#eceef1", 6)).join("") + app(182, 16, 242, 208)),
+  pic(box(0, 0, 440, 240, "#fff") + box(130, 40, 180, 14, "#2b2f36", 3) + [0, 1, 2, 3].map((i) => box(76 + (i % 2) * 150, 76 + (i > 1) * 68, 138, 58, i === 1 ? "#2456e6" : "#eceef1", 8)).join("") + [0, 1, 2, 3, 4].map((i) => box(170 + i * 21, 216, 14, 5, i < 2 ? "#2b2f36" : "#d5d9de", 2)).join("")),
+  pic(box(0, 0, 440, 240, "#dde0e5") + app(16, 16, 408, 156) + box(16, 184, 408, 42, "#fff", 8) + [0, 1, 2, 3, 4].map((i) => box(28 + i * 78, 193, 70, 24, i === 1 ? "#2456e6" : "#eceef1", 6)).join("")),
+  pic(box(0, 0, 440, 240, "#fff") + box(24, 24, 190, 36, "#eceef1", 12) + box(256, 72, 160, 36, "#2456e6", 12) + box(24, 120, 220, 104, "#eceef1", 12) + app(34, 130, 200, 84) + box(296, 188, 120, 36, "#2456e6", 12))];
+const SHOWN = [
+  pic(box(0, 0, 440, 240, "#dde0e5") + [0, 1, 2].map((i) => app(16 + i * 140, 16, 128, 98, "#2456e6", [2, 0, 12][i])).join("") + [0, 1].map((i) => app(86 + i * 140, 126, 128, 98, "#2456e6", [10, 5][i])).join("")),
+  pic(box(0, 0, 440, 240, "#dde0e5") + app(16, 30, 196, 180, "#2456e6", 0) + app(228, 30, 196, 180, "#2456e6", 14) + `<circle cx="220" cy="120" r="19" fill="#16181c"/>` + word(220, 125, "or", "#fff", 14, 700, "middle")),
+  pic(box(0, 0, 440, 240, "#dde0e5") + app(70, 16, 300, 176, "#2456e6", 10) + `<circle cx="34" cy="104" r="16" fill="#fff"/><circle cx="406" cy="104" r="16" fill="#fff"/><path d="M38 97l-7 7 7 7M402 97l7 7-7 7" fill="none" stroke="#16181c" stroke-width="2.5"/>` + [0, 1, 2, 3, 4].map((i) => `<circle cx="${188 + i * 16}" cy="214" r="4.5" fill="${i === 2 ? "#16181c" : "#aab1bb"}"/>`).join("")),
+  pic(box(0, 0, 440, 240, "#fff") + ["Calm", "Quiet", "Small"].map((a, i) => word(24, 66 + i * 58, a, "#16181c", 16) + word(416, 66 + i * 58, ["Energetic", "Funny", "Big"][i], "#16181c", 16, 650, "end") + box(100, 58 + i * 58, 226, 5, "#d5d9de", 2) + `<circle cx="${[160, 270, 215][i]}" cy="${60.5 + i * 58}" r="11" fill="#2456e6"/>`).join(""))];
+
+/* ---- The questions: [text, why, options, suggested (index), pictures] ---- */
+const GROUPS = [
+  ["Loxper's own look", "The game has pixels, the terminal its own colors, the Plan overview is violet. They don't match yet.", [
+    ["What should people feel in their first minute in the builder?", "", ["I'm in good hands, somebody guides me", "This is fun, I want to press everything", "This is a serious tool made by people who know design", "I can make something beautiful myself"], 0],
+    ["Which direction is closest to Loxper?", "Quick sketches, only to choose a direction. I'd make two or three real ones afterwards.", ["Pixels everywhere, like the game", "Clean and white, and the pixel crew are the characters in it", "Dark and warm: night purple and gold, no pixels", "Something new, let's look for it"], 1, LOOKS],
+    ["Which colors are Loxper's?", "", ["The game's: night purple, gold, cyan and pink", "The Plan overview's: violet and gold", "Black and white, and each of the crew brings their color", "New ones, suggest them to me"], 2, COLORS],
+    ["And the logo?", "", ["The pixel title, drawn again so it also works small", "A new sign, with the name in a normal font next to it", "One of the crew is the sign", "I'll draw it or bring it"], 0],
+    ["What is the builder called?", "“Visual Studio” is Microsoft's editor, and we recommend VS Code to people, so they'd mix them up.", ["Loxper Studio", "Loxper Look", "Loxper Style Builder", "No name, only a step in planning"], 0],
+    ["Does the crew appear in it?", "Sveta, Rade, Toma, Vida and Spasa.", ["One of them guides people, with a short line per step", "Each step has its own host", "Only at the end, when it's finished", "No, they belong to the build and the game"], 0],
+    ["How loud is Loxper around the preview of somebody's app?", "Strong colors next to it change how people see their own.", ["Neutral gray and white there, character in the questions and at the end", "The same look everywhere", "Loxper takes on the colors they choose, step by step"], 0],
+    ["Is this look for all of Loxper?", "", ["Yes: the builder first, then the Plan overview, the terminal and a website", "The builder and the Plan overview only", "Only the builder for now"], 0],
+  ]],
+  ["Who it's for, and where it runs", "", [
+    ["Who sits in front of it?", "", ["Someone with an idea and no design knowledge", "A designer or a developer who wants to be faster", "An agency together with its client", "All of them: simple first, with more under “Adjust”"], 3],
+    ["Where does it run?", "", ["On their computer: Loxper opens a page during planning", "On a public website, before they install anything", "On their computer first, the website later from the same code"], 2],
+    ["When do they get to it?", "Today: the conversation, then the gray map of screens, then the look.", ["After the map, so they see their own screens' names", "At the very start, before anything else", "Any time, also in a project that already exists"], 0],
+    ["How long may it take?", "", ["About 3 minutes", "5 to 10 minutes", "Up to half an hour, for people who enjoy it", "A quick way and a long way"], 1],
+    ["On a phone too?", "", ["Built for a computer, with a preview of the app on a phone", "It has to work completely on a phone"], 0],
+  ]],
+  ["Styles and emotions", "The five are where people start, not what they get.", [
+    ["How do we find out the emotion?", "", ["We ask how their customers should feel, in words", "Pairs of pictures: this one or that one", "Both: two or three questions, then a few pairs", "They pick a style straight away"], 2],
+    ["How do we show the styles?", "", ["All five at once, playing by themselves", "Two at a time: this or that", "One big one, with arrows to the next", "No styles, only sliders between feelings"], 0, SHOWN],
+    ["What must never change in a style, or it stops being that style?", "I think: Precise = small and everything on one screen. Startup = joined cells and big type. Homely = one thing at a time, room. Cheeky = tiles, chunky buttons, humor. Artistic = a workbench with things to move. Correct me below.", ["That's right", "Mostly, I'll correct it below", "Nothing is fixed, only the emotion counts"], 0],
+    ["What can people change after they choose a style?", "", ["Font, corners, how much fits on a screen, colors, pictures", "That, and how loud it is: movement, humor, characters", "Everything, down to single buttons", "Only colors and the logo"], 1],
+    ["How do they change it?", "", ["Three or four ready versions of each thing, always good", "Sliders, inside limits where it still looks good", "Ready versions first, sliders under “Adjust”", "They say it in words: “a bit softer”"], 2],
+    ["Can they mix two styles?", "For example Homely with Cheeky's buttons.", ["No, one style with changes: that keeps it whole", "Yes, one main style and one thing from another", "Yes, anything with anything"], 1],
+    ["What if they choose something that looks bad?", "For example yellow text on white.", ["It can't happen: we fix the shade and say so", "We warn them and let them", "We show their version and ours next to each other, and they choose"], 0],
+    ["Do we say what we'd choose?", "In the trial they guess first, then we tell.", ["Yes, after their choice, with the reason", "Yes, marked from the start", "Only when they ask"], 0],
+    ["Are there more styles later?", "", ["Five are enough, changes make the rest", "Yes, we add new ones over time", "People can save their own and share it"], 0],
+  ]],
+  ["The steps", "", [
+    ["What does the screen look like while they answer?", "", ["The question on the left, their app live on the right", "One question on the whole screen, the app at the end", "Their app big, the choices in a bar below", "A conversation, with pictures in it"], 0, LAYOUTS],
+    ["In which order?", "", ["Emotion, style, colors, font and shapes, pictures, logo", "Logo, colors, pictures, style (like in the trial)", "Emotion, logo and colors, style, then the details", "They jump around as they like"], 2],
+    ["What about people without a logo?", "", ["Their name in a well-chosen font, with a simple sign", "We offer signs to start from, like in the trial", "We make a few with an image generator", "They skip it"], 0],
+    ["And people who already have a website or a brand?", "", ["They give the address or the logo, we read the colors and the font", "They answer the same questions as everybody", "Later, not in the first version"], 0],
+    ["Do they show us apps they like?", "", ["Yes: names or pictures, and what exactly they like", "Only names", "No, that leads to copying"], 0],
+    ["Which pictures do we use in the preview?", "", ["A ready set for common trades, and simple drawings for the rest", "We make them for each project (costs money, they agree first)", "Their own, dragged in", "Empty places"], 0],
+    ["Light and dark?", "", ["Both are always made, they choose which comes first", "They choose one, the other is an extra", "Light only at first"], 0],
+  ]],
+  ["The preview", "The hardest decision. It decides how the whole thing is built.", [
+    ["Whose app do they see while they choose?", "Ready screens are always well made and appear at once. Screens drawn by an agent are really theirs, but slower, and not always good.", ["Our ready screens, with their words, data and pictures", "Their own screens, drawn by an agent from the map", "Ready ones while choosing, their own main screen at the end"], 2],
+    ["Which screens?", "", ["Only the main one", "The main one, a list with details, and a form", "That, and sign-in, an empty screen and a message", "A whole small app they can click through"], 2],
+    ["Can they click in it?", "", ["Yes, like a real app", "It plays by itself, and they can take over", "No, it only plays"], 1],
+  ]],
+  ["At the end", "", [
+    ["What do they get when they finish?", "", ["Their look on one page: colors, font, buttons, the main screen", "That page, and a small film of their app coming to life", "Only a message that it's saved"], 1],
+    ["What do the agents get?", "", ["One file with all choices and the reasons, and the colors and sizes ready to use", "That, and finished code for buttons, fields and tables", "Only a description in words"], 0],
+    ["Can they come back and change it later?", "", ["Before building starts yes, after that through a change request", "Any time, and agents repaint the app", "No, it's final"], 0],
+    ["Can they show it to somebody before they decide?", "A partner or a client.", ["A file they can send, which opens in any browser", "A link (needs our server)", "Not in the first version"], 0],
+    ["Does a designer also get it in Figma?", "", ["Not in the first version", "Yes, colors and sizes", "Yes, whole screens"], 0],
+  ]],
+  ["How we work on it", "", [
+    ["What do I make first?", "", ["The whole flow in gray, clickable", "Loxper's look first", "Both at once"], 0],
+    ["How much of the trial do we keep?", "", ["The colors, the logo tools and the five styles, a new builder around them", "Everything, we only improve it", "Start from zero, the trial is only for looking"], 0],
+    ["When do we do websites?", "", ["When the one for apps works in a real project", "Design the steps for both now, build apps first", "At the same time"], 1],
+  ]],
+];
+const OPEN = [["o1", "Tell me about the best moment in the builder, as you imagine it"], ["o2", "Which tools or websites guide people the way you like? What exactly is good in them?"], ["o3", "Three words for Loxper. And three it must never be"], ["o4", "What annoys you in tools that “make a design for you”?"], ["o5", "Anything I didn't ask"]];
+
+const KEEP = "loxper-builder-questions-1"; let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { /* a private window: nothing is remembered */ }
+const all = document.getElementById("all"), list = [], el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const own = (n) => (saved["n" + n] || "").trim(), done = (x) => saved["q" + x.n] != null || own(x.n);
+const count = () => (document.getElementById("count").textContent = `${list.filter(done).length} of ${list.length} answered`);
+const save = () => { try { localStorage.setItem(KEEP, JSON.stringify(saved)); } catch { /* same */ } count(); };
+for (const [group, lead, questions] of GROUPS) {
+  all.append(el("h2", { textContent: group })); if (lead) all.append(el("p", { textContent: lead }));
+  for (const [text, why, options, best, pics] of questions) {
+    const n = list.length + 1; list.push({ n, text, options, best });
+    const f = el("fieldset", {}, el("legend", { textContent: `${n}. ${text}` })); if (why) f.append(el("p", { className: "why", textContent: why }));
+    const o = el("div", { className: "options" });
+    options.forEach((t, i) => { const input = el("input", { type: "radio", name: "q" + n, value: i, checked: saved["q" + n] === i }); input.onchange = () => { saved["q" + n] = i; save(); }; const l = el("label", { className: "o" }, input); if (pics) l.insertAdjacentHTML("beforeend", pics[i]); const s = el("span", { textContent: `${"ABCD"[i]}. ${t}` }); if (i === best) s.append(el("small", { textContent: "Suggested" })); l.append(s); o.append(l); });
+    const area = el("textarea", { rows: 1, placeholder: "Your own answer, or a note", value: saved["n" + n] || "" }); area.setAttribute("aria-label", `Your own answer or a note to question ${n}`); area.oninput = () => { saved["n" + n] = area.value; save(); };
+    f.append(o, el("div", { className: "own" }, area)); all.append(f);
+  }
+}
+all.append(el("h2", { textContent: "In your words" }), el("p", { textContent: "These help the most, even one line." }));
+for (const [id, text] of OPEN) { const a = el("textarea", { id, value: saved[id] || "" }); a.oninput = () => { saved[id] = a.value; save(); }; all.append(el("div", { className: "open" }, el("label", { htmlFor: id, textContent: text }), a)); }
+document.getElementById("rest").onclick = () => { for (const x of list) if (!done(x)) { saved["q" + x.n] = x.best; document.querySelector(`[name=q${x.n}][value="${x.best}"]`).checked = true; } save(); };
+document.getElementById("copy").onclick = async (e) => {
+  const b = e.currentTarget, lines = list.map((x) => { const i = saved["q" + x.n], note = own(x.n); return `${x.n}. ${x.text}\n   ${i != null ? `${"ABCD"[i]}. ${x.options[i]}${i === x.best ? " (as suggested)" : " (CHANGE)"}` : note ? "OWN ANSWER" : "–"}${note ? `\n   ${i != null ? "Note: " : ""}${note}` : ""}`; });
+  const result = `My answers about the visual builder\n\n${lines.join("\n")}\n\n${OPEN.map(([id, t]) => `${t}\n   ${(saved[id] || "").trim() || "–"}`).join("\n")}\n`;
+  try { await navigator.clipboard.writeText(result); b.textContent = "Copied. Paste it into the chat"; }
+  catch { const out = el("textarea", { id: "out", value: result }); document.body.append(out); out.select(); b.textContent = "Copy the text, then press Escape"; out.onkeydown = (k) => { if (k.key === "Escape") out.remove(); }; }
+  setTimeout(() => (b.textContent = "Copy answers"), 4000);
+};
+count();
+</script>
+</body>
+</html>

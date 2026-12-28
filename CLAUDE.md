@@ -6,6 +6,7 @@ One repository, two packages. Read this first, then the `CLAUDE.md` of the part 
 |---|---|---|
 | `workflow/` | `create-loxper` | The CLI and the packs it copies into projects: agents, commands, skills, templates, the Plan overview. TypeScript and Markdown. `workflow/CLAUDE.md` |
 | `game/` | `loxper-game` | The game: a local server and the page it serves. Plain JavaScript, no build step, no packages. `game/CLAUDE.md` |
+| `.claude/commands/` | – | Commands for working on this repository, not shipped. `/visual-builder`: the builder where people find the look of their app |
 | `notes/tasks.md` | – | **Open work for both, and the choices still open.** Tick a box when it's done and checked |
 
 Owner: Mihajlo Andjelkovic (Miksadev). They're called **the Loxper game** and **the Loxper world**, never by the product's old name.
