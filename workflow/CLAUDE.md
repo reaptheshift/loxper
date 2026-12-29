@@ -80,7 +80,8 @@ test/                       cli, update, language, migrate (Specpilot projects),
                             code out of the website skills and builds a real Astro and Next.js site from it
                             (LOXPER_E2E=1; its browser part on GitHub or with LOXPER_E2E_BROWSER=1). fixtures/ are the
                             pages around the recipes
-assets/                     README images: loxper.png (the hero, drawn with the game's art by ../game/scripts/make-hero.mjs),
+assets/                     README images: loxper.webp (the film at the top: the real game and Studio, recorded by ../scripts/make-film.mjs),
+                            loxper.png (the still for whoever wants no motion, by ../game/scripts/make-hero.mjs),
                             banner.svg and demo.svg (make-assets.py: change the demo when the CLI's output changes)
 ```
 

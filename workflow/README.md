@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="assets/loxper.png" alt="Loxper in 8-bit: Sveta on his stand summons Rade 2 to task T005 while Rade 1 builds, Toma checks T003, Spasa mends T007 and Vida pokes the big build, a half-built rover" width="100%">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/loxper.png">
+  <img src="assets/loxper.webp" alt="Loxper: a steam locomotive is put together piece by piece in a neon city, one piece for every finished task. The town cheers, trips go by train, rocket and boat to other worlds, and Loxper Studio shows every screen of an app while its color changes" width="100%">
+</picture>
 
 <br>
 

@@ -63,7 +63,7 @@ export async function openBrowser() {
       resize: (tall, wide = width) => say("Emulation.setDeviceMetricsOverride", { width: wide, height: Math.min(tall, 16000), deviceScaleFactor: 1, mobile: false }),
       async press(x, y) { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await say("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 }); },
       async picture(file, tall = height, wide = width) {
-        const { data } = await say("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: wide, height: Math.min(tall, 16000), scale: 1 } });
+        const { data } = await say("Page.captureScreenshot", { format: "png", captureBeyondViewport: tall > height || wide > width, clip: { x: 0, y: 0, width: wide, height: Math.min(tall, 16000), scale: 1 } });
         fs.writeFileSync(file, Buffer.from(data, "base64"));
       },
       close: () => { hearers.delete(hear); return send("Target.closeTarget", { targetId }).catch(() => {}); },

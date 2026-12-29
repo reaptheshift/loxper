@@ -2,7 +2,10 @@
 
 Spec-driven agentic development in Claude Code, by a crew of six robots: Sveta plans it with you, Bojan draws every screen, Rade builds, Toma checks, Vida tries to break it, Spasa mends.
 
-<img src="workflow/assets/loxper.png" alt="Loxper in 8-bit: the crew at work on a half-built machine" width="100%">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="workflow/assets/loxper.png">
+  <img src="workflow/assets/loxper.webp" alt="Loxper: a steam locomotive is put together piece by piece in a neon city, one piece for every finished task. The town cheers, trips go by train, rocket and boat to other worlds, and Loxper Studio shows every screen of an app while its color changes" width="100%">
+</picture>
 
 Three parts, each a package of its own:
 

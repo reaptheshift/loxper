@@ -41,6 +41,7 @@ pnpm test:e2e             # real projects from the workflow (network, about 2 mi
 pnpm game                 # the game from this folder: the sample project
 pnpm studio               # Studio from this folder: its sample app
 pnpm sync                 # the overview's copy in the game
+pnpm film                 # the film in the READMEs, recorded again (Chrome, ffmpeg and img2webp; half a minute)
 ```
 
 ## Branches, commits, versions

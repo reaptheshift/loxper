@@ -7,6 +7,7 @@
     "build": "pnpm --filter create-loxper build",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "pnpm --filter create-loxper test:e2e",
+    "film": "node scripts/make-film.mjs --out workflow/assets/loxper.webp",
     "sync": "pnpm --filter loxper-game sync",
     "studio": "pnpm --filter loxper-studio start",
     "game": "pnpm --filter create-loxper build && node workflow/dist/index.js game"

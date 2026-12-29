@@ -14,7 +14,7 @@ app/                    everything that runs. Plain JavaScript modules, no build
   blueprint.mjs         checks, previews and makes blueprints (docs/plan/blueprint.json)
   plan/                 a copy of the workflow's Plan overview and sample plan. Never edit it here: `pnpm sync`
   sample-agents/        what the sample project's crew runs on
-scripts/                sync-plan, run-tests, make-hero (draws the README picture, workflow/assets/loxper.png)
+scripts/                sync-plan, run-tests, make-hero (draws the README's still picture, workflow/assets/loxper.png; the film is ../scripts/make-film.mjs)
 assets/campfire.svg     the picture the robots' sprites were taken from
 test/                   one file per area; contract.test.mjs holds the game and the workflow together
 notes/                  game.md (decisions, contracts), connected-world.md, day-and-night.md, music.md, loxper-world.md

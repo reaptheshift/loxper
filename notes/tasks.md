@@ -42,6 +42,7 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 
 - [x] A new repository, not a renamed one (the owner, 2026-12-29): `reaptheshift/loxper`. It starts private, and goes public with the owner's yes, before the packages.
 - [x] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
+- [x] The picture at the top of the READMEs moves (the owner, 2026-12-29): 18 seconds of the real game and the real Studio, recorded with `pnpm film`. Whoever wants no motion gets the still one.
 - [x] `main` is pushed to `reaptheshift/loxper`, and every check passes on Mac, Linux and Windows (2026-12-29). The first run found two real mistakes, both fixed: Studio called good screens broken on a slow computer, and on Windows the game left Codex running.
 - [ ] Make the repository public, then publish.
 - [ ] When the packages are live: a note in the old repository that points here, and close its two pull requests.
