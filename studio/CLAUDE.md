@@ -59,7 +59,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
 - **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
 - **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size.
-- **Studio never chooses a permission mode** for the build, never accepts a folder's trust question for somebody, and never reads an env file.
+- **The build is started in auto mode** (the owner, 2026-12-29), so nobody is asked before every step, and never with `bypassPermissions`. Studio never accepts a folder's trust question for somebody, and never reads an env file.
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.
 - `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.

@@ -102,7 +102,7 @@ Every item of `docs/plan/PREREQUISITES.md` that's theirs, with the service's own
 
 The last step is a map: the milestones in the order they can be built, the ones under each other at the same time. A press on one opens its tasks as a table: what each says, what it builds on, and where it is.
 
-**Start the build** works once four things are true: a yes to the plan, everything needed from them ticked, tasks for every milestone, and a yes to those. When `PLAN.md` says `**Build:** milestone by milestone`, only the next milestone has to be ready. It starts `/autopilot all` (or `/autopilot M02`) with `claude --bg` in the project itself: a Claude Code session of its own, which goes on when this page and your chat are closed. So **don't start the build yourself too.** It won't start while git has changes that aren't committed. Studio never chooses a permission mode for it: it's the one the person set.
+**Start the build** works once four things are true: a yes to the plan, everything needed from them ticked, tasks for every milestone, and a yes to those. When `PLAN.md` says `**Build:** milestone by milestone`, only the next milestone has to be ready. It starts `/autopilot all` (or `/autopilot M02`) with `claude --bg` in the project itself: a Claude Code session of its own, which goes on when this page and your chat are closed. So **don't start the build yourself too.** It won't start while git has changes that aren't committed. It runs in auto mode, so nobody has to sit next to it. What the project's settings deny or ask about still holds.
 
 The page says when the build waits for an answer, and **Open it in the terminal** shows the session. **Start in VS Code** opens a chat there with the command written, and they press Enter.
 

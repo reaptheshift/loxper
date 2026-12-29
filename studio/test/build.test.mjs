@@ -42,7 +42,7 @@ test("it starts only from this page, only when nothing is in the way, and once",
   assert.match((await press(at, "attach")).error, /Nothing/);
   plays({ refuses: "Workspace not trusted. Run claude once." }); assert.match((await press(at)).error, /not trusted/, "what Claude Code says is said on"); assert.equal((await state(at)).is, "");
   plays({ status: "busy", state: "working" }); assert.equal((await press(at)).ok, true); const { args, cwd, nested, settings } = calls().at(-1);
-  assert.deepEqual([args[0], args.at(-1), cwd, nested, settings], ["--bg", "/autopilot all", root, false, { worktree: { bgIsolation: "none" } }]); assert.ok(!args.some((a) => /permission|dangerous/i.test(a)), "it never asks for more than the person allows");
+  assert.deepEqual([args[0], args.at(-1), cwd, nested, settings], ["--bg", "/autopilot all", root, false, { worktree: { bgIsolation: "none" } }]); assert.equal(args[args.indexOf("--permission-mode") + 1], "auto", "nobody has to sit next to it and press yes"); assert.ok(!args.some((a) => /bypass|dangerous/i.test(a)), "and never without any check");
   assert.match((await press(at)).error, /already/); assert.deepEqual(await state(at), { is: "works", waits: "", id: "abcd1234", can: true });
   plays({ status: "waiting", waitingFor: "input needed", state: "blocked" }); await until(async () => (await state(at)).is === "waits");
   page.close(); const again = await startQuestions(root); servers.push(again); await until(async () => (await state(again.address.slice(0, -1))).is === "waits"); plays({ status: "idle", state: "done" }); await until(async () => (await state(again.address.slice(0, -1))).is === "over");

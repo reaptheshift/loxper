@@ -118,7 +118,7 @@ test("the build from Studio: its command is here, somebody else checks what the 
   assert.match(build, /\/autopilot /);
   assert.match(autopilot, /`all`/);
   assert.match(autopilot, /AskUserQuestion/, "nobody looks at that session, so a question has to show in Studio");
-  assert.doesNotMatch(build, /permission-mode|dangerously/, "the person's own setting, never ours");
+  assert.match(build, /"--permission-mode", "auto"/); assert.doesNotMatch(build, /"bypassPermissions"|dangerously/);
   for (const file of ["commands/autopilot.md", "commands/plan-project.md", "skills/prerequisites/SKILL.md", "skills/discovery-questions/references/studio.md"]) assert.match(read(".claude", file), /prerequisite-verifier/, file);
   assert.match(verifier, /- \*\*Checked:\*\*/);
   assert.match(readFileSync(join(CORE, "../pack.json"), "utf8"), /docs\/discovery\/questions\/\*\.answers\.json/, "what's being answered never keeps the build from starting");

@@ -13,7 +13,7 @@ What changed in each version of `loxper-studio`.
 - **Something's wrong?** Say it right there, about an answer, a document or a milestone, and your agent corrects it.
 - **Needed from you** is a list of its own: accounts, keys and decisions only you can take care of, with the service's real icon. Every step says what you see when it worked. Press "I did it, check it" and a separate agent goes through the steps, and shows which are done and what's still missing.
 - **The build as a map:** every milestone, what comes after what, and what's built at the same time. Press one and its tasks open as a table: what each says, what it builds on, and where it is.
-- **Start the build with one button.** It works once your plan has your yes and everything needed from you is checked. Claude Code then builds in a session of its own, which goes on when you close the page. Open it in your terminal any time, or start it in VS Code. The page says when it waits for you.
+- **Start the build with one button.** It works once your plan has your yes and everything needed from you is checked. Claude Code then builds in a session of its own, in auto mode, which goes on when you close the page. Open it in your terminal any time, or start it in VS Code. The page says when it waits for you.
 - **The board stands in a small living city,** another place for every step, with the crew at work. Pause stops everything that moves.
 - `loxper-studio plan` opens it any time, with a way to the design, and to the game when your project has it.
 - **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.

@@ -9,6 +9,8 @@ import { readJson, roomOf } from "./requests.mjs";
 const WINDOWS = process.platform === "win32", EVERY = Number(process.env.LOXPER_CLAUDE_EVERY) || 8000;
 /* Without this the session would build in a copy of its own on another branch. /autopilot keeps its robots apart itself */
 const SETTINGS = { worktree: { bgIsolation: "none" } };
+/* It's started in auto mode, whatever the person's own setting is: nobody sits next to a build to press yes (the owner, 2026-12-29). What the project's
+   settings.json denies or asks about still holds. Never bypassPermissions */
 /* What a session that started Studio left behind says who that session is, not who this one is */
 const clean = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|CHILD_SESSION|SSE_PORT|MESSAGING_\w+|SESSION_ATTENDED|EXECPATH))$/.test(name)));
 const plainText = (s) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").trim();
@@ -44,7 +46,7 @@ export function openBuild(project, folder, tell) {
       if (git.out) throw new Error("Some changes aren't saved in git yet. Tell your agent: “Commit everything.” Then start it again.");
       set("starts");
       const settings = path.join(room, "build-settings.json"); fs.mkdirSync(room, { recursive: true, mode: 0o700 }); fs.writeFileSync(settings, JSON.stringify(SETTINGS));
-      const got = await run(PROGRAM, ["--bg", "-n", `${path.basename(root).replace(/[^\w .-]/g, "") || "project"}: the build`, "--settings", settings, `/autopilot ${scope}`], root, 60000), id = got.out.match(/backgrounded · ([0-9a-f]{6,})/)?.[1];
+      const got = await run(PROGRAM, ["--bg", "-n", `${path.basename(root).replace(/[^\w .-]/g, "") || "project"}: the build`, "--permission-mode", "auto", "--settings", settings, `/autopilot ${scope}`], root, 60000), id = got.out.match(/backgrounded · ([0-9a-f]{6,})/)?.[1];
       if (!id) { set(""); throw new Error((got.wrong || got.out).split("\n").filter(Boolean).slice(0, 2).join(" ").slice(0, 300) || "Claude Code didn't start."); }
       now = { id, scope, at: new Date().toISOString() }; keep(); is = "works"; waits = ""; begin(); tell();
       return { ok: true };

@@ -508,9 +508,28 @@ The owner:
 
 - **The icons** come from Simple Icons 16.40.0 (CC0): 103 services, in one file of 88 KB, compared with the source by `studio/scripts/brands.mjs --check`. Postmark, OpenAI, Slack, Twilio, SendGrid, AWS and a few more aren't there. They get a plain icon for what they do, never a logo from a site that collects them.
 - **The check** is `prerequisite-verifier`, a role of Toma's. It says yes, no with the reason, or "only you can see this" for every step, and never reads a key.
-- **The button** runs `/autopilot all` with `claude --bg`, in the project itself and not in a copy. It goes on when the page, the chat or the terminal is closed, but not when the computer is off. It uses the person's own permission mode.
+- **The button** runs `/autopilot all` with `claude --bg`, in the project itself and not in a copy. It goes on when the page, the chat or the terminal is closed, but not when the computer is off. It always runs in auto mode (the owner, the same day, below).
 - **VS Code can't show a session that's already running in the background.** So the running one opens in a terminal (`claude attach`), also VS Code's own, or the build is started in VS Code from the beginning.
 - **All milestones at the same time** means all their tasks are written before the build. So that's what planning recommends now. A milestone that builds on another still waits for it.
+
+**Auto mode, and a faster build** (the same day), the owner:
+
+> No, it should always run in auto mode without asking you a lot of unnecessary questions. It should be as optimized as possible.
+>
+> The other thing that I wanted to verify is the current build flow for web apps might be extremely slow because of the verify agents verifying the design, etc. The thing is, maybe that part right now is not needed in that much sense. Why am I telling you this? Because the design is built before you're actually building all the infrastructure. So the design part can be pretty much built parallelized. Every single screen can be built by one agent following the design system, so it can be 10 times faster. You can finish it in like 10 minutes, 15 minutes most. And then when you're just connecting all the backend stuff and all the other things, I think verifier agents, that visual agents that are just comparing, doing all those things, I think they will be an overkill, but this is just my thinking. I don't know, what do you think about it? And do you have any ideas? How can we actually make sure that the design that we have is like bulletproof, and that all the design systems, rules for design that we initiate and that we construct and build are really like top notch and always implemented, especially regarding all the anti-AI slop copywriting rules and everything that stands there, you know?
+
+**Decided:** the button always starts the build in auto mode. Done.
+
+**Claude's proposal for the faster build, waiting for a yes:**
+
+1. **Screens first.** What's confirmed in Studio is already React, with the same parts the app gets. So the screens are moved into the app, not built again: the shared parts first, then every screen at the same time, one agent each, still with the made-up data.
+2. **A script compares, not an agent.** With the same made-up data the screen in the app has to match its picture from Studio, pixel for pixel, on a computer and a phone, light and dark.
+3. **Then the backend is connected,** and the drawing is locked: a task that only connects data may not change how a screen looks or what it says. A script finds it when it does.
+4. **Fewer looks by agents.** Out: the implementer's and the milestone check's comparing of every screen by eye, and the judge for screens that already have a yes. They look only at what nobody has seen: new screens, new states, real data that's longer than the made-up. The independent check stays for money, sign-in, permissions, data and everything that deletes.
+5. **The words get a script too.** Today a machine-sounding sentence is only a Minor finding, and nothing but an agent looks for it. The words confirmed in Studio are kept, new ones are checked against the forbidden list, and a hit has to be fixed before the task is done. What a list can't hear, one reader goes through once, before the owner's yes.
+6. **States and long data are drawn in Studio already:** empty, failed, loading, the longest name, a hundred rows.
+
+**First a measurement:** Bisque's screens moved this way, with the time and the differences written down, before the workflow changes.
 
 ## To settle in the next session (all settled, see above)
 
