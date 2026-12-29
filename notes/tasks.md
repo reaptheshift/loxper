@@ -45,7 +45,7 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 - [x] The picture at the top of the READMEs moves (the owner, 2026-12-29): 18 seconds of the real game and the real Studio, recorded with `pnpm film`. Whoever wants no motion gets the still one.
 - [x] `main` is pushed to `reaptheshift/loxper`, and every check passes on Mac, Linux and Windows (2026-12-29). The first run found two real mistakes, both fixed: Studio called good screens broken on a slow computer, and on Windows the game left Codex running.
 - [x] Make the repository public (2026-12-29, the owner's yes).
-- [ ] Publish the four packages: the game, Studio, the workflow, then the forwarder.
+- [x] Publish the four packages (the owner, 2026-12-29). Checked from npm in empty folders: a new project, the game, Studio's command, and the old `create-specpilot`, which leads to Loxper. Tags, releases and the note in the old repository are done.
 - [ ] When the packages are live: a note in the old repository that points here, and close its two pull requests.
 - [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
