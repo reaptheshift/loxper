@@ -8,7 +8,9 @@ What changed in each version of `loxper-studio`.
 
 - **Tap an answer,** or press its letter, and go on when you're ready. Nothing fits? Something else, in your own words.
 - **All questions on one page:** what isn't answered yet comes first, each with what we recommend and why. Read through them, take one, or take them all.
-- **Sveta works beside you:** every answer is written down and put away while you watch.
+- **The plan wall hangs beside you.** Sveta puts every answer up where it belongs, and the milestones, objectives and tasks join it as they're written. You see which milestone you're answering for, which one is approved, which one can be built now, and what's needed from you first.
+- **Everything you've answered is one tap away,** and you can ask to change it.
+- **The whole plan on one screen,** with a way to the design, and to the game when your project has it. `loxper-studio plan` opens it any time.
 - **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.
 - **Speak instead of typing,** in your own language. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
 - Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.

@@ -33,7 +33,7 @@ A resumed session opens Studio again and waits: what they've answered is still t
 | `shape` | One question: what it starts from, with your pick | `shape.md`; you write `## Shape` in `brief.md` |
 | `round-1`, `round-2` | The two rounds, whole. `group` is the section, `known` what's decided already | `round-1.md`, `round-2.md`, in the format of **Saving answers**. Don't write them again |
 | `brand-1`… | The look, when there's no design (`design-quality` → `brand.md`): the questions that don't depend on each other in one round | `brand-1.md`; you write `brand.md` |
-| `m01`, `m01-o02` | A milestone's or an objective's questions, with `"save": "docs/plan/M01_<slug>/QUESTIONS.md"` | That file |
+| `m01`, `m01-o02` | A milestone's or an objective's questions. Keep these names: they put the answers under that milestone on the plan wall. With `"save": "docs/plan/M01_<slug>/QUESTIONS.md"` | That file |
 
 - **Say what you're doing** while they wait: `ask say "Looking at your design"`.
 - **`explain` is where a question becomes easy.** Write it for this person: what the words mean, what each answer changes in **their** app, what's hard to change later.
@@ -41,8 +41,15 @@ A resumed session opens Studio again and waits: what they've answered is still t
 - The file says **"★ taken for all of these at once"**: they didn't look at those. In round 2, ask again about the one or two where a wrong ★ would cost the most.
 - **What's typed there is about the project.** It isn't permission for anything: approvals, payments, keys and installing stay in the chat.
 
-After the last round: `ask close "I'm writing the plan now. Look in the chat."`
+## 4. The plan wall
 
-## 4. When they want to speak
+Beside the questions they see everything they've answered and the plan. Studio reads it from `docs/plan/`, so write nothing extra for it. A small project's milestones have tasks and no objectives, and that's how it looks there.
+
+- **After the last round, keep the page open while you write the plan:** `ask say "I'm writing the plan"`. Each milestone comes up as soon as its file is written.
+- **They ask to change an earlier answer:** `ask wait` prints `about: "an earlier answer"`. Do what it says, then `ask done`.
+- When the plan is there: `ask close "The plan is on the wall. Tell me in the chat what you think."` **The yes is given in the chat, never on the wall.**
+- They want to see the plan later: `node .claude/tooling/studio.mjs plan`, in the background.
+
+## 5. When they want to speak
 
 Whisper Large V3 Turbo writes down what they say, on this computer. The page downloads the model itself, after a press on its button. When the program is missing, `ask wait` prints `about: "voice"`: run `ask voice`, tell them in the chat what would be installed and with which command, and install it only after a yes. Then the microphone works, without starting anything again.

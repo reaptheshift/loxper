@@ -1,6 +1,6 @@
 /* The round that's shown, the answers so far, and the line to Studio's server */
-export const ui = { at: "intro", i: 0, help: false, open: [] };
-export let room = null, here = false, answers = {};
+export const ui = { at: "intro", i: 0, help: false, open: [], whole: new URLSearchParams(location.search).has("plan"), part: null, sheet: null, piles: new Set() };
+export let room = null, here = false, answers = {}, wall = { plan: null, rounds: [], design: { screens: 0, colors: [], now: 0 }, game: false };
 export const round = () => room?.round, questions = () => round()?.questions ?? [], question = () => questions()[ui.i], answerOf = (q) => answers[q.id] ?? { picks: [], words: "", own: false, unsure: false, taken: false };
 export const isAnswered = (q) => { const a = answerOf(q); return a.unsure || (q.kind === "options" ? a.picks.length > 0 || (a.own && !!a.words.trim()) : q.kind === "read" ? a.picks.length > 0 || !!a.words.trim() : !!a.words.trim()); };
 export const left = () => questions().filter((q) => !isAnswered(q)), pickable = () => left().filter((q) => q.pick.length);
@@ -13,14 +13,16 @@ export function save() { clearTimeout(soon); if (!unsaved.size || !here) return 
 export function put(q, change, wait = 0) { answers[q.id] = { ...answerOf(q), ...change }; unsaved.add(q.id); clearTimeout(soon); if (wait) soon = setTimeout(save, wait); else save(); }
 addEventListener("pagehide", () => { if (unsaved.size) navigator.sendBeacon("/api/answers", JSON.stringify({ name: room.name, answers: Object.fromEntries([...unsaved].map((id) => [id, answers[id]])) })); });
 
+let wallIs = 0;
+const news = (now, run) => { if (now.wall === wallIs) return; wallIs = now.wall; fetch("/api/wall").then((r) => r.json()).then((fresh) => { const was = wall; wall = fresh; run({ was }); }).catch(() => (wallIs = 0)); };
 /** Calls run(news) with what changed: round (another one, or it was changed), and always for the rest */
-export function listen(run) {
+export function listen(run, onWall) {
   const ears = new EventSource("/api/events");
   ears.onmessage = (e) => {
     const now = JSON.parse(e.data), was = room, other = !was || was.name !== now.name || was.sent !== now.sent, changed = !other && JSON.stringify(was.round) !== JSON.stringify(now.round);
     room = now; here = true;
     if (other) { answers = structuredClone(now.answers); unsaved.clear(); } else save();
-    run({ other, changed });
+    run({ other, changed }); news(now, onWall);
   };
   ears.onerror = () => { if (!here) return; here = false; run({ other: false, changed: false }); };
 }

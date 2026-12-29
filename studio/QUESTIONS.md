@@ -38,6 +38,7 @@ One file per round: `docs/discovery/questions/<name>.json`, for example `intake-
 | `say` | One sentence more, when it helps |
 | `lang` | The language of the questions. The page itself speaks English and Serbian (`sr`) |
 | `heading`, `bank`, `known` | Only for the saved file: its title, the question files you read, what was decided already |
+| `for` | What the round is about: a milestone (`"M02"`) or its objective (`"M02/O01"`). Then the answers hang there on the plan wall. A round named `m02` or `m02-o01` needs no `for`; one about the idea has none |
 | `save` | Another file in `docs/` for the answers. One that exists is never written over: the answers go to its end |
 
 ## A question
@@ -55,6 +56,7 @@ What it has decides what it is: `options` is a tap, `read` is something to confi
 | `explain` | Every question with options has it. It opens at "What does this mean?": what the words mean, what changes with each answer, and what's hard to change later. Two to four sentences, for somebody who has never built an app |
 | `example` | For their own words: an answer somebody could give, so nobody faces an empty page |
 | `read` | Parts to confirm: `title`, `text`, `list`. They say "That's right" or write what's different |
+| `for` | Only when it's about another milestone than its round: `"M03"` |
 | `id` | Only when you want one. Otherwise it's the question's number |
 
 You may change a round while it's open: write a question more simply, or add one **at the end**. Answers stay with their question's number. Don't change what an option's letter means once it's shown.
@@ -68,9 +70,16 @@ You may change a round while it's open: write a question more simply, or add one
 |---|---|
 | `problem` | Your file isn't shown yet, and this says why. Correct it, then `wait` again |
 | `id`, `about`, `words` | They asked about a question. Answer in two to five plain sentences: `loxper-studio ask done <id> "…"`. Then `wait` again |
+| `about: "an earlier answer"`, `question`, `answered`, `file`, `words` | On the wall they asked to change something they answered before. Write it into `file` under the old answer, with the date, correct what was built on it, then `ask done <id> "…"`. An approved milestone stays as it is: say what the change would take |
 | `about: "voice"` | They want to speak and something is missing: `loxper-studio ask voice` says what. Install nothing before they say yes in the chat |
 | `answered`, `file`, `answers` | The round is finished and saved. `loxper-studio ask say "Writing the second round"` tells them what you're doing. Write the next one and `wait` again |
 
 3. After the last round: `loxper-studio ask close "I'm writing the plan now. Look in the chat."`
+
+## The plan wall
+
+Beside the questions hangs everything they've answered, and the plan: the milestones, their objectives when there are any, the tasks, and the design. **You write nothing for it.** Studio reads `docs/plan/`, `docs/design/` and the rounds, and puts up what's new as soon as its file is there. So keep the page open while you write the plan, and say what you're doing with `ask say`.
+
+`loxper-studio plan` opens the wall by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. Approving stays in the chat.
 
 What they write there is about the project. It isn't permission for anything else.

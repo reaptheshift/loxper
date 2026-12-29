@@ -42,7 +42,7 @@ test("Studio in LOXPER_STUDIO comes first, and gets every argument and gives bac
 test("the real Studio answers through the launcher", { skip: !existsSync(join(STUDIO, "node_modules")) && "studio's packages aren't installed" }, () => {
   const res = start(["--help"], { LOXPER_STUDIO: STUDIO });
   assert.equal(res.status, 0, res.text);
-  for (const command of ["format", "check", "pictures", "note", "notes", "wait", "say", "done", "ask"]) assert.match(res.text, new RegExp(`loxper-studio ${command}\\b`));
+  for (const command of ["format", "check", "pictures", "note", "notes", "wait", "say", "done", "ask", "plan"]) assert.match(res.text, new RegExp(`loxper-studio ${command}\\b`));
 });
 
 test("then a linked command, then npm; and when npm can't, planning goes on", { skip: process.platform === "win32" && "commands are .cmd files there" }, () => {

@@ -7,6 +7,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 **Planning's questions are answered with a tap.** `/plan-project` asks where you want to answer: in Loxper Studio, which we recommend, or in the chat as before.
 
 - **In Studio** there's one question on a screen. Tap an answer, take our picks for the rest, or say something else in your own words, typed or spoken. "What does this mean?" explains every question, and you can ask more.
+- **The plan grows beside the questions:** every answer hangs under its milestone, with what's approved and what can be built now. `node .claude/tooling/studio.mjs plan` opens it any time.
 - **The questions follow how technical you are,** read from what you write, never asked. Not a developer? Fewer questions, everyday words, and the technical decisions made for you with the reason. You build software? You choose.
 - **What can wait, waits.** Something that's easy to change later is decided for now and noted, so you don't stop at it.
 - Also in `/adopt-project`, and in `/plan-milestone` when you planned in Studio.

@@ -52,7 +52,7 @@ export async function serve({ agent, page, file }, asked) {
         return await page(req, res, pathname.slice(5));
       }
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, { error: "No" }, 405);
-      file(req, res, decodeURIComponent(pathname));
+      await file(req, res, decodeURIComponent(pathname));
     } catch (e) { if (!res.headersSent) json(res, { error: e.message || "That didn't work" }, 400); }
   });
   port = await listen(server, asked);

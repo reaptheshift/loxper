@@ -39,6 +39,9 @@ For the agent that asks (planning's questions, docs/discovery/questions/):
   loxper-studio ask voice         what speaking the answers needs on this computer
                                   --project <folder>   another project than this folder
 
+The plan wall (every milestone, objective and task, all answers, what can be built now, and the way to the design and the game):
+  loxper-studio plan              opens it over the whole window. It's the page of questions, so the same commands end it and listen to it
+
   --app <folder>   the app's folder, or a project that has one
   --port <number>  a port of your choice (otherwise the first free one from 4640 on)
   --version        which Studio this is`;
@@ -82,7 +85,8 @@ const COMMANDS = {
     const { files } = await callStudio(findApp(opt.app), "done", { id, words, look: opt.look ? JSON.parse(opt.look) : null, onlyWords: opt["only-words"] });
     console.log(`Changed: ${files.join(", ") || "only the look"}`);
   },
-  async ask([what = "", ...given]) {
+  plan: () => COMMANDS.ask([], "?plan"),
+  async ask([what = "", ...given], at = "") {
     const { askFolder, openInBrowser, startQuestions } = await import("../server/ask-server.mjs"), project = path.resolve(opt.project ?? "."), folder = askFolder(project);
     const call = (way, body) => callStudio(folder, way, body, "The questions aren't open. Open them: loxper-studio ask"), words = (n) => { if (!given[n]) throw new Error(`ask ${what} needs ${n ? "the id and " : ""}a sentence.`); return given[n]; };
     if (what === "format") return console.log((await import("../server/questions.mjs")).formatText());
@@ -92,11 +96,11 @@ const COMMANDS = {
     if (what === "done") return void (await call("done", { words: words(1), id: given[0] }));
     if (what === "close") return void (await call("close", { words: given[0] }));
     if (what) throw new Error(`ask ${what} isn't a command. See loxper-studio --help`);
-    const running = await call("here").then(() => readJson(keyFile(folder)), () => null), address = (port) => `http://127.0.0.1:${port}/`;
+    const running = await call("here").then(() => readJson(keyFile(folder)), () => null), address = (port) => `http://127.0.0.1:${port}/${at}`;
     if (running) { if (!opt["no-open"]) openInBrowser(address(running.port)); return console.log(`The questions are open already: ${address(running.port)}`); }
     const page = await startQuestions(project, { port: Number(opt.port) || 0, onClosed: () => process.exit(0) });
-    console.log(`Planning's questions: ${page.address}`); if (page.problem()) console.error(page.problem());
-    if (!opt["no-open"]) openInBrowser(page.address);
+    console.log(`${at ? "The plan" : "Planning's questions"}: ${page.address}${at}`); if (page.problem()) console.error(page.problem());
+    if (!opt["no-open"]) openInBrowser(page.address + at);
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, page.close);
   },
   async open([asked]) {

@@ -22,7 +22,7 @@ Owner: Mihajlo Andjelkovic (Miksadev). They're called **the Loxper game** and **
 
 ## How they meet
 
-The game and Studio never touch each other. There are only seven points, and tests watch each one. A change to one of them is one commit that changes both sides.
+The game and Studio never touch each other, except for one link (point 8). There are only eight points, and tests watch each one. A change to one of them is one commit that changes both sides.
 
 1. **The plan files** (`docs/plan/`, `.evidence/`, the agent files): the workflow writes them, the game reads them (`game/app/plan-state.mjs`). `game/test/contract.test.mjs` takes the workflow's own templates and reads them with the game.
 2. **The Plan overview and the sample plan:** the source is `workflow/packs/core/files/.claude/tooling/plan-view/`, the game has a copy in `game/app/plan/`. After a change there: `pnpm sync`. The same test fails when the copy is old.
@@ -31,6 +31,7 @@ The game and Studio never touch each other. There are only seven points, and tes
 5. **The style guide:** Studio writes `docs/design/style.json`, and the workflow's `design-check.mjs` checks it and writes the rule. The format is in the workflow (`design-quality` → `references/style.md`). `studio/test/confirm.test.mjs` takes the workflow's own files.
 6. **Starting Studio:** the workflow's launcher (`.claude/tooling/studio.mjs`, in every project) looks for it in `LOXPER_STUDIO=<folder>`, then a linked or installed `loxper-studio` command, then on npm, in the version it names (`PACKAGE`). Bojan (`designer`) and `design-quality` → `studio.md` use its commands; `workflow/test/studio.test.mjs` fails when a command or the version isn't Studio's.
 7. **Planning's questions:** the agent writes `docs/discovery/questions/<name>.json` (the format: `studio/QUESTIONS.md`), Studio writes the answers to `docs/discovery/<name>.md` in the format of `discovery-questions` → **Saving answers**. How the agent asks: `discovery-questions` → `references/studio.md`. `workflow/test/studio.test.mjs` reads the workflow's first round with Studio.
+8. **The plan wall:** Studio reads the plan files too (`studio/server/wall.mjs`). `studio/test/wall.test.mjs` fills in the workflow's own templates and reads them. Its link to the game runs the project's launcher (`.claude/tooling/game.mjs --root <project> --json`) and uses only the address it prints; without the launcher there's no link.
 
 ## Commands
 

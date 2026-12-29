@@ -7,7 +7,7 @@ import { readJson } from "./requests.mjs";
 
 export const FOLDER = path.join("docs", "discovery", "questions"), LETTERS = "abcdef";
 export const formatText = () => fs.readFileSync(path.join(STUDIO, "QUESTIONS.md"), "utf8").trim();
-const KNOWN = { round: ["title", "say", "lang", "heading", "bank", "known", "save", "questions"], question: ["id", "group", "ask", "say", "options", "pick", "why", "explain", "many", "example", "read"], option: ["label", "say", "words"], part: ["title", "text", "list"] };
+const KNOWN = { round: ["title", "say", "lang", "heading", "bank", "known", "save", "for", "questions"], question: ["id", "for", "group", "ask", "say", "options", "pick", "why", "explain", "many", "example", "read"], option: ["label", "say", "words"], part: ["title", "text", "list"] };
 const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v), text = (v) => typeof v === "string" && v.trim() !== "", list = (v) => (Array.isArray(v) ? v : []);
 const letters = (pick) => list(Array.isArray(pick) ? pick : pick ? [pick] : []);
 
@@ -19,7 +19,7 @@ export function readRound(given) {
   if (!text(given.title)) wrong.push("title is missing: what this round is about, in a few words");
   if (!list(given.questions).length) wrong.push("questions is empty");
   if (given.save !== undefined && !/^docs\/(?!.*\.\.)[\w./-]+\.md$/.test(given.save)) wrong.push("save has to be a .md file in docs/");
-  const seen = new Set();
+  const seen = new Set(), place = (v, at) => { if (v !== undefined && !/^M\d{2,}(\/O\d{2,})?$/.test(v)) wrong.push(at + "for is a milestone, or an objective in it: M02, M02/O01"); return v ?? ""; }, whole = place(given.for, "");
   const questions = list(given.questions).map((q, i) => {
     const at = `question ${i + 1}: `;
     if (!isObject(q)) { wrong.push(at + "it isn't an object"); return null; }
@@ -37,9 +37,9 @@ export function readRound(given) {
       if (!text(q.explain)) wrong.push(at + "explain is missing: what it means and what it changes, for somebody who has never built an app");
     }
     const read = list(q.read).map((p) => { odd("part", p, at + "read: "); return { title: p.title ?? "", text: p.text ?? "", list: list(p.list) }; });
-    return { id, n: i + 1, kind, group: q.group ?? "", ask: q.ask ?? "", say: q.say ?? "", options, pick, why: q.why ?? "", explain: q.explain ?? "", many: !!q.many, example: q.example ?? "", read };
+    return { id, n: i + 1, kind, for: place(q.for, at), group: q.group ?? "", ask: q.ask ?? "", say: q.say ?? "", options, pick, why: q.why ?? "", explain: q.explain ?? "", many: !!q.many, example: q.example ?? "", read };
   });
-  return { wrong, round: { title: given.title ?? "", say: given.say ?? "", lang: given.lang ?? "en", heading: given.heading || given.title, bank: given.bank ?? "", known: list(given.known), save: given.save ?? "", questions: questions.filter(Boolean) } };
+  return { wrong, round: { title: given.title ?? "", say: given.say ?? "", lang: given.lang ?? "en", heading: given.heading || given.title, bank: given.bank ?? "", known: list(given.known), for: whole, save: given.save ?? "", questions: questions.filter(Boolean) } };
 }
 
 const answersFile = (folder, name) => path.join(folder, name + ".answers.json");

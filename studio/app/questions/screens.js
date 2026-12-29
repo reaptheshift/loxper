@@ -2,24 +2,28 @@
 import { esc } from "../dom.js";
 import { logo } from "../crew.js";
 import { icon } from "../icons.js";
-import { answerOf, isAnswered, left, pickable, question, questions, room, round, single, ui } from "./state.js";
+import { answerOf, isAnswered, left, pickable, question, questions, room, round, single, ui, wall } from "./state.js";
 import { voiced } from "./voice.js";
 import { t } from "./words.js";
 
 const home = () => `<span class="home">${logo()}<span>Studio</span></span>`;
 const paragraphs = (text) => esc(text).split(/\n+/).map((p) => `<p>${p}</p>`).join("");
+/* Where the wall has no room beside the question, this opens it */
+const toPlan = () => `<button type="button" class="quiet to-plan" data-do="whole">${icon("pin")}<span>${t.plan}</span></button>`;
+/* Which milestone a question is for, once there are milestones */
+export const forWhat = (q) => { const [mid, oid] = (q.for || "").split("/"), m = wall.plan?.milestones.find((one) => one.id === mid), o = m?.objectives.find((one) => one.id === oid); return m ? `<b>${m.id}</b> ${esc([m.title, o?.title].filter(Boolean).join(" · "))}` : ""; };
 const DOTS = `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>`;
 
-/** What Sveta says before a round, while he reads, and at the end. Beside it is the place where the answers go (scene.js) */
+/** What Sveta says before a round, while he reads, and at the end. Beside it is the plan wall (wall.js) */
 export function big(title, lead, { buttons = "", busy = false } = {}) {
-  return `<main class="moment"><header class="bar">${home()}</header><div class="words"><h1 tabindex="-1">${esc(title)}</h1><p class="lead" aria-live="polite">${esc(lead)}${busy ? DOTS : ""}</p>${buttons ? `<div class="do">${buttons}</div>` : ""}</div></main>`;
+  return `<main class="moment"><header class="bar">${home()}<span class="gap"></span>${toPlan()}</header><div class="words"><h1 tabindex="-1">${esc(title)}</h1><p class="lead" aria-live="polite">${esc(lead)}${busy ? DOTS : ""}</p>${buttons ? `<div class="do">${buttons}</div>` : ""}</div></main>`;
 }
 export function intro() {
   const n = questions().length, some = questions().some((q) => q.pick.length);
   return big(round().title, [round().say, questions().every((q) => q.kind === "open") ? t.how1 : t.how(n)].filter(Boolean).join(" "), { buttons: `<button type="button" class="main" data-do="start">${t.start}</button>${some ? `<button type="button" class="second" data-do="list">${t.allPicks}</button>` : ""}` });
 }
 
-const field = (place, label, rows, value, hint = "") => `<textarea rows="${rows}" data-place="${place}" aria-label="${esc(label)}" ${hint ? `placeholder="${esc(hint)}"` : ""}>${esc(value)}</textarea>${voiced(place)}`;
+export const field = (place, label, rows, value, hint = "") => `<textarea rows="${rows}" data-place="${place}" aria-label="${esc(label)}" ${hint ? `placeholder="${esc(hint)}"` : ""}>${esc(value)}</textarea>${voiced(place)}`;
 function option(q, o, a) {
   const on = a.picks.includes(o.id), ours = q.pick.includes(o.id), open = on && o.words;
   return `<li class="${open ? "open" : ""}"><button type="button" class="option" data-do="choose:${o.id}" aria-pressed="${on}"><span class="key" aria-hidden="true">${on ? icon("tick") : o.id.toUpperCase()}</span><span class="what"><b>${esc(o.label)}</b>${o.say ? `<span>${esc(o.say)}</span>` : ""}${ours ? `<span class="ours">${icon("star")}<span><b>${t.pick}${o.id === q.pick[0] ? ":" : ""}</b>${o.id === q.pick[0] ? ` ${esc(q.why)}` : ""}</span></span>` : ""}</span></button>${open ? `<div class="typed"><p>${esc(o.words)}</p>${field("answer", o.words, 2, a.words)}</div>` : ""}</li>`;
@@ -44,8 +48,8 @@ export const progress = () => questions().map((q, i) => `<i class="${isAnswered(
 export function ask() {
   const q = question(), a = answerOf(q), n = questions().length;
   return `<div class="ask"><div class="cells" aria-hidden="true">${single() ? "" : progress()}</div>
-    <header class="bar">${home()}<span class="gap"></span>${single() ? "" : `<span class="count">${t.of(ui.i + 1, n)}</span><button type="button" class="quiet" data-do="list">${icon("list")}<span>${t.answers}</span></button>`}</header>
-    <main class="question"><div class="turn"><h1 tabindex="-1">${esc(q.ask)}</h1>${q.say ? `<p class="lead">${esc(q.say)}</p>` : ""}
+    <header class="bar">${home()}<span class="gap"></span>${single() ? "" : `<span class="count">${t.of(ui.i + 1, n)}</span><button type="button" class="quiet" data-do="list">${icon("list")}<span>${t.answers}</span></button>`}${toPlan()}</header>
+    <main class="question"><div class="turn"><p class="for">${forWhat(q)}</p><h1 tabindex="-1">${esc(q.ask)}</h1>${q.say ? `<p class="lead">${esc(q.say)}</p>` : ""}
       ${q.kind === "read" ? "" : `<button type="button" class="quiet what-is" data-do="help" aria-expanded="${ui.help}">${icon("help")}<span>${q.explain ? t.what : t.talk}</span></button>`}
       ${q.kind === "options" ? choices(q, a) : q.kind === "read" ? reading(q, a) : openly(q, a)}</div></main>
     <footer class="foot">${foot()}</footer></div>`;
@@ -74,7 +78,7 @@ export function list() {
     return `${start}<li><button type="button" class="row two" data-do="go:${q.n - 1}"><span class="n">${q.n}</span><span>${esc(q.ask)}</span><b>${mine ? icon("star") : ""}<span>${esc(said(q))}</span></b></button></li>`;
   }).join("");
   const main = more ? `<button type="button" class="main" data-do="picks">${t.takeAll(more)}</button>` : rest.length ? `<button type="button" class="main" data-do="go:${rest[0].n - 1}">${t.left(rest.length)}</button>` : `<button type="button" class="main" data-do="send">${t.send}</button>`;
-  return `<div class="ask all"><header class="bar">${home()}</header><main class="question"><div class="turn">${open.length ? `<section class="waiting"><h1 tabindex="-1">${t.open}</h1><p class="lead">${questions().some((q) => q.pick.length) ? t.openSay : t.left(rest.length)}</p><ul>${waiting}</ul></section>` : ""}
+  return `<div class="ask all"><header class="bar">${home()}<span class="gap"></span>${toPlan()}</header><main class="question"><div class="turn">${open.length ? `<section class="waiting"><h1 tabindex="-1">${t.open}</h1><p class="lead">${questions().some((q) => q.pick.length) ? t.openSay : t.left(rest.length)}</p><ul>${waiting}</ul></section>` : ""}
     ${answered.length ? `<section class="rows"><${open.length ? "h2" : 'h1 tabindex="-1"'}>${t.list}</${open.length ? "h2" : "h1"}><p class="lead">${t.listSay}</p>${rows}</ul></section>` : ""}</div></main>
     <footer class="foot"><button type="button" class="second" data-do="back">${icon("back")}<span>${t.back}</span></button><span class="gap"></span>${main}</footer></div>`;
 }

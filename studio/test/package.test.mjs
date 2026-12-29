@@ -8,7 +8,7 @@ import { STUDIO } from "./help.mjs";
 
 test("the package has all of Studio and only the sample app", () => {
   const packed = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: STUDIO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], shell: process.platform === "win32" })), [{ files }] = Array.isArray(packed) ? packed : Object.values(packed), names = files.map((f) => f.path);
-  for (const f of ["bin/loxper-studio.mjs", "server/server.mjs", "QUESTIONS.md", "app/questions.html", "app/questions/main.js", "look/look.mjs", "app/index.html", "frame/start.tsx", "parts/components/ui/button.tsx", "parts/styles/kinds.css", "sample/studio.json", "sample/fonts/OFL.txt", "app/fonts/OFL.txt", "LICENSES.md", "FORMAT.md"]) assert.ok(names.includes(f), f);
+  for (const f of ["bin/loxper-studio.mjs", "server/server.mjs", "QUESTIONS.md", "app/questions.html", "app/questions/main.js", "app/questions/wall.js", "server/wall.mjs", "server/places.mjs", "look/look.mjs", "app/index.html", "frame/start.tsx", "parts/components/ui/button.tsx", "parts/styles/kinds.css", "sample/studio.json", "sample/fonts/OFL.txt", "app/fonts/OFL.txt", "LICENSES.md", "FORMAT.md"]) assert.ok(names.includes(f), f);
   assert.deepEqual(names.filter((f) => /^(examples|test|scripts)\/|(look|notes)\.json$|\/ready\/|\.(jpg|png|webp)$/.test(f)), [], "no photographs and nothing from trying it");
   assert.ok(!names.includes("sample/look.json"), "what somebody chose while trying the sample");
 });

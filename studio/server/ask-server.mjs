@@ -1,4 +1,4 @@
-/* Planning's questions as a page. One tab stays open for all rounds: the agent writes a round into docs/discovery/questions/, the person
+/* Planning's questions as a page, with the plan wall beside them. One tab stays open for all rounds: the agent writes a round into docs/discovery/questions/, the person
    answers it here, and Studio saves the answers into the project. In between they can ask the agent about any question */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -6,8 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { STUDIO } from "./app-folder.mjs";
 import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, sendFile, serve, TYPES, writeKey } from "./http.mjs";
-import { cleanAnswer, currentRound, FOLDER, inShort, isAnswered, keepAnswers, saveRound } from "./questions.mjs";
+import { cleanAnswer, currentRound, FOLDER, inShort, isAnswered, keepAnswers, readAnswers, saveRound } from "./questions.mjs";
+import { openPlaces } from "./places.mjs";
 import { openVoice } from "./voice.mjs";
+import { placeOf, readWall } from "./wall.mjs";
 
 const PLACES = [["/", path.join(STUDIO, "app"), Object.keys(TYPES)]], text = (v, n) => String(v ?? "").trim().slice(0, n), TEN_MINUTES = 20e6;
 export const askFolder = (project) => path.join(path.resolve(project), FOLDER);
@@ -22,11 +24,20 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   fs.mkdirSync(folder, { recursive: true });
   /* round: what's shown. A mistake in a file never empties the page: the last good version of it stays */
   let now = currentRound(folder), shown = null, doing = "", closed = "", waiting = [], heard = 0;
-  const pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell);
-  const look = () => { now = currentRound(folder); if (now?.round && !now.wrong.length) shown = { name: now.name, round: now.round }; else if (shown && now?.name !== shown.name) shown = null; };
+  let wall = readWall(project), seen = JSON.stringify(wall), wallNow = 1;
+  const places = openPlaces(project), pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell);
+  const look = () => {
+    const before = now; now = currentRound(folder);
+    if (now?.round && !now.wrong.length) shown = { name: now.name, round: placeOf(now.name, now.round) }; else if (shown && now?.name !== shown.name) shown = null;
+    /* What somebody wants changed belongs to the whole planning, so it goes along to the next round */
+    const goes = before && now && before.name !== now.name ? before.kept.talk.filter((t) => t.change) : [];
+    if (goes.length) { before.kept.talk = before.kept.talk.filter((t) => !t.change); keepAnswers(folder, before.name, before.kept); now.kept.talk.push(...goes); keepAnswers(folder, now.name, now.kept); }
+  };
+  /* The wall follows the project's files: a milestone hangs there as soon as it's written */
+  const lookAtWall = () => { const fresh = readWall(project), text = JSON.stringify(fresh); if (text === seen) return false; [wall, seen] = [fresh, text]; wallNow++; return true; };
   look();
   const working = () => now?.kept.talk.find((t) => t.state === "working");
-  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, closed, voice: voice.state(), project: path.basename(path.resolve(project)) });
+  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, closed, wall: wallNow, voice: voice.state(), project: path.basename(path.resolve(project)) });
   const keep = () => { keepAnswers(folder, now.name, now.kept); tell(); };
 
   let soon = 0;
@@ -35,12 +46,16 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     clearTimeout(soon); soon = setTimeout(() => { const before = now?.name; look(); if (now?.name !== before) doing = ""; tell(); hand(); }, 150);
   });
 
+  let later = 0;
+  const wallWatcher = fs.watch(path.join(path.resolve(project), "docs"), { recursive: true }, (_, file) => { if (file && !/^(plan|design|discovery[\\/]questions)([\\/]|$)/.test(file)) return; clearTimeout(later); later = setTimeout(() => lookAtWall() && tell(), 250); });
+  wallWatcher.on("error", () => {});
+
   /* What the agent gets next: a mistake in its file, then what somebody asks, then the answers */
   function next() {
     if (now?.wrong?.length) return { problem: `docs/discovery/questions/${now.name}.json isn't shown yet:\n${now.wrong.map((w) => "- " + w).join("\n")}` };
     const item = working() ?? now?.kept.talk.find((t) => t.state === "asked");
-    if (item) { item.state = "working"; keep(); const q = now.round.questions.find((one) => one.id === item.question); return { id: item.id, about: item.voice ? "voice" : q ? `${q.n}. ${q.ask}` : "the whole round", words: item.words, next: item.voice ? "They want to speak their answers. See what's missing: loxper-studio ask voice" : "Answer it: loxper-studio ask done <id> \"…\". Then wait again." }; }
-    if (now?.kept.sent && !now.kept.read) { now.kept.read = true; keep(); return { answered: now.name, file: now.kept.file, answers: inShort(shown.round, now.kept.answers), asked: now.kept.talk.filter((t) => t.answer && !t.voice).map((t) => `${t.question}: ${t.words}`), next: "Say what you're doing now (loxper-studio ask say \"…\"), write the next round, or end: loxper-studio ask close \"…\"." }; }
+    if (item) { item.state = "working"; keep(); const q = now.round?.questions.find((one) => one.id === item.question); if (item.change) return { id: item.id, about: "an earlier answer", ...item.change, words: item.words, next: "They want this answer changed. Put it into its file under the old one, with the date, and correct what was built on it. An approved milestone stays as it is: say what it would take. Then: loxper-studio ask done <id> \"…\", and wait again." }; return { id: item.id, about: item.voice ? "voice" : q ? `${q.n}. ${q.ask}` : "the whole round", words: item.words, next: item.voice ? "They want to speak their answers. See what's missing: loxper-studio ask voice" : "Answer it: loxper-studio ask done <id> \"…\". Then wait again." }; }
+    if (now?.kept.sent && !now.kept.read) { now.kept.read = true; keep(); return { answered: now.name, file: now.kept.file, answers: inShort(shown.round, now.kept.answers), asked: now.kept.talk.filter((t) => t.answer && !t.voice && !t.change).map((t) => `${t.question}: ${t.words}`), next: "Say what you're doing now (loxper-studio ask say \"…\"), write the next round, or end: loxper-studio ask close \"…\"." }; }
     return null;
   }
   const hand = () => { if (!waiting.length) return; const given = next(); if (given) { heard = Date.now(); waiting.shift()(given); tell(); setTimeout(tell, 8200).unref(); } };
@@ -69,6 +84,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   const open = (name) => (now && shown && name === now.name && name === shown.name && !now.kept.sent ? shown.round : null);
   const page = async (req, res, way) => {
     if (way === "events" && req.method === "GET") return pages.add(req, res);
+    if (way === "wall" && req.method === "GET") return json(res, wall);
     if (req.method !== "POST") return json(res, { error: "Not from here" }, 403);
     if (way === "voice") {
       const wav = await bytesOf(req, TEN_MINUTES);
@@ -76,6 +92,13 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     }
     const body = await bodyOf(req);
     if (way === "model") { voice.download(); return json(res, { ok: true }); }
+    if (way === "change") {
+      const words = text(body.words, 2000), round = wall.rounds.find((r) => r.name === body.round), q = round?.questions.find((one) => one.id === body.question);
+      if (!q || !now) return answer(res, { error: "That answer isn't here any more." });
+      if (!words) return answer(res, { error: "Nothing was written." });
+      now.kept.talk.push({ id: "c" + Date.now().toString(36), question: "", words, state: "asked", answer: "", change: { round: round.name, question: `${q.n}. ${q.ask}`, answered: q.right ? "confirmed" : q.unsure ? "doesn't know yet" : q.said, file: readAnswers(folder, round.name).file ?? "" }, key: `${round.name}/${q.id}` });
+      keep(); hand(); return json(res, { ok: true });
+    }
     const round = open(body.name);
     if (!round) return answer(res, { error: "These questions were sent already." });
     if (way === "answers") {
@@ -94,15 +117,26 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
       if (missing.length) return answer(res, { error: "Not everything is answered yet.", missing: missing.map((q) => q.id) });
       const at = new Date(), day = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
       now.kept.file = saveRound(project, now.name, round, now.kept.answers, day);
-      now.kept.sent = at.toISOString(); doing = ""; keep(); hand();
+      now.kept.sent = at.toISOString(); doing = ""; keepAnswers(folder, now.name, now.kept); lookAtWall(); tell(); hand();
       return json(res, { ok: true });
     }
     json(res, { error: "Not found" }, 404);
   };
-  const file = (req, res, name) => sendFile(req, res, name === "/" ? "/questions.html" : name, PLACES);
+  /* The doors on the wall. Only a press on this page opens them */
+  const file = async (req, res, name) => {
+    if (name === "/design.png") {
+      const at = req.headers["sec-fetch-site"] === "same-origin" && wall.design.open ? await places.picture(wall.design.now) : "";
+      return at ? sendFile(req, res, "/" + path.basename(at), [["/", path.dirname(at), [".png"]]]) : json(res, { error: "Not found" }, 404);
+    }
+    if (name === "/design" || name === "/game") {
+      if (req.headers["sec-fetch-site"] !== "same-origin") return json(res, { error: "Not from here" }, 403);
+      const at = await places[name.slice(1)](); res.writeHead(302, { location: at, "cache-control": "no-store", "referrer-policy": "no-referrer" }); return void res.end();
+    }
+    sendFile(req, res, name === "/" ? "/questions.html" : name, PLACES);
+  };
   const server = await serve({ agent, page, file }, asked);
   writeKey(folder, { port: server.port, token });
   let over = false;
-  const close = () => { if (over) return; over = true; pages.close(); watcher.close(); server.close(); dropKey(folder); onClosed(); };
+  const close = () => { if (over) return; over = true; clearTimeout(later); pages.close(); watcher.close(); wallWatcher.close(); places.close(); server.close(); dropKey(folder); onClosed(); };
   return { port: server.port, address: server.address, close, problem: () => now?.wrong?.join("\n") ?? "" };
 }

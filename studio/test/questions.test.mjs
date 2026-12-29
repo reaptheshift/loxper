@@ -72,7 +72,7 @@ test("a whole round: a mistake goes back to the agent, a question is answered, a
   assert.match(readFileSync(join(project, "docs", "discovery", "mine.md"), "utf8"), /^Mine\.\n\n# One more\n[^]*← confirmed\n$/, "a file that was there is kept");
 });
 test("only this page may answer, and only the agent may listen", async () => {
-  for (const headers of [{}, { origin: "https://example.com" }, { origin: "null" }]) for (const way of ["answers", "send", "ask", "voice", "model"]) assert.equal((await post(way, {}, headers)).code, 403);
+  for (const headers of [{}, { origin: "https://example.com" }, { origin: "null" }]) for (const way of ["answers", "send", "ask", "change", "voice", "model"]) assert.equal((await post(way, {}, headers)).code, 403);
   for (const way of ["wait", "close", "done"]) assert.equal((await fetch(`${at}/agent/${way}`, { method: "POST", headers: { origin: at } })).status, 403);
   assert.equal(await new Promise((ok) => http.get({ host: "127.0.0.1", port: page.port, path: "/", headers: { host: "example.com" } }, (r) => { r.resume(); ok(r.statusCode); })), 403);
   for (const path of ["/docs/discovery/round-1.md", "/../server/voice.mjs", "/%2e%2e/package.json"]) assert.equal((await fetch(at + path)).status, 404);
@@ -95,7 +95,7 @@ test("in a browser: a tap stays where it is, all questions are seen with what we
   const browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
   try {
     const wide = await browser.newPage(); await wide.goto(at + "/"); await wide.click('[data-do="start"]');
-    for (const [width, height] of [[1100, 800], [1280, 720], [1280, 844], [1440, 900], [1920, 1080]]) { await wide.setViewportSize({ width, height }); await wide.waitForTimeout(120); const [ends, starts, top] = await wide.evaluate(() => [Math.max(...[...document.querySelectorAll(".options, .foot button")].map((e) => e.getBoundingClientRect().right)), document.querySelector(".scene").getBoundingClientRect().left, document.querySelector(".scene").getBoundingClientRect().top]); assert.ok(ends < starts && top >= 0, `${width} × ${height}: the place beside the question covers nothing (${ends}, ${starts}, ${top})`); }
+    for (const [width, height] of [[1100, 800], [1280, 720], [1280, 844], [1440, 900], [1920, 1080]]) { await wide.setViewportSize({ width, height }); await wide.waitForTimeout(120); const [ends, starts, top] = await wide.evaluate(() => [Math.max(...[...document.querySelectorAll(".options, .foot button")].map((e) => e.getBoundingClientRect().right)), document.querySelector(".board").getBoundingClientRect().left, document.querySelector(".board").getBoundingClientRect().top]); assert.ok(ends < starts && top >= 0, `${width} × ${height}: the wall beside the question covers nothing (${ends}, ${starts}, ${top})`); }
     await wide.close();
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
       const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = []; p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));

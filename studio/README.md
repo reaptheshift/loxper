@@ -28,6 +28,8 @@ It opens the app of the project you're in (`docs/design/studio/`) and prints one
 
 `/plan-project` offers it: one question on a screen instead of a long list in the chat. Tap an answer, take our picks for the rest, or say something else, typed or out loud. **What does this mean?** explains every question, and you can ask more. The answers are saved in your project, word for word.
 
+**The plan wall** hangs beside the questions. Every answer goes up where it belongs, and as soon as your agent writes the plan, its milestones, objectives and tasks are there too: which one you're answering for, which one is approved, which one can be built now, and what's still needed from you. Tap an old answer to read it or ask to change it. From the wall you go to the design, and to the game when your project has it. `loxper-studio plan` opens it any time.
+
 **Speaking** uses Whisper Large V3 Turbo through [whisper.cpp](https://github.com/ggml-org/whisper.cpp), on your computer. Nothing you say leaves it, and the recording is deleted once it's written down. The model is one download of 574 MB, after you press the button. whisper.cpp itself comes from Homebrew on a Mac; on Windows and Linux your agent tells you what's needed.
 
 ## For the agent
