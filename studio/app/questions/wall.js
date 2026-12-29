@@ -5,7 +5,8 @@ import { icon } from "../icons.js";
 import { about, happen, isStill, openCity, pause, tell } from "./city.js";
 import { parts, papersThere, said1 } from "./screens.js";
 import { here, question, room, round, ui, wall } from "./state.js";
-import { answers, asking, atStep, busy, docs, milestones, needs, nextUp, onQuestion, openMilestone, PAPERS, placeNow, plan, stageOf, talkOf } from "./steps.js";
+import { serviceIcon } from "./services.js";
+import { answers, asking, atStep, busy, counted, docs, milestones, needs, nextUp, onQuestion, onTable, openMilestone, PAPERS, placeNow, plan, stageOf, talkOf, waves, whereIs } from "./steps.js";
 import { talks } from "./talks.js";
 import { t } from "./words.js";
 
@@ -49,15 +50,23 @@ function design() {
 }
 const stages = (m) => { const n = stageOf(m); return `<ul class="steps">${t.stages.map((name, i) => `<li class="${n > i ? "ok" : n === i ? "at" : ""}">${n > i ? icon("tick") : ""}${name}</li>`).join("")}</ul>`; };
 const inShort = (m) => (m.state === "ready" && m.needs.length ? t.needsFirst : m.state === "waits" ? t.after(m.waits.join(", ")) : m.state === "work" ? t.beingBuilt : m.state === "later" && m !== nextUp() ? (m.after.length ? t.after(m.after.join(", ")) : "") : t.states[m.state]);
-const stop = (m) => { const next = m === nextUp(); return `<button type="button" class="stop ${next ? "next" : ""} ${m.state}" data-do="open:${m.id}" data-key="m:${m.id}"><span class="no">${m.id}</span><b>${esc(m.title)}</b><span class="is">${esc(inShort(m))}</span><span class="say">${esc(short(m.say, 160))}</span>${next ? stages(m) : ""}</button>`; };
-const task = (x) => { const open = ui.task === x.id; return `<li><button type="button" class="task ${x.state}" data-key="t:${x.id}" data-do="task:${x.id}" aria-expanded="${open}"><span class="id">${x.state === "built" ? icon("tick") : x.id}</span><span>${esc(x.title)}${open ? `<small><b>${t.taskIs[x.state]}.</b> ${esc(x.say)}${x.after.length ? ` ${t.uses} ${esc(x.after.join(", "))}.` : ""}</small>` : ""}</span></button></li>`; };
-const tasks = (title, id, list) => (list.length ? `<section class="goal"><h4>${id ? `<span class="id">${id}</span>` : ""}${esc(title)}</h4><ul class="tasks">${list.map(task).join("")}</ul></section>` : "");
-function oneMilestone(m) {
-  const mine = answers().filter((q) => q.for.split("/")[0] === m.id), live = mine.some((q) => q.live), rest = m.tasks.filter((x) => !m.objectives.some((o) => o.id === x.objective));
-  const asked = mine.length ? `<section><h4>${live ? t.youDecide : t.youDecided}</h4><ul class="facts">${mine.map((q) => row(q) || fact(keyOf(q), t.notAnswered, q.short || q.ask, "empty")).join("")}</ul></section>` : "";
-  return paper({ title: m.title, say: m.say, kind: "big", key: `m:${m.id}`, body: `${stages(m)}${heard(`m:${m.id}`)}${live ? asked : ""}${m.objectives.map((o) => tasks(o.title, o.id, m.tasks.filter((x) => x.objective === o.id)) || `<section class="goal"><h4><span class="id">${o.id}</span>${esc(o.title)}</h4></section>`).join("")}${tasks(t.tasks, "", rest)}${m.has.length && !m.tasks.length ? `<section><h4>${t.has}</h4>${points(m.has)}</section>` : ""}${live ? "" : asked}` });
+const far = (m) => (m.tasks.length ? `<span class="far" style="--n:${counted(m) / m.tasks.length}"><i></i><span>${t.ofTasks(counted(m), m.tasks.length)}</span></span>` : "");
+const stop = (m, at) => `<li><button type="button" class="stop ${m === nextUp() ? "next" : ""} ${m.state}" data-do="open:${m.id}" data-key="m:${m.id}" aria-pressed="${m === at}"><span class="no">${m.id}</span><span class="is">${esc(inShort(m))}</span><b>${esc(m.title)}</b>${far(m)}</button></li>`;
+/* The milestones as a map: from left to right in the order they're built, and what can be built at the same time stands under each other */
+const theMap = (at) => `<div class="map">${waves().map((some) => `<ul>${some.map((m) => stop(m, at)).join("")}</ul>`).join(icon("next"))}</div>`;
+/* The tasks as a table. A row opens to what the task says, and what has to be true for it to be done */
+const SIGNS = { next: "play", now: "work", review: "search", rework: "tune", qa: "person", done: "tick", blocked: "lost" };
+const row1 = (x, m) => { const open = ui.task === x.id, is = whereIs(x, m); return `<tr class="${is}" data-key="t:${x.id}"><th scope="row"><button type="button" data-do="task:${x.id}" aria-expanded="${open}"><span class="id">${x.id}</span><span>${esc(x.title)}</span></button></th><td>${esc(x.after.join(", "))}</td><td><span class="is">${SIGNS[is] ? icon(SIGNS[is]) : ""}${t.taskIs[is] ?? ""}</span></td></tr>${open ? `<tr class="more"><td colspan="3">${x.say ? `<p>${esc(x.say)}</p>` : ""}${x.proof.length ? `<h5>${t.proof}</h5>${points(x.proof)}` : ""}</td></tr>` : ""}`; };
+function tableOf(m) {
+  const goals = [...m.objectives.map((o) => [o, m.tasks.filter((x) => x.objective === o.id)]), [null, m.tasks.filter((x) => !m.objectives.some((o) => o.id === x.objective))]].filter(([o, list]) => o || list.length);
+  return !m.tasks.length && !m.objectives.length ? "" : `<table class="tasks"><thead><tr>${t.table.map((name) => `<th scope="col">${name}</th>`).join("")}</tr></thead>${goals.map(([o, list]) => `<tbody>${o ? `<tr class="goal"><th colspan="3" scope="rowgroup"><span class="id">${o.id}</span> ${esc(o.title)}</th></tr>` : ""}${list.map((x) => row1(x, m)).join("")}</tbody>`).join("")}</table>`;
 }
-const needed = () => sheets(milestones().filter((m) => needs().some((n) => n.by.includes(m.id))).map((m) => paper({ title: `${m.id} ${m.title}`, say: m.needs.length ? t.cantBuild : t.hasAll, kind: m.needs.length ? "" : "now", body: `<ul class="has">${needs().filter((n) => n.by.includes(m.id)).map((n) => `<li data-key="n:${n.id}">${n.done ? `${t.here} ` : ""}${esc(n.name)}</li>`).join("")}</ul>` })));
+function oneMilestone(m) {
+  const mine = answers().filter((q) => q.for.split("/")[0] === m.id), live = mine.some((q) => q.live);
+  const asked = mine.length ? `<section><h4>${live ? t.youDecide : t.youDecided}</h4><ul class="facts">${mine.map((q) => row(q) || fact(keyOf(q), t.notAnswered, q.short || q.ask, "empty")).join("")}</ul></section>` : "";
+  return paper({ title: `${m.id} ${m.title}`, say: m.say, kind: "big", key: `one:${m.id}`, body: `${["later", "yours", "built"].includes(m.state) || live ? stages(m) : ""}${heard(`m:${m.id}`)}${live ? asked : ""}${tableOf(m) || (live ? "" : `<p class="plain">${t.noTasks}</p>`)}${m.has.length && !m.tasks.length ? `<section><h4>${t.has}</h4>${points(m.has)}</section>` : ""}${live ? "" : asked}` });
+}
+const needed = () => sheets(milestones().filter((m) => needs().some((n) => n.by.includes(m.id))).map((m) => paper({ title: `${m.id} ${m.title}`, say: m.needs.length ? t.cantBuild : t.hasAll, kind: m.needs.length ? "" : "now", body: `<ul class="services">${needs().filter((n) => n.by.includes(m.id)).map((n) => `<li class="${n.done ? "ok" : ""}" data-key="n:${n.id}">${serviceIcon(n)}<span>${esc(n.name)}</span>${n.done ? icon("tick") : ""}</li>`).join("")}</ul>` })));
 
 function onBoard() {
   if (ui.needs) return [t.waitsFor, "", needed()];
@@ -67,8 +76,8 @@ function onBoard() {
   if (at === "plan") return [t.steps.plan, plan()?.approved ? t.approved : t.draft, thePlan()];
   if (at === "design") return [t.steps.design, wall.design.confirmed ? t.confirmedLook : t.designSay, design()];
   if (onQuestion() && question().kind === "read") return [t.steps.build, "", paper({ title: question().ask, kind: "big", body: parts(question().read) })];
-  if (m) return [`${m.id} ${m.title}`, "", oneMilestone(m), asking() && !ui.step ? "" : `<button type="button" data-do="all">${icon("back")}<span>${t.allMilestones}</span></button>`];
-  return [t.steps.build, t.sameSteps, milestones().map(stop).join("") || paper({ title: t.nothingYet, kind: "big" }), wall.game ? link("/game", "map", t.game) : ""];
+  if (m && asking() && !ui.step) return [`${m.id} ${m.title}`, "", oneMilestone(m)];
+  const at1 = onTable(); return [t.steps.build, waves().some((some) => some.length > 1) ? t.sameSteps : "", at1 ? `${theMap(at1)}${oneMilestone(at1)}` : paper({ title: t.nothingYet, kind: "big" }), wall.game ? link("/game", "map", t.game) : ""];
 }
 
 /* ---- Drawn again only where something changed. What they're deciding is always in sight */
@@ -76,10 +85,12 @@ const board = $(".board"), plate = $(".plate"), stillButton = $(".still"); let n
 const put = (el, html) => { if (el.dataset.now === html) return; const had = el.contains(document.activeElement) ? document.activeElement.dataset.do : ""; el.dataset.now = html; el.innerHTML = html; if (had) $(`[data-do="${CSS.escape(had)}"]`, el)?.focus({ preventScroll: true }); };
 export function drawWall() {
   if (!room) return;
+  /* The build is a plan with a table, so it gets the wider side */
+  document.body.classList.toggle("wide", atStep() === "build" && !ui.needs && !(asking() && !ui.step));
   const [name, line, body, more = ""] = onBoard(), which = `${name} ${ui.doc} ${ui.needs}`, top = which === named ? board.scrollTop : 0; named = which;
   put(plate, `<div><h2>${esc(name)}</h2>${line ? `<p>${esc(line)}</p>` : ""}</div>${more}<button type="button" class="to-text" data-do="board">${icon("back")}<span>${t.toText}</span></button>`); put(board, body); board.scrollTop = top;
   put(stillButton, `${icon(isStill() ? "play" : "pause")}<span>${isStill() ? t.play : t.pause}</span>`);
-  const now = $(".slot, .facts .now, .task.work", board); if (now) { const a = now.getBoundingClientRect(), b = board.getBoundingClientRect(); if (a.bottom > b.bottom - 12) board.scrollTop += a.bottom - b.bottom + 24; else if (a.top < b.top + 8) board.scrollTop -= b.top - a.top + 24; }
+  const now = $(".slot, .facts .now", board); if (now) { const a = now.getBoundingClientRect(), b = board.getBoundingClientRect(); if (a.bottom > b.bottom - 12) board.scrollTop += a.bottom - b.bottom + 24; else if (a.top < b.top + 8) board.scrollTop -= b.top - a.top + 24; }
   const all = talks(round()?.lang), scene = placeNow(); about(scene.scene === "build" ? (scene.n === 5 ? all.done : milestones().some((m) => m.state === "work") ? all.work : all.build) : all[scene.scene]);
 }
 openCity($(".wall"), () => ({ ...placeNow(), mode: !room || !here ? "live" : busy() && room.round && !ui.step && ["rules", "plan", "build"].includes(atStep()) ? "write" : milestones().some((m) => m.state === "work") ? "work" : "live" }));

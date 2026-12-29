@@ -12,6 +12,7 @@
   "gitignore": [
     ".evidence/",
     ".claude/worktrees/",
+    "docs/discovery/questions/*.answers.json",
     ".claude/settings.local.json",
     "pipeline-reports/screenshots/"
   ],

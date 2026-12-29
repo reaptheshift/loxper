@@ -4,7 +4,8 @@ import { esc } from "../dom.js";
 import { logo } from "../crew.js";
 import { icon } from "../icons.js";
 import { answerOf, here, isAnswered, left, pickable, question, questions, room, round, single, ui, wall } from "./state.js";
-import { answers, atStep, busy, canOpen, canSay, counted, docs, isBuilt, milestone, milestones, needs, nextUp, nowStep, onQuestion, openMilestone, openNeeds, plan, steps, talkOf } from "./steps.js";
+import { answers, atStep, busy, canOpen, canSay, counted, docs, isBuilt, inTheWay, milestone, milestones, needs, nowStep, onQuestion, openMilestone, openNeeds, plan, start, steps, talkOf } from "./steps.js";
+import { serviceIcon } from "./services.js";
 import { voiced } from "../voice.js";
 import { t } from "./words.js";
 
@@ -101,22 +102,39 @@ function thePlan() {
 }
 const theDesign = () => page({ more: [wall.design.confirmed ? t.confirmedLook : "", wall.design.screens ? t.screens(wall.design.screens) : ""].filter(Boolean).join(" · "), title: t.lookAt, body: `${room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ? DOTS : ""}`, 'aria-live="polite"') : ""}${lead(wall.design.confirmed ? t.designYes : t.lookSay)}`, foot: `${goOn() ? goOn().replace('class="main"', 'class="second"') : ""}${gap}<a class="main" href="/design" target="_blank">${t.openDesign}</a>` });
 
-/* A milestone goes through five steps of its own */
-const tasksOf = (m) => t.workSay(counted(m), m.tasks.length), names = (m) => m.needs.map((id) => needs().find((n) => n.id === id)?.name).filter(Boolean);
+/* A milestone that waits for them: its questions, their yes, or their tour. The rest of its way is the build's */
 function theMilestone(m) {
-  const all = second("all", t.allMilestones), make = (title, says, foot = "") => page({ kind: t.milestone(m.id), more: esc(m.title), title, body: `${room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ? DOTS : ""}`, 'aria-live="polite"') : ""}${says}`, foot: `${all}${gap}${foot}${foot ? "" : goOn()}` }), wrong = (words) => (canSay(here) ? second(`change:m:${m.id}`, words) : "");
+  const all = second("all", t.allMilestones), make = (title, says, foot = "") => page({ kind: t.milestone(m.id), more: esc(m.title), title, body: `${doing()}${says}`, foot: `${all}${gap}${foot || goOn()}` }), wrong = (words) => (canSay(here) ? second(`change:m:${m.id}`, words) : "");
   if (m.state === "later") return busy() && !ui.step && round()?.step === "build" ? make(t.plansTasks, lead(`${t.plansSay}${DOTS}`)) : make(t.laterTitle, lead(t.laterSay));
   if (m.state === "yours") return make(t.yoursTitle, lead(t.yoursSay(m.tasks.length)), wrong(t.wrongHere));
-  if (m.state === "ready" && m.needs.length) return make(t.needsTitle, `${lead(t.needsSay)}<ul class="has plain">${names(m).map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`, main("needs", t.showMe));
   if (m.state === "built") return make(t.builtTitle, lead(t.builtSay), wrong(t.found));
-  const [title, says] = { ready: [t.readyTitle, t.readySay], waits: [t.waitsTitle, t.waitsSay(m.waits.join(", "))], work: [t.workTitle, tasksOf(m)], done: [t.doneTitle(m.title), t.doneSay] }[m.state];
-  return make(title, lead(says));
+  return make(t.doneTitle(m.title), lead(t.doneSay));
 }
-function theMilestones() {
-  const m = openMilestone(); if (m) return theMilestone(m);
-  const n = nextUp(); if (!n) return page({ title: t.allBuilt, body: lead(t.allBuiltSay), foot: `${gap}${goOn()}` });
-  return page({ more: t.oneAtATime, title: t.isNext(n.id), body: `${room.doing && !ui.step ? lead(esc(room.doing), 'aria-live="polite"') : ""}${lead(`<b>${esc(n.title)}.</b> ${esc(n.say)}`)}`, foot: `${goOn().replace('class="main"', 'class="second"')}${gap}${main(`open:${n.id}`, t.openOne(n.id))}` });
+const doing = () => (room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ? DOTS : ""}`, 'aria-live="polite"') : "");
+const command = (words) => `<div class="command"><code>${esc(words)}</code><button type="button" class="second" data-do="copy:${esc(words)}">${t.build.copy}</button></div>`;
+/* Everything that has to be there before the button works. What's left comes first, and says what to do about it */
+function before(w) {
+  const rows = [["plan", !w.plan, t.build.plan, w.plan ? t.build.planSay : t.build.ok, "step:plan"], ["needs", !w.needs.length, t.build.needs, w.needs.length ? t.build.needsSay(w.needs.length) : t.build.needsOk, "needs"], ["tasks", !w.tasks.length, t.build.tasks, w.tasks.length ? t.build.tasksSay(w.tasks.join(", ")) : t.build.tasksOk, w.tasks.length ? `open:${w.tasks[0]}` : ""], ["yes", !w.yes.length && !w.tasks.length, t.build.yes, w.yes.length ? t.build.yesSay(w.yes.join(", ")) : w.tasks.length ? "" : t.build.ok, w.yes.length ? `open:${w.yes[0]}` : ""]].filter(([id]) => id !== "needs" || needs().length);
+  return `<ul class="before">${rows.map(([, ok, title, says, to]) => { const inside = `<span class="mark">${ok ? icon("tick") : ""}</span><span><b>${title}</b>${says ? `<span>${esc(says)}</span>` : ""}</span>`; return `<li class="${ok ? "ok" : ""}">${ok || !to ? `<div>${inside}</div>` : `<button type="button" data-do="${to}">${inside}${icon("next")}</button>`}</li>`; }).join("")}</ul>`;
 }
+/* The whole build: what's in the way, the button, and how it's going */
+function theBuild() {
+  const s = start(), b = room.build, w = t.build, all = milestones().flatMap((m) => m.tasks), a = all.filter((x) => x.state === "built").length, make = (title, body, foot = "") => page({ more: esc(plan()?.title ?? ""), title, body: `${doing()}${body}`, foot: `${foot}${gap}${goOn().replace('class="main"', 'class="second"')}` });
+  if (!s) return make(t.allBuilt, lead(t.allBuiltSay));
+  /* What's in somebody's hands this minute */
+  const hands = all.filter((x) => ["now", "review", "rework"].includes(x.is)).slice(0, 6), busyWith = hands.length ? `<ul class="hands">${hands.map((x) => `<li><span class="id">${x.id}</span><span>${esc(x.title)}<small>${t.taskIs[x.is]}</small></span></li>`).join("")}</ul>` : "";
+  const again = inTheWay() ? "" : second("build", w.again), attach = `${lead(w.orType)}${command(`claude attach ${b.id}`)}`;
+  if (b.is === "starts") return make(w.works, lead(`${w.starting}${DOTS}`, 'aria-live="polite"'));
+  if (b.is === "works") return make(w.works, `${lead(w.worksSay(a, all.length), 'aria-live="polite"')}${busyWith}${attach}`, second("attach", w.open));
+  if (b.is === "waits") return make(w.waits, `${lead(w.waitsSay, 'aria-live="polite"')}${attach}`, main("attach", w.open));
+  if (b.is === "over") return make(w.over, `${lead(w.overSay(a, all.length), 'aria-live="polite"')}${attach}`, main("attach", w.open) + again);
+  if (hands.length) return make(w.works, `${lead(w.worksSay(a, all.length), 'aria-live="polite"')}${busyWith}`);
+  if (inTheWay()) return make(w.before, `${lead(w.beforeSay)}${before(s.waits)}`, main("build", w.start, "disabled"));
+  const run = `/autopilot ${s.run}`, says = lead(w.readySay(s.tasks, s.milestones, s.first));
+  if (!b.can) return make(w.ready, `${says}${lead(w.noClaude)}${command(run)}`);
+  return make(w.ready, `${says}${lead(w.alone)}${ui.wrong ? `<p class="came wrong" role="alert">${esc(ui.wrong)}</p>` : ""}${lead(w.codeSay)}`, `${main("build", w.start)}<a class="second" href="vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(run)}">${w.inCode}</a>`);
+}
+const theMilestones = () => { const m = openMilestone(); return m && !["ready", "waits", "work"].includes(m.state) ? theMilestone(m) : theBuild(); };
 export const look = () => ({ idea: told, rules: told, plan: thePlan, design: theDesign, build: theMilestones })[atStep()]();
 
 /* ---- Something they want changed, in their words. The agent does it, and says what it would take */
@@ -130,9 +148,17 @@ export function change() {
 }
 
 /* ---- What only they can do. It's a list of its own, apart from the questions, and the agent ticks it after it has checked */
+/* An address in a step opens beside this page. Everything else of it is only words */
+const linked = (text) => esc(text).replace(/https:\/\/[\w.-]*\w(?:\/[\w\-./?=%~+]*[\w\-/=%~+])?/g, (at) => `<a href="${at}" target="_blank" rel="noreferrer">${at.slice(8).replace(/\/$/, "")}</a>`);
+/* Every step has its own sign that it worked, and after a check what was found there */
+const step = (n) => (s, i) => { const found = n.checked?.steps[i + 1], is = n.done ? "yes" : found?.is ?? ""; return `${s.part ? `<li class="part">${esc(s.part)}</li>` : ""}<li class="${is}"><span class="mark">${is === "yes" ? icon("tick") : is === "no" ? icon("x") : i + 1}</span><span>${linked(s.text)}${s.see ? `<small>${t.youSee} ${esc(s.see)}</small>` : ""}${is === "no" ? `<em>${t.notYet}. ${esc(found.say)}</em>` : is === "you" ? `<em>${t.askYou}. ${esc(found.say)}</em>` : ""}</span></li>`; };
+function howTo(n) {
+  const asked = talkOf(`need:${n.id}`).at(-1), waits = asked && asked.state !== "answered";
+  return `<div class="how">${n.steps.length ? `<ol>${n.steps.map(step(n)).join("")}</ol>` : n.done ? "" : `<p>${t.askHow}</p>`}${n.names.length ? `<div class="names"><p>${t.goesTo(esc(n.where))}</p>${n.names.map((one) => `<code>${esc(one)}</code>`).join("")}</div>` : ""}${n.cost ? `<p><b>${t.cost}</b> ${esc(n.cost)}</p>` : ""}${n.lead ? `<p><b>${t.lead}</b> ${esc(n.lead)}</p>` : ""}${asked?.answer && !n.done ? `<p class="came">${esc(asked.answer)}</p>` : ""}${!n.done && canSay(here) ? main(`did:${n.id}`, waits && room.listening ? `${t.checking}${DOTS}` : t.didIt, waits ? "disabled" : "") : ""}${waits && !room.listening ? `<p>${t.notNow}</p>` : ""}</div>`;
+}
 export function neededFrom() {
-  const wait = openNeeds().length, thing = ui.thing ?? openNeeds()[0]?.id;
-  return page({ kind: t.needed, more: t.apart, title: wait ? t.needsLeft(wait) : t.allHere, body: `${lead(wait ? t.needsLead : t.allHereSay)}<ul class="howto">${[...openNeeds(), ...needs().filter((n) => n.done)].map((n) => {
-    const on = thing === n.id && !n.done, asked = talkOf(`need:${n.id}`).at(-1), waits = asked && asked.state !== "answered";
-    return `<li><button type="button" class="line" data-do="thing:${n.id}" ${n.done ? "disabled" : `aria-expanded="${on}"`}>${icon(n.done ? "tick" : "key")}<span><b>${esc(n.name)}</b><span>${n.done ? t.isHere : esc(n.what.charAt(0).toUpperCase() + n.what.slice(1))}</span></span><span class="when">${n.done || !n.by.length ? "" : t.before(n.by[0])}</span></button>${on ? `<div class="how">${n.steps.length ? `<ol>${n.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : `<p>${t.askHow}</p>`}${n.cost ? `<p><b>${t.cost}</b> ${esc(n.cost)}</p>` : ""}${n.lead ? `<p><b>${t.lead}</b> ${esc(n.lead)}</p>` : ""}${asked?.answer ? `<p class="came">${esc(asked.answer)}</p>` : ""}${canSay(here) ? main(`did:${n.id}`, waits ? (room.listening ? `${t.checking}${DOTS}` : t.didIt) : t.didIt, waits ? "disabled" : "") : ""}${waits && !room.listening ? `<p>${t.notNow}</p>` : ""}</div>` : ""}</li>`; }).join("")}</ul>`, foot: `${gap}${goOn()}` });
+  const open = [...openNeeds()].sort((a, b) => !!b.lead - !!a.lead), all = needs(), wait = open.length, thing = ui.thing ?? open[0]?.id;
+  return page({ kind: t.needed, more: t.thereNow(all.length - wait, all.length), title: wait ? t.needsLeft(wait) : t.allHere, body: `${lead(wait ? t.needsLead : t.allHereSay)}<ul class="howto">${[...open, ...all.filter((n) => n.done)].map((n) => {
+    const on = thing === n.id, bad = !n.done && Object.values(n.checked?.steps ?? {}).some((x) => x.is === "no");
+    return `<li class="${n.done ? "done" : bad ? "bad" : ""}"><button type="button" class="line" data-do="thing:${n.id}" aria-expanded="${on}"><span class="logo-of">${serviceIcon(n)}</span><span><b>${esc(n.name)}</b><span>${n.done ? (n.checked ? t.checkedOn(n.checked.at.slice(0, 10)) : t.isHere) : esc(n.what.charAt(0).toUpperCase() + n.what.slice(1))}</span></span><span class="when">${n.done ? icon("tick") : bad ? t.notYet : n.by.length ? t.before(n.by[0]) : ""}</span></button>${on ? howTo(n) : ""}</li>`; }).join("")}</ul>`, foot: `${gap}${goOn()}` });
 }

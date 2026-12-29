@@ -110,3 +110,24 @@ test("planning's questions: Studio understands the first round, and planning off
   const help = spawnSync(process.execPath, [join(STUDIO, "bin/loxper-studio.mjs"), "--help"], { encoding: "utf8" }).stdout;
   for (const [, word] of (how + formatText()).matchAll(/`(?:node \.claude\/tooling\/studio\.mjs |loxper-studio )?ask (\w+)/g)) assert.match(help, new RegExp(`loxper-studio ask ${word}\\b`), word);
 });
+
+test("the build from Studio: its command is here, somebody else checks what the owner did, and Studio reads the check", async () => {
+  const { readWall } = await import("../../studio/server/wall.mjs"), files = workflowFiles(["core"]);
+  for (const rel of [".claude/commands/autopilot.md", ".claude/agents/prerequisite-verifier.md"]) assert.ok(files.has(rel), rel);
+  const build = readFileSync(join(STUDIO, "server/build.mjs"), "utf8"), autopilot = read(".claude/commands/autopilot.md"), verifier = read(".claude/agents/prerequisite-verifier.md");
+  assert.match(build, /\/autopilot /);
+  assert.match(autopilot, /`all`/);
+  assert.match(autopilot, /AskUserQuestion/, "nobody looks at that session, so a question has to show in Studio");
+  assert.doesNotMatch(build, /permission-mode|dangerously/, "the person's own setting, never ours");
+  for (const file of ["commands/autopilot.md", "commands/plan-project.md", "skills/prerequisites/SKILL.md", "skills/discovery-questions/references/studio.md"]) assert.match(read(".claude", file), /prerequisite-verifier/, file);
+  assert.match(verifier, /- \*\*Checked:\*\*/);
+  assert.match(readFileSync(join(CORE, "../pack.json"), "utf8"), /docs\/discovery\/questions\/\*\.answers\.json/, "what's being answered never keeps the build from starting");
+  // The workflow's own example, read by Studio: every step has its sign, and the check stands next to it
+  const needs = readWall(join(CORE, ".claude/tooling/plan-view/example")).plan.needs, resend = needs.find((n) => n.id === "P05");
+  assert.equal(needs.length, 7);
+  assert.equal(resend.steps.length, 3);
+  assert.ok(resend.steps.every((s) => s.see), "what they see when it worked");
+  assert.deepEqual(resend.names, ["RESEND_API_KEY"]);
+  assert.equal(resend.checked.at, "2026-07-20");
+  assert.deepEqual(Object.values(resend.checked.steps).map((s) => s.is), ["yes", "yes", "no"]);
+});

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { STUDIO } from "./app-folder.mjs";
+import { openBuild } from "./build.mjs";
 import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, sendFile, serve, TYPES, writeKey } from "./http.mjs";
 import { cleanAnswer, currentRound, FOLDER, inShort, isAnswered, keepAnswers, readAnswers, saveRound } from "./questions.mjs";
 import { openPlaces } from "./places.mjs";
@@ -27,7 +28,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   /* There's something to look at: the plan is written, or the tasks are. Until then the page says what the agent is doing */
   let look = !!now?.kept.read;
   let wall = readWall(project), seen = JSON.stringify(wall), wallNow = 1;
-  const places = openPlaces(project), pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell);
+  const places = openPlaces(project), pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell), build = openBuild(project, folder, tell);
   const lookAtRounds = () => {
     const before = now; now = currentRound(folder);
     if (now?.round && !now.wrong.length) shown = { name: now.name, round: placeOf(now.name, now.round) }; else if (shown && now?.name !== shown.name) shown = null;
@@ -39,7 +40,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   const lookAtWall = () => { const fresh = readWall(project), text = JSON.stringify(fresh); if (text === seen) return false; [wall, seen] = [fresh, text]; wallNow++; return true; };
   lookAtRounds();
   const working = () => now?.kept.talk.find((t) => t.state === "working");
-  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, look, closed, wall: wallNow, voice: voice.state(), project: path.basename(path.resolve(project)) });
+  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, look, closed, wall: wallNow, voice: voice.state(), build: build.state(), project: path.basename(path.resolve(project)) });
   const keep = () => { keepAnswers(folder, now.name, now.kept); tell(); };
 
   let soon = 0;
@@ -51,6 +52,8 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   let later = 0;
   const wallWatcher = fs.watch(path.join(path.resolve(project), "docs"), { recursive: true }, (_, file) => { if (file && !/^(plan|design|constitution|discovery[\\/]questions)([\\/]|$)/.test(file)) return; clearTimeout(later); later = setTimeout(() => lookAtWall() && tell(), 250); });
   wallWatcher.on("error", () => {});
+  /* Which task a robot has in its hands shows outside docs/, so while something is built we look again by ourselves */
+  const again = setInterval(() => { if (build.state().is === "works" && lookAtWall()) tell(); }, 5000); again.unref();
 
   /* What the agent gets next: a mistake in its file, then what somebody asks, then the answers */
   function next() {
@@ -86,7 +89,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   const about = ({ doc, need, milestone }) => {
     const paper = wall.docs.find((d) => d.id === doc), n = wall.plan?.needs.find((one) => one.id === need), m = wall.plan?.milestones.find((one) => one.id === milestone);
     if (paper || (doc === "ms" && wall.plan)) return { key: `doc:${doc}`, change: { about: "the plan", file: paper?.file ?? "docs/plan/PLAN.md", next: "They read it and say what's wrong. Correct it there and everywhere it's repeated. An approved milestone stays as it is: say what the change would take." } };
-    if (n) return { key: `need:${n.id}`, change: { about: "needed from them", item: `${n.id} ${n.name}`, file: "docs/plan/PREREQUISITES.md", next: "They say it's done. Check it the way its item says, and tick it only when it works. If it doesn't, say in plain words what's missing. A key or a password never goes through this page." } };
+    if (n) return { key: `need:${n.id}`, change: { about: "needed from them", item: `${n.id} ${n.name}`, file: "docs/plan/PREREQUISITES.md", next: `They say it's done. Don't take anybody's word for it: launch the \`prerequisite-verifier\` agent with “${n.id}”. It checks every step, writes what it found on the item, and ticks it only when all of it works. Tell them in plain words what works and what's still missing. A key or a password never goes through this page.` } };
     if (m) return { key: `m:${m.id}`, change: { about: m.id, milestone: m.title, next: m.state === "built" || m.state === "done" ? "They tried it and found this. Take it like anything they find on their tour (/qa)." : "It's about this milestone's tasks. Correct them, or say why they're right. Their yes to it is given in the chat, never here." } };
     return null;
   };
@@ -102,6 +105,14 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     }
     const body = await bodyOf(req);
     if (way === "model") { voice.download(); return json(res, { ok: true }); }
+    /* The build starts only here, after a press on the page, and only when nothing is in the way: not the plan's yes, not one thing they still have to do */
+    if (way === "build") {
+      lookAtWall(); const start = wall.plan?.start, w = start?.waits;
+      if (!start) return answer(res, { error: "There's nothing to build." });
+      if (w.plan || w.needs.length || w.tasks.length || w.yes.length) { tell(); return answer(res, { error: "Something is still in the way. It's on the list." }); }
+      return answer(res, await build.start(start.run).catch((e) => ({ error: e.message })));
+    }
+    if (way === "attach") return answer(res, await build.open().catch((e) => ({ error: e.message })));
     if (way === "change") {
       const words = text(body.words, 2000), round = wall.rounds.find((r) => r.name === body.round), q = round?.questions.find((one) => one.id === body.question), other = about(body);
       if ((!q && !other) || !now) return answer(res, { error: "That isn't here any more." });
@@ -149,6 +160,6 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   const server = await serve({ agent, page, file }, asked);
   writeKey(folder, { port: server.port, token });
   let over = false;
-  const close = () => { if (over) return; over = true; clearTimeout(later); pages.close(); watcher.close(); wallWatcher.close(); places.close(); server.close(); dropKey(folder); onClosed(); };
+  const close = () => { if (over) return; over = true; clearTimeout(later); clearInterval(again); pages.close(); watcher.close(); wallWatcher.close(); places.close(); build.close(); server.close(); dropKey(folder); onClosed(); };
   return { port: server.port, address: server.address, close, problem: () => now?.wrong?.join("\n") ?? "" };
 }

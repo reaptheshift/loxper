@@ -207,14 +207,14 @@ Last, when the `game` skill exists: its **The project's build**.
 
 ## 8. Prepare
 
-Follow the `prerequisites` skill, **The Prepare step**: every item, for every milestone, Start-now items first. I provide, you do your part and check each one, and tick it when the check passes. When an item needs Claude Code restarted (a new MCP server), finish every other item first and ask for one restart at the end, as the skill shows; resume here after it. Building starts only when everything is ticked, unless I decide to start without an item a later milestone needs. Commit the ticks: `Prerequisites provided`.
+Follow the `prerequisites` skill, **The Prepare step**: every item, for every milestone, Start-now items first. I provide, you do your part, and the `prerequisite-verifier` agent checks each one step by step and ticks it when all of it works. With Studio open (`discovery-questions` → `references/studio.md`), I go through them there, under **Needed from you**, and `ask wait` tells you when I did one. When an item needs Claude Code restarted (a new MCP server), finish every other item first and ask for one restart at the end, as the skill shows; resume here after it. Building starts only when everything is ticked, unless I decide to start without an item a later milestone needs. Commit the ticks: `Prerequisites provided`.
 
 ## 9. How to plan the tasks
 
 Ask me once, with a ★:
 
-- **(a) Every milestone now, then build the whole project in one run** (★ when the default mode is light and there are up to about 5 milestones): `/plan-milestone all` plans them one after another with my answers and one approval at the end; then `/autopilot all` builds them in order.
-- **(b) One milestone at a time** (★ otherwise: full mode or more milestones): `/plan-milestone M01`, build it, then plan M02 with what M01 taught us.
+- **(a) Every milestone now, then build the whole project in one run** (★): `/plan-milestone all` plans them one after another with my answers and one approval at the end; then `/autopilot all` builds them, the ones that don't need each other at the same time. In Studio that's one button, **Start the build**.
+- **(b) One milestone at a time** (when what M01 teaches could change the rest: something nobody has built before, or more than about 8 milestones): `/plan-milestone M01`, build it, then plan M02 with what M01 taught us.
 
 With (a), also ask when I do my manual QA, with a ★:
 - **After each milestone** (★ when there are real users, money or personal data, or later milestones build on what the earlier ones show on screen): the run stops after each milestone's check; what I find is fixed before the next milestone builds on it.

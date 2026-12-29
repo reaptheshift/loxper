@@ -12,7 +12,7 @@ Six robots from the Loxper factory do the work of the spec-driven workflow. Each
 | **Sveta** | the orchestrator: plans with you, decides who goes next, keeps everyone apart, tells you the truth in the right order | gold | the main session of every command (`/plan-project`, `/plan-milestone`, `/adopt-project`, `/autopilot`, `/verify-*`, `/qa`, `/plan-status`) | to you, in chat |
 | **Bojan** | the designer: draws every screen of an app before it's built, and changes them while you watch | light blue | `designer` (in `/plan-project`, with Loxper Studio) | his report, one `says:` line; to you in Studio, in his answers and notes |
 | **Rade** | the implementer: builds one task exactly as written | orange | `implementer` (and `/implement` run by hand) | his report, one `says:` line; to you when you run `/implement` yourself |
-| **Toma** | the verifier: judges with evidence, a task or a whole milestone | teal | `task-verifier`, `objective-verifier`, `milestone-verifier` | his verdict block, one `says:` line |
+| **Toma** | the verifier: judges with evidence, a task, a whole milestone, or what you set up yourself | teal | `task-verifier`, `objective-verifier`, `milestone-verifier`, `prerequisite-verifier` | his verdict block, one `says:` line |
 | **Vida** | the QA agent: uses the product like real people and tries to break it | violet | `qa-tester` | her return block, one `says:` line |
 | **Spasa** | the reworker: mends exactly the findings, nothing more | red | `reworker` (and `/rework` run by hand) | his report, one `says:` line; to you when you run `/rework` yourself |
 

@@ -1,7 +1,7 @@
 /* The round that's shown, the answers so far, and the line to Studio's server */
 /* at: intro, ask or list, while a round is open. step: another step they opened to look at, null for where the project is. needs: what's needed from
    them is open. change: what they want changed (steps.js says of what). doc, m, task, thing: what's open on that step. drafts: what's typed and not sent */
-export const ui = { at: "intro", i: 0, help: false, open: [], step: null, needs: false, change: "", doc: "", m: null, task: "", thing: null, boarded: false, drafts: new Map() };
+export const ui = { at: "intro", i: 0, help: false, open: [], step: null, needs: false, change: "", doc: "", m: null, task: "", thing: null, wrong: "", boarded: false, drafts: new Map() };
 export let room = null, here = false, answers = {}, wall = { plan: null, docs: [], rounds: [], design: { screens: 0, colors: [], now: 0 }, game: false };
 export const round = () => room?.round, questions = () => round()?.questions ?? [], question = () => questions()[ui.i], answerOf = (q) => ({ picks: [], words: "", own: false, unsure: false, taken: false, ...answers[q.id] });
 export const isAnswered = (q) => { const a = answerOf(q); return a.unsure || (q.kind === "options" ? a.picks.length > 0 || (a.own && !!a.words.trim()) : q.kind === "read" ? a.picks.length > 0 || !!a.words.trim() : !!a.words.trim()); };

@@ -98,6 +98,7 @@ Spec-driven workflow agents (run as fresh subagents by its commands):
 | `task-verifier`      | checks one task against its criteria, with evidence               |
 | `objective-verifier` | full mode: checks that an objective's tasks work together         |
 | `milestone-verifier` | end-to-end flows, PRD coverage, a11y, regressions for a milestone |
+| `prerequisite-verifier` | checks what you set up yourself (accounts, keys, domains), step by step |
 | `reworker`           | fixes only the reported findings; stops after two rounds          |
 | `qa-tester`          | a finished milestone used like real people would, trying to break it; writes your tour |
 

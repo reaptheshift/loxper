@@ -31,9 +31,14 @@ Everything agents can't do themselves: accounts, credentials, CLI and MCP logins
 - **Who:** you | client | agent, once you log in
 - **Account and billing:** <whose account it is, who pays>
 - **Plan and cost:** <free tier is enough until launch | plan and price, needed from Mxx>
-- **Steps:** 1. Sign up at <official URL>. 2. <…> 3. Copy the <key name>. (Or, for anything longer: **Guide:** [P01 <name>](guides/P01_<slug>.md))
+- **Steps:**
+  1. Sign up at <official URL>. → you see: <what's on the screen when it worked>
+  2. <…> → you see: <…>
+  3. Copy the <key name> into `<env file>`. → you see: `<ENV_NAME>=` with the key after it
+  (Or, for anything longer, instead of the steps: **Guide:** [P01 <name>](guides/P01_<slug>.md))
 - **Goes to:** `<ENV_NAME>` in <env file>; later <preview and production secrets>
 - **Agent checks it with:** <a command or an MCP call that proves it works without printing the value, or "you confirm">
+- **Checked:** <written by the `prerequisite-verifier`: the date, then every step: 1 yes · 2 no: what's still missing>
 - **Needed by:** M01 (<task IDs, added by /plan-milestone>)
 - **Lead time:** none | <how long and why>
 <!-- verified: <URL>, <date> -->
@@ -41,6 +46,8 @@ Everything agents can't do themselves: accounts, credentials, CLI and MCP logins
 
 Rules:
 - **Complete:** every external service gets its account item; every key, login, MCP server that needs access, dashboard or DNS step, local tool the owner must install (Docker for a local database, for example), content input (copy, photos, legal details), test resource (test cards, test lists, a test phone) and blocking decision (domain name, brand assets) gets an item. An account that already exists is still listed, so its agent check runs.
+- **Every step has its sign.** After `→ you see:` stands what's on the screen, or in the file, when the step worked. The owner knows at once whether to go on, and the check goes through the same signs. A step whose sign you can't name isn't one step, or isn't clear yet.
+- **Name the service in the item's name** ("Resend account and API key", not "Email key"): Studio shows its icon, and the owner finds it.
 - **One sitting per item.** Split a step with a waiting time (domain verification, KYC, app review, certificates) from the account it belongs to, and list it under **Start now**.
 - **Ordered by first need:** one section per milestone in plan order; an item several milestones need sits under the first. IDs `P` + 2 digits, never reused.
 - **Steps and URLs verified on the web.** If you can't confirm a sign-up flow, write `TBD` and ask; never invent one.
@@ -102,7 +109,7 @@ After the plan is approved and the starter project is set up, `/plan-project` wa
 3. **The agent does its part** once the owner has done theirs: writes MCP configuration (`.mcp.json`) for a server the owner signed up for, links a CLI after the owner logs in, starts a local service (the template's `project-setup` skill says how for its stack). Never send the owner to another command for something the agent can do now.
    - **Permission items:** change `.claude/settings.json` as agreed, commit it, and include it in the one restart at the end.
    - **Ports taken by another project:** when a local service can't start because another project's service holds its ports, give this project its own port range in its config, commit it, and note the ports in Tech.md § 5. Never stop a service this project didn't start.
-4. **Check each item** with its **Agent checks it with** command; tick it only when the check passes or the owner confirms (a "you confirm" item). Never print a secret.
+4. **Check each item (The check, below).** It's ticked only when every step works. Never print a secret.
 5. **One restart, at the end.** An item that needs a restart of Claude Code (a new MCP server, a changed permission) is checked after the restart: `/plan-project` resumes at Prepare. Collect and check every other item first, write the configuration of every new MCP server, and only then ask for the restart, once for all of them. End the message with it as its own short block:
 
    ```markdown
@@ -115,6 +122,14 @@ After the plan is approved and the starter project is set up, `/plan-project` wa
    Never ask for the restart in the middle of the list, next to items still to do.
 
 Building starts when every item is ticked. The owner may decide to start without an item that only a later milestone needs (a store review, a production plan): record it on the item as `Started without, <date>: needed before <Mxx>`, and `/autopilot` stops before that milestone if it's still unticked.
+
+## The check
+
+**Whoever helped with an item doesn't check it.** When the owner says they did something, launch the `prerequisite-verifier` agent (Toma, with fresh eyes) with the item's ID and nothing else: not what they said, not what you think. It goes through the steps one by one against the real service, writes **Checked** on the item, and ticks it when all of it works. Several items at once: one agent for all of them.
+
+- **no** → tell the owner in one or two plain sentences what's missing and which step to do again. Don't soften it, and don't tick it yourself.
+- **you** → only a person can see it: ask them for exactly that, one question. They confirm → write `<n> yes: you confirmed` on that step, and tick the item when nothing else is open.
+- A decision they made, or content they gave, needs no agent: what they said is the proof. Tick it with the quote.
 
 ## Before any build
 

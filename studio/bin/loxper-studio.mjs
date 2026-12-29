@@ -40,7 +40,7 @@ For the agent that asks (planning's questions, docs/discovery/questions/):
   loxper-studio ask voice         what speaking the answers needs on this computer
                                   --project <folder>   another project than this folder
 
-The plan (every answer, the documents, the design, the milestones with their tasks, and what's needed from the owner):
+The plan (every answer, the documents, the design, what's needed from the owner, and the build: a map, the tasks, and the button that starts it):
   loxper-studio plan              opens it where the project is now. It's the page of questions, so the same commands end it and listen to it
 
   --app <folder>   the app's folder, or a project that has one

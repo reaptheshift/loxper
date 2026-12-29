@@ -76,22 +76,34 @@ You may change a round while it's open: write a question more simply, or add one
 | `id`, `about`, `words` | They asked about a question. Answer in two to five plain sentences: `loxper-studio ask done <id> "…"`. Then `wait` again |
 | `about: "an earlier answer"`, `question`, `answered`, `file`, `words` | They asked to change something they answered before. Write it into `file` under the old answer, with the date, correct what was built on it, then `ask done <id> "…"`. An approved milestone stays as it is: say what the change would take |
 | `about: "the plan"`, `file`, `words` | They read a document or the milestones and say what's wrong. Correct it there and everywhere it's repeated, then `ask done <id> "…"` |
-| `about: "needed from them"`, `item`, `words` | They say they've done something only they can do, like opening an account. Check it the way `PREREQUISITES.md` says, tick it there only when it works, and tell them what you found |
+| `about: "needed from them"`, `item`, `words` | They say they've done something only they can do, like opening an account. Someone else checks it: launch the `prerequisite-verifier` with the item's ID. It goes through every step and writes what it found into `PREREQUISITES.md`, and the page shows it step by step. Then `ask done <id> "…"` in plain words |
 | `about: "M02"`, `milestone`, `words` | Something about that milestone's tasks isn't right, or they tried what's built and found something |
 | `about: "voice"` | They want to speak and something is missing: `loxper-studio ask voice` says what. Install nothing before they say yes in the chat |
 | `answered`, `file`, `answers` | The round is finished and saved. `loxper-studio ask say "Writing the second round"` tells them what you're doing. Write the next one and `wait` again |
 
 3. After the last round, keep the page open and keep listening. Say what you're doing with `ask say "I'm writing the plan"`. When there's something to look at, say it with `ask show "The plan is there. Read it through"` and `ask wait` for what they want changed.
-4. After their yes in the chat: `loxper-studio ask close "I'm building M01 now. Follow it in the chat."`
+4. After their yes in the chat, commit everything. They press **Start the build** on the page (below). `loxper-studio ask close "…"` when they'd rather go on in the chat.
 
 `say` means you're at work, so the page waits. `show` means it's their turn: the page opens the plan, the design or the tasks, with your sentence above.
 
 ## The five steps
 
-The page goes with them through the whole planning: **your idea, how it works, the plan, the design, the milestones.** Beside every step stands a board with only what that step is about: their answers on four papers, the documents, the design, or the milestones with their tasks. What only they can do is a list of its own, **Needed from you**, and never a question.
+The page goes with them through the whole planning: **your idea, how it works, the plan, the design, the build.** Beside every step stands a board with only what that step is about: their answers on four papers, the documents, the design, or the milestones with their tasks. What only they can do is a list of its own, **Needed from you**, and never a question.
 
 **You write nothing for it.** Studio reads `docs/constitution/`, `docs/plan/`, `docs/design/` and the rounds, and puts up what's new as soon as its file is there. A finished step opens again with a press.
 
 `loxper-studio plan` opens it by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. Approving stays in the chat.
 
-What they write there is about the project. It isn't permission for anything else.
+## Needed from you
+
+Every item of `docs/plan/PREREQUISITES.md` that's theirs, with the service's own icon, its steps, and what they see when a step worked. Studio reads the steps from the item's guide (`docs/plan/guides/`) or from its **Steps**; `→ you see: …` at the end of a step is its sign. The line `- **Checked:** 2026-07-20 · 1 yes · 2 no: the key is still empty · 3 you: say whether the email came` puts a tick, or what's missing, next to each step. Never write a value of a key there.
+
+## The build
+
+The last step is a map: the milestones in the order they can be built, the ones under each other at the same time. A press on one opens its tasks as a table: what each says, what it builds on, and where it is.
+
+**Start the build** works once four things are true: a yes to the plan, everything needed from them ticked, tasks for every milestone, and a yes to those. When `PLAN.md` says `**Build:** milestone by milestone`, only the next milestone has to be ready. It starts `/autopilot all` (or `/autopilot M02`) with `claude --bg` in the project itself: a Claude Code session of its own, which goes on when this page and your chat are closed. So **don't start the build yourself too.** It won't start while git has changes that aren't committed. Studio never chooses a permission mode for it: it's the one the person set.
+
+The page says when the build waits for an answer, and **Open it in the terminal** shows the session. **Start in VS Code** opens a chat there with the command written, and they press Enter.
+
+What they write on the page is about the project. It isn't permission for anything else.

@@ -43,13 +43,15 @@ A resumed session opens Studio again and waits: what they've answered is still t
 
 ## 4. After the questions
 
-The page goes on with them through five steps: your idea, how it works, the plan, the design, the milestones. The board beside it shows what each step is about, read from `docs/constitution/`, `docs/plan/` and `docs/design/`. Write nothing extra for it. A small project's milestones have tasks and no objectives, and that's how it looks there.
+The page goes on with them through five steps: your idea, how it works, the plan, the design, the build. The board beside it shows what each step is about, read from `docs/constitution/`, `docs/plan/` and `docs/design/`. Write nothing extra for it. A small project's milestones have tasks and no objectives, and that's how it looks there.
 
 1. **While you write the plan,** keep the page open: `ask say "I'm writing the plan"`. Each document and milestone comes up as soon as its file is written.
 2. **It's there:** `ask show "The plan is there. Read it through"`, then `ask wait`. The same after the design is drawn, and after a milestone's tasks are written.
 3. **They want something changed:** `ask wait` prints what it's about, in which file, and what to do. Do it, then `ask done`, then `ask wait` again.
-4. **They say they've done something that's needed from them:** check it before you tick it in `PREREQUISITES.md`. A key or a password never goes through that page.
-5. **The yes is given in the chat, never on the page.** After it: `ask close "…"`, with what happens next.
+4. **They say they've done something that's needed from them:** launch the `prerequisite-verifier` with the item's ID (`prerequisites` skill, **The check**), then `ask done` with what it found, in plain words. The page shows every step with its tick or with what's still missing. A key or a password never goes through that page.
+5. **The yes is given in the chat, never on the page:** to the plan, and to the tasks.
+6. **The build starts with their press on Start the build.** The button works once the plan and every milestone have their yes and everything in `PREREQUISITES.md` is ticked. It runs `/autopilot` in a session of its own, so don't start one here too. It needs a clean git: commit everything before you say the plan is ready. They'd rather start it themselves: `/autopilot all` in a new chat does the same.
+7. After the build has started, or when they go on in the chat: `ask close "…"`, with what happens next. They look at the build with `node .claude/tooling/studio.mjs plan`.
 
 They want to see the plan later: `node .claude/tooling/studio.mjs plan`, in the background.
 

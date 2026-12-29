@@ -6,7 +6,10 @@ Studio itself is MIT (`LICENSE`). These came with their own licenses, and stay u
 |---|---|---|
 | Schibsted Grotesk, Parkinsans, Onest | `app/fonts/`, `sample/fonts/` | SIL Open Font License 1.1, `OFL.txt` next to the fonts |
 | [Phosphor](https://phosphoricons.com) icons | `app/icons.js` | MIT, Copyright (c) 2023 Phosphor Icons |
+| [Simple Icons](https://simpleicons.org) 16.40.0: the icons of services, like Supabase and Resend | `app/questions/brands.js` | CC0 1.0 |
 | [shadcn/ui](https://ui.shadcn.com), changed | `parts/components/ui/`, `parts/lib/utils.ts` | MIT, Copyright (c) 2023 shadcn |
+
+**The services' icons are their owners' trademarks.** Studio shows one only next to that service's own name, to say which account or key is meant. It doesn't mean they work with Loxper or recommend it. `node scripts/brands.mjs --check` compares every icon with the source. A service without one there gets a plain icon for what it does.
 
 React, Radix UI, Tailwind CSS, esbuild, Sonner and the small packages next to them are installed from npm, each with its own license.
 

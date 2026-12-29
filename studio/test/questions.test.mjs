@@ -29,7 +29,7 @@ const listens = async (...args) => JSON.parse((await agent("wait", ...args)).out
 
 before(async () => {
   project = realpathSync(mkdtempSync(join(tmpdir(), "loxper-questions-"))); voice = join(project, "voice"); mkdirSync(voice); made.push(project, roomOf(askFolder(project)));
-  Object.assign(process.env, { LOXPER_VOICE: voice, LOXPER_WHISPER: join(voice, "none") });
+  Object.assign(process.env, { LOXPER_VOICE: voice, LOXPER_WHISPER: join(voice, "none") }); delete process.env.LOXPER_VOICE_MODEL;
   page = await startQuestions(project); at = page.address.slice(0, -1);
 });
 after(() => { page.close(); made.forEach((f) => rmSync(f, { recursive: true, force: true })); });

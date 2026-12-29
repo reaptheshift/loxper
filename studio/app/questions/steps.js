@@ -32,6 +32,18 @@ export function openMilestone() {
   const about = round()?.step === "build" && !ui.step ? milestone((round().for || question()?.for || "").split("/")[0]) : null;
   return ui.m ? milestone(ui.m) ?? null : asking() && !ui.step ? about ?? null : ui.m === "" ? null : (busy() && about) || (["work", "yours", "built"].includes(nextUp()?.state) ? nextUp() : null);
 }
+/** Can the build start, and what's in the way (server/wall.mjs). null when everything is built */
+export const start = () => plan()?.start ?? null, inTheWay = () => { const w = start()?.waits; return !!w && (w.plan || w.needs.length + w.tasks.length + w.yes.length > 0); };
+/** The milestone whose tasks stand on the board: the open one, or the next one */
+export const onTable = () => openMilestone() ?? nextUp() ?? milestones().at(-1) ?? null;
+/** Milestones side by side in the order they're built: what stands under each other is built at the same time */
+export function waves() {
+  const all = milestones(), depth = new Map(), of = (m, seen = []) => { if (depth.has(m.id)) return depth.get(m.id); const n = seen.includes(m.id) ? 0 : Math.max(0, ...m.after.map((id) => { const before = all.find((one) => one.id === id && one !== m); return before ? of(before, [...seen, m.id]) + 1 : 0; })); depth.set(m.id, n); return n; };
+  return all.reduce((list, m) => { (list[of(m)] ??= []).push(m); return list; }, []).filter(Boolean);
+}
+/** Where a task is, in one of eight words (words.js, taskIs) */
+export const whereIs = (x, m) => (x.is === "todo" && ["ready", "work"].includes(m.state) && !m.needs.length && x.after.every((id) => milestones().every((one) => one.tasks.every((y) => y.id !== id || y.state === "built"))) ? "next" : x.is);
+
 /** How far a milestone is on its own five steps: questions, tasks, their yes, built, they try it */
 export const stageOf = (m) => ({ later: asking() && round().step === "build" && questions().some((q) => q.for.startsWith(m.id)) ? 0 : answers().some((q) => q.for.startsWith(m.id)) ? 1 : 0, yours: 2, ready: 3, waits: 3, work: 3, built: 4, done: 5 })[m.state];
 

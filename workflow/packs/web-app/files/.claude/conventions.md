@@ -2,7 +2,7 @@
 
 Shared rules for the staged-workflow agents under `.claude/agents/`: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator`. Agents stay short; put shared text here.
 
-The spec-driven workflow agents (`implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`) follow `AGENTS.md` § Spec-driven workflow instead. Only **Package manager**, **Env promote** and **Evidence** below also bind them.
+The spec-driven workflow agents (`implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`, `prerequisite-verifier`) follow `AGENTS.md` § Spec-driven workflow instead. Only **Package manager**, **Env promote** and **Evidence** below also bind them.
 
 ## Package manager
 

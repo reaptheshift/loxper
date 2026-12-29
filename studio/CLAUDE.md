@@ -14,6 +14,7 @@ server/                 the local server, plain Node
   ask-server.mjs        planning's questions: a page and a server of their own, because they come before there's an app
   wall.mjs              what stands on the board: docs/constitution/, docs/plan/, docs/design/ and the rounds. It writes nothing
   places.mjs            the doors from the board: the design and its picture, and the game through the project's own launcher
+  build.mjs             starting the build: Claude Code in a session of its own (`claude --bg`), how it's going, and opening it in the terminal
   questions.mjs         a round: what's wrong with it, the answers so far, and the file they're saved to
   voice.mjs             speaking: whisper.cpp, the model's download, and what's missing on this computer
   app-folder.mjs        finds an app's folder and says what's missing in it
@@ -28,7 +29,7 @@ server/                 the local server, plain Node
   style-guide.mjs       the look in the format of the workflow's design-check
 look/                   the look as numbers. The server, the page and the screens all read these four
 app/                    Studio's own page: plain JavaScript, no build step, the Close up look
-  questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian. steps.js says which of the five steps it is, screens.js draws the left side, wall.js the board, scenes.js and city.js the places it stands in and the crew, talks.js what they say
+  questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian. steps.js says which of the five steps it is, screens.js draws the left side, wall.js the board, scenes.js and city.js the places it stands in and the crew, talks.js what they say. services.js finds a service by its name, brands.js has the icons (written by scripts/brands.mjs, never by hand)
   voice.js, css/voice.css      the microphone, for both pages
 frame/                  what runs inside every screen: the look, loading, pointing, the style guide (guide/)
 parts/                  shadcn/ui, changed. The only parts an app has, and what a project gets
@@ -45,7 +46,9 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **Every design is unique.** An app brings its own ways and its own idea; Studio has no templates.
 - **Studio's own page is Close up:** Schibsted Grotesk, square corners, filled Phosphor icons, neutral grays, light and dark.
 - **Questions are tapped, not typed** (2026-12-29): one on a screen, and nobody is sent on by a tap. What isn't answered is seen all at once with what we recommend, before it can be taken at once. What we recommend has its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
-- **Planning is five steps** (2026-12-29): your idea, how it works, the plan, the design, the milestones. The board beside it shows **only what the open step is about**; what's needed from them stands apart. The bar on top is plum by day and by night, the board stands in another place for every step, and Pause stops everything that moves. No dividers.
+- **Planning is five steps** (2026-12-29): your idea, how it works, the plan, the design, the build. The board beside it shows **only what the open step is about**; what's needed from them stands apart. The bar on top is plum by day and by night, the board stands in another place for every step, and Pause stops everything that moves. No dividers.
+- **The build doesn't start until everything needed from them is done and checked** (2026-12-29), by a separate agent, step by step. The last step is called **the build**: a map of the milestones, a table of the open one's tasks, and one button that builds as much as possible at the same time in a session of its own.
+- **Real services have their real icons,** from a source that can be checked (`scripts/brands.mjs --check`). Never draw one or take it from a site that collects logos.
 - **A microphone in every place to type,** on both pages: `voiced(place)` from `app/voice.js`, and every place has a name of its own.
 - **The laptop leads.** The phone works, but nothing is decided for it first.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
@@ -56,6 +59,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
 - **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
 - **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size.
+- **Studio never chooses a permission mode** for the build, never accepts a folder's trust question for somebody, and never reads an env file.
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.
 - `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.

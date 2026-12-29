@@ -85,6 +85,10 @@ Object.assign(actions, {
   on: () => show({ step: null, m: null, doc: "" }), needs() { show({ needs: !ui.needs, thing: null }); }, thing(id) { ui.thing = ui.thing === id || (ui.thing === null && $(`[data-do="thing:${id}"][aria-expanded="true"]`, stage)) ? "" : id; draw(); },
   open(id) { show({ step: asking() || room.closed || !here || nowStep() !== "build" ? "build" : ui.step, m: id }); }, all() { show({ step: asking() || room.closed || !here ? "build" : ui.step, m: "" }, -1); },
   doc(id) { ui.doc = id; draw(); showBoard(small.matches); }, task(id) { ui.task = ui.task === id ? "" : id; drawWall(); }, board() { showBoard(!ui.boarded); drawWall(); (ui.boarded ? $(".to-text") : $("h1", stage))?.focus({ preventScroll: true }); },
+  /* The one button that starts everything. The server looks once more whether anything is in the way */
+  async build(_, el) { el.disabled = true; ui.wrong = ""; const r = await post("build"); if (r.error) { ui.wrong = r.error === "gone" ? t.gone : r.error; draw(); tell(ui.wrong); } else happen({ keys: [] }, t.build.started); },
+  async attach(_, el) { el.disabled = true; const r = await post("attach"); el.disabled = false; if (r.error) tell(r.error); },
+  async copy(words, el) { try { await navigator.clipboard.writeText(words); } catch { getSelection().selectAllChildren(el.previousElementSibling); return; } el.textContent = t.build.copied; say(t.build.copied); setTimeout(() => el.isConnected && (el.textContent = t.build.copy), 1600); },
   change(what) { show({ change: what }); if (matchMedia("(hover: hover)").matches) typeIn(); }, noChange: () => show({}, -1),
   async sendChange(_, el) { const what = ui.change, place = screens.CHANGE(what), text = ui.drafts.get(place)?.trim(); if (midway() || !text) return; el.disabled = true; if (!(await change(what, text))) return void (el.disabled = false); ui.drafts.delete(place); if (/^(doc|m):/.test(what)) show({}, -1); else draw(); },
   async did(id, el) { el.disabled = true; if (!(await change(`need:${id}`, t.didItSay))) el.disabled = false; },
@@ -137,7 +141,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* What the look pages show follows the files and what the agent says. A page somebody is typing on isn't drawn again under their fingers */
-const stageIs = () => JSON.stringify([shown, room.doing, room.look, room.listening, room.talk, here, wall]);
+const stageIs = () => JSON.stringify([shown, room.build, room.doing, room.look, room.listening, room.talk, here, wall]);
 let was = "", opened = false;
 function refresh(force) { const now = stageIs(), other = `${moment()} ${atStep()} ${ui.change}` !== shown; if (force || other || (now !== was && !["ask", "intro", "list"].includes(moment()))) { if (force || other || !document.activeElement?.matches(".stage textarea")) draw(); } was = stageIs(); drawBar(); drawWall(); }
 listen(({ other, changed }) => {

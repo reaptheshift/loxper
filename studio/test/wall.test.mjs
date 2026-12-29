@@ -44,6 +44,23 @@ test("a plan written with the workflow's templates hangs on the wall, with objec
   assert.deepEqual([two.needs, three.waits, three.needs, four.needs], [["P02"], ["M01"], [], []], "only what isn't there yet");
   assert.deepEqual(plan.needs.map((n) => [n.id, n.name, n.done, n.by]), [["P01", "Payments", true, ["M02"]], ["P02", "The cinema's address", false, ["M02"]]]);
 });
+test("what's needed from them: every step with its sign, a guide in its parts, what the check found, and whether the build can start", { skip }, () => {
+  const root = project(), form = template(readFileSync(join(CORE, "skills", "prerequisites", "SKILL.md"), "utf8"), "# Prerequisites: <Project>"); planOf(root); put(root, "docs/plan/M01_base/MILESTONE.md", milestone("M01", "The base", { status: "🔵 Approved" })); put(root, "docs/plan/M01_base/T001_a.TODO.md", small("T001", "The first page")); put(root, "docs/plan/M01_base/T002_b.TODO.md", small("T002", "The second page", "T001 (the layout)"));
+  put(root, "docs/plan/PREREQUISITES.md", form); assert.deepEqual(readWall(root).plan.needs.map((n) => [n.id, n.done, n.steps.map((s) => s.text.slice(0, 8)), n.steps[0].see, n.checked]), [["P01", false, ["Sign up ", "Copy the"], "", null]], "the workflow's own template is read, and what isn't filled in doesn't show");
+  const item = (id, name, more) => `### ${id} — ${name}\n- [ ] Provided\n- **For:** the emails (Tech.md § 4, Resend)\n${more}\n- **Needed by:** M01 (T002)\n- **Lead time:** none\n\n`;
+  const key = item("P01", "Resend account and API key", "- **Steps:**\n  1. Sign up at https://resend.com. → you see: the overview\n  2. Copy the key into `.env.local`. → you see: `RESEND_API_KEY=` with the key after it\n- **Goes to:** `RESEND_API_KEY` in `.env.local`; later the preview's secrets\n- **Checked:** 2026-12-29 · 1 yes · 2 no: `RESEND_API_KEY` in `.env.local` is still empty");
+  put(root, "docs/plan/PREREQUISITES.md", key + item("P02", "The domain", "- **Steps:** **Guide:** [P02 The domain](guides/P02_domain.md)"));
+  put(root, "docs/plan/guides/P02_domain.md", "# P02 — The domain\n\n## What this is and why\nIt's the address.\n\n## Part 1 — In Resend\n1. Click **Domains**.\n2. Click **Add**.\n   ```\n   A=\n   ```\n**You'll see:** a warning.\n**Done when:** three records are on the screen.\n\n## Part 2 — At your registrar\n1. Copy each one.\n**Done when:** they're the same.\n");
+  const { needs, start } = readWall(root).plan, [one, two] = needs;
+  assert.deepEqual([one.what, one.names, one.where], ["the emails", ["RESEND_API_KEY"], ".env.local"]); assert.deepEqual(one.steps, [{ text: "Sign up at https://resend.com.", see: "the overview", part: "" }, { text: "Copy the key into .env.local.", see: "RESEND_API_KEY= with the key after it", part: "" }]);
+  assert.deepEqual(one.checked, { at: "2026-12-29", steps: { 1: { is: "yes", say: "" }, 2: { is: "no", say: "RESEND_API_KEY in .env.local is still empty" } } });
+  assert.deepEqual(two.steps, [{ text: "Click Domains.", see: "", part: "In Resend" }, { text: "Click Add.", see: "three records are on the screen.", part: "" }, { text: "Copy each one.", see: "they're the same.", part: "At your registrar" }]);
+  assert.deepEqual(start, { run: "all", milestones: 1, tasks: 2, first: 1, waits: { plan: false, needs: ["P01", "P02"], tasks: [], yes: [] } });
+  /* One milestone after another: only what the next one needs is in its way */
+  put(root, "docs/plan/M02_more/MILESTONE.md", milestone("M02", "More")); assert.deepEqual(readWall(root).plan.start.waits.tasks, ["M02"]); put(root, "docs/plan/PLAN.md", "# Plan: Stalls\n\n**Status:** 🔵 Approved · **Build:** milestone by milestone\n"); assert.deepEqual([readWall(root).plan.start.run, readWall(root).plan.start.waits.tasks], ["M01", []]);
+  /* A task that a robot has in its hands, in a copy of its own */
+  mkdirSync(join(root, ".claude", "worktrees", "T001"), { recursive: true }); assert.deepEqual(readWall(root).plan.milestones[0].tasks.map((x) => [x.is, x.state]), [["now", "work"], ["todo", "todo"]]);
+});
 test("the plan's documents are read for people: the workflow's own templates give nothing, and its filled-in example gives all three", { skip }, () => {
   const root = project(), docs = join(root, "docs"), from = (at) => cpSync(at, join(docs, "constitution"), { recursive: true });
   from(join(CORE, "..", "docs", "constitution")); assert.deepEqual(readWall(root).docs, [], "a template isn't a document yet");
@@ -92,7 +109,7 @@ test("in a browser: the board shows only the open step, earlier ones open again,
       const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = [], big = viewport.width > 1000, title = () => p.textContent("h1"), here = () => p.textContent(".path [aria-current]"); p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
       await p.goto(at + "/"); await p.waitForSelector("h1");
       if (big) {
-        assert.match(await here(), /Milestones/); await p.click('[data-do="start"]'); assert.match(await p.textContent(".plate h2"), /M02 The counter/); assert.equal(await p.locator(".board .slot").count(), 1, "the one they decide now"); await p.click('[data-do="choose:b"]'); assert.match(await p.textContent(".board .facts .now"), /A search/);
+        assert.match(await here(), /The build/); await p.click('[data-do="start"]'); assert.match(await p.textContent(".plate h2"), /M02 The counter/); assert.equal(await p.locator(".board .slot").count(), 1, "the one they decide now"); await p.click('[data-do="choose:b"]'); assert.match(await p.textContent(".board .facts .now"), /A search/);
         await p.click('[data-do="step:rules"]'); assert.match(await here(), /How it works/); assert.equal(await title(), "What you decided"); assert.equal(await p.locator(".board .paper").count(), 4, "four papers"); assert.equal(await p.locator(".board .stop").count(), 0, "no milestones among the answers");
         await p.click('.row:has-text("10 minutes")'); assert.match(await title(), /How long is a seat held\?/); await p.fill(".stage textarea", "15 minutes"); await p.click('[data-do="sendChange"]'); await until(async () => (await state(at)).talk.some((t) => t.change && t.words === "15 minutes"));
         await p.click('[data-do="step:build"]'); assert.match(await title(), /What is seen first/, "they're back where they were");
@@ -106,6 +123,6 @@ test("in a browser: the board shows only the open step, earlier ones open again,
     plan("🟡 Draft"); put(root, "docs/discovery/questions/m02.answers.json", { answers: { 1: { picks: ["a"] }, 2: { words: "It does." } }, talk: [], sent: "2026-12-28T12:00:00Z", read: true, file: "docs/discovery/m02.md" });
     const again = await startQuestions(root); servers.push(again); const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" }); p.setDefaultTimeout(8000); await p.goto(again.address);
     await p.waitForSelector('[data-do="doc:ms"]'); assert.match(await p.textContent(".path [aria-current]"), /The plan/); assert.match(await p.textContent(".board"), /M01 Tickets/);
-    plan("🔵 Approved"); put(root, "docs/plan/M03_monday/MILESTONE.md", "# M03 — Monday\n\n**Status:** 🟡 Draft · **Depends on:** —\n\n## Goal\nIt works.\n"); await p.waitForSelector('.board .stop:has-text("Monday")'); assert.match(await p.textContent(".path [aria-current]"), /Milestones/);
+    plan("🔵 Approved"); put(root, "docs/plan/M03_monday/MILESTONE.md", "# M03 — Monday\n\n**Status:** 🟡 Draft · **Depends on:** —\n\n## Goal\nIt works.\n"); await p.waitForSelector('.board .stop:has-text("Monday")'); assert.match(await p.textContent(".path [aria-current]"), /The build/);
   } finally { await browser.close(); }
 });
