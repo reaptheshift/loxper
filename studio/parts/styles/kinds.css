@@ -4,7 +4,7 @@
 
 /* Words */
 [data-link="color"] [data-slot="link"] { text-decoration: none; }
-[data-link="color"] [data-slot="link"]:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { [data-link="color"] [data-slot="link"]:hover { text-decoration: underline; } }
 [data-link="quiet"] [data-slot="link"] { color: var(--foreground); text-decoration-color: var(--switch-off); }
 [data-high="second"] { --mark: var(--second); --mark-ink: var(--second-foreground); }
 [data-high="soft"] { --mark: var(--selected); --mark-ink: var(--foreground); }
@@ -16,9 +16,9 @@
 [data-button="key"] [data-slot="button"][data-variant="default"]:not(:disabled) { box-shadow: 0 5px 0 var(--primary-deep); transition: translate var(--time-press), box-shadow var(--time-press), background-color var(--time-press); }
 [data-button="key"] [data-slot="button"][data-variant="default"]:not(:disabled):active { scale: 1; translate: 0 5px; box-shadow: none; }
 [data-btn2="line"] [data-slot="button"][data-variant="secondary"]:not(:disabled) { background: var(--background); box-shadow: inset 0 0 0 1.5px var(--input); }
-[data-btn2="line"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); }
+@media (hover: hover) and (pointer: fine) { [data-btn2="line"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); } }
 [data-btn2="text"] [data-slot="button"][data-variant="secondary"]:not(:disabled) { background: none; color: var(--link); padding-inline: --spacing(3); }
-[data-btn2="text"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); }
+@media (hover: hover) and (pointer: fine) { [data-btn2="text"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) { background: var(--ghost-hover); } }
 
 /* Fields are designed together, so a form never looks mixed */
 [data-field="fill"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):not([aria-invalid="true"]) { border-color: transparent; background: var(--secondary); }
@@ -26,7 +26,7 @@
 [data-field="under"] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus { border-bottom-color: var(--primary); }
 [data-field="under"] :is([data-slot="input"], [data-slot="textarea"])[aria-invalid="true"] { border-bottom-color: var(--destructive); }
 [data-drop="dash"] [data-slot="upload"] { background: none; outline: 2px dashed var(--input); outline-offset: -2px; }
-[data-drop="dash"] [data-slot="upload"]:hover { background: var(--ghost-hover); outline-color: var(--primary); }
+@media (hover: hover) and (pointer: fine) { [data-drop="dash"] [data-slot="upload"]:hover { background: var(--ghost-hover); outline-color: var(--primary); } }
 
 /* Ticks, circles and switches */
 [data-check="round"] [data-slot="checkbox"] { border-radius: 50%; }
@@ -52,7 +52,7 @@
 :is([data-bar="tint"], [data-bar="main"]) [data-slot="top-bar"] { margin-bottom: --spacing(6); }
 [data-tabs="under"] [data-slot="tabs-list"] { gap: --spacing(5); box-shadow: inset 0 -1px 0 var(--border); }
 [data-tabs="under"] [data-slot="tabs-trigger"] { padding-inline: 0; border-radius: 0; background: none; }
-[data-tabs="under"] [data-slot="tabs-trigger"]:hover { color: var(--link); }
+@media (hover: hover) and (pointer: fine) { [data-tabs="under"] [data-slot="tabs-trigger"]:hover { color: var(--link); } }
 [data-tabs="under"] [data-slot="tabs-trigger"][data-state="active"] { box-shadow: inset 0 -3px 0 var(--primary); }
 [data-tabs="joined"] [data-slot="tabs-list"] { gap: 0; background: var(--secondary); border-radius: var(--radius); padding: 4px; max-width: 100%; }
 [data-tabs="joined"] [data-slot="tabs-trigger"] { border-radius: calc(var(--radius) * .7); }
@@ -71,13 +71,13 @@
 .dark[data-card="lift"] [data-slot="card"], .dark [data-card="lift"] [data-slot="card"] { background: var(--card); }
 [data-table="stripes"] [data-slot="table-row"] { border-color: transparent; }
 [data-table="stripes"] [data-slot="table-body"] [data-slot="table-row"]:nth-child(odd) { background: var(--card); }
-[data-table="stripes"] [data-slot="table-body"] [data-slot="table-row"]:hover { background: var(--secondary); }
+@media (hover: hover) and (pointer: fine) { [data-table="stripes"] [data-slot="table-body"] [data-slot="table-row"]:hover { background: var(--secondary); } }
 :is([data-table="stripes"], [data-table="rows"]) [data-slot="table-cell"]:first-child { border-radius: var(--radius-row) 0 0 var(--radius-row); }
 :is([data-table="stripes"], [data-table="rows"]) [data-slot="table-cell"]:last-child { border-radius: 0 var(--radius-row) var(--radius-row) 0; }
 [data-table="rows"] [data-slot="table"] { border-collapse: separate; border-spacing: 0 6px; }
 [data-table="rows"] [data-slot="table-row"] { border: 0; background: none; }
 [data-table="rows"] [data-slot="table-cell"] { background: var(--card); }
-[data-table="rows"] [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"] { background: var(--secondary); }
+@media (hover: hover) and (pointer: fine) { [data-table="rows"] [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"] { background: var(--secondary); } }
 [data-tag="solid"] [data-slot="badge"][data-variant="secondary"] { background: var(--muted-foreground); color: var(--background); }
 [data-tag="solid"] [data-slot="badge"][data-variant="success"] { background: var(--success); color: var(--background); }
 [data-tag="solid"] [data-slot="badge"][data-variant="warning"] { background: var(--warning); color: var(--background); }

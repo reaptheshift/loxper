@@ -74,7 +74,7 @@ function SoFar({ pots }: { pots: PotData[] }) {
       {[months.slice(0, half), months.slice(half)].map((some, i) => !!some.length && (
         <div key={i} style={{ flexGrow: some.reduce((n, m) => n + m.pots.length, 0) }} className="flex">{some.map((m) => (
           <div key={m.name} style={{ flexGrow: m.pots.length }}>
-            <div data-load="hide" className="-mb-0.5 flex h-24 items-end justify-around max-md:h-16 max-md:[--pot:.6]">{m.pots.map((p) => <a key={p.id} href={`#/pot/${p.id}`} data-go={`pot/${p.id}`} aria-label={nameOf(p.tag)} className="flex min-h-tap items-end rounded-md px-1 hover:bg-ghost-hover max-md:px-0.5"><Pot {...drawn(p)} scale={0.6} /></a>)}</div>
+            <div data-load="hide" className="-mb-0.5 flex h-24 items-end justify-around max-md:h-16 max-md:[--pot:.6]">{m.pots.map((p) => <a key={p.id} href={`#/pot/${p.id}`} data-go={`pot/${p.id}`} aria-label={nameOf(p.tag)} className="flex min-h-tap min-w-tap items-end justify-center rounded-md px-1 hover:bg-ghost-hover max-md:px-0.5"><Pot {...drawn(p)} scale={0.6} /></a>)}</div>
             <span data-known className="plank block rounded-none!" />
             <span className="block pt-2 pl-1 text-sm text-muted-foreground">{m.name}</span>
           </div>
@@ -144,7 +144,7 @@ function You({ me }: { me: Member }) {
         <InPlace label="Name" value={me.name} auto="name" wrong={(v) => (v ? "" : "Write your name")} onSave={rename} />
         <InPlace label="Email" value={me.mail} type="email" auto="email" wrong={(v) => (/^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(v) ? "" : "An email looks like name@example.com")} onSave={(v) => change((s) => { s.newMail = v })} more={waits && <>Open the link we sent to <b className="font-semibold break-words text-foreground">{waits}</b>. Until then we write to the old one.</>} />
       </div>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"><Button variant="secondary" {...to("sign-in")}>Sign out</Button><p className="text-sm text-muted-foreground">A break, or stopping? <a data-slot="link" href={`mailto:${STAFF.ines.mail}`} className="font-medium text-link underline underline-offset-3">Write to Ines</a></p></div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"><Button variant="secondary" {...to("sign-in")}>Sign out</Button><p className="text-sm text-muted-foreground">A break, or stopping? <a data-slot="link" data-ui-check="inline-link" href={`mailto:${STAFF.ines.mail}`} className="font-medium text-link underline underline-offset-3">Write to Ines</a></p></div>
     </section>
   )
 }

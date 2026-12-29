@@ -8,7 +8,7 @@ export function PageFooter({ brand, links, picture, children, className }: { bra
       {picture && <div data-slot="footer-picture" className="hidden">{picture}</div>}
       <div data-slot="footer-row" className="flex items-center gap-6 pt-4 text-muted-foreground max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2">
         <span data-slot="brand" className="flex items-center gap-3 font-head text-base font-brand text-foreground">{brand}</span>
-        <nav className="ml-auto flex flex-wrap gap-x-6 max-md:ml-0 max-md:w-full">{links.map(({ to, name }) => <a key={to} href={`#/${to}`} className="flex min-h-tap items-center hover:text-foreground">{name}</a>)}</nav>
+        <nav className="ml-auto flex flex-wrap gap-x-6 max-md:ml-0 max-md:w-full">{links.map(({ to, name }) => <a key={to} href={`#/${to}`} className="flex min-h-tap min-w-tap items-center hover:text-foreground">{name}</a>)}</nav>
         {children}
       </div>
     </footer>

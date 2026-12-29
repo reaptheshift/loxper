@@ -131,7 +131,7 @@ function Line({ person: m, onOpen }: { person: Member; onOpen: Open }) {
     <TableRow className="cursor-pointer" onClick={() => onOpen(m.id)}>
       <TableCell className="whitespace-normal">
         <span className="flex items-center gap-4 py-2"><Avatar size="sm" className="max-md:hidden"><AvatarFallback>{initials(m.name)}</AvatarFallback></Avatar>
-          <span><a href={`#/member/${m.id}`} data-go={`member/${m.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(m.id) }} className="font-semibold hover:underline">{m.name}</a><span className="block text-sm text-muted-foreground md:hidden">{m.clay} kg, {many(m.wheels, "wheel")} this week</span></span>
+          <span><a href={`#/member/${m.id}`} data-go={`member/${m.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(m.id) }} className="relative font-semibold before:absolute before:-inset-x-2 before:-inset-y-3 hover:underline">{m.name}</a><span className="block text-sm text-muted-foreground md:hidden">{m.clay} kg, {many(m.wheels, "wheel")} this week</span></span>
         </span>
       </TableCell>
       <TableCell className="max-md:text-right">{m.paid ? <span className="text-muted-foreground">Paid</span> : <Badge variant="destructive">Not paid</Badge>}</TableCell>

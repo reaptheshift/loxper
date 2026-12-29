@@ -21,7 +21,7 @@ export function Door({ open, says, className }: { open?: boolean; says: [string,
       </svg>
       {/* It turns around its hinges on the left. A little longer than anything else moves, because it's what people came to see: they're in */}
       <div className="absolute inset-0 perspective-[1500px]">
-        <svg viewBox={`-40 -40 ${W + 80} ${H + 40}`} aria-hidden="true" className="absolute inset-0 size-full overflow-visible" style={{ transformOrigin: `${(40 / (W + 80)) * 100}% 40%`, transform: open ? "rotateY(-46deg)" : "rotateY(0deg)", transition: "transform calc(var(--time-travel) * 1.5) var(--ease-out)" }}>
+        <svg data-ui-check="slow-motion" viewBox={`-40 -40 ${W + 80} ${H + 40}`} aria-hidden="true" className="absolute inset-0 size-full overflow-visible" style={{ transformOrigin: `${(40 / (W + 80)) * 100}% 40%`, transform: open ? "rotateY(-46deg)" : "rotateY(0deg)", transition: "transform calc(var(--time-travel) * 1.5) var(--ease-out)" }}>
           <path fillRule="evenodd" d={`M6 6H${W - 6}V${H - 8}H6Z${HOLE}`} style={{ fill: "var(--brick)" }} />
           <path d={HOLE} fill="none" style={{ stroke: steel }} strokeWidth="26" />
           {/* The window catches the light from the street */}

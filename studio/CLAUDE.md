@@ -76,6 +76,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 ```sh
 pnpm test                                       # types and everything without a browser
 LOXPER_PLAYWRIGHT=<node_modules with it> pnpm test    # also every link and every screen in a browser
+LOXPER_UI_CHECK=<node_modules with @playwright/test and @axe-core/playwright> pnpm test    # also the build's own page check on both apps
 ```
 
 `test/confirm.test.mjs` holds Studio and the workflow together: it takes the workflow's own `design-check.mjs` and `style.md`. Never leave a server running after a test, and leave one you didn't start alone.

@@ -23,7 +23,7 @@ export function MemberPage({ at, add, bar = true, children, className }: { at?: 
     <div className={cn("mx-auto min-h-screen max-w-wide", bar && "max-md:pb-28")}>
       <TopBar brand={BRAND} home="shelf" links={PLACES.slice(0, 3)} at={at} className="max-md:[&_nav]:hidden">
         {add && <Button variant="secondary" size="tool" {...to("new-pot")} className="mr-3 min-h-tap md:hidden">New pot<PlusIcon /></Button>}
-        <a href="#/me" aria-label={`${name}, your account`} className="flex items-center gap-3 rounded-full font-medium"><span className="max-md:hidden">{name}</span><Avatar><AvatarFallback>{initials(name)}</AvatarFallback></Avatar></a>
+        <a href="#/me" className="flex items-center gap-3 rounded-full font-medium"><span className="max-md:sr-only">{name}<span className="sr-only">, your account</span></span><Avatar><AvatarFallback>{initials(name)}</AvatarFallback></Avatar></a>
       </TopBar>
       <main className={cn("px-10 pt-4 pb-20 max-md:px-4 max-md:pt-1 max-md:pb-10", className)}>{children}</main>
       {bar && (

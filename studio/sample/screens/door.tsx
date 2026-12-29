@@ -31,7 +31,7 @@ export function Door({ args }: { args: string[] }) {
           {found.length ? (
             <Table>
               <TableHeader data-known><TableRow><TableHead>Still coming</TableHead><TableHead>Seats</TableHead><TableHead><span className="sr-only">Let in</span></TableHead></TableRow></TableHeader>
-              <TableBody>{found.map((o) => <TableRow key={o.code}><TableCell><b className="block font-semibold">{o.name}</b><span className="text-sm text-muted-foreground">{o.code}</span></TableCell><TableCell>{o.seats.join(", ")}</TableCell><TableCell className="text-right"><Button variant="secondary" size="tool" aria-label={`Let ${o.name} in`} onClick={() => letIn(o)}>Let in</Button></TableCell></TableRow>)}</TableBody>
+              <TableBody>{found.map((o) => <TableRow key={o.code}><TableCell><b className="block font-semibold">{o.name}</b><span className="text-sm text-muted-foreground">{o.code}</span></TableCell><TableCell>{o.seats.join(", ")}</TableCell><TableCell className="text-right"><Button variant="secondary" size="tool" aria-label={`Let in ${o.name}`} onClick={() => letIn(o)}>Let in</Button></TableCell></TableRow>)}</TableBody>
             </Table>
           ) : <p className="rounded-card bg-card px-card-x py-card-y text-muted-foreground">{coming.length ? "Nobody by that name is still waiting." : "Everyone who bought a ticket is in. You can close the door."}</p>}
         </section>

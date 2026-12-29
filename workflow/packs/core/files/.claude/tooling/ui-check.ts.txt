@@ -1,5 +1,5 @@
 // `pnpm ui-check` entry point. Runs with Node's built-in type stripping:
-// node scripts/ui-check.ts --base-url <url> --routes </a,/b> --set core|full --out <dir>
+// node scripts/ui-check.ts --base-url <url> --routes </a,/b> --out <dir>
 import { main } from "./ui-check/cli.ts";
 
 main(process.argv.slice(2)).then(

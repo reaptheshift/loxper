@@ -13,7 +13,7 @@
 .mail-list { padding: 20px 10px; }
 .mail-list h2 { padding: 0 12px 14px; }
 .mail-list > :is(a, div) { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 12px; }
-.mail-list > a:hover { background: var(--m-bar); }
+@media (hover: hover) and (pointer: fine) { .mail-list > a:hover { background: var(--m-bar); } }
 .mail-list > a[aria-current] { background: var(--m-open); }
 .mail-list :is(b, small) { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-list b + b { font-weight: 500; }

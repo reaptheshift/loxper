@@ -9,9 +9,9 @@ import {
 } from "./checks.ts";
 import { startFixtureServer, type FixtureServer } from "./fixture-server.ts";
 import type { CheckResult } from "./report.ts";
-import { CORE_VIEWPORTS } from "./viewports.ts";
+import { VIEWPORTS } from "./viewports.ts";
 
-const PHONE = CORE_VIEWPORTS[0]; // 360×800, touch
+const PHONE = VIEWPORTS[0]; // 360×800, touch
 
 let browser: Browser;
 let server: FixtureServer;
@@ -119,15 +119,22 @@ describe("bad fixture at 360×800", () => {
     );
   });
 
+  it("check 4 names what stays under a fixed bar", () => {
+    expect(check(checks, 4).details).toMatch(
+      /button#under-bar.*overlaps a#bar-link/,
+    );
+  });
+
   it("check 5 fails and names the 20×20 link", () => {
     expect(check(checks, 5)).toMatchObject({ pass: false });
     expect(check(checks, 5).details).toContain("a#tiny-link");
+    expect(check(checks, 5).details).toContain("g#small-seat");
   });
 
   it("check 6 fails and names the small button, paragraph and input", () => {
     expect(check(checks, 6)).toMatchObject({ pass: false });
     expect(check(checks, 6).details).toMatch(
-      /button#small-button[\s\S]*p#small-text[\s\S]*input#small-input/,
+      /button#small-button[\s\S]*p#small-text[\s\S]*p#long-text[\s\S]*input#small-input/,
     );
   });
 

@@ -25,8 +25,8 @@ export function ClayShelf({ people, onOpen }: { people: Member[]; onOpen: (id: s
         <ul className="col-start-1 row-start-3 grid grid-cols-8 gap-x-3 px-6 pt-1.5 max-md:grid-cols-5 max-md:gap-x-1 max-md:px-4">
           {top.map((m, i) => (
             <li key={m.id} className={cn("min-w-0", i > 4 && "max-md:hidden")}>
-              <a href={`#/member/${m.id}`} data-go={`member/${m.id}`} onClick={(e) => { e.preventDefault(); onOpen(m.id) }} className="-mx-2 grid rounded-md px-2 py-1.5 hover:bg-secondary">
-                <b className="truncate font-semibold">{m.name.split(" ")[0]}</b><span className="text-sm text-muted-foreground">{m.clay} kg</span>
+              <a href={`#/member/${m.id}`} data-go={`member/${m.id}`} onClick={(e) => { e.preventDefault(); onOpen(m.id) }} className="-mx-0.5 grid rounded-md px-0.5 py-1.5 hover:bg-secondary">
+                <b className="truncate font-semibold max-lg:text-sm">{m.name.split(" ")[0]}</b><span className="text-sm text-muted-foreground">{m.clay} kg</span>
                 {overWire(m) > 0 && <span className="text-sm font-medium whitespace-nowrap">{`+${euros(extraOf(m))}`}</span>}
               </a>
             </li>

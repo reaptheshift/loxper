@@ -1,7 +1,7 @@
 // Report types, severity rules, the route slug and the report writer.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Viewport, ViewportSet } from "./viewports.ts";
+import type { Viewport } from "./viewports.ts";
 
 export type Severity = "Blocker" | "Major" | "Minor";
 
@@ -46,7 +46,6 @@ export interface Summary {
 
 export interface Report {
   baseUrl: string;
-  set: ViewportSet;
   startedAt: string;
   finishedAt: string;
   summary: Summary;
@@ -70,29 +69,20 @@ export function screenshotName(route: string, viewport: Viewport): string {
 }
 
 /**
- * Failure on a core viewport → Blocker, on a full-only viewport (or of a check
- * that is `atMost` Major) → Major.
+ * A failure → Blocker, or Major when the check is `atMost` that.
  * A passing check with informational findings → Minor. Otherwise null.
  */
-export function severityFor(
-  result: CheckResult,
-  viewport: Viewport,
-): Severity | null {
-  if (!result.pass) {
-    return viewport.core && !result.atMost ? "Blocker" : "Major";
-  }
+export function severityFor(result: CheckResult): Severity | null {
+  if (!result.pass) return result.atMost ?? "Blocker";
   return result.minor ? "Minor" : null;
 }
 
-export function recordCheck(
-  result: CheckResult,
-  viewport: Viewport,
-): RecordedCheck {
+export function recordCheck(result: CheckResult): RecordedCheck {
   return {
     id: result.id,
     name: result.name,
     pass: result.pass,
-    severity: severityFor(result, viewport),
+    severity: severityFor(result),
     details: result.details,
   };
 }

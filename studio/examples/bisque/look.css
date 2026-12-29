@@ -72,10 +72,10 @@
 
 /* Something lands on its board, a little too hard. Once, when it's new there. 420 ms, because people came to see it arrive */
 @keyframes land { from { translate: 0 -46px; opacity: 0; } 62% { translate: 0 0; scale: 1.05 .93; } 82% { scale: .98 1.03; } }
-.lands { transform-origin: 50% 100%; animation: land 420ms var(--ease-out) both; }
+@media (prefers-reduced-motion: no-preference) { .lands { transform-origin: 50% 100%; animation: land 420ms var(--ease-out) both; } }
 /* The needle draws the tag, line after line. Slow on purpose: it shows what to do, and nobody waits for it */
 @keyframes scratch { from { stroke-dashoffset: 1; } }
-.scratching [data-part="scratch"] { stroke-dasharray: 1; animation: scratch 160ms linear calc(var(--n) * 70ms + var(--late, 0) * 700ms) both; }
+@media (prefers-reduced-motion: no-preference) { .scratching [data-part="scratch"] { stroke-dasharray: 1; animation: scratch 160ms linear calc(var(--n) * 70ms + var(--late, 0) * 700ms) both; } }
 /* A pot is turned over like a page: one side leaves, the other comes */
 .turn { display: grid; }
 .turn > * { grid-area: 1 / 1; transition: opacity var(--time-show) var(--ease-out), scale var(--time-show) var(--ease-out); }

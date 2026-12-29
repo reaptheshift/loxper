@@ -114,6 +114,7 @@ interface BrowserHelpers {
   /** Rendered, not `display: none` / `visibility: hidden`, larger than the 1×1 sr-only pattern. */
   isVisible(el: Element): boolean;
   hasDirectText(el: Element): boolean;
+  /** What can be pressed right now: nothing behind an open dialog, nothing hidden from people. */
   interactive(): Element[];
   flag(el: Element, value: string): boolean;
 }
@@ -149,12 +150,20 @@ function installHelpers(): void {
         node.nodeType === Node.TEXT_NODE &&
         (node.textContent ?? "").trim() !== "",
     );
-  const interactive = (): Element[] =>
-    Array.from(
+  const interactive = (): Element[] => {
+    const modal = Array.from(document.querySelectorAll(":modal")).at(-1) ?? null;
+    return Array.from(
       document.querySelectorAll(
         'a[href], button, input, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])',
       ),
-    ).filter(isVisible);
+    ).filter(
+      (el) =>
+        isVisible(el) &&
+        el.closest('[aria-hidden="true"], [inert]') === null &&
+        getComputedStyle(el).pointerEvents !== "none" &&
+        (modal === null || modal.contains(el)),
+    );
+  };
   const flag = (el: Element, value: string): boolean =>
     el.closest(`[data-ui-check~="${value}"]`) !== null;
   (globalThis as unknown as { __uiCheck: BrowserHelpers }).__uiCheck = {
@@ -236,19 +245,41 @@ export const noHorizontalScroll: CheckFn = async (page, ctx) => {
   return result(1, "no-horizontal-scroll", failures);
 };
 
-/** 2. No visible element extends past the left or right edge. */
+/**
+ * 2. No visible element extends past the left or right edge. Left out: the
+ * shapes inside a drawing (the drawing itself counts), what can be scrolled to
+ * sideways, and an empty decoration that its container cuts off.
+ */
 export const nothingEscapesViewport: CheckFn = async (page, ctx) => {
   await ensureHelpers(page);
   const width = await viewportWidth(page, ctx);
   const failures = await page.evaluate((innerWidth) => {
     const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
       .__uiCheck;
+    const contained = (el: Element): boolean => {
+      const empty =
+        (el.textContent ?? "").trim() === "" &&
+        !el.matches("a, button, input, select, textarea, img, video");
+      for (
+        let up = el.parentElement;
+        up && up !== document.body;
+        up = up.parentElement
+      ) {
+        const { overflowX } = getComputedStyle(up);
+        if (overflowX === "visible") continue;
+        const r = up.getBoundingClientRect();
+        if (r.left < -1 || r.right > innerWidth + 1) continue;
+        if (/auto|scroll/.test(overflowX) || empty) return true;
+      }
+      return false;
+    };
     const out: string[] = [];
     for (const el of Array.from(document.body.querySelectorAll("*"))) {
       if (!h.isVisible(el)) continue;
+      if (el instanceof SVGElement && el.ownerSVGElement) continue;
       if (el.closest('[aria-hidden="true"]')) continue;
       const r = el.getBoundingClientRect();
-      if (r.left < -1 || r.right > innerWidth + 1) {
+      if ((r.left < -1 || r.right > innerWidth + 1) && !contained(el)) {
         out.push(
           `${h.describe(el)} ${h.box(el)} escapes the viewport (0–${innerWidth})`,
         );
@@ -286,13 +317,34 @@ export const noClippedText: CheckFn = async (page) => {
   return result(3, "no-clipped-text", failures);
 };
 
-/** 4. Interactive elements don't overlap each other. */
+/**
+ * 4. Interactive elements don't overlap each other. What a fixed bar covers
+ * only until somebody scrolls is fine; what stays under it isn't. Shapes in a
+ * drawing are left out: their boxes overlap where the shapes don't.
+ */
 export const noOverlap: CheckFn = async (page) => {
   await ensureHelpers(page);
   const data = await page.evaluate(() => {
     const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
       .__uiCheck;
-    const els = h.interactive();
+    const els = h
+      .interactive()
+      .filter((el) => !(el instanceof SVGElement && el.ownerSVGElement));
+    const stays = (el: Element): string => {
+      for (let up: Element | null = el; up; up = up.parentElement) {
+        const { position } = getComputedStyle(up);
+        if (position === "fixed" || position === "sticky") return position;
+      }
+      return "";
+    };
+    const bars = new Map(els.map((el) => [el, stays(el)]));
+    const ROOM = 44;
+    const most = document.documentElement.scrollHeight - window.innerHeight;
+    // Can the page be scrolled so far that this one stands above or below the bar?
+    const comesOut = (one: DOMRect, bar: DOMRect): boolean =>
+      (bar.top >= ROOM && one.bottom + window.scrollY - bar.top <= most + 1) ||
+      (window.innerHeight - bar.bottom >= ROOM &&
+        one.top + window.scrollY - bar.bottom >= -1);
     const out: string[] = [];
     for (let i = 0; i < els.length; i += 1) {
       for (let j = i + 1; j < els.length; j += 1) {
@@ -303,11 +355,21 @@ export const noOverlap: CheckFn = async (page) => {
         const rb = b.getBoundingClientRect();
         const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
         const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-        if (x > 2 && y > 2) {
-          out.push(
-            `${h.describe(a)} ${h.box(a)} overlaps ${h.describe(b)} ${h.box(b)} by ${Math.round(x)}×${Math.round(y)} px`,
-          );
+        if (x <= 2) continue;
+        const [barA, barB] = [bars.get(a), bars.get(b)];
+        const oneIsFixed =
+          (barA === "fixed" && !barB) || (barB === "fixed" && !barA);
+        if (oneIsFixed ? (barB ? comesOut(ra, rb) : comesOut(rb, ra)) : y <= 2) {
+          continue;
         }
+        if (barA !== barB && !oneIsFixed) continue; // a sticky one moves away with its part of the page
+        out.push(
+          `${h.describe(a)} ${h.box(a)} ${
+            oneIsFixed && y <= 2
+              ? "stays covered at the end of the page: it overlaps"
+              : "overlaps"
+          } ${h.describe(b)} ${h.box(b)} by ${Math.round(x)}${y > 2 ? `×${Math.round(y)}` : ""} px`,
+        );
       }
     }
     return { count: els.length, out };
@@ -318,7 +380,7 @@ export const noOverlap: CheckFn = async (page) => {
   return result(4, "no-overlap", data.out);
 };
 
-/** 5. On touch viewports (< 1024 wide) interactive elements are at least 44×44 px. */
+/** 5. On touch viewports (< 1024 wide) interactive elements are at least 44×44 px, with their label. */
 export const tapTargets: CheckFn = async (page, ctx) => {
   if (!isTouch(ctx.viewport)) {
     return result(5, "tap-targets", [], {
@@ -330,10 +392,21 @@ export const tapTargets: CheckFn = async (page, ctx) => {
     const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
       .__uiCheck;
     const MIN = 44 - 0.01;
+    /** A shape in a drawing that keeps its proportions, such as a seat in a room. */
+    const SHAPE = 24 - 0.01;
     // A small icon may have a larger area to tap: an absolute ::before or ::after.
     const area = (el: Element): { width: number; height: number } => {
       const r = el.getBoundingClientRect();
       const size = { width: r.width, height: r.height };
+      // A press on its label is a press on it.
+      const labels = (el as Partial<HTMLInputElement>).labels ?? [];
+      for (const label of Array.from(labels)) {
+        const l = label.getBoundingClientRect();
+        const width = Math.max(r.right, l.right) - Math.min(r.left, l.left);
+        const height = Math.max(r.bottom, l.bottom) - Math.min(r.top, l.top);
+        size.width = Math.max(size.width, l.height >= MIN ? width : 0);
+        size.height = Math.max(size.height, l.width >= MIN ? height : 0);
+      }
       const own = getComputedStyle(el);
       if (own.overflow !== "visible") return size;
       for (const pseudo of ["::before", "::after"]) {
@@ -359,6 +432,7 @@ export const tapTargets: CheckFn = async (page, ctx) => {
             : parseFloat(style.lineHeight);
         const lineBox = Math.max(
           lineHeight,
+          r.height,
           ...Array.from(el.getClientRects()).map((rect) => rect.height),
         );
         if (lineBox < MIN) {
@@ -368,8 +442,11 @@ export const tapTargets: CheckFn = async (page, ctx) => {
         }
         continue;
       }
-      if (r.width < MIN || r.height < MIN) {
-        out.push(`${h.describe(el)} ${h.box(el)} is smaller than 44×44 px`);
+      const drawn = el instanceof SVGElement && h.flag(el, "to-scale");
+      const least = drawn ? SHAPE : MIN;
+      if (r.width < least || r.height < least) {
+        const size = drawn ? "24×24 px, also in a drawing" : "44×44 px";
+        out.push(`${h.describe(el)} ${h.box(el)} is smaller than ${size}`);
       }
     }
     return { count: els.length, out };
@@ -381,8 +458,8 @@ export const tapTargets: CheckFn = async (page, ctx) => {
 };
 
 /**
- * 6. Text ≥ 16 px below 768 px, 14 px in buttons and captions; form inputs
- * ≥ 16 px everywhere.
+ * 6. Below 768 px, text that's read is ≥ 16 px, and short lines (labels,
+ * captions, buttons) ≥ 14 px; form inputs ≥ 16 px everywhere.
  */
 export const readableText: CheckFn = async (page, ctx) => {
   await ensureHelpers(page);
@@ -398,9 +475,8 @@ export const readableText: CheckFn = async (page, ctx) => {
       for (const el of Array.from(document.querySelectorAll(textSelector))) {
         if (!h.hasDirectText(el) || !h.isVisible(el)) continue;
         if (el.closest("small") || h.flag(el, "allow-small")) continue;
-        const least = el.matches("button, [role='button'], figcaption")
-          ? 14
-          : 16;
+        const words = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        const least = words.length <= 120 ? 14 : 16;
         const size = parseFloat(getComputedStyle(el).fontSize);
         if (size < least - 0.01) {
           out.push(
@@ -412,7 +488,10 @@ export const readableText: CheckFn = async (page, ctx) => {
     for (const el of Array.from(
       document.querySelectorAll("input, textarea, select"),
     )) {
-      if (!h.isVisible(el)) continue;
+      if (!h.isVisible(el) || el.closest('[aria-hidden="true"]')) continue;
+      if (el.matches("[type=radio], [type=checkbox], [type=range], [type=color]")) {
+        continue; // nothing is typed there, so the phone doesn't zoom
+      }
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (size < MIN) {
         out.push(`${h.describe(el)} form field is ${size} px (needs ≥ 16 px)`);
@@ -727,6 +806,8 @@ export const interfaceRules: CheckFn = async (page) => {
           if (
             isHover &&
             !isMouse &&
+            !selector.includes("data-sonner") && // the library's own style sheet
+
             names.some((name) => name !== "cursor" && !name.startsWith("--"))
           ) {
             failures.add(
@@ -875,7 +956,7 @@ export const interfaceRules: CheckFn = async (page) => {
       const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
         .__uiCheck;
       const MOVES =
-        /^(all|transform|translate|scale|rotate|top|right|bottom|left|inset.*|width|height|margin.*|padding.*|grid-template.*|offset.*)$/;
+        /^(all|transform|translate|scale|rotate|top|right|bottom|left|inset.*|width|height|margin.*|padding.*|grid-template.*|offset-.*)$/;
       const kebab = (name: string) =>
         name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
       const toMs = (value: string): number[] =>

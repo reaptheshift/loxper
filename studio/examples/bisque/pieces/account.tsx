@@ -11,7 +11,7 @@ export function Account({ who, className }: { who: keyof typeof STAFF; className
   const [open, setOpen] = React.useState(false), { name, mail } = STAFF[who]
   return (
     <>
-      <button type="button" data-name="Account" aria-label={`${name}, your account`} onClick={() => setOpen(true)} className={cn("flex min-h-12 items-center gap-3 rounded-md px-2 text-left font-medium hover:bg-secondary", className)}><Avatar size="sm"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar>{name}</button>
+      <button type="button" data-name="Account" onClick={() => setOpen(true)} className={cn("flex min-h-12 items-center gap-3 rounded-md px-2 text-left font-medium hover:bg-secondary", className)}><Avatar size="sm"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar><span>{name}<span className="sr-only">, your account</span></span></button>
       <Dialog open={open} onOpenChange={setOpen}><DialogContent>
         <DialogHeader><DialogTitle>{name}</DialogTitle><DialogDescription>Signed in as {mail}. Sign out when somebody else takes over.</DialogDescription></DialogHeader>
         <DialogFooter><Button className="min-h-14" {...to("sign-in")}>Sign out</Button><Button variant="secondary" className="min-h-14" onClick={() => setOpen(false)}>Stay</Button></DialogFooter>

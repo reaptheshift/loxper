@@ -22,7 +22,7 @@ export function Room({ room, film, orders = [], view = "house", mine = [], every
   const [live, setLive] = React.useState(false)
   React.useEffect(() => { const timer = setTimeout(() => setLive(true), 400); return () => clearTimeout(timer) }, [])
   return (
-    <svg data-slot="room" data-name="The room" data-load="quiet" viewBox={`0 0 ${WIDE} ${height}`} className={cn("block w-full overflow-visible", live && "room-live", className)} {...(onSeat ? { role: "group", "aria-label": name ?? "Choose your seats" } : name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}>
+    <svg data-slot="room" data-ui-check="to-scale" data-name="The room" data-load="quiet" viewBox={`0 0 ${WIDE} ${height}`} className={cn("block w-full overflow-visible", live && "room-live", className)} {...(onSeat ? { role: "group", "aria-label": name ?? "Choose your seats" } : name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}>
       {/* The light of the screen on the floor. It goes on past the edges, as far as the picture lets it */}
       <path d={`M${left} ${from}H${left + screen}l${(deep - from) * slope} ${deep - from}H${left - (deep - from) * slope}Z`} className="fill-house-lit" />
       <rect x={left - 8} y={16} width={screen + 16} height={tall + 16} rx="6" className="fill-film-light" />

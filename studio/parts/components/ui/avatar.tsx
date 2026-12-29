@@ -44,6 +44,8 @@ function AvatarFallback({
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
+      /* Two letters of a name that's written next to it, or in the label around it */
+      aria-hidden="true"
       className={cn(
         "flex size-full items-center justify-center rounded-full bg-selected text-sm font-semibold group-data-[size=sm]/avatar:text-xs",
         className

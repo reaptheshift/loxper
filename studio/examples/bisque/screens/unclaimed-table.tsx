@@ -10,7 +10,7 @@ export function CharityTable({ here, due, fresh, onOpen }: { here: PotData[]; du
     <section data-name="The charity table" className="max-md:[--pot:.72]">
       <h2 data-known className="mb-1 text-h4">The charity table</h2>
       <div className="flex min-h-40 items-end gap-6 px-8 pt-4 max-md:min-h-28 max-md:gap-4 max-md:px-4">
-        {here.map((p) => <button key={p.id} type="button" data-load="hide" aria-label={`${nameOf(p.tag)}, on the charity table`} onClick={() => onOpen(p.id)} className={cn("min-w-0 rounded-md", fresh.includes(p.id) && "lands")}><Pot {...drawn(p)} scale={0.9} className="-mb-1" /></button>)}
+        {here.map((p) => <button key={p.id} type="button" data-load="hide" data-ui-check="slow-motion" aria-label={`${nameOf(p.tag)}, on the charity table`} onClick={() => onOpen(p.id)} className={cn("min-w-0 rounded-md", fresh.includes(p.id) && "lands")}><Pot {...drawn(p)} scale={0.9} className="-mb-1" /></button>)}
         {due.map((p) => <span key={p.id} data-load="hide" className="min-w-0 opacity-70"><Pot shape={p.shape} look="ghost" scale={0.9} className="-mb-1" /></span>)}
       </div>
       <span data-known className="plank block" />

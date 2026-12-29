@@ -67,12 +67,12 @@ export function Wheels({ args: [asked] }: { args: string[] }) {
             <h2 data-known className="text-h4">{full ? "Pick a time to wait for" : next ? "Book another one" : "Pick a time"}</h2>
             <span data-name="Four a week" className="flex items-center gap-3 text-sm text-muted-foreground"><Progress steps={WHEELS_A_WEEK} value={(Math.min(used, WHEELS_A_WEEK) / WHEELS_A_WEEK) * 100} aria-label="Wheels booked" />{used} of {WHEELS_A_WEEK} {thisWeek(day.date) ? "this week" : "next week"}</span>
           </div>
-          <div role="group" aria-label="The day" className="grid grid-cols-7 gap-2 max-md:gap-1">
+          <div role="group" aria-label="The day" className="grid grid-cols-7 gap-2 max-md:gap-0.5">
             {WEEK.map((d) => {
               const n = freeOn(d, bookings), date = new Date(`${d.date}T12:00`), inLine = lines.some((l) => l.date === d.date)
               return (
                 <button key={d.id} type="button" data-load="solid" data-go={d === WEEK[0] ? "wheels" : `wheels/${d.id}`} aria-pressed={d === day} onClick={() => show(d)} className={cn("grid justify-items-center gap-0.5 rounded-row py-3 press hover:bg-secondary aria-pressed:bg-picked max-md:py-2.5", d.closed ? "text-muted-foreground" : "bg-card")}>
-                  <span className="text-sm font-medium">{d === WEEK[0] ? "Today" : short.format(date)}</span><b className={cn("font-head text-h3 font-heading max-md:text-h4", d.closed && d !== day && "opacity-55")}>{date.getDate()}</b><span className={cn("text-xs whitespace-nowrap", !d.closed && !n ? "font-semibold text-foreground" : d === day ? "text-foreground" : "text-muted-foreground")}>{d.closed ? "Closed" : n ? `${n} free` : inLine ? "In line" : "Full"}</span>
+                  <span className="text-sm font-medium">{d === WEEK[0] ? "Today" : short.format(date)}</span><b className={cn("font-head text-h3 font-heading max-md:text-h4", d.closed && d !== day && "opacity-70")}>{date.getDate()}</b><span className={cn("text-xs whitespace-nowrap", !d.closed && !n ? "font-semibold text-foreground" : d === day ? "text-foreground" : "text-muted-foreground")}>{d.closed ? "Closed" : n ? `${n} free` : inLine ? "In line" : "Full"}</span>
                 </button>
               )
             })}

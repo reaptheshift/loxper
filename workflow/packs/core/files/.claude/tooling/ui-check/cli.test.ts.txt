@@ -15,11 +15,7 @@ import {
   summarize,
   type Report,
 } from "./report.ts";
-import {
-  CORE_VIEWPORTS,
-  FULL_ONLY_VIEWPORTS,
-  viewportsFor,
-} from "./viewports.ts";
+import { VIEWPORTS } from "./viewports.ts";
 
 const ENTRY = fileURLToPath(new URL("../ui-check.ts", import.meta.url));
 
@@ -66,39 +62,16 @@ afterAll(async () => {
   if (out) await rm(out, { recursive: true, force: true });
 });
 
-describe("viewport sets", () => {
-  it("core has the six core sizes", () => {
-    expect(viewportsFor("core").map((v) => `${v.width}x${v.height}`)).toEqual([
+describe("the sizes", () => {
+  it("are the seven of the skill and of Studio", () => {
+    expect(VIEWPORTS.map((v) => `${v.width}x${v.height}`)).toEqual([
       "360x800",
-      "414x896",
+      "486x900",
       "768x1024",
-      "1280x720",
-      "1536x864",
-      "1920x1080",
-    ]);
-  });
-
-  it("full has 21 sizes: core plus the full-only ones", () => {
-    const full = viewportsFor("full");
-    expect(full).toHaveLength(21);
-    expect(
-      full.filter((v) => !v.core).map((v) => `${v.width}x${v.height}`),
-    ).toEqual([
-      "320x568",
-      "375x812",
-      "384x832",
-      "393x852",
-      "820x1180",
-      "1024x768",
-      "1024x1366",
-      "1366x768",
+      "991x744",
+      "1240x780",
       "1440x900",
-      "2560x1440",
-      "639x900",
-      "767x900",
-      "1023x900",
-      "1279x900",
-      "1535x900",
+      "1920x1080",
     ]);
   });
 });
@@ -122,36 +95,29 @@ describe("severity (AC5)", () => {
     details: "x",
   };
 
-  it("a failure on a core viewport is a Blocker", () => {
-    expect(recordCheck(failing, CORE_VIEWPORTS[0]).severity).toBe("Blocker");
-  });
-
-  it("the same failure on a full-only viewport is a Major", () => {
-    expect(recordCheck(failing, FULL_ONLY_VIEWPORTS[0]).severity).toBe("Major");
+  it("a failure is a Blocker", () => {
+    expect(recordCheck(failing).severity).toBe("Blocker");
   });
 
   it("a check that is at most Major is never a Blocker", () => {
-    const rule = { ...failing, atMost: "Major" as const };
-    expect(recordCheck(rule, CORE_VIEWPORTS[0]).severity).toBe("Major");
+    expect(recordCheck({ ...failing, atMost: "Major" }).severity).toBe("Major");
   });
 
   it("a Major alone makes the exit code 1", () => {
     const entry = {
       route: "/",
-      viewport: FULL_ONLY_VIEWPORTS[0],
+      viewport: VIEWPORTS[0],
       documentStatus: 200,
-      screenshot: "index@320x568.png",
-      checks: [recordCheck(failing, FULL_ONLY_VIEWPORTS[0])],
+      screenshot: "index@360x800.png",
+      checks: [recordCheck({ ...failing, atMost: "Major" })],
     };
     expect(exitCodeFor(summarize([entry], 1, 1))).toBe(1);
   });
 
   it("a pass is null and an informational finding is Minor", () => {
     const pass = { id: 9, name: "accessibility", pass: true, details: "" };
-    expect(recordCheck(pass, CORE_VIEWPORTS[0]).severity).toBeNull();
-    expect(
-      recordCheck({ ...pass, minor: true }, CORE_VIEWPORTS[0]).severity,
-    ).toBe("Minor");
+    expect(recordCheck(pass).severity).toBeNull();
+    expect(recordCheck({ ...pass, minor: true }).severity).toBe("Minor");
   });
 });
 
@@ -166,19 +132,6 @@ describe("usage errors exit 2 with the usage text (AC6)", () => {
     [
       "route without a slash",
       ["--base-url", "http://127.0.0.1:1", "--routes", "about", "--out", "x"],
-    ],
-    [
-      "unknown set",
-      [
-        "--base-url",
-        "http://127.0.0.1:1",
-        "--routes",
-        "/",
-        "--set",
-        "huge",
-        "--out",
-        "x",
-      ],
     ],
     ["missing --out", ["--base-url", "http://127.0.0.1:1", "--routes", "/"]],
     [
@@ -219,7 +172,7 @@ describe("unreachable base URL (AC6)", () => {
   }, 60_000);
 });
 
-describe("a run on the bad fixture at the core set", () => {
+describe("a run on the bad fixture", () => {
   let run: Run;
   let report: Report;
   const dir = () => join(out, "bad");
@@ -230,8 +183,6 @@ describe("a run on the bad fixture at the core set", () => {
       server.baseUrl,
       "--routes",
       "/bad.html",
-      "--set",
-      "core",
       "--out",
       dir(),
     ]);
@@ -240,42 +191,45 @@ describe("a run on the bad fixture at the core set", () => {
     ) as Report;
   }, 120_000);
 
+  it("keeps the order of the sizes, however they were run", () => {
+    expect(report.results.map((entry) => entry.viewport)).toEqual(VIEWPORTS);
+  });
+
   it("exits 1 and still writes report.json (AC5)", () => {
     expect(run.code, run.stderr).toBe(1);
     expect(report.summary.blockers).toBeGreaterThan(0);
   });
 
-  it("writes one full-page screenshot per core viewport", async () => {
+  it("writes one full-page screenshot per size", async () => {
     const files = (await readdir(dir()))
       .filter((f) => f.endsWith(".png"))
       .sort();
     expect(files).toEqual(
-      CORE_VIEWPORTS.map((v) => `bad-html@${v.width}x${v.height}.png`).sort(),
+      VIEWPORTS.map((v) => `bad-html@${v.width}x${v.height}.png`).sort(),
     );
   });
 
   it("has the report shape (AC7)", () => {
     expect(report).toMatchObject({
       baseUrl: server.baseUrl,
-      set: "core",
-      summary: { routes: 1, viewports: 6 },
+      summary: { routes: 1, viewports: 7 },
     });
     expect(Number.isNaN(Date.parse(report.startedAt))).toBe(false);
     expect(Number.isNaN(Date.parse(report.finishedAt))).toBe(false);
     expect(report.summary).toEqual({
       routes: 1,
-      viewports: 6,
+      viewports: 7,
       blockers: expect.any(Number),
-      majors: 6,
+      majors: 7,
       minors: expect.any(Number),
     });
-    expect(report.results).toHaveLength(6);
+    expect(report.results).toHaveLength(7);
     for (const entry of report.results) {
       expect(entry).toMatchObject({
         route: "/bad.html",
         documentStatus: 200,
         screenshot: `bad-html@${entry.viewport.width}x${entry.viewport.height}.png`,
-        viewport: { label: expect.any(String), core: true },
+        viewport: { label: expect.any(String) },
       });
       expect(entry.checks.map((c) => c.id)).toEqual([
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10,

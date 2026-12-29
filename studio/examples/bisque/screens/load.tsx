@@ -107,7 +107,7 @@ const Pots = ({ children, few }: { children: React.ReactNode; few?: boolean }) =
 /* One pot to press, large enough for a glove: how it looks, its animal and its number. wet: too young, so it's drawn as dark as it is */
 function One({ pot, chosen, wet, note, onPress }: { pot: PotData; chosen?: boolean; wet?: boolean; note: React.ReactNode; onPress: () => void }) {
   return (
-    <button type="button" data-slot="pot-button" data-load="solid" aria-pressed={wet ? undefined : !!chosen} aria-label={nameOf(pot.tag)} onClick={onPress} className={cn("relative grid cursor-pointer content-end justify-items-start rounded-row p-3 text-left press", chosen ? "bg-picked" : "bg-card hover:bg-secondary")}>
+    <button type="button" data-slot="pot-button" data-load="solid" aria-pressed={wet ? undefined : !!chosen} onClick={onPress} className={cn("relative grid cursor-pointer content-end justify-items-start rounded-row p-3 text-left press", chosen ? "bg-picked" : "bg-card hover:bg-secondary")}>
       {chosen && <span className="absolute right-2.5 bottom-2.5 grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"><CheckIcon className="size-4" /></span>}
       <span className="mb-2.5 flex h-20 w-full items-end">{wet ? <Pot {...drawn(pot)} look="wet" scale={0.5} className="min-w-0 shrink" /> : <Pot {...drawn(pot)} scale={0.5} className={cn("min-w-0 shrink", chosen === false && "opacity-45")} />}</span>
       <span className="flex items-center gap-1.5 font-head text-h5 font-heading"><Animal animal={pot.tag[0]} bare={chosen ? "fill-picked" : "fill-card"} className="h-6" />{pot.tag[1]}</span>

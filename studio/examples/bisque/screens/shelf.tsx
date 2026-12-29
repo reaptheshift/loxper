@@ -60,9 +60,9 @@ const HomeRow = ({ pots }: { pots: PotData[] }) => (
 function Out({ pot }: { pot: PotData }) {
   return (
     <div data-slot="hero">
-      <a href={`#/pot/${pot.id}`} aria-label={`${nameOf(pot.tag)}, on shelf C`} className="block">
+      <a href={`#/pot/${pot.id}`} className="block">
         <span className="flex items-end justify-between gap-4 px-2">
-          <span data-load="hide" className="lands -mb-1.5 min-w-0"><Pot {...drawn(pot)} scale={2.5} className="max-md:[--pot:.8]" /></span>
+          <span data-load="hide" data-ui-check="slow-motion" className="lands -mb-1.5 min-w-0"><Pot {...drawn(pot)} scale={2.5} className="max-md:[--pot:.8]" /></span>
           <span data-known aria-hidden="true" className="font-head text-[calc(var(--size-huge)*2.4)] leading-[.74] font-heading text-paint relative bottom-[.055em]">C</span>
         </span>
         <span data-known className="plank block" />

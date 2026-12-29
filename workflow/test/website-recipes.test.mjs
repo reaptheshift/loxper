@@ -144,7 +144,7 @@ describe("the Astro recipes build a real site", { skip, concurrency: true }, () 
     try {
       const address = "http://localhost:4329";
       for (let i = 0; i < 60 && !(await fetch(address).catch(() => null)); i++) await new Promise((r) => setTimeout(r, 500));
-      await sh(checker, `node ui-check.ts --base-url ${address} --routes /,/contact --set core --out out`);
+      await sh(checker, `node ui-check.ts --base-url ${address} --routes /,/contact --out out`);
       const report = JSON.parse(readFileSync(join(checker, "out", "report.json"), "utf8"));
       const broken = report.results.flatMap((r) => r.checks.filter((c) => c.id === 10 && !c.pass).map((c) => `${r.route} ${r.viewport.width}: ${c.details}`));
       assert.deepEqual(broken, []);

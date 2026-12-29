@@ -61,6 +61,8 @@ function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
+      /* Our tabs choose what the page shows, without a panel of their own to point at */
+      aria-controls={undefined}
       className={cn(
         "relative inline-flex min-h-tap items-center justify-center gap-2 rounded-md px-5 py-3 font-medium whitespace-nowrap group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:bg-ghost-hover disabled:pointer-events-none disabled:text-muted-foreground",
         "data-[state=active]:bg-secondary",

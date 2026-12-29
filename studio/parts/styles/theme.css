@@ -68,6 +68,10 @@
   h3 { font-size: var(--size-h3); line-height: var(--size-h3-line); letter-spacing: var(--size-h3-track); }
   h4 { font-size: var(--size-h4); line-height: var(--size-h4-line); letter-spacing: var(--size-h4-track); }
   button, [role="switch"], [role="checkbox"], [role="radio"], label { cursor: pointer; }
+  /* Every button answers a press, also one an app draws itself. A shape in a drawing gets paler, because it may stand turned */
+  button, [role="button"] { transition: scale var(--time-press) ease-out, background-color var(--time-press); }
+  button:not(:disabled):active, [role="button"]:active { scale: var(--press-scale); }
+  svg [role="button"]:active { scale: none; opacity: .8; }
   ::placeholder { color: var(--muted-foreground); opacity: 1; }
   /* One focus for everything. The components have none of their own */
   :focus-visible { outline: var(--ring-width) solid var(--ring-color, var(--ring)); outline-offset: var(--ring-away); }

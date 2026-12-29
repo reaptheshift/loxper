@@ -35,7 +35,7 @@
 /* The main button is a ticket: a bite out of each side. It's cut out of a layer behind the words, so the focus around it stays whole */
 [data-button="ticket"] [data-slot="button"][data-variant="default"]:not(:disabled) { isolation: isolate; background: none; }
 [data-button="ticket"] [data-slot="button"][data-variant="default"]:not(:disabled)::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--primary); mask: radial-gradient(circle 7px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat; }
-[data-button="ticket"] [data-slot="button"][data-variant="default"]:hover:not(:disabled)::before { background: var(--primary-hover); }
+@media (hover: hover) and (pointer: fine) { [data-button="ticket"] [data-slot="button"][data-variant="default"]:hover:not(:disabled)::before { background: var(--primary-hover); } }
 
 /* How full a room is: a row of seats instead of a bar */
 [data-prog="seats"] [data-slot="progress"][data-steps] { width: calc(var(--steps) * 14px); height: 18px; border-radius: 0; background: var(--switch-off); mask: var(--shape-seat) 0 0 / 14px 18px repeat-x; }

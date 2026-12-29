@@ -13,6 +13,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **The questions follow how technical you are,** read from what you write, never asked. Not a developer? Fewer questions, everyday words, and the technical decisions made for you with the reason. You build software? You choose.
 - **What can wait, waits.** Something that's easy to change later is decided for now and noted, so you don't stop at it.
 - **Sizes that grow with the window.** Headings and spaces grow evenly from a phone to a desktop, and the design check understands them (`fluid` in the style guide).
+- **The page check looks at seven sizes,** 1920, 1440, 1240, 991, 768, 486 and 360 px, always the same ones, several at a time. It no longer calls something wrong when it's only behind an open window, inside a drawing, or scrolled on purpose.
 - Also in `/adopt-project`, and in `/plan-milestone` when you planned in Studio.
 - Needs `loxper-studio` 0.2; the project gets it by itself.
 

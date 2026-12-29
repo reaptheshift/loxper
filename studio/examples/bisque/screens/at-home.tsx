@@ -39,7 +39,7 @@ function WhatItTook({ pot }: { pot: PotData }) {
     <section data-slot="hero" data-name="What it took" className="mb-16 grid grid-cols-[auto_repeat(3,auto)] grid-rows-[auto_14px_auto] items-end justify-between gap-x-6 max-md:mb-12 max-md:grid-cols-[auto_auto_auto] max-md:grid-rows-[auto_14px_auto_auto_14px_auto]">
       <span className="plank col-span-full row-start-2" />
       <span className="plank col-span-full row-start-5 md:hidden" />
-      <span className="lands row-start-1 pr-8 max-md:col-span-full max-md:justify-self-center max-md:pr-0"><Pot {...drawn(pot)} scale={2.6} className="-mb-2 max-md:-mb-1.5 max-md:[--pot:.72]" /></span>
+      <span data-ui-check="slow-motion" className="lands row-start-1 pr-8 max-md:col-span-full max-md:justify-self-center max-md:pr-0"><Pot {...drawn(pot)} scale={2.6} className="-mb-2 max-md:-mb-1.5 max-md:[--pot:.72]" /></span>
       <span className="row-start-3 self-start pt-4 max-md:col-span-full max-md:pb-9"><TagName tag={pot.tag} size="mid" /></span>
       {took.map(([n, what], i) => (
         <React.Fragment key={what}>

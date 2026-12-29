@@ -17,9 +17,9 @@ A ready implementation of the UI check contract in `.claude/skills/ui-verificati
 ## Usage
 
 ```sh
-pnpm ui-check --base-url http://localhost:4321 --routes /,/about --set core --out .evidence/<run>/<ID>
+pnpm ui-check --base-url http://localhost:4321 --routes /,/about --out .evidence/<run>/<ID>
 ```
 
 Writes `<route-slug>@<w>x<h>.png` (full page) per route × viewport and `report.json`. Exit codes: **0** no Blocker and no Major, **1** at least one Blocker or Major (`report.json` is still written), **2** usage error or the base URL can't be reached (no report).
 
-The breakpoint sets live in `ui-check/viewports.ts` and match the skill.
+The seven sizes live in `ui-check/viewports.ts` and match the skill. Four pages are open at a time, so a run stays short.

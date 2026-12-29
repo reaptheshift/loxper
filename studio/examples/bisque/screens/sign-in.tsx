@@ -53,7 +53,7 @@ export function SignIn({ args: [page] }: { args: string[] }) {
               </Field>
               {is === "failed" && <p role="alert" className="mt-4 rounded-row bg-warning-soft px-5 py-4 text-warning">You're offline, so the link wasn't sent. Your email is still here.</p>}
               <Button type="submit" data-go="sign-in/sent" data-working={is === "sends" || undefined} aria-busy={is === "sends" || undefined} className="mt-5 max-md:w-full">{is === "failed" ? "Try again" : "Send me the link"}</Button>
-              <FieldDescription className="mt-8">Not a member yet? <a data-slot="link" href={`mailto:${STAFF.ines.mail}`} className="font-medium text-link underline underline-offset-3">Write to Ines</a></FieldDescription>
+              <FieldDescription className="mt-8">Not a member yet? <a data-slot="link" data-ui-check="inline-link" href={`mailto:${STAFF.ines.mail}`} className="font-medium text-link underline underline-offset-3">Write to Ines</a></FieldDescription>
             </form>
           )}
         </div>

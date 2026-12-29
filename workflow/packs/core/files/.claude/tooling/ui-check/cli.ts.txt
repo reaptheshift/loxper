@@ -21,27 +21,20 @@ import {
   type Report,
   type ResultEntry,
 } from "./report.ts";
-import {
-  isTouch,
-  VIEWPORT_SETS,
-  viewportsFor,
-  type Viewport,
-  type ViewportSet,
-} from "./viewports.ts";
+import { isTouch, VIEWPORTS, type Viewport } from "./viewports.ts";
 
-export const USAGE = `Usage: pnpm ui-check --base-url <url> --routes </a,/b> [--set core|full] --out <dir>
+export const USAGE = `Usage: pnpm ui-check --base-url <url> --routes </a,/b> --out <dir>
 
   --base-url <url>   Absolute http(s) URL of the running site, e.g. http://localhost:4321
   --routes <list>    Comma-separated routes, each starting with "/", e.g. /,/404
-  --set core|full    Viewport set (default: core; 6 or 21 viewports)
   --out <dir>        Output folder for screenshots and report.json (created if missing)
 
+Every route is opened on seven sizes, from 360 to 1920 px wide.
 Exit codes: 0 no Blocker or Major, 1 at least one Blocker or Major, 2 usage or connection error.`;
 
 export interface Options {
   baseUrl: string;
   routes: string[];
-  set: ViewportSet;
   out: string;
 }
 
@@ -57,7 +50,6 @@ export function parseOptions(argv: string[]): Options | "help" {
       options: {
         "base-url": { type: "string" },
         routes: { type: "string" },
-        set: { type: "string", default: "core" },
         out: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
@@ -96,11 +88,6 @@ export function parseOptions(argv: string[]): Options | "help" {
     }
   }
 
-  const set = values.set;
-  if (!VIEWPORT_SETS.includes(set as ViewportSet)) {
-    throw new UsageError(`--set must be core or full: ${String(set)}`);
-  }
-
   const out = values.out;
   if (typeof out !== "string" || out.trim() === "") {
     throw new UsageError("--out is required");
@@ -109,7 +96,6 @@ export function parseOptions(argv: string[]): Options | "help" {
   return {
     baseUrl: baseUrl.replace(/\/+$/, ""),
     routes: [...new Set(routes)],
-    set: set as ViewportSet,
     out: resolve(out),
   };
 }
@@ -131,116 +117,120 @@ function failedEntry(
     screenshot: null,
     screenshotError: "not taken: navigation failed",
     checks: CHECKS.map((check) =>
-      recordCheck(
-        {
-          id: check.id,
-          name: check.name,
-          pass: false,
-          details: `navigation failed: ${reason}`,
-        },
-        viewport,
-      ),
+      recordCheck({
+        id: check.id,
+        name: check.name,
+        pass: false,
+        details: `navigation failed: ${reason}`,
+      }),
     ),
   };
 }
 
 class ConnectionError extends Error {}
 
+/** So many pages are open at the same time. More would only make each of them slower. */
+const AT_ONCE = 4;
+
 async function runAll(
   browser: Browser,
   options: Options,
 ): Promise<ResultEntry[]> {
-  const viewports = viewportsFor(options.set);
-  const linkCache = new Map<string, Promise<LinkStatus>>();
-  const results: ResultEntry[] = [];
-  let first = true;
-
-  for (const viewport of viewports) {
-    const touch = isTouch(viewport);
-    const context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-      deviceScaleFactor: 1,
-      hasTouch: touch,
-      isMobile: touch,
-    });
-    try {
-      for (const route of options.routes) {
-        const url = `${options.baseUrl}${route}`;
-        const page = await context.newPage();
-        try {
-          const network = collectNetwork(page);
-          let status: number | null;
-          try {
-            ({ status } = await openPage(page, url));
-          } catch (error) {
-            if (first) {
-              throw new ConnectionError(
-                `cannot reach ${url}: ${firstLine(error)}`,
-              );
-            }
-            results.push(failedEntry(route, viewport, firstLine(error)));
-            continue;
-          }
-          if (first) {
-            await mkdir(options.out, { recursive: true });
-            first = false;
-          }
-
-          const file = screenshotName(route, viewport);
-          let screenshot: string | null = file;
-          let screenshotError: string | undefined;
-          try {
-            await page.screenshot({
-              path: join(options.out, file),
-              fullPage: true,
-            });
-          } catch (error) {
-            screenshot = null;
-            screenshotError = firstLine(error);
-          }
-
-          const checks = await runChecks(page, {
-            route,
-            viewport,
-            documentUrl: url,
-            documentStatus: status,
-            network,
-            linkCache,
-          });
-          const entry: ResultEntry = {
-            route,
-            viewport,
-            documentStatus: status,
-            screenshot,
-            checks: checks.map((check) => recordCheck(check, viewport)),
-          };
-          if (screenshotError) entry.screenshotError = screenshotError;
-          results.push(entry);
-
-          const failing = entry.checks.filter((check) => !check.pass);
-          console.log(
-            `${route} @ ${viewport.width}x${viewport.height}: ${
-              failing.length === 0
-                ? "ok"
-                : `${failing.length} failing (${failing
-                    .map((check) => `${check.id} ${check.name}`)
-                    .join(", ")})`
-            }`,
-          );
-        } finally {
-          await page.close();
-        }
-      }
-    } finally {
-      await context.close();
-    }
+  const home = `${options.baseUrl}${options.routes[0]}`;
+  try {
+    // Any answer will do: a route that fails is a finding, no server isn't.
+    await fetch(home, { redirect: "manual" });
+  } catch (error) {
+    throw new ConnectionError(`cannot reach ${home}: ${firstLine(error)}`);
   }
+  await mkdir(options.out, { recursive: true });
 
-  // Report order: route by route, each in viewport order.
-  const order = (entry: ResultEntry) =>
-    options.routes.indexOf(entry.route) * viewports.length +
-    viewports.indexOf(entry.viewport);
-  return results.sort((a, b) => order(a) - order(b));
+  const linkCache = new Map<string, Promise<LinkStatus>>();
+  const jobs = options.routes.flatMap((route) =>
+    VIEWPORTS.map((viewport) => ({ route, viewport })),
+  );
+  // Written to its own place, so the report keeps the order: route by route, each in viewport order.
+  const results = new Array<ResultEntry>(jobs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const at = next++;
+      const { route, viewport } = jobs[at];
+      results[at] = await runOne(browser, options, route, viewport, linkCache);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  return results;
+}
+
+async function runOne(
+  browser: Browser,
+  options: Options,
+  route: string,
+  viewport: Viewport,
+  linkCache: Map<string, Promise<LinkStatus>>,
+): Promise<ResultEntry> {
+  const touch = isTouch(viewport);
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: 1,
+    hasTouch: touch,
+    isMobile: touch,
+  });
+  try {
+    const url = `${options.baseUrl}${route}`;
+    const page = await context.newPage();
+    const network = collectNetwork(page);
+    let status: number | null;
+    try {
+      ({ status } = await openPage(page, url));
+    } catch (error) {
+      return failedEntry(route, viewport, firstLine(error));
+    }
+
+    let screenshot: string | null = screenshotName(route, viewport);
+    let screenshotError: string | undefined;
+    try {
+      await page.screenshot({
+        path: join(options.out, screenshot),
+        fullPage: true,
+      });
+    } catch (error) {
+      screenshot = null;
+      screenshotError = firstLine(error);
+    }
+
+    const checks = await runChecks(page, {
+      route,
+      viewport,
+      documentUrl: url,
+      documentStatus: status,
+      network,
+      linkCache,
+    });
+    const entry: ResultEntry = {
+      route,
+      viewport,
+      documentStatus: status,
+      screenshot,
+      checks: checks.map((check) => recordCheck(check)),
+    };
+    if (screenshotError) entry.screenshotError = screenshotError;
+
+    const failing = entry.checks.filter((check) => !check.pass);
+    console.log(
+      `${route} @ ${viewport.width}x${viewport.height}: ${
+        failing.length === 0
+          ? "ok"
+          : `${failing.length} failing (${failing
+              .map((check) => `${check.id} ${check.name}`)
+              .join(", ")})`
+      }`,
+    );
+    return entry;
+  } finally {
+    await context.close();
+  }
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -287,11 +277,10 @@ export async function main(argv: string[]): Promise<number> {
   const summary = summarize(
     results,
     options.routes.length,
-    viewportsFor(options.set).length,
+    VIEWPORTS.length,
   );
   const report: Report = {
     baseUrl: options.baseUrl,
-    set: options.set,
     startedAt,
     finishedAt: new Date().toISOString(),
     summary,

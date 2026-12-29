@@ -1,7 +1,7 @@
 /* A shelf with pots on it: they stand on the board next to each other in their real sizes, each with its tag underneath. It's how the whole
    app shows where things are */
 import * as React from "react"
-import { lookOf, nameOf, type Pot as PotData } from "@/data/pots"
+import { lookOf, type Pot as PotData } from "@/data/pots"
 import { shortly } from "@/data/story"
 import { Pot } from "@/drawings/pot"
 import { cn } from "@/lib/utils"
@@ -20,8 +20,8 @@ export function Board({ pots, scale = 1, sign, title, hot, end, to = (p) => `pot
         <span data-known={hot ? undefined : true} data-load={hot ? "solid" : undefined} className="plank col-span-full row-start-2" data-hot={hot || undefined} />
         {sign && <span data-known aria-hidden="true" className="row-start-1 relative bottom-[.06em] pr-7 pl-1 font-head text-huge leading-[.74]! font-heading text-paint max-md:pr-4">{sign}</span>}
         {pots.map((p, i) => (
-          <a key={p.id} href={`#/${to(p)}`} data-go={to(p)} aria-label={nameOf(p.tag)} style={{ gridColumn: i + (sign ? 2 : 1) }} className="group row-span-3 row-start-1 grid grid-rows-subgrid items-end rounded-md pr-6 last-of-type:pr-0 max-md:pr-4">
-            <span data-load="hide" className={cn("row-start-1 pt-4", lands === p.id && "lands")}><Pot {...drawn(p)} scale={scale} className="-mb-1" /></span>
+          <a key={p.id} href={`#/${to(p)}`} data-go={to(p)} style={{ gridColumn: i + (sign ? 2 : 1) }} className="group row-span-3 row-start-1 grid grid-rows-subgrid items-end rounded-md pr-6 last-of-type:pr-0 max-md:pr-4">
+            <span data-load="hide" data-ui-check="slow-motion" className={cn("row-start-1 pt-4", lands === p.id && "lands")}><Pot {...drawn(p)} scale={scale} className="-mb-1" /></span>
             <span className="row-start-3 grid gap-0.5 self-start pt-3"><TagName tag={p.tag} size={size} className="group-hover:underline" /><span className="text-sm text-balance text-muted-foreground">{words(p)}</span></span>
           </a>
         ))}

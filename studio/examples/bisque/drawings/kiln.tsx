@@ -16,7 +16,7 @@ type Props = { kiln: KilnId; rows?: Pot[][]; temp?: number; open?: boolean; /* T
 export function Kiln({ kiln, rows = [], temp = 20, open, melted, onPot, ghost, label = true, name, className }: Props) {
   const { shelves, room } = KILNS[kiln], wide = room * 118 + 24, tall = shelves * PITCH + 22, out = wide / 2 + WALL + JACKET, floor = 0, top = -tall, heat = heatOf(temp), glow = glowOn(temp)
   return (
-    <svg data-slot="kiln" data-name={KILNS[kiln].name} data-load="quiet" viewBox={`${-out - 26} ${top - (open ? 330 : 128)} ${2 * out + 190} ${tall + (open ? 330 : 128) + 150}`} className={cn("edges-in-the-dark block w-full", className)} {...(onPot ? { role: "group", "aria-label": name ?? KILNS[kiln].name } : name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}>
+    <svg data-slot="kiln" data-ui-check="to-scale" data-name={KILNS[kiln].name} data-load="quiet" viewBox={`${-out - 26} ${top - (open ? 330 : 128)} ${2 * out + 190} ${tall + (open ? 330 : 128) + 150}`} className={cn("edges-in-the-dark block w-full", className)} {...(onPot ? { role: "group", "aria-label": name ?? KILNS[kiln].name } : name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}>
       {/* Legs, then the steel jacket with its bands, then soft brick */}
       <g style={{ fill: "var(--steel-dark)" }}>{[-out + 40, out - 66].map((x) => <path key={x} d={`M${x} ${WALL}h26v64h-26z`} />)}<rect x={-out + 14} y={WALL + 58} width={2 * out - 28} height="13" rx="4" /></g>
       <rect x={-out} y={top - 6} width={2 * out} height={tall + WALL + 12} rx="10" style={{ fill: "var(--steel)" }} />
@@ -37,7 +37,7 @@ export function Kiln({ kiln, rows = [], temp = 20, open, melted, onPot, ghost, l
               x += l + r + gap
               return (
                 <g key={p.id} data-pot={p.id} transform={`translate(${at.toFixed(1)} ${y})`} {...press}>
-                  {press && <rect x={-l - 8} y={-PITCH + 24} width={l + r + 16} height={PITCH - 24} fill="transparent" />}
+                  {press && <rect x={-l - 8} y={-PITCH + 10} width={l + r + 16} height={PITCH - 10} fill="transparent" />}
                   <g opacity={p.who || ghost?.(p) ? undefined : 0.55} style={{ color: "var(--clay-dry)", "--ghost-under": heat } as React.CSSProperties}><PotInk shape={p.shape} look={ghost?.(p) ? "ghost" : !p.who ? "dry" : melted && p.glaze ? "shiny" : lookOf(p.stage)} clay={p.clay} glaze={p.glaze} dip={p.dip} /></g>
                 </g>
               )
