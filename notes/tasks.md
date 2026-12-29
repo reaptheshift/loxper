@@ -42,7 +42,9 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 
 - [x] A new repository, not a renamed one (the owner, 2026-12-29): `reaptheshift/loxper`. It starts private, and goes public with the owner's yes, before the packages.
 - [x] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
-- [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet. Nothing since then has run on Windows, the game's own tests never.)
+- [x] `main` is pushed to `reaptheshift/loxper`, and every check passes on Mac, Linux and Windows (2026-12-29). The first run found two real mistakes, both fixed: Studio called good screens broken on a slow computer, and on Windows the game left Codex running.
+- [ ] Make the repository public, then publish.
+- [ ] When the packages are live: a note in the old repository that points here, and close its two pull requests.
 - [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
 
@@ -320,7 +322,7 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [ ] **Step 3: Bojan, notes on the screens, and the new order in `/plan-project`.** Built on 29 December 2026 and tried on an invented app, Bisque: `pnpm --filter loxper-studio bisque`. Waits for the owner's look, before step 4. What Claude decided alone is in `workflow/notes/builder-answers.md`, **Step 3 is built**.
   - [x] **One font or two?** Two at most. Apps mostly one, websites one or two, whichever suits (the owner, 29 December 2026). Written into the rules; Bisque keeps its two.
   - [ ] Bojan in the game and in the CLI's intro picture. Until then both show five robots.
-  - [ ] **What comes next, Claude's suggestion (29 December 2026), waits for the owner's yes:** first a rehearsal of the whole `/plan-project` on an invented app, then steps 4 and 5 together on a real app the owner is about to build, then the design module for websites.
+  - [ ] **What comes next (the owner, 29 December 2026):** publish, then Yeti again from the very start, as a user would, without a design. After it the design module for websites. The owner has no app design to try \"I have a design\" on, only a website's, about 90% done, so step 4 waits.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
   - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.
   - [x] **Before the first push** (2026-12-29): the trials, Jeti, the photographs of unknown origin and the two rule handoffs are out of the history. They're on the owner's computer, ignored by git. The tests use Bisque instead of Jeti.

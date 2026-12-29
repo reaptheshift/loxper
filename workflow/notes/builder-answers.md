@@ -435,7 +435,7 @@ The owner:
 
 **Claude's detail, not the owner's:** in an app the second font is only for large headings, sans serif, and needs a reason: the brand has it, the owner asks for it, or the app is playful or loud (`app-design` → `start.md`).
 
-**Suggested, waits for their yes:** first a rehearsal of the whole `/plan-project` on an invented app, then a real app, then websites.
+**What comes next, decided the same day:** no rehearsal. Everything goes live first, and the owner tries it the way a user would, on Yeti from an empty folder. There's no design for an app to try "I have a design" on. The design module for websites comes later.
 
 ## To settle in the next session (all settled, see above)
 
