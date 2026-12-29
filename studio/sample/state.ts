@@ -17,5 +17,5 @@ const listeners = new Set<() => void>()
 const listen = (run: () => void) => { listeners.add(run); return () => { listeners.delete(run) } }
 
 export function change(run: (state: State) => void) { run(state); version++; listeners.forEach((tell) => tell()) }
-export function useApp() { React.useSyncExternalStore(listen, () => version); return state }
+export function useApp() { React.useSyncExternalStore(listen, () => version, () => version); return state }
 export const showingOf = (s: State, id: string) => s.showings.find((x) => x.id === id) ?? s.showings[0]

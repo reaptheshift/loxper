@@ -23,7 +23,7 @@ export async function openBrowser() {
   const program = findBrowser();
   if (!program) throw new Error("No Chrome, Edge or Chromium was found on this computer. LOXPER_BROWSER=<its program> names one.");
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "loxper-studio-browser-"));
-  const child = spawn(program, ["--headless=new", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio", "--hide-scrollbars", "--force-color-profile=srgb", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  const child = spawn(program, ["--headless=new", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--hide-scrollbars", "--force-color-profile=srgb", "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const [, , , to, from] = child.stdio, waiting = new Map(), hearers = new Set();
   let n = 0, left = "", closed = false;
   const end = (why) => { closed = true; for (const { no } of waiting.values()) no(new Error(why)); waiting.clear(); };
@@ -43,9 +43,9 @@ export async function openBrowser() {
     waiting.set(id, { ok, no, late }); to.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
   });
 
-  /** One tab of this size. mistakes: what its scripts complained about */
-  async function tab({ width, height, dark = false, calm = true }) {
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" }), { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  /** One tab of this size, in a window of its own: a tab behind another one draws nothing. mistakes: what its scripts complained about */
+  async function tab({ width, height, dark = false, calm = true, first = "" }) {
+    const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true }), { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const say = (method, params) => send(method, params, sessionId), mistakes = [];
     const hear = (m) => {
       if (m.sessionId !== sessionId) return;
@@ -54,6 +54,8 @@ export async function openBrowser() {
     };
     hearers.add(hear);
     await Promise.all([say("Page.enable"), say("Runtime.enable"), say("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }), say("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }, { name: "prefers-reduced-motion", value: calm ? "reduce" : "no-preference" }] })]);
+    /* Before anything of the page itself */
+    if (first) await say("Page.addScriptToEvaluateOnNewDocument", { source: first });
     const run = async (code) => { const r = await say("Runtime.evaluate", { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).split("\n")[0]); return r.result.value; };
     /* Asked again and again until it's true. A page that's still coming has no answer yet */
     const until = async (code, time = 8000) => { for (const end = Date.now() + time; Date.now() < end; await new Promise((r) => setTimeout(r, 60))) { const yes = await run(code).catch(() => null); if (yes) return yes; } return null; };
@@ -64,7 +66,9 @@ export async function openBrowser() {
       async press(x, y) { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await say("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 }); },
       async picture(file, tall = height, wide = width) {
         const { data } = await say("Page.captureScreenshot", { format: "png", captureBeyondViewport: tall > height || wide > width, clip: { x: 0, y: 0, width: wide, height: Math.min(tall, 16000), scale: 1 } });
-        fs.writeFileSync(file, Buffer.from(data, "base64"));
+        const bytes = Buffer.from(data, "base64");
+        if (file) fs.writeFileSync(file, bytes);
+        return bytes;
       },
       close: () => { hearers.delete(hear); return send("Target.closeTarget", { targetId }).catch(() => {}); },
     };

@@ -25,6 +25,9 @@ server/                 the local server, plain Node
   screens.mjs           pictures of the screens, and trying every screen and link
   format.mjs            FORMAT.md and the list of parts, for the agent that draws
   confirm.mjs           the yes: ready/, style.json and the rule
+  move.mjs              after the yes: the screens, parts and data into a Next.js project, with its imports and links. moved.json says what was moved, so a file somebody worked on is never overwritten
+  compare.mjs           every screen here and in the app, on seven sizes: the pixels and the words
+  png.mjs               reads a picture and finds what differs between two
   chosen-css.mjs        leaves only the chosen ways in the styles
   style-guide.mjs       the look in the format of the workflow's design-check
 look/                   the look as numbers. The server, the page and the screens all read these five. sizes.mjs has the seven sizes and what grows with the window
@@ -54,6 +57,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **Sizes are fluid:** a `clamp()` for each (`fluid()` in `look/sizes.mjs`), never by growing `html`. An email gets the largest, in pixels.
 - **The laptop leads.** The phone works, but nothing is decided for it first.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
+- **After the yes nobody draws a screen again** (2026-12-29): `move` copies them, `compare` checks them. No agent judges a design the owner has approved.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 
 ## Rules
@@ -63,6 +67,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size.
 - **The build is started in auto mode** (the owner, 2026-12-29), so nobody is asked before every step, and never with `bypassPermissions`. Studio never accepts a folder's trust question for somebody, and never reads an env file.
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
+- **`compare` never forgives a difference to get to green.** It leaves out only what Chrome draws differently by itself (a quarter of a pixel at the edge of a letter). After a change in it, plant a few mistakes in the app (1 px, a paler color, one word) and see it find them all.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.
 - `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.
 

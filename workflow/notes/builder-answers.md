@@ -555,6 +555,14 @@ And about the seven buttons in Studio's bar, after seeing them:
 
 **The fluid way, chosen by Claude after reading both:** Timothy Ricks' (Lumos): every size gets a `clamp()` of its own, between its phone and its computer value, from 360 to 1440 px. Finsweet's Client-First grows the size of `html` instead, and everything in `rem` with it: in Tailwind that would also change every gap, icon and control, and by our own count the browser's zoom enlarges almost nothing between 992 and 1440 px. The largest value is at most 2.5 times the smallest, so 200% zoom still works.
 
+**Measured on Bisque** (2026-12-29), in a real Next.js project from our template:
+
+- **Moving all 28 screens takes about a second,** with their parts, drawings, emails and made-up data (114 files). It's a program, not an agent. Nothing was corrected by hand: types, the linter, the format, the style guide's check and the production build all pass.
+- **Comparing takes about half a minute:** 28 screens on seven sizes by day and two by night, 252 looks, pixel for pixel and word for word.
+- **It finds what matters.** Ten mistakes were planted (1 px to the side, 3% paler, another color of a word, bolder, a corner 3 px rounder, one word changed…). It found all ten.
+- **It found a real mistake of ours:** Confirm dropped a few of the ways a part is drawn. Fixed.
+- **Not measured yet:** a whole app built this way, with the backend. That's the number that matters.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

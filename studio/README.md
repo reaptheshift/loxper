@@ -46,6 +46,7 @@ How an app's folder is written: [FORMAT.md](FORMAT.md), or `loxper-studio format
 
 - `docs/design/studio/ready/`: the parts and `styles/`, with only the chosen look in them. The build takes them as they are, and gives the screens real data.
 - `docs/design/style.json` and `.claude/rules/project/design.md`: the values and the rule, checked by the workflow's `design-check`.
+- **In a Next.js project the screens move in by themselves:** `loxper-studio move`. `loxper-studio compare` then says whether your app is still the design you said yes to, pixel for pixel and word for word.
 
 ## License
 

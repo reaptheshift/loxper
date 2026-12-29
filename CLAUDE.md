@@ -22,7 +22,7 @@ Owner: Mihajlo Andjelkovic (Miksadev). They're called **the Loxper game** and **
 
 ## How they meet
 
-The game and Studio never touch each other, except for one link (point 8). There are only nine points, and tests watch each one. A change to one of them is one commit that changes both sides.
+The game and Studio never touch each other, except for one link (point 8). There are only ten points, and tests watch each one. A change to one of them is one commit that changes both sides.
 
 1. **The plan files** (`docs/plan/`, `.evidence/`, the agent files): the workflow writes them, the game reads them (`game/app/plan-state.mjs`). `game/test/contract.test.mjs` takes the workflow's own templates and reads them with the game.
 2. **The Plan overview and the sample plan:** the source is `workflow/packs/core/files/.claude/tooling/plan-view/`, the game has a copy in `game/app/plan/`. After a change there: `pnpm sync`. The same test fails when the copy is old.
@@ -33,6 +33,7 @@ The game and Studio never touch each other, except for one link (point 8). There
 7. **Planning's questions:** the agent writes `docs/discovery/questions/<name>.json` (the format: `studio/QUESTIONS.md`), Studio writes the answers to `docs/discovery/<name>.md` in the format of `discovery-questions` → **Saving answers**. How the agent asks: `discovery-questions` → `references/studio.md`. `workflow/test/studio.test.mjs` reads the workflow's first round with Studio.
 8. **The board beside the questions:** Studio reads the plan files and `docs/constitution/` too (`studio/server/wall.mjs`). `studio/test/wall.test.mjs` fills in the workflow's own templates and reads them. Its link to the game runs the project's launcher (`.claude/tooling/game.mjs --root <project> --json`) and uses only the address it prints; without the launcher there's no link.
 9. **What's needed from the owner, and starting the build:** the workflow writes an item's steps with `→ you see:` and the `prerequisite-verifier` its **Checked** line (`prerequisites` → **The check**); Studio reads both (`studio/server/wall.mjs`) and shows them. **Start the build** runs the workflow's `/autopilot all` or `/autopilot Mxx` with `claude --bg` (`studio/server/build.mjs`). `workflow/test/studio.test.mjs` reads the workflow's own example with Studio and checks that the command is there.
+10. **The design in the app:** after the yes, `loxper-studio move` writes into the project's `src/` (`studio/server/move.mjs`), and `compare` checks it against Studio at `/design/…`. The web app template knows the folders it uses: `design` in `eslint-boundaries.mjs`, the matcher in `scaffold/src/proxy.ts`, `src/design/` left out by `design-check.mjs`. `workflow/test/e2e.test.mjs` moves Studio's sample into a new project and runs every check.
 
 ## Commands
 

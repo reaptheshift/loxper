@@ -32,9 +32,6 @@ const MESSAGES: { id: Kind; name: string; on: string; off?: string; pot: PotProp
   { id: "out", name: "It's out", on: "When it stands on shelf C", off: "Look here yourself then. After six weeks a pot goes to the charity table", pot: { shape: "mug", look: "shiny", glaze: "night" } },
   { id: "broke", name: "It broke", on: "We always tell you this one", pot: { shape: "jug", look: "shiny", glaze: "yolk", broken: true } },
 ]
-/* What was chosen stays chosen while the design is open */
-let messages = { ready: true, out: true, where: "both" }
-let newMail = ""
 
 export function Me() {
   const app = useApp(), me = app.members.find((m) => m.id === app.me)!, pots = mine(app), home = pots.filter((p) => p.stage === "home").length, broke = pots.filter((p) => p.stage === "broke").length, days = daysBetween(me.since)
@@ -114,7 +111,7 @@ function Pays({ me, extra }: { me: Member; extra: number }) {
 
 /* The three messages there are, each with a pot as it looks at that moment */
 function Messages() {
-  const [now, set] = React.useState(messages), save = (next: typeof messages) => { messages = next; set(next) }
+  const { messages: now } = useApp(), save = (next: typeof now) => change((s) => { s.messages = next })
   return (
     <section data-name="Messages">
       <h2 className="text-h4">We write to you when</h2>
@@ -139,13 +136,13 @@ function Messages() {
 
 /* One value is changed where it stands. The way out is at the end, and stopping is a talk with Ines, not a button */
 function You({ me }: { me: Member }) {
-  const [waits, setWaits] = React.useState(newMail), rename = (name: string) => { change((s) => { s.members = s.members.map((m) => (m.id === me.id ? { ...m, name } : m)) }); const p = PEOPLE.find((m) => m.id === me.id); if (p) p.name = name; change(() => {}); say("Your name is changed.") }
+  const { newMail: waits } = useApp(), rename = (name: string) => { change((s) => { s.members = s.members.map((m) => (m.id === me.id ? { ...m, name } : m)) }); const p = PEOPLE.find((m) => m.id === me.id); if (p) p.name = name; change(() => {}); say("Your name is changed.") }
   return (
     <section data-name="Your account">
       <h2 className="text-h4">You</h2>
       <div className="mt-3 grid gap-2">
         <InPlace label="Name" value={me.name} auto="name" wrong={(v) => (v ? "" : "Write your name")} onSave={rename} />
-        <InPlace label="Email" value={me.mail} type="email" auto="email" wrong={(v) => (/^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(v) ? "" : "An email looks like name@example.com")} onSave={(v) => { newMail = v; setWaits(v) }} more={waits && <>Open the link we sent to <b className="font-semibold break-words text-foreground">{waits}</b>. Until then we write to the old one.</>} />
+        <InPlace label="Email" value={me.mail} type="email" auto="email" wrong={(v) => (/^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$/.test(v) ? "" : "An email looks like name@example.com")} onSave={(v) => change((s) => { s.newMail = v })} more={waits && <>Open the link we sent to <b className="font-semibold break-words text-foreground">{waits}</b>. Until then we write to the old one.</>} />
       </div>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"><Button variant="secondary" {...to("sign-in")}>Sign out</Button><p className="text-sm text-muted-foreground">A break, or stopping? <a data-slot="link" href={`mailto:${STAFF.ines.mail}`} className="font-medium text-link underline underline-offset-3">Write to Ines</a></p></div>
     </section>

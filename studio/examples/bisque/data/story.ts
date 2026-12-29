@@ -1,7 +1,7 @@
 /* What a pot says about itself: where it is, what happens next and when. The app counts the hours, so nobody has to ask */
 import { now } from "@/state"
 import { dryOn, goes, isDry, isMelted, KILN_IDS, KILNS, mayOpen, openAt, tempAt, type Plan } from "./kilns"
-import { KINDS, lookOf, nameOf, shelfOf, type Pot, type Stage } from "./pots"
+import { KINDS, lookOf, shelfOf, type Pot, type Stage } from "./pots"
 import { big, dateOf, day, daysBetween, onDay, time } from "./when"
 
 export const kindOf = (p: Pot) => KINDS.find(([id]) => id === p.shape)![1].toLowerCase()

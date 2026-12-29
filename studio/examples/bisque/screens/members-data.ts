@@ -2,7 +2,7 @@
    data/people.ts, the others only here. In the finished app all of it comes from the server */
 import { CLAY_INCLUDED, CLAY_PRICE, type Member } from "@/data/people"
 import { NOW, type Pot } from "@/data/pots"
-import { big, daysBetween } from "@/data/when"
+import { daysBetween } from "@/data/when"
 import { change, type State } from "@/state"
 
 /* name, since, kilos this month, wheels this week, last here */

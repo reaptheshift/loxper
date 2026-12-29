@@ -6,6 +6,7 @@ In a project it's `docs/design/studio/`. An agent changes only this folder.
 |---|---|
 | `studio.json` | The name and language, the colors and fonts to choose from, the look it starts with, the flows with their screens, and the arrows |
 | `app.tsx` | `screens`: one component per address. `info`: the content of `studio.json`. `guide` (optional): the app's own words and samples in the style guide. Its shape: `AppGuide` in Studio's `frame/guide/words.ts`; the sample's `guide.tsx` uses all of it |
+| `state.ts` | What changes while somebody clicks through the design, all of it here: the sample shows how. Never a `let` beside a screen, because the finished app can't have one |
 | `look.css` | Its fonts, its own colors, and ways of drawing a part that no other app has. Own colors go under `:root, .dark` |
 | `fonts/` | The font files, `.woff2` only, with their license. Nothing is loaded from the network |
 | `screens/`, `pieces/`, `data/` … | However the app wants it. `@/` looks in this folder first, then among Studio's parts |
@@ -57,6 +58,7 @@ Every color, size, corner, shadow and time has a name, and a screen uses only na
 - `<Button {...to("client/ana")}>` leads somewhere, and Studio finds it by `[data-go='client/ana']`. `say("Saved")` shows a notification. Both are in `@/lib/studio`.
 - `data-name="The seat"` is what a part is called when somebody points at it.
 - `data-design-ok="why"` marks what isn't the app's own color, such as another company's logo.
+- After the yes the same files move into the app, and React's own rules are checked there: nothing outside a component, and nothing a list counts with, gets a new value while it draws (`let y` that a `.map()` adds to). Work it out first.
 - Everything works as far as it can without a server: typing, tabs, menus, choosing, opening. What's made up is in `data/`.
 
 An email is a letter in `@/mail/letter`, shown in `@/mail/inbox`, with only what mail programs can draw.

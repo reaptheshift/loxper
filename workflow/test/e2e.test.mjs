@@ -3,7 +3,7 @@
 //   pnpm test:e2e
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -159,6 +159,36 @@ describe("a new web app project", { skip }, () => {
       else process.kill(-dev.pid, "SIGTERM");
       rmSync(join(app, ".env.local"), { force: true });
     }
+  });
+
+  // The screens confirmed in Studio, moved into this app: nobody draws them again, and nothing has to be fixed by hand.
+  test("the design moves in as it is: every check passes, and every screen is the same pixel for pixel", async () => {
+    const studio = (file) => new URL(`../../studio/${file}`, import.meta.url), bin = fileURLToPath(studio("bin/loxper-studio.mjs")), folder = join(app, "docs/design/studio");
+    const [{ readApp }, { bundle }, { confirmGuide }, { findBrowser }] = await Promise.all(["app-folder", "bundle", "confirm", "browser"].map((n) => import(studio(`server/${n}.mjs`))));
+    rmSync(folder, { recursive: true, force: true });
+    cpSync(fileURLToPath(studio("sample")), folder, { recursive: true, filter: (f) => !/[\\/](ready|look\.json)$/.test(f) });
+    await confirmGuide(folder, readApp(folder), {}, (await bundle(folder)).uses);
+    writeFileSync(join(folder, "look.json"), JSON.stringify({ changed: {}, confirmed: {} }));
+    for (const args of [["add", "-A"], ["commit", "-qm", "The design"]]) assert.equal(sh("git", args).status, 0);
+    const moved = sh(process.execPath, [bin, "move"]);
+    assert.equal(moved.status, 0, moved.stderr);
+    const [, install] = moved.stdout.match(/pnpm (add .+)/);
+    assert.equal(sh("pnpm", install.split(" ")).status, 0);
+    const run = (cmd, args) => new Promise((ok) => { let out = ""; const child = spawn(cmd, args, { cwd: app, shell: process.platform === "win32" }); for (const s of [child.stdout, child.stderr]) s.on("data", (d) => (out += d)); child.on("close", (code) => ok({ code, out })); });
+    const checks = await Promise.all([run("pnpm", ["typecheck"]), run("pnpm", ["lint"]), run("pnpm", ["format:check"]), run(process.execPath, [".claude/tooling/design-check.mjs", "code"])]);
+    for (const { code, out } of [...checks, await run("pnpm", ["build"])]) assert.equal(code, 0, out);
+    if (!findBrowser()) return;
+    const port = 3800 + Math.floor(Math.random() * 90), dev = spawn("pnpm", ["dev", "--port", String(port)], { cwd: app, detached: process.platform !== "win32", shell: process.platform === "win32" });
+    try {
+      for (let i = 0; i < 60 && !(await fetch(`http://localhost:${port}/design`).catch(() => null)); i++) await new Promise((r) => setTimeout(r, 1000));
+      const same = await run(process.execPath, [bin, "compare", "--at", `http://localhost:${port}`]);
+      assert.equal(same.code, 0, same.out);
+      assert.match(same.out, /screens are the design, pixel for pixel and word for word/);
+    } finally {
+      if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(dev.pid), "/T", "/F"]);
+      else process.kill(-dev.pid, "SIGTERM");
+    }
+    for (const args of [["add", "-A"], ["commit", "-qm", "The screens, moved"]]) assert.equal(sh("git", args).status, 0);
   });
 
   test("update: a fresh project is already up to date", () => {

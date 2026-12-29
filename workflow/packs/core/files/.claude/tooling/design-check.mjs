@@ -119,7 +119,7 @@ function guard(s) {
 
 /* ---------- the code ---------- */
 const CODE = new Set([".css", ".scss", ".sass", ".less", ".tsx", ".jsx", ".ts", ".js", ".mjs", ".vue", ".svelte", ".astro", ".html"]), CSS = new Set([".css", ".scss", ".sass", ".less"]);
-const NOT_OURS = /(^|\/)(node_modules|dist|build|out|coverage|\.[^/]+|docs|scripts|public|e2e|tests?|__tests__|supabase|migrations)\/|\.(test|spec|config|stories|d|min)\.[a-z]+$/;
+const NOT_OURS = /^src\/design\/|(^|\/)(node_modules|dist|build|out|coverage|\.[^/]+|docs|scripts|public|e2e|tests?|__tests__|supabase|migrations)\/|\.(test|spec|config|stories|d|min)\.[a-z]+$/;
 const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
 function walk(dir, out = []) {
   for (const e of readdirSync(dir || ".", { withFileTypes: true })) {

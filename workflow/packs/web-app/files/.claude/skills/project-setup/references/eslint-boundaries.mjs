@@ -28,6 +28,12 @@ const eslintConfig = defineConfig([
           ],
         },
         {
+          // The design confirmed in Loxper Studio, with its made-up data. A screen asks it for data until it gets the real one.
+          mode: "full",
+          type: "design",
+          pattern: ["src/design/**/*"],
+        },
+        {
           mode: "full",
           type: "feature",
           capture: ["featureName"],
@@ -55,6 +61,8 @@ const eslintConfig = defineConfig([
       ],
     },
     rules: {
+      // An apostrophe in a sentence is fine as it is. These two are usually a typo.
+      "react/no-unescaped-entities": ["error", { forbid: [">", "}"] }],
       "boundaries/no-unknown-dependencies": ["error"],
       "boundaries/no-unknown-files": ["error"],
       "boundaries/dependencies": [
@@ -63,8 +71,8 @@ const eslintConfig = defineConfig([
           default: "disallow",
           rules: [
             {
-              from: { element: { type: "shared" } },
-              allow: { to: { element: { type: "shared" } } },
+              from: { element: { type: ["shared", "design"] } },
+              allow: { to: { element: { type: ["shared", "design"] } } },
             },
             {
               from: { element: { type: "feature" } },
@@ -86,12 +94,16 @@ const eslintConfig = defineConfig([
             },
             {
               from: { element: { type: ["app", "neverImport"] } },
-              allow: { to: { element: { type: ["shared", "feature"] } } },
+              allow: {
+                to: { element: { type: ["shared", "feature", "design"] } },
+              },
             },
             {
               from: { element: { type: "app" } },
               allow: {
-                to: { element: { type: "app", captured: { fileName: "*.css" } } },
+                to: {
+                  element: { type: "app", captured: { fileName: "*.css" } },
+                },
               },
             },
           ],

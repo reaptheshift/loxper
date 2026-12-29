@@ -28,7 +28,7 @@ function partsFor(app, uses) {
   for (const file of [...partsOf(kitOf(app)).map((p) => p.file).filter(Boolean), ...uses]) take(file);
   return [...found].sort();
 }
-const packagesIn = (source) => {
+export const packagesIn = (source) => {
   const known = readJson(path.join(STUDIO, "package.json"), {}).dependencies, asked = [...source.matchAll(/from "((?:@[^/"]+\/)?[^@./"][^/"]*)[^"]*"/g)].map((m) => m[1]);
   return [...new Set(["react", "react-dom", "tailwindcss", "tw-animate-css", ...asked])].filter((n) => known[n]).sort().map((n) => `${n}@${known[n]}`);
 };

@@ -24,6 +24,15 @@ For the agent that draws:
   loxper-studio note <address> "…"     a note for the owner to say yes to.  --at "<selector>"  --name "Main button"
   loxper-studio notes             every note, with the owner's answers
 
+For the build (after the yes, in a Next.js app):
+  loxper-studio move              puts every screen into the app, with its links, its look and the made-up data. Again after a change in
+                                  the design: only what changed moves, and a file somebody worked on is named, never written over
+  loxper-studio compare [address …]    opens every screen here and in the running app (/design/…), on all seven sizes, light and dark:
+                                  the same pixels and the same words, or it says which aren't
+                                  --at http://localhost:3000   --device phone,desktop   --light or --dark   --to <folder> for the pictures
+  loxper-studio connected         which screens still take the made-up data, and which have real data now
+                                  --to apps/web   (move and connected) the app's folder, when it isn't the project's own
+
 For the agent that listens:
   loxper-studio wait              waits until someone asks for something or confirms, prints it and ends
   loxper-studio say <id> "…"      what it's doing now
@@ -73,6 +82,28 @@ const COMMANDS = {
     const folder = findApp(opt.app), app = readApp(folder), { pictures, SIZES } = await import("../server/screens.mjs"), to = path.resolve(opt.to ?? fs.mkdtempSync(path.join(os.tmpdir(), "loxper-studio-pictures-")));
     const { files, sheets } = await pictures(folder, app, { ...chosenIn(folder), ...JSON.parse(opt.look ?? "{}") }, { routes, to, press: opt.press, devices: opt.device === "all" ? Object.keys(SIZES) : (opt.device ?? "desktop,phone").split(","), dark: opt.dark ? true : opt.light ? false : undefined });
     console.log(`${files.join("\n")}${sheets.length ? `\n\nAll of them together:\n${sheets.join("\n")}` : ""}`);
+  },
+  async move() {
+    const folder = findApp(opt.app), { moveApp } = await import("../server/move.mjs"), { projectOf } = await import("../server/app-folder.mjs"), root = projectOf(folder) ?? process.cwd(), project = path.resolve(root, opt.to ?? ".");
+    const did = moveApp(folder, readApp(folder), readJson(path.join(folder, LOOK_FILE), {}), project), list = (files) => files.map((f) => `  - ${f}`).join("\n");
+    console.log(`${did.written.length} files moved${did.same.length ? `, ${did.same.length} are the same as before` : ""}.`);
+    if (did.install.length) console.log(`\nInstall what they need:\n  pnpm add ${did.install.join(" ")}`);
+    if (did.theirs.length) console.log(`\nSomebody worked on these, so they were left as they are. Bring the design's change in by hand:\n${list(did.theirs)}`);
+    if (did.gone.length) console.log(`\nThe design doesn't have these any more:\n${list(did.gone)}`);
+    console.log(`\nNow start the app and compare: loxper-studio compare --at http://localhost:3000`);
+  },
+  async compare(routes) {
+    const folder = findApp(opt.app), { compare, report } = await import("../server/compare.mjs"), kept = readJson(path.join(folder, LOOK_FILE), {});
+    const { looks, screens, found } = await compare(folder, readApp(folder), kept.confirmed ?? kept.changed ?? {}, { at: opt.at ?? "http://localhost:3000", routes, devices: opt.device && opt.device !== "all" ? opt.device.split(",") : undefined, dark: opt.dark ? true : opt.light ? false : undefined, to: opt.to && path.resolve(opt.to) });
+    if (found.length) { const n = new Set(found.map((f) => f.route)).size; throw new Error(`${n} of ${screens} ${screens === 1 ? "screen isn't" : "screens aren't"} the design anymore (${looks} looks):\n${report(found)}`); }
+    console.log(`${screens} ${screens === 1 ? "screen is" : "screens are"} the design, pixel for pixel and word for word (${looks} looks).`);
+  },
+  async connected() {
+    const { connected } = await import("../server/compare.mjs"), { projectOf } = await import("../server/app-folder.mjs"), { all, waiting } = connected(path.resolve(projectOf(findApp(opt.app)) ?? process.cwd(), opt.to ?? "."));
+    if (!all.length) throw new Error("No screens here yet. First: loxper-studio move");
+    const list = (files) => files.map((f) => `  - src/${f}.tsx`).join("\n"), real = all.filter((f) => !waiting.includes(f));
+    if (real.length) console.log(`Connected, ${real.length} of ${all.length}:\n${list(real)}`);
+    if (waiting.length) console.log(`${real.length ? "\n" : ""}Still with made-up data, ${waiting.length} of ${all.length}:\n${list(waiting)}`);
   },
   async note([route, words]) {
     const folder = findApp(opt.app), { addNote } = await import("../server/notes.mjs"), made = addNote(folder, readApp(folder), "designer", { route, words, path: opt.at, name: opt.name });

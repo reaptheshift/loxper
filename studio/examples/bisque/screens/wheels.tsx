@@ -9,7 +9,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { DRY_DAYS } from "@/data/kilns"
 import { WHEELS_A_WEEK } from "@/data/people"
 import { NOW } from "@/data/pots"
-import { MINE, SLOTS, WAITING, WEEK, type Booking, type Day } from "@/data/wheels"
+import { MINE, SLOTS, WEEK, type Booking, type Day } from "@/data/wheels"
 import { big, dateOf, day as dayName, onDay } from "@/data/when"
 import { Animal } from "@/drawings/animals"
 import { goQuietly, say } from "@/lib/studio"
@@ -20,15 +20,11 @@ import { at, canChange, clock, comes, freeAt, freeOn, hoursOf, lastChange, lineA
 import { Room, WheelInFront } from "./wheels-wheel"
 
 const PLACE = ["first", "second", "third", "fourth", "fifth", "sixth"], short = new Intl.DateTimeFormat("en-GB", { weekday: "short" })
-/* Where Juno waits. It lives as long as the design is open, like everything in state.ts */
-let lines: Slot[] = [WAITING]
-/* The last wheel on Tuesday evening goes to somebody else while you press */
-let gone: Slot[] = []
 const FASTER: Slot = { date: "2027-01-19", hour: 19 }
 const isOn = (list: Slot[], s: Slot) => list.some((l) => same(l, s))
 
 export function Wheels({ args: [asked] }: { args: string[] }) {
-  const { bookings, me } = useApp(), [, draw] = React.useReducer((n: number) => n + 1, 0)
+  const { bookings, me, lines, gone } = useApp()
   const [id, setId] = React.useState(asked), day = WEEK.find((d) => d.id === id) ?? WEEK[0], slot = (hour: number): Slot => ({ date: day.date, hour })
   const free = (s: Slot) => (isOn(gone, s) ? 0 : freeAt(s, bookings)), waits = (s: Slot) => isOn(lines, s)
   /* The time that's nearest to when they usually come. On a full day the shortest line */
@@ -46,14 +42,14 @@ export function Wheels({ args: [asked] }: { args: string[] }) {
     setWorks(true)
     window.setTimeout(() => {
       setWorks(false)
-      if (same(picked, FASTER) && !isOn(gone, picked)) { gone = [...gone, picked]; return draw() }
+      if (same(picked, FASTER) && !isOn(gone, picked)) return change((s) => { s.gone = [...s.gone, picked] })
       const wheel = wheelFor(picked, bookings)
       change((s) => { s.bookings = [...s.bookings, { id: `${picked.date}-${picked.hour}`, ...picked, wheel }] })
       say(`Wheel ${wheel} is yours ${onDay(startOf(picked))} at ${clock(hour)}.`)
     }, 600)
   }
-  const getInLine = () => { lines = [...lines, picked]; draw(); say(`You're ${PLACE[lineAt(picked)]} in line for ${clock(hour)} ${onDay(startOf(picked))}.`) }
-  const leaveLine = (s: Slot) => { lines = lines.filter((l) => !same(l, s)); draw(); say(`You left the line for ${clock(s.hour)}.`, { name: "Undo", run: () => { if (!isOn(lines, s)) lines = [...lines, s]; draw() } }) }
+  const getInLine = () => { change((s) => { s.lines = [...s.lines, picked] }); say(`You're ${PLACE[lineAt(picked)]} in line for ${clock(hour)} ${onDay(startOf(picked))}.`) }
+  const leaveLine = (s: Slot) => { change((all) => { all.lines = all.lines.filter((l) => !same(l, s)) }); say(`You left the line for ${clock(s.hour)}.`, { name: "Undo", run: () => change((all) => { if (!isOn(all.lines, s)) all.lines = [...all.lines, s] }) }) }
 
   const title = full ? `${big(dayName(startOf(slot(12))))} is full` : next ? `Wheel ${next.wheel} ${onDay(startOf(next))}` : "When do you want a wheel?"
   const note = full ? (here ? `You're ${PLACE[lineAt(here)]} in line for ${clock(here.hour)}. If a wheel gets free it's yours, and you'll know by ${at(lastChange(here))}.` : "Get in line for a time. If a wheel gets free, it goes to the first who waits.")

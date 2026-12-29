@@ -26,9 +26,17 @@ function withoutWays(selector, look, ways) {
     return list.find(([, name, value]) => String(look[name]) === value)?.[0] ?? list[0][0];
   });
   let fits = true;
+  /* :is([data-nav="brush"] nav, [data-nav="line"] a): each of them for itself, and the ones that weren't chosen go */
+  for (let at = left.indexOf(":is("); at >= 0; at = left.indexOf(":is(", at + 4)) {
+    const end = until(left, at + 4, ")"), inside = left.slice(at + 4, end);
+    if (!inside.includes("[data-")) continue;
+    const kept = listOf(inside).map((s) => withoutWays(s, look, ways)).filter(Boolean);
+    if (!kept.length) return "";
+    left = `${left.slice(0, at + 4)}${kept.join(", ")}${left.slice(end)}`;
+  }
   left = left.replace(way, (all, name, value) => { if (!isOf(name)) return all; if (String(look[name]) !== value) fits = false; return ":root"; });
   /* <html> is never inside something */
-  return fits && !/[\s>+~]:root/.test(left) ? left : "";
+  return fits && !/[^\s,(>+~]\s*[\s>+~]\s*:root/.test(left) ? left : "";
 }
 export function chosenCss(css, look, ways) {
   let out = "";

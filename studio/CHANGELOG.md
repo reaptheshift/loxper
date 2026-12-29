@@ -21,6 +21,9 @@ What changed in each version of `loxper-studio`.
 - Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.
 - **Seven sizes instead of three:** 1920, 1440, 1240, 991, 768, 486 and 360 px, in one menu with their icons, or all of them side by side. `check` and `pictures` know the same seven.
 - **Letters and spaces grow with the window,** from the smallest phone to a desktop, instead of jumping at one width. The browser's zoom works as before.
+- **The design moves into your app by itself.** `loxper-studio move` puts the confirmed screens into a Next.js project, with their parts, drawings, letters and words, in seconds. No agent draws them a second time.
+- **And it stays what you said yes to.** `loxper-studio compare` opens every screen here and in your app, on all seven sizes, and names every pixel and every word that isn't the same.
+- **Fixed:** a few of the ways a part is drawn got lost at Confirm, when one rule was for two of them.
 - For agents: `loxper-studio ask`, and `loxper-studio ask format` for how a round is written.
 
 ## 0.1.0 · 2026-12-29

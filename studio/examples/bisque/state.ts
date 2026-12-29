@@ -3,7 +3,7 @@ import * as React from "react"
 import { PLANS_NOW, RUNS_NOW, type Firing, type Plan } from "@/data/kilns"
 import { NOW, POTS, type KilnId, type Pot, type Stage } from "@/data/pots"
 import { PEOPLE, type Member } from "@/data/people"
-import { MINE, type Booking } from "@/data/wheels"
+import { MINE, WAITING, type Booking } from "@/data/wheels"
 
 const state = {
   pots: structuredClone(POTS) as Pot[],
@@ -16,6 +16,12 @@ const state = {
   turned: {} as Partial<Record<KilnId, string>>,
   /* Whose maker knows that it broke, and since when */
   told: { "snail-9": "2027-01-14T09:58" } as Record<string, string>,
+  /* Where Juno waits in line, and the last wheel on Tuesday evening, which goes to somebody else while you press */
+  lines: [WAITING] as { date: string; hour: number }[],
+  gone: [] as { date: string; hour: number }[],
+  /* Which messages come, and an address that waits for its link */
+  messages: { ready: true, out: true, where: "both" },
+  newMail: "",
   /* Whose app this is */
   me: "juno",
 }
@@ -26,7 +32,7 @@ const listeners = new Set<() => void>()
 const listen = (run: () => void) => { listeners.add(run); return () => { listeners.delete(run) } }
 
 export function change(run: (state: State) => void) { run(state); version++; listeners.forEach((tell) => tell()) }
-export function useApp() { React.useSyncExternalStore(listen, () => version); return state }
+export function useApp() { React.useSyncExternalStore(listen, () => version, () => version); return state }
 /* As it is at this moment, for what happens once when a page opens */
 export const now = () => state
 export const potOf = (s: State, id: string) => s.pots.find((p) => p.id === id)

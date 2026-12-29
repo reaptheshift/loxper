@@ -15,12 +15,8 @@ export function Room({ room, film, orders = [], view = "house", mine = [], every
   const { far, step, screen } = VIEWS[view], rows = ROOMS[room].rows, tall = (screen * 9) / 16, states = new Map<string, SeatState>()
   for (const order of orders) for (const seat of order.seats) states.set(seat, order.here || everyoneIsIn ? "here" : "waiting")
   for (const seat of mine) states.set(seat, "mine")
-  let y = 24 + tall + (view === "plan" ? 92 : 66)
-  const placed = Array.from({ length: rows }, (_, row) => {
-    const near = far + ((1 - far) * row) / Math.max(1, rows - 1), cell = ((WIDE - 40) / SEATS) * near, at = y
-    y += cell * step
-    return { row, cell, y: at }
-  })
+  const first = 24 + tall + (view === "plan" ? 92 : 66), cells = Array.from({ length: rows }, (_, row) => ((WIDE - 40) / SEATS) * (far + ((1 - far) * row) / Math.max(1, rows - 1)))
+  const under = (row: number) => first + cells.slice(0, row).reduce((sum, cell) => sum + cell * step, 0), y = under(rows), placed = cells.map((cell, row) => ({ row, cell, y: under(row) }))
   const height = Math.round(view === "plan" ? y : y - placed.at(-1)!.cell * 0.12), left = (WIDE - screen) / 2, slope = 1.05, from = 24 + tall, deep = height + 3000
   /* A new head comes up only when somebody sits down now, not when the page opens */
   const [live, setLive] = React.useState(false)
@@ -54,7 +50,7 @@ function Seat({ seat, state, x, y, cell, number, kind, onPress }: { seat: string
       {(state === "here" || state === "mine") && <g transform="translate(0 -9)"><Person kind={kind} /></g>}
       <path data-part="back" d="M-50 88V26C-50 6-40-2-20-2H20C40-2 50 6 50 26V88Z" className={state === "mine" ? "fill-ticket" : state === "here" && onPress ? "fill-seat-taken" : "fill-seat"} />
       {state === "waiting" && <path data-part="stub" d="M-26 30H26V41A5 5 0 0 0 26 51V62H-26V51A5 5 0 0 0-26 41Z" className="fill-ticket" />}
-      {number !== undefined && state !== "waiting" && <><rect x="-19" y="30" width="38" height="32" rx="6" className={state === "mine" ? "fill-on-ticket" : "fill-plate"} /><text y="54" textAnchor="middle" className={cn("font-head text-[24px] font-bold", state === "mine" ? "fill-ticket" : "fill-on-plate")}>{number}</text></>}
+      {number !== undefined && state !== "waiting" && <><rect x="-19" y="30" width="38" height="32" rx="6" className={state === "mine" ? "fill-on-ticket" : "fill-plate"} /><text y="54" fontSize="24" textAnchor="middle" className={cn("font-head font-bold", state === "mine" ? "fill-ticket" : "fill-on-plate")}>{number}</text></>}
     </g>
   )
 }
