@@ -46,9 +46,11 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 - [x] `main` is pushed to `reaptheshift/loxper`, and every check passes on Mac, Linux and Windows (2026-12-29). The first run found two real mistakes, both fixed: Studio called good screens broken on a slow computer, and on Windows the game left Codex running.
 - [x] Make the repository public (2026-12-29, the owner's yes).
 - [x] Publish the four packages (the owner, 2026-12-29). Checked from npm in empty folders: a new project, the game, Studio's command, and the old `create-specpilot`, which leads to Loxper. Tags, releases and the note in the old repository are done.
-- [ ] When the packages are live: a note in the old repository that points here, and close its two pull requests.
-- [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
-- [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
+- [x] A note in the old repository that points here (2026-12-29).
+- [ ] Close its two pull requests (1 and 2).
+- [x] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
+- [x] Try it from npm in a clean Mac folder, tag the commit and write the GitHub releases (2026-12-29).
+- [ ] Try it from npm on Windows, with the one-line install too.
 
 **Done when**
 - `npx create-loxper@latest` makes a project on Mac and on Windows.
