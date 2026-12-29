@@ -2,7 +2,7 @@
 import { store } from "./dom.js";
 import { app, change, pick, uses } from "./state.js";
 
-export let room = { listening: false, items: [], problem: "" }, here = false;
+export let room = { listening: false, talks: false, drawing: false, items: [], problem: "" }, here = false;
 const hearers = new Set();
 /* Called with what's new: changed (files), fresh (this request is answered), undone, back (Studio is there again) */
 export const onRoom = (run) => hearers.add(run);

@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Upload } from "@/components/upload"
-import { Beside, Face, OnOff, Quiet, Row, Tick, TipBox } from "./small"
+import { Beside, Face, OnOff, Quiet, Row, SIGNS, Tick, TipBox } from "./small"
 import type { AppGuide, Words } from "./words"
 
 const { sign: _, ...PART_ICONS } = ICONS
@@ -42,7 +42,7 @@ export const showsOf = (w: Words, guide: AppGuide): Record<string, React.Compone
   switches: () => <Row>{w.switches.map((t, i) => <OnOff key={t} words={t} on={!i} />)}</Row>,
   drops: () => <Upload title={w.file.title} note={w.file.note} className="max-w-[620px]" />,
   navs: () => <TopBar brand={w.brand} home="" at="0" links={w.links.map((name, i) => ({ to: String(i), name }))} className="px-0"><span>{w.people[0]}</span><Face name={w.people[0]} photo={w.faces[0]} /></TopBar>,
-  sides: () => <SideMenu brand={w.brand} home="" at="0" links={w.links.map((name, i) => ({ to: String(i), name, Icon: (guide.icons ?? [UploadIcon])[i % (guide.icons?.length || 1)], waiting: i === 1 ? 2 : 0 }))} className="static h-[360px] w-side rounded-card max-md:h-auto max-md:w-full"><Face name={w.people[0]} photo={w.faces[0]} /><b className="font-bold">{w.people[0]}</b></SideMenu>,
+  sides: () => <SideMenu brand={w.brand} home="" at="0" links={w.links.map((name, i) => ({ to: String(i), name, Icon: (guide.icons?.length ? guide.icons : SIGNS)[i % (guide.icons?.length || SIGNS.length)], waiting: i === 1 ? 2 : 0 }))} className="static h-[360px] w-side rounded-card max-md:h-auto max-md:w-full"><Face name={w.people[0]} photo={w.faces[0]} /><b className="font-bold">{w.people[0]}</b></SideMenu>,
   tabs: () => <Tabs defaultValue="0"><TabsList>{w.tabs.map((t, i) => <TabsTrigger key={t} value={String(i)}>{t}</TabsTrigger>)}</TabsList></Tabs>,
   foots: () => <PageFooter brand={w.brand} picture={guide.footPicture} links={w.links.map((name, i) => ({ to: String(i), name }))} className="max-w-none px-0 pb-0 max-md:px-0 max-md:pb-0" />,
   cards: () => <CardShow w={w} />,

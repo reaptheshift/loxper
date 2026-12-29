@@ -97,7 +97,8 @@ function readPlan(project) {
   const there = new Set(milestones.filter((m) => ["built", "done"].includes(m.state)).map((m) => m.id));
   for (const m of milestones) { m.waits = m.after.filter((id) => id !== m.id && !there.has(id)); if (m.state === "ready" && m.waits.length) m.state = "waits"; }
   const approved = /approved|🔵/i.test(field(md, "status"));
-  return { title: titleOf(md, "").replace(/^Plan:\s*/i, ""), approved, needs, milestones, start: startOf(md, approved, needs, milestones) };
+  /* A yes that came before the screens stands on the status line until the plan follows them */
+  return { title: titleOf(md, "").replace(/^Plan:\s*/i, ""), approved, yes: field(md, "yes"), needs, milestones, start: startOf(md, approved, needs, milestones) };
 }
 
 /** What a round or a question is about: "M02", "M02/O01", or "" for the idea itself. m02-o01.json says it in its name */
@@ -118,8 +119,8 @@ function readDesign(project) {
   const colors = ["primary", "background", "foreground", "secondary", "accent"].map((n) => style.colors?.[n]?.light ?? style.colors?.[n]).filter((v) => typeof v === "string" && hex(v)), look = { ...app?.look, ...readJson(path.join(folder, "look.json"), {})?.changed };
   /* It's another design when a file of it changed: then the picture on the board is taken again */
   const now = app ? Math.max(0, ...inside(folder).filter((f) => f.isFile()).map((f) => fs.statSync(path.join(folder, f.name)).mtimeMs)) : 0;
-  const flows = Array.isArray(app?.flows) ? app.flows : [];
-  return { open: !!app, name: String(app?.name ?? ""), confirmed: !!style.confirmed, screens: flows.reduce((n, f) => n + (Array.isArray(f?.screens) ? f.screens.length : 0), 0), colors: colors.length ? colors : [look.color, look.second].filter(hex), now: Math.round(now) };
+  const flows = Array.isArray(app?.flows) ? app.flows : [], begun = fs.existsSync(folder);
+  return { open: !!app, begun, since: begun ? Math.round(fs.statSync(folder).birthtimeMs) : 0, tried: fs.existsSync(path.join(folder, "look.json")), flows: flows.slice(0, 40).map((f) => ({ name: String(f?.name ?? ""), screens: (Array.isArray(f?.screens) ? f.screens : []).map((s) => String(s?.[1] ?? "")).filter(Boolean) })), name: String(app?.name ?? ""), confirmed: !!style.confirmed, screens: flows.reduce((n, f) => n + (Array.isArray(f?.screens) ? f.screens.length : 0), 0), colors: colors.length ? colors : [look.color, look.second].filter(hex), now: Math.round(now) };
 }
 
 export function readWall(project) {

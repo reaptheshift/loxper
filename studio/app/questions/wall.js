@@ -6,7 +6,7 @@ import { about, happen, isStill, openCity, pause, tell } from "./city.js";
 import { parts, papersThere, said1 } from "./screens.js";
 import { here, question, room, round, ui, wall } from "./state.js";
 import { serviceIcon } from "./services.js";
-import { answers, asking, atStep, busy, counted, docs, milestones, needs, nextUp, onQuestion, onTable, openMilestone, PAPERS, placeNow, plan, stageOf, talkOf, waves, whereIs } from "./steps.js";
+import { answers, asking, atStep, busy, counted, designIs, docs, milestones, needs, nextUp, onQuestion, onTable, openMilestone, PAPERS, placeNow, plan, stageOf, talkOf, waves, whereIs } from "./steps.js";
 import { talks } from "./talks.js";
 import { t } from "./words.js";
 
@@ -46,7 +46,10 @@ function thePlan() {
   return open ? documentOf(open) : there.length ? sheets(there.map((id) => paper({ title: t.docs[id][0], say: t.docs[id][1], kind: "now", key: `doc:${id}` }))) : rules();
 }
 function design() {
-  const d = wall.design; return `<div class="shot"><div><span class="nothing">${d.colors.length ? `<span class="swatches">${d.colors.map((c) => `<i style="background:${esc(c)}"></i>`).join("")}</span>` : robot("bojan")}</span><img src="/design.png?${d.now}" alt=""></div></div>`;
+  const d = wall.design;
+  /* Nothing to look at yet: what he draws from, and then his list, flow by flow */
+  if (designIs() === "draws") { const look = answers().filter((q) => q.paper === "look" && q.on); return d.flows.length ? sheets(d.flows.map((f) => paper({ title: f.name, body: points(f.screens) }))) : paper({ title: t.bojanFrom, kind: "big", body: `<ul class="facts">${facts(look) || nothing}</ul>` }); }
+  return `<div class="shot"><div><span class="nothing">${d.colors.length ? `<span class="swatches">${d.colors.map((c) => `<i style="background:${esc(c)}"></i>`).join("")}</span>` : robot("bojan")}</span><img src="/design.png?${d.now}" alt=""></div></div>`;
 }
 const stages = (m) => { const n = stageOf(m); return `<ul class="steps">${t.stages.map((name, i) => `<li class="${n > i ? "ok" : n === i ? "at" : ""}">${n > i ? icon("tick") : ""}${name}</li>`).join("")}</ul>`; };
 const inShort = (m) => (m.state === "ready" && m.needs.length ? t.needsFirst : m.state === "waits" ? t.after(m.waits.join(", ")) : m.state === "work" ? t.beingBuilt : m.state === "later" && m !== nextUp() ? (m.after.length ? t.after(m.after.join(", ")) : "") : t.states[m.state]);
@@ -74,7 +77,7 @@ function onBoard() {
   if (at === "idea") return [t.steps.idea, t.ideaSay, idea()];
   if (at === "rules") return [t.papersTitle, t.papersSay, rules()];
   if (at === "plan") return [t.steps.plan, plan()?.approved ? t.approved : t.draft, thePlan()];
-  if (at === "design") return [t.steps.design, wall.design.confirmed ? t.confirmedLook : t.designSay, design()];
+  if (at === "design") return [t.steps.design, designIs() === "draws" ? (wall.design.screens ? t.bojanBoard(wall.design.screens) : "") : wall.design.confirmed ? t.confirmedLook : t.designSay, design()];
   if (onQuestion() && question().kind === "read") return [t.steps.build, "", paper({ title: question().ask, kind: "big", body: parts(question().read) })];
   if (m && asking() && !ui.step) return [`${m.id} ${m.title}`, "", oneMilestone(m)];
   const at1 = onTable(); return [t.steps.build, waves().some((some) => some.length > 1) ? t.sameSteps : "", at1 ? `${theMap(at1)}${oneMilestone(at1)}` : paper({ title: t.nothingYet, kind: "big" }), wall.game ? link("/game", "map", t.game) : ""];
@@ -91,7 +94,7 @@ export function drawWall() {
   put(plate, `<div><h2>${esc(name)}</h2>${line ? `<p>${esc(line)}</p>` : ""}</div>${more}<button type="button" class="to-text" data-do="board">${icon("back")}<span>${t.toText}</span></button>`); put(board, body); board.scrollTop = top;
   put(stillButton, `${icon(isStill() ? "play" : "pause")}<span>${isStill() ? t.play : t.pause}</span>`);
   const now = $(".slot, .facts .now", board); if (now) { const a = now.getBoundingClientRect(), b = board.getBoundingClientRect(); if (a.bottom > b.bottom - 12) board.scrollTop += a.bottom - b.bottom + 24; else if (a.top < b.top + 8) board.scrollTop -= b.top - a.top + 24; }
-  const all = talks(round()?.lang), scene = placeNow(); about(scene.scene === "build" ? (scene.n === 5 ? all.done : milestones().some((m) => m.state === "work") ? all.work : all.build) : all[scene.scene]);
+  const all = talks(round()?.lang), scene = placeNow(); about(scene.scene === "build" ? (scene.n === 5 ? all.done : milestones().some((m) => m.state === "work") ? all.work : all.build) : scene.scene === "design" && designIs() === "draws" ? all.draws : all[scene.scene]);
 }
 openCity($(".wall"), () => ({ ...placeNow(), mode: !room || !here ? "live" : busy() && room.round && !ui.step && ["rules", "plan", "build"].includes(atStep()) ? "write" : milestones().some((m) => m.state === "work") ? "work" : "live" }));
 Object.assign(actions, { still() { pause(!isStill()); drawWall(); } });
@@ -102,7 +105,7 @@ export function wallNews(was) {
   drawWall(); if (first) return void (first = false);
   const before = (list, id) => list?.find((one) => one.id === id), old = was.plan?.milestones ?? [], papers = docs().filter((d) => !before(was.docs, d.id)), fresh = milestones().filter((m) => !before(old, m.id)), up = milestones().flatMap((m) => m.tasks).filter((x) => !old.some((m) => before(m.tasks, x.id)));
   const done = milestones().flatMap((m) => m.tasks).filter((x) => x.state === "built" && old.some((m) => before(m.tasks, x.id) && before(m.tasks, x.id).state !== "built")), yes = milestones().filter((m) => ["ready", "waits"].includes(m.state) && ["later", "yours"].includes(before(old, m.id)?.state)), ticked = needs().filter((n) => n.done && before(was.plan?.needs, n.id)?.done === false);
-  const [keys, words] = papers.length ? [papers.map((d) => `doc:${d.id}`), t.newPaper(t.docs[papers.at(-1).id][0])] : fresh.length ? [[atStep() === "plan" ? "doc:ms" : `m:${fresh[0].id}`], t.newMilestones(fresh.length)] : up.length ? [up.map((x) => `t:${x.id}`), t.newTasks(up.length)] : done.length ? [done.map((x) => `t:${x.id}`), t.newBuilt(done.at(-1).id)] : ticked.length ? [ticked.map((n) => `n:${n.id}`), t.newTick] : yes.length ? [yes.map((m) => `m:${m.id}`), t.newYes(yes.map((m) => m.id).join(", "))] : wall.design.confirmed && !was.design.confirmed ? [[], t.newLook] : wall.design.open && !was.design.open ? [[], t.newDesign] : [[], ""];
+  const [keys, words] = papers.length ? [papers.map((d) => `doc:${d.id}`), t.newPaper(t.docs[papers.at(-1).id][0])] : fresh.length ? [[atStep() === "plan" ? "doc:ms" : `m:${fresh[0].id}`], t.newMilestones(fresh.length)] : up.length ? [up.map((x) => `t:${x.id}`), t.newTasks(up.length)] : done.length ? [done.map((x) => `t:${x.id}`), t.newBuilt(done.at(-1).id)] : ticked.length ? [ticked.map((n) => `n:${n.id}`), t.newTick] : yes.length ? [yes.map((m) => `m:${m.id}`), t.newYes(yes.map((m) => m.id).join(", "))] : wall.design.confirmed && !was.design.confirmed ? [[], t.newLook] : [[], ""];
   if (words) { happen({ keys }, words); say(words); }
 }
 export { happen, tell };

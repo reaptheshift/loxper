@@ -51,9 +51,10 @@ export function onePiece(part, piece, kind, now) {
   const phone = now?.phone, nearest = now && WEIGHTS.toSorted((a, b) => Math.abs(a[0] - now.weight) - Math.abs(b[0] - now.weight))[0][0];
   const sizes = kind === "sign" ? SIGN_SIZES.map((n) => one("size", n, now?.size === n, `<b>${n}</b>`))
     : BIT_SIZES.map((id) => one("size", id, now?.size === sizeOf(look, id, phone) && !(id === "small" && sizeOf(look, "tiny", phone) === now.size), `<b>${sizeName(id)}</b><small>${sizeOf(look, id, phone)}</small>`));
+  const chosen = BIT_COLORS.find((id) => is("color", id, now?.color === colors[id]));
   return `<section><header><h3>Size</h3></header><div class="chips">${sizes.join("")}</div></section>
     ${kind === "sign" ? "" : `<section><header><h3>How bold</h3></header><div class="chips">${WEIGHTS.map(([w, name]) => one("weight", w, nearest === w, `<b style="font-weight:${w}">${name}</b>`)).join("")}</div></section>`}
-    <section><header><h3>Color</h3></header><div class="dots">${BIT_COLORS.map((id) => one("color", id, now?.color === colors[id], `<i style="background:${colors[id]}"></i>`, swatchOf(id)[1])).join("")}</div>${now?.weak ? `<p class="hard">People will have a hard time reading this.</p>` : ""}</section>
+    <section><header><h3>Color</h3></header><div class="swatches">${BIT_COLORS.map((id) => one("color", id, now?.color === colors[id], `<i style="background:${colors[id]}"></i>`, swatchOf(id)[1])).join("")}</div>${chosen ? `<p class="called">${esc(swatchOf(chosen)[1])}</p>` : ""}${now?.weak ? `<p class="hard">People will have a hard time reading this.</p>` : ""}</section>
     ${Object.keys(own).some((k) => k.startsWith(path + ".")) ? quiet("bitBack:" + path, "Back to ours") : ""}`;
 }
 

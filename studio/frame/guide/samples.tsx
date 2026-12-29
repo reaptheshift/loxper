@@ -3,7 +3,6 @@
 import * as React from "react"
 import { flushSync } from "react-dom"
 import type { Root } from "react-dom/client"
-import { UploadIcon } from "@/components/icons"
 import { PageFooter } from "@/components/page-footer"
 import { SideMenu } from "@/components/side-menu"
 import { TopBar } from "@/components/top-bar"
@@ -20,14 +19,14 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Upload } from "@/components/upload"
 import { tellBoard } from "../board"
-import { Face, ToastBox, TipBox } from "./small"
+import { Face, SIGNS, ToastBox, TipBox } from "./small"
 import { wordsOf, type AppGuide } from "./words"
 
 /* By the key of the choice. Two parts share "bar", so there it's part.key */
 function samplesOf(guide: AppGuide): Record<string, React.ReactNode> {
   const w = wordsOf(guide), two = (n: number) => w.links.slice(0, n).map((name, i) => ({ to: String(i), name }))
   const top = <TopBar brand={w.brand} home="" at="0" links={two(2)} className="min-h-14 gap-4 px-3" />
-  const side = <SideMenu brand={w.brand} home="" at="0" links={two(2).map((l, i) => ({ ...l, Icon: (guide.icons ?? [UploadIcon])[i % (guide.icons?.length || 1)] }))} className="static h-auto px-2 py-3 [&_[data-slot=brand]]:pb-3" />
+  const side = <SideMenu brand={w.brand} home="" at="0" links={two(2).map((l, i) => ({ ...l, Icon: (guide.icons?.length ? guide.icons : SIGNS)[i % (guide.icons?.length || SIGNS.length)] }))} className="static h-auto px-2 py-3 [&_[data-slot=brand]]:pb-3" />
   return {
     link: <a data-slot="link" className="text-link underline underline-offset-3">{w.link}</a>,
     button: <Button>{w.main}</Button>, btn2: <Button variant="secondary">{w.other}</Button>,

@@ -3,6 +3,7 @@ import { $, actions, appear, press, say, small, store } from "./dom.js";
 import { cam, everything, fly, move, stop, view, zoomAt } from "./camera.js";
 import { icon } from "./icons.js";
 import { app, look, onLook, post, redraw, ui } from "./state.js";
+import { drawNews } from "./news.js";
 import { flowCam, frameOf, frames, lay, renew, rows } from "./frames.js";
 import { arrows, showArrows, wires } from "./wires.js";
 import { onBoardKey } from "./hands.js";
@@ -15,7 +16,7 @@ import "./talk.js";
 import "./notes.js";
 import "./box.js";
 import { firstTime, greet, greets } from "./hello.js";
-import { onRoom, room } from "./room.js";
+import { atWork, onRoom, room } from "./room.js";
 import { asking, redrawAsk, write } from "./ask.js";
 import { add, openVoices, voiceNews } from "./voice.js";
 import { renewSamples } from "./samples.js";
@@ -52,11 +53,13 @@ document.addEventListener("keydown", (e) => {
 });
 onLook(() => document.body.classList.toggle("dark-look", look.dark));
 
-const problem = $(".problem");
+const problem = $(".problem"); let stands = "";
 onRoom((news) => {
   const was = problem.textContent;
   problem.hidden = !room.problem; problem.textContent = room.problem ? `This can't be shown yet. The board still has the last version that worked.\n${room.problem}` : "";
   if (room.problem && !was) appear(problem, { transform: "translateY(8px)" });
+  drawNews();
+  const now = `${room.drawing} ${!!atWork()}`; if (now !== stands) { stands = now; redraw(); }
   if (news.changed) { renew(); renewLive(); renewGuide(); renewSamples(); }
 });
 

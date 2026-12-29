@@ -37,7 +37,7 @@ export function openGuide(app: Record<string, any>, guide: AppGuide, root: Root)
   let state: State = { part: "", piece: "", where: null, used: null, who: "your agent" }, chosen: Element | null = null
   const draw = () => flushSync(() => root.render(
     <main className="g-page">
-      <header><h1>{app.name}, part by part</h1><p>Everything the app is made of. Press a part, or only the words or the sign inside it, and it changes on all {total} screens. When it feels right, confirm it: from then on every screen is built only from this page.</p></header>
+      <header><h1>{app.name}, part by part</h1><p>Everything the app is made of. Press a part, or only the words or the sign inside it, and it changes on {total === 1 ? "the one screen there is" : `all ${total} screens`}. When it feels right, confirm it: from then on every screen is built only from this page.</p></header>
       {kit.map(({ group, list }) => <React.Fragment key={group}><h2>{group}</h2>{list.map((part) => <Section key={part.id} part={part} state={state} Show={shows[part.id]} />)}</React.Fragment>)}
     </main>,
   ))
@@ -84,7 +84,9 @@ export function openGuide(app: Record<string, any>, guide: AppGuide, root: Root)
   /* The board's list shows which part is on the page now */
   let passed = ""
   addEventListener("scroll", () => {
-    const at = [...document.querySelectorAll<HTMLElement>(".g-part")].findLast((el) => el.getBoundingClientRect().top < innerHeight * 0.35)?.dataset.part ?? parts[0].id
+    /* The part that was pressed stays marked for as long as it's in sight */
+    const own = state.part ? document.getElementById(`part-${state.part}`)?.getBoundingClientRect() : null
+    const at = own && own.top > -40 && own.bottom < innerHeight ? state.part : [...document.querySelectorAll<HTMLElement>(".g-part")].findLast((el) => el.getBoundingClientRect().top < innerHeight * 0.35)?.dataset.part ?? parts[0].id
     if (at !== passed) tellBoard({ passing: (passed = at) })
   }, { passive: true })
   document.fonts.ready.then(() => { mark(); tellBoard({ ready: true }); countParts(app, (where) => { state = { ...state, where }; draw(); mark(); tellBoard({ first: where.first }) }) })

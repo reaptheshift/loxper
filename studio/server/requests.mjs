@@ -24,12 +24,15 @@ export function designOf(folder) {
 }
 const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => a[f] !== b[f]);
 
-export function openRequests(folder, tell) {
+/* helper: Bojan answers right away in words, and only a wish for a change waits for the agent that draws (ask-ai.mjs) */
+export function openRequests(folder, tell, helper = null) {
   const room = roomOf(folder), copies = path.join(room, "copies"), file = path.join(room, "requests.json");
   fs.mkdirSync(copies, { recursive: true, mode: 0o700 });
   const book = readJson(file, { items: [], n: 0 }), find = (id, state) => book.items.find((i) => i.id === id && i.state === state);
   const copy = (id, when) => path.join(copies, `${id}.${when}.json`), keep = (id, when, files) => fs.writeFileSync(copy(id, when), JSON.stringify(files), { mode: 0o600 });
   const save = () => fs.writeFileSync(file, JSON.stringify(book), { mode: 0o600 });
+  /* Studio was closed before he answered */
+  for (const one of book.items) if (one.state === "heard") Object.assign(one, { state: "asked", answer: "", doing: "" });
   let waiting = [];
   const working = () => book.items.find((i) => i.state === "working");
 
@@ -41,14 +44,23 @@ export function openRequests(folder, tell) {
     if (item.state === "asked") { item.state = "working"; keep(item.id, "before", designOf(folder)); }
     save(); waiting.shift()(item); tell();
   };
+  async function hear(item) {
+    const at = item.where, where = [at.name ? `They point at “${at.name}”${at.text ? ` with the words “${at.text}”` : ""}` : "They talk about the whole app", at.screen && `on the screen “${at.screen}” (${at.route}), seen on: ${at.device || "Desktop"}`, item.html && `Its code: ${item.html}`].filter(Boolean).join("\n");
+    const before = book.items.filter((i) => i !== item && (i.answer || i.said)).map((i) => ({ words: i.words, answer: i.answer || i.said }));
+    const good = await helper.answer(item, { where, before, bojan: true }); if (item.state !== "heard") return;
+    /* said: what he answered before the change was made. The agent reads it too */
+    const { change, answer } = item; delete item.change; delete item.doing; Object.assign(item, !good ? { state: "asked", answer: "" } : change ? { state: "asked", said: answer, answer: "" } : { state: "answered" });
+    save(); tell(item.state === "answered" ? { fresh: item.id } : undefined); hand();
+  }
   return {
     state: () => ({ listening: waiting.length > 0 || !!working(), items: book.items.slice(-40).map(({ html, ...item }) => item) }),
     wait(give) { waiting.push(give); tell(); hand(); return () => { waiting = waiting.filter((w) => w !== give); setTimeout(tell, 400); }; },
-    ask({ words, where = {}, html, look, voice, next }) {
+    ask({ words, where = {}, html, look, voice, next, now = !helper }) {
       const asked = text(words, 2000).trim();
       if (!asked) return { error: "Nothing was written." };
-      const item = { id: "r" + ++book.n, at: Date.now(), state: "asked", words: asked, where: Object.fromEntries(["route", "screen", "device", "name", "text", "path", "kit", "part"].map((k) => [k, text(where[k], 400)])), html: text(where.html ?? html, 1700), had: look && typeof look === "object" ? look : {}, ...(voice && { voice: true, next }) };
+      const item = { id: "r" + ++book.n, at: Date.now(), state: now || voice ? "asked" : "heard", words: asked, where: Object.fromEntries(["route", "screen", "device", "name", "text", "path", "kit", "part"].map((k) => [k, text(where[k], 400)])), html: text(where.html ?? html, 1700), had: look && typeof look === "object" ? look : {}, ...(voice && { voice: true, next }) };
       book.items.push(item); save(); tell(); hand();
+      if (item.state === "heard") hear(item);
       return { id: item.id };
     },
     /* Something the agent should know without anybody asking for a change: the style guide was confirmed */

@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { roomOf } from "../server/requests.mjs";
 
+/* No test ever talks to the real Claude Code. A test that needs one puts a small script in its place */
+process.env.LOXPER_CLAUDE ??= "loxper-no-claude-here";
 export const STUDIO = join(import.meta.dirname, "..");
 export const APPS = { sample: join(STUDIO, "sample"), bisque: join(STUDIO, "examples", "bisque") };
 export const CORE = join(STUDIO, "..", "workflow", "packs", "core", "files", ".claude");

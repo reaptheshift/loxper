@@ -12,10 +12,10 @@ const SETTINGS = { worktree: { bgIsolation: "none" } };
 /* It's started in auto mode, whatever the person's own setting is: nobody sits next to a build to press yes (the owner, 2026-12-29). What the project's
    settings.json denies or asks about still holds. Never bypassPermissions */
 /* What a session that started Studio left behind says who that session is, not who this one is */
-const clean = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|CHILD_SESSION|SSE_PORT|MESSAGING_\w+|SESSION_ATTENDED|EXECPATH))$/.test(name)));
+export const clean = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|CHILD_SESSION|SSE_PORT|MESSAGING_\w+|SESSION_ATTENDED|EXECPATH))$/.test(name)));
 const plainText = (s) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").trim();
 /* On Windows the program can be a .cmd file, which starts only through cmd.exe. Everything we give it is ours: no words of anybody go in */
-const quoted = (arg) => (WINDOWS && /[^\w@+=:,./\\-]/.test(arg) ? `"${arg.replace(/"/g, '""')}"` : arg);
+export const quoted = (arg) => (WINDOWS && /[^\w@+=:,./\\-]/.test(arg) ? `"${arg.replace(/"/g, '""')}"` : arg);
 const run = (program, args, cwd, ms) => new Promise((ok) => { execFile(WINDOWS ? quoted(program) : program, args.map(quoted), { cwd, timeout: ms, env: clean(), shell: WINDOWS, windowsHide: true, maxBuffer: 4e6 }, (e, out, wrong) => ok({ code: e ? (e.code ?? 1) : 0, out: plainText(String(out)), wrong: plainText(String(wrong)) })); });
 
 export const SCOPE = /^(all|M\d{2,})$/;

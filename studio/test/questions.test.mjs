@@ -51,10 +51,10 @@ test("a whole round: a mistake goes back to the agent, a question is answered, a
   assert.match((await listens()).problem, /round-1\.json isn't shown yet:\n- questions is empty/);
   put("round-1", ROUND); await until(async () => (await state()).name === "round-1");
   const hears = listens(); await until(async () => (await state()).listening);
-  await post("ask", { name: "round-1", question: "1", words: "Do they need a password?" });
-  const asked = await hears; assert.deepEqual([asked.id, asked.about, asked.words], ["t1", "1. Who can make an account?", "Do they need a password?"]);
-  assert.equal((await agent("done", "t1", "No, a phone number is enough.")).code, 0); assert.equal((await state()).talk[0].answer, "No, a phone number is enough.");
-  assert.match((await agent("done", "t1", "Again")).err, /answered already/);
+  await post("ask", { at: { round: "round-1", question: "1" }, words: "Do they need a password?" });
+  const asked = await hears; assert.deepEqual([asked.about, asked.words], ["1. Who can make an account?", "Do they need a password?"]);
+  assert.equal((await agent("done", asked.id, "No, a phone number is enough.")).code, 0); assert.equal((await state()).chat[0].answer, "No, a phone number is enough.");
+  assert.match((await agent("done", asked.id, "Again")).err, /answered already/);
 
   assert.deepEqual((await post("send", { name: "round-1" })).missing, ["1", "2", "3", "4"], "nothing is sent half finished");
   await post("answers", { name: "round-1", answers: { 1: { picks: ["b", "c", "z"] }, 2: { picks: ["b", "a"], taken: true }, 3: { words: "Two come at ten" }, 4: { picks: [], own: true, words: "Everywhere" }, 9: { words: "not a question" } } });

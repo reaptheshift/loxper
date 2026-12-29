@@ -2,9 +2,11 @@
 import { $, $$, actions, appear, small } from "./dom.js";
 import { bojanSign, logo } from "./crew.js";
 import { icon } from "./icons.js";
+import { DOTS } from "./words.js";
 import { move, stop } from "./camera.js";
 import { flowCam, lay, relabel, rowInSight, wiresDevice } from "./frames.js";
 import { size } from "./live.js";
+import { atWork, room } from "./room.js";
 import { waiting } from "./notes.js";
 import { agreed, app, DESIGNER, DEVICES, nameOf, onView, redraw, ui } from "./state.js";
 
@@ -44,6 +46,10 @@ const button = (does, sign, text, pressed) => `<button type="button" data-do="${
 /* The main button always says what comes next */
 function next() {
   const state = agreed();
+  /* Nothing is confirmed while he still draws */
+  if (room.drawing) return "";
+  /* While something is being changed the button says so, instead of saying no after a press */
+  if (ui.guide && (ui.confirming || atWork())) return `<button type="button" class="next" disabled>${ui.confirming ? "Confirming" : `${DESIGNER} is changing it`}${DOTS}</button>`;
   if (ui.guide) return state === "yes" ? `<button type="button" class="next" disabled>${icon("tick")}<span>Confirmed</span></button>` : `<button type="button" class="next" data-do="confirm">${small.matches ? "Confirm" : state ? "Confirm the changes" : "Confirm the style guide"}</button>`;
   const open = waiting().length;
   if (open && !ui.open && !ui.noting) return `<button type="button" class="next" data-do="notes">Next: ${open === 1 ? "a note" : `${open} notes`} from ${DESIGNER}</button>`;

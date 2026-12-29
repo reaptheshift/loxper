@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { projectOf, readApp, STUDIO } from "./app-folder.mjs";
+import { openHelper } from "./ask-ai.mjs";
 import { bundle } from "./bundle.mjs";
 import { confirmGuide } from "./confirm.mjs";
 import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, send, sendFile, serve, TYPES, writeKey } from "./http.mjs";
@@ -14,11 +15,17 @@ import { openVoice, TEN_MINUTES } from "./voice.mjs";
 /* Where an address may lead: Studio's own page and shared modules, and in the app's folder only what a browser shows */
 const PLACES = (folder) => [["/look/", path.join(STUDIO, "look"), [".mjs"]], ["/frame/", path.join(STUDIO, "frame"), [".html"]], ["/app/", folder, [".woff2", ".jpg", ".png", ".webp", ".svg"]], ["/", path.join(STUDIO, "app"), Object.keys(TYPES)]];
 
+/* Between two files he thinks, and that can take a minute or two */
+const STILL = 180000, TYPED = /\.(tsx?|css|json)$/;
 export async function startServer(folder, { port: asked = 0, quiet = false, agents = true } = {}) {
   const token = randomUUID();
   let built = new Map(), uses = [], problem = "", building = null;
-  const requests = openRequests(folder, (more) => tell(more)), voice = openVoice(() => tell());
-  const state = (more) => ({ ...requests.state(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
+  const helper = agents ? openHelper(projectOf(folder) ?? folder, () => tell()) : null, requests = openRequests(folder, (more) => tell(more), helper), voice = openVoice(() => tell());
+  /* Somebody writes in the folder and nobody asked for a change: Bojan is still drawing, and what's on the board isn't finished */
+  let drew = 0, quietUntil = 0, settles = 0; const started = Date.now();
+  const drawing = () => Date.now() - drew < STILL;
+  const drawn = () => { if (Date.now() < quietUntil || requests.state().items.some((i) => i.state === "working")) return; drew = Date.now(); clearTimeout(settles); settles = setTimeout(() => tell(), STILL + 50); settles.unref(); };
+  const state = (more) => ({ ...requests.state(), drawing: drawing(), talks: !!helper?.can(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
   const pages = openPages(state), tell = pages.tell;
 
   /* A mistake in a file never empties the board: the last good version stays, and the page says what's wrong */
@@ -31,7 +38,9 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
   let soon = 0;
   const watcher = fs.watch(folder, { recursive: true }, (_, name) => {
     if (name === NOTES_FILE) return void tell();
-    if (!name || name === LOOK_FILE || /(^|[\\/])(\.|ready[\\/]|node_modules[\\/])/.test(name)) return;
+    if (!name || name === LOOK_FILE || /(^|[\\/])(\.|(ready|node_modules)([\\/]|$))/.test(name)) return;
+    /* The system also tells about what happened just before we started, and about folders */
+    if (TYPED.test(name) && fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > started) drawn();
     clearTimeout(soon); soon = setTimeout(() => build().then(() => tell({ changed: true })), 120);
   });
 
@@ -64,6 +73,7 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (way === "note") return answer(res, addNote(folder, readApp(folder), "owner", body));
     if (way === "noteDrop") return answer(res, dropNote(folder, body.id));
     if (way === "noteAnswer") return answer(res, noteAnswered(body));
+    if (way === "undo") quietUntil = Date.now() + 3000;
     if (way === "undo") return answer(res, requests.undo(body.id));
     if (way === "cancel") return answer(res, requests.cancel(body.id));
     if (way === "confirm") {
@@ -80,7 +90,7 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
   /* "Not quite" is a correction, and the designer gets it as a request right away */
   const noteAnswered = ({ id, words, look }) => {
     const { note, ...result } = answerNote(folder, id, words);
-    if (note?.answer) requests.ask({ words: `About your note “${note.words}”: ${note.answer}`, look, where: { route: note.route, screen: readApp(folder).flows.flatMap((f) => f.screens).find(([r]) => r === note.route)?.[1], device: "Desktop", name: note.name || "The whole screen", text: note.text, path: note.at } });
+    if (note?.answer) requests.ask({ now: true, words: `About your note “${note.words}”: ${note.answer}`, look, where: { route: note.route, screen: readApp(folder).flows.flatMap((f) => f.screens).find(([r]) => r === note.route)?.[1], device: "Desktop", name: note.name || "The whole screen", text: note.text, path: note.at } });
     return result;
   };
   const file = (req, res, name) => { const ready = built.get(name); ready ? send(req, res, path.extname(name), ready) : sendFile(req, res, name, PLACES(folder)); };
@@ -89,6 +99,6 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
   /* One that only takes pictures or checks doesn't answer the agent, and leaves the key of the one people look at alone */
   if (agents) writeKey(folder, { port: server.port, token });
   if (problem && !quiet) console.error(problem);
-  const close = () => { pages.close(); watcher.close(); server.close(); dropKey(folder); };
+  const close = () => { clearTimeout(settles); helper?.close(); pages.close(); watcher.close(); server.close(); dropKey(folder); };
   return { port: server.port, close, address: server.address, problem: () => problem };
 }

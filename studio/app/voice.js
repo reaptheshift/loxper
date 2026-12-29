@@ -31,7 +31,7 @@ function inside(place) {
   if (mic.what === "writing") return `<p>${t.writing}<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>`;
   if (mic.what === "asking") {
     if (voice.state === "loading") return `<p>${t.getting(Math.floor((voice.done / voice.size) * 100))}</p>`;
-    if (voice.state === "no model") return `<div class="needs"><p>${voice.problem ? esc(voice.problem) + ". " : ""}${t.model}</p><div><button type="button" class="main" data-do="model">${t.get}</button><button type="button" class="second" data-do="quiet">${t.notToday}</button></div></div>`;
+    if (voice.state === "no model") return `<div class="needs"><p>${voice.problem ? esc(voice.problem) + ". " : ""}${t.model(esc(voice.folder))}</p><div><button type="button" class="main" data-do="model">${t.get}</button><button type="button" class="second" data-do="quiet">${t.notToday}</button></div></div>`;
     if (voice.state === "no program") return page.waits() ? `<p>${t.setting}</p>` : `<div class="needs"><p>${t.program}</p><div><button type="button" class="main" data-do="setup">${t.setUp}</button><button type="button" class="second" data-do="quiet">${t.notToday}</button></div></div>`;
   }
   return `${speakButton(place)}${mic.problem ? `<p role="alert">${mic.problem}</p>` : ""}`;

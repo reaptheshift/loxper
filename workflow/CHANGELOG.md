@@ -6,6 +6,8 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 
 - **The last question of the setup says what will happen:** it prepares the project's folder, builds nothing yet, and what comes after it. It used to be only "Create it?".
 - **Old npm packages in a folder above the project** (often left in the home folder by accident) are named at setup. A website's build could pick them up and fail for no visible reason.
+- **Approve the plan and the tasks with a button in Studio.** Typing `approved` in the chat still works, and one yes is enough.
+- **The design isn't opened before it's finished,** and the planning page says when Bojan starts drawing it.
 - **To start, use `npx create-loxper@latest`,** not the `npm i` command npm shows on its page. The README says so at the top.
 
 ## 0.7.0 · 2026-12-29

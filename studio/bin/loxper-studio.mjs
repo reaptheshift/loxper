@@ -45,6 +45,7 @@ For the agent that asks (planning's questions, docs/discovery/questions/):
   loxper-studio ask wait          waits for the answers, or until someone asks about a question, prints it and ends
   loxper-studio ask say "…"       what it's doing now, on the page
   loxper-studio ask show "…"      there's something to look at: the page shows the plan, the design or the tasks, with your sentence
+  loxper-studio ask draws         the designer has started: the page says so, and doesn't open the design until you do
   loxper-studio ask done <id> "…" the answer to what someone asked
   loxper-studio ask close "…"     the last words on the page, and it ends
   loxper-studio ask voice         what speaking the answers needs on this computer
@@ -126,6 +127,7 @@ const COMMANDS = {
     if (what === "voice") return console.log((await import("../server/voice.mjs")).voiceHelp());
     if (what === "wait") return console.log(JSON.stringify(await call("wait"), null, 2));
     if (what === "say" || what === "show") return void (await call(what, { words: words(0) }));
+    if (what === "draws") return void (await call("draws"));
     if (what === "done") return void (await call("done", { words: words(1), id: given[0] }));
     if (what === "close") return void (await call("close", { words: given[0] }));
     if (what) throw new Error(`ask ${what} isn't a command. See loxper-studio --help`);

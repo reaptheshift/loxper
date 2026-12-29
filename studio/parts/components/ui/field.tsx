@@ -45,6 +45,8 @@ function FieldLabel({
       className={cn(
         "group/field-label peer/field-label w-fit",
         "group-data-[orientation=horizontal]/field:min-h-tap group-data-[orientation=horizontal]/field:font-words",
+        /* Beside a control, not around it: the same space as inside a label, and it can be pressed too */
+        "group-data-[orientation=horizontal]/field:not-first:ps-4 group-data-[orientation=horizontal]/field:not-last:pe-4",
         className
       )}
       {...props}

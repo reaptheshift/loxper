@@ -327,6 +327,9 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [x] **One font or two?** Two at most. Apps mostly one, websites one or two, whichever suits (the owner, 29 December 2026). Written into the rules; Bisque keeps its two.
   - [ ] Bojan in the game and in the CLI's intro picture. Until then both show five robots.
   - [ ] **What comes next (the owner, 29 December 2026):** publish, then Yeti again from the very start, as a user would, without a design. After it the design module for websites. The owner has no app design to try \"I have a design\" on, only a website's, about 90% done, so step 4 waits.
+  - [x] **From the owner's first real test** (2026-12-29): the setup says what it will do, and Studio uses a voice model that's already on the computer. `create-loxper` 0.7.1 and `loxper-studio` 0.2.1.
+  - [x] **The same evening** (2026-12-29): Ask AI on every screen, Bojan answers by himself, Approve as a button, a clear sign that he's drawing, Confirm answers, and the mistakes in the style guide (checkbox space, colors).
+  - [ ] Where the voice model is downloaded: `~/.loxper/voice` for now. The owner would prefer somewhere else; ask where. Of the five apps it looks into, only SpeakType was tried for real.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
   - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.
   - [x] **Before the first push** (2026-12-29): the trials, Jeti, the photographs of unknown origin and the two rule handoffs are out of the history. They're on the owner's computer, ignored by git. The tests use Bisque instead of Jeti.

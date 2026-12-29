@@ -5,6 +5,7 @@ import { icon } from "./icons.js";
 import { asking, focusWords, onAsk, redrawAsk, see, send, write } from "./ask.js";
 import { dropTarget } from "./pointing.js";
 import { atWork, here, onRoom, requestOf, requests, room } from "./room.js";
+import { rich } from "./rich.js";
 import { DESIGNER, onView, post, redraw, ui } from "./state.js";
 import { about, answerTo, DOTS, isSend, LISTEN, markWords, targetLine, typing, UNHEARD } from "./words.js";
 
@@ -14,21 +15,23 @@ const him = $(".him", box), lines = $(".lines", box), form = $(".write", box);
 const newest = () => requests().findLast((i) => i.state === "done")?.id;
 
 function drawHim() {
-  const busy = atWork(), state = !here ? "Not here yet" : busy ? busy.now || "Working on it" : room.listening ? "Listening" : "Not listening yet", now = `${!!busy} ${state}`;
+  const busy = atWork(), state = !here ? "Not here yet" : busy ? busy.now || "Working on it" : room.listening || room.talks ? "Ask me anything" : "Not listening yet", now = `${!!busy} ${state}`;
   if (him.dataset.now === now) return;
   him.dataset.now = now;
-  him.innerHTML = `<span class="${busy ? "paints" : room.listening ? "blinks" : ""}">${robot("bojan", busy ? ["work", "work2"] : room.listening ? ["rest", "blink"] : ["blink"])}</span><div><h2>${DESIGNER}</h2><p>${esc(state)}</p></div>`;
+  him.innerHTML = `<span class="${busy ? "paints" : room.listening || room.talks ? "blinks" : ""}">${robot("bojan", busy ? ["work", "work2"] : room.listening || room.talks ? ["rest", "blink"] : ["blink"])}</span><div><h2>${DESIGNER}</h2><p>${esc(state)}</p></div>`;
 }
 function line(item) {
   const { says, undo } = answerTo(item, newest()), show = item.state === "done" && (item.where.route || item.where.part) ? `<button type="button" data-do="see:${item.id}">Show me</button>` : "";
-  return `<li class="${item.state}"><div class="mine">${about(item.where)}<p>${esc(item.words)}</p></div><div class="his"><p>${esc(says)}${item.state === "working" ? DOTS : ""}</p>${show || undo ? `<div>${show}${undo}</div>` : ""}</div></li>`;
+  return `<li class="${item.state}"><div class="mine">${about(item.where)}<p>${esc(item.words)}</p></div><div class="his">${rich(says)}${["working", "heard"].includes(item.state) ? DOTS : ""}${show || undo ? `<div class="does">${show}${undo}</div>` : ""}</div></li>`;
 }
 function drawLines() {
   const all = requests(), low = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 60;
-  const how = asking.unheard || !here ? UNHEARD : !room.listening && !atWork() ? `I can't hear you yet. Tell your agent in VS Code: ${LISTEN} You can write already, I'll read it then.` : all.length ? "" : ui.guide ? "Press any part, and tell me what should be different. I change it everywhere." : "Press anything on a screen, and tell me what should be different. I change only that.";
+  const how = asking.unheard || !here ? UNHEARD : !room.listening && !room.talks && !atWork() ? `I can't hear you yet. Tell your agent in VS Code: ${LISTEN} You can write already, I'll read it then.` : all.length ? "" : ui.guide ? "Press any part, and tell me what should be different. I change it everywhere. Or just ask me something." : "Press anything on a screen, and tell me what should be different. I change only that. Or just ask me something.";
   box.classList.toggle("first", !all.length);
   lines.innerHTML = `${all.length ? `<ul>${all.map(line).join("")}</ul>` : ""}${how ? `<p class="how">${esc(how)}</p>` : ""}${asking.problem ? `<p class="oops" role="alert">${esc(asking.problem)}</p>` : ""}`;
-  if (low || asking.problem) lines.scrollTop = lines.scrollHeight;
+  /* A long answer is read from the question down, not from where it ends */
+  const last = $("li:last-child", lines);
+  if (low || asking.problem) lines.scrollTop = asking.problem || !last ? lines.scrollHeight : Math.min(lines.scrollHeight, last.offsetTop - lines.offsetTop - 8);
 }
 /* What somebody is typing is never drawn over: only the line above it and the button change */
 let written = "";

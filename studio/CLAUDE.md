@@ -14,6 +14,7 @@ server/                 the local server, plain Node
   ask-server.mjs        planning's questions: a page and a server of their own, because they come before there's an app
   wall.mjs              what stands on the board: docs/constitution/, docs/plan/, docs/design/ and the rounds. It writes nothing
   places.mjs            the doors from the board: the design and its picture, and the game through the project's own launcher
+  ask-ai.mjs            Ask AI and Bojan's own answers: Claude Code with `-p`, only for reading, in a session of its own
   build.mjs             starting the build: Claude Code in a session of its own (`claude --bg`), how it's going, and opening it in the terminal
   questions.mjs         a round: what's wrong with it, the answers so far, and the file they're saved to
   voice.mjs             speaking: whisper.cpp, the model's download, and what's missing on this computer
@@ -58,14 +59,18 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **The laptop leads.** The phone works, but nothing is decided for it first.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
 - **After the yes nobody draws a screen again** (2026-12-29): `move` copies them, `compare` checks them. No agent judges a design the owner has approved.
+- **Asking gets an answer at once** (2026-12-29), on every screen of planning and from Bojan, never only "tell your agent to listen". Whoever answers can only read. A change goes on after a press, or into Bojan's queue.
+- **A yes is a button** (2026-12-29): the plan, the tasks, the design, the build. Every press answers where it was pressed.
+- **Everybody sees when Bojan draws** (2026-12-29), and the design isn't opened before it's finished. He keeps his colors, also next to the app.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 
 ## Rules
 
 - `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
 - **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
-- **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size.
+- **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size and where it goes. First Studio looks whether another app already keeps it here (`APPS` in `voice.mjs`): used where it is, never changed or copied, and no other folder is looked into.
 - **The build is started in auto mode** (the owner, 2026-12-29), so nobody is asked before every step, and never with `bypassPermissions`. Studio never accepts a folder's trust question for somebody, and never reads an env file.
+- **The helper in `ask-ai.mjs` only reads:** five tools, no env files, no servers or hooks of the person's own. Never give it a tool that writes or runs something. No test talks to the real Claude Code (`LOXPER_CLAUDE` in `test/help.mjs`).
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **`compare` never forgives a difference to get to green.** It leaves out only what Chrome draws differently by itself (a quarter of a pixel at the edge of a letter). After a change in it, plant a few mistakes in the app (1 px, a paler color, one word) and see it find them all.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.

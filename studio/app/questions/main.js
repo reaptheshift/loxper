@@ -1,10 +1,11 @@
 /* Planning as one page: on the left the one thing to do now, on the right the board it's written on. An answer is chosen with a tap, and Next goes
    on: nobody is sent away from what they just chose */
-import { $, actions, appear, press, say } from "../dom.js";
+import { $, $$, actions, appear, press, say } from "../dom.js";
 import { hearing, hushAll, midway, openVoices, voiceNews } from "../voice.js";
 import { answerOf, answers, here, isAnswered, left, listen, pickable, post, put, question, questions, room, round, save, single, ui, wall } from "./state.js";
-import { asking, atStep, busy, canOpen, milestone, nowStep, openMilestone, plan } from "./steps.js";
+import { asking, atStep, busy, canOpen, designIs, milestone, nowStep, openMilestone, plan } from "./steps.js";
 import * as screens from "./screens.js";
+import { papersThere } from "./screens.js";
 import { drawWall, happen, keyOf, tell, wallNews } from "./wall.js";
 import { speak, t } from "./words.js";
 
@@ -35,7 +36,8 @@ function draw(way = 0) {
   if (other) hushAll();
   shown = which; stage.innerHTML = MOMENTS[now](); drawBar();
   document.documentElement.lang = /^sr/i.test(round()?.lang ?? "") ? "sr" : round()?.lang || "en"; document.title = `${$("h1", stage).textContent} · Studio`; document.body.dataset.at = now;
-  if (now !== "ask") showHelp(false);
+  if (ui.help === "what" && now !== "ask") showHelp("");
+  drawAsk();
   $(".question", stage).scrollTop = at;
   if (other || way) { appear($(".turn", stage), { transform: way ? `translateX(${way * 28}px)` : "translateY(10px)" }, 220); $("h1", stage).focus({ preventScroll: true }); }
   else if (where) { const same = $(`textarea[data-place="${where[0]}"]`, stage); if (same) { same.focus({ preventScroll: true }); same.setSelectionRange(where[1], where[2]); } }
@@ -45,33 +47,44 @@ function draw(way = 0) {
 function drawBar() { const html = screens.bar(); if (path.dataset.now === html) return; const had = path.contains(document.activeElement) && document.activeElement.dataset.do; path.dataset.now = html; path.innerHTML = html; if (had) $(`[data-do="${CSS.escape(had)}"]`, path)?.focus(); const on = $("[aria-current]", path), row = $("ol", path); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 20; }
 const drawFoot = () => { const foot = $(".foot", stage); if (!foot || !shown.startsWith("ask")) return; foot.innerHTML = screens.foot(); drawWall(); };
 const typeIn = (sel = ".question textarea") => { const f = $(sel); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); f.closest("li, .typed")?.scrollIntoView({ block: "nearest" }); } };
-const show = (more, way = 1) => { tidy(); showBoard(false); Object.assign(ui, { step: ui.step, needs: false, change: "" }, more); draw(way); };
+const show = (more, way = 1) => { showHelp(""); tidy(); showBoard(false); Object.assign(ui, { step: ui.step, needs: false, change: "" }, more); draw(way); };
 /* "Something else" that was never written isn't an answer */
 function tidy() { const q = asking() && question(), a = q && answers[q.id]; if (a?.own && !a.words.trim()) put(q, { own: false }); }
 
 function go(i, way = 1) {
-  hushAll(); showHelp(false); tidy();
+  hushAll(); showHelp(""); tidy();
   Object.assign(ui, { at: "ask", i: Math.max(0, Math.min(questions().length - 1, i)), step: null, needs: false, change: "" }); draw(way);
   if (question().kind === "open" && matchMedia("(hover: hover)").matches) typeIn();
 }
 /* After the last question, or when nothing is left, the list of answers. In the middle of a sentence it's written down first */
 function next() { if (hearing()) return midway(); save(); if (single()) return; words(); const i = ui.i + 1; i < questions().length && left().length ? go(i) : showList(); }
-function showList() { hushAll(); showHelp(false); tidy(); ui.at = "list"; ui.open = left().map((q) => q.id); draw(1); }
+function showList() { hushAll(); showHelp(""); tidy(); ui.at = "list"; ui.open = left().map((q) => q.id); draw(1); }
 /* Sveta writes it down where it's seen. short is what he says about it */
 const short = (text) => (text.length > 64 ? text.slice(0, 62).trimEnd() + "…" : text);
 function note(q, again) { const a = answerOf(q); if (!isAnswered(q)) return; const own = a.own || q.kind !== "options", ours = !own && q.pick.length && a.picks.join() === q.pick.join(); drawWall(); happen({ keys: again ? [] : [keyOf(q)], pin: q.n }, a.unsure ? t.later : own ? t.notedOwn : again ? t.changed(short(screens.said(q))) : ours ? t.notedOurs : t.noted(short(screens.said(q)))); }
 /* What was typed is put away when they go on, not after every letter */
 function words() { const q = question(), a = answerOf(q), now = `${q.id} ${a.words}`; if (a.words.trim() && now !== noted) { noted = now; note(q); } }
 
-function showHelp(on) {
-  ui.help = on; $(".what-is", stage)?.setAttribute("aria-expanded", on); stage.firstElementChild?.classList.toggle("helped", on);
-  if (helpBox.hidden === !on) return;
-  helpBox.hidden = !on; if (!on) return void (helpBox.innerHTML = "");
-  helpBox.innerHTML = screens.help(); const f = $("textarea", helpBox); f.value = ui.drafts.get("help") ?? ""; $('[type="submit"]', helpBox).disabled = !f.value.trim(); appear(helpBox, { transform: small.matches ? "translateY(40px)" : "translateX(28px)" }, 220); $(".lines", helpBox).focus({ preventScroll: true });
+/* The newest answer from its beginning: a long one is read from the top, not from where it ends */
+function toNewest(box) { const last = $$(".mine", box).at(-1); box.scrollTop = last ? last.offsetTop - box.offsetTop - 8 : 0; }
+/** what: "bojan" is the talk with him, "what" explains the question, "ask" is the talk with the AI on any screen, "" closes it */
+function showHelp(what) {
+  if (ui.help === what) return; if (ui.help) hushAll(); const had = ui.help; ui.help = what; stage.firstElementChild?.classList.toggle("helped", !!what);
+  $(".what-is", stage)?.setAttribute("aria-expanded", what === "what"); helpBox.hidden = !what; drawAsk(); if (!what) return void (helpBox.innerHTML = "");
+  helpBox.innerHTML = screens.help(); const f = $("textarea", helpBox), box = $(".lines", helpBox); f.value = ui.drafts.get("help") ?? ""; $('[type="submit"]', helpBox).disabled = !f.value.trim(); if (what !== "what") toNewest(box);
+  if (!had) appear(helpBox, { transform: small.matches ? "translateY(40px)" : "translateX(28px)" }, 220); (what !== "what" && matchMedia("(hover: hover)").matches ? f : box).focus({ preventScroll: true });
 }
+/* What's seen in the open panel has been heard. The rest puts a dot on the button */
+function drawAsk() { if (!room) return; const done = room.chat.filter((one) => one.state === "answered").map((one) => one.id); if (!ui.heard) ui.heard = new Set(done); else if (ui.help) done.forEach((id) => ui.heard.add(id)); const b = $(".ask-ai", stage); if (b) { b.classList.toggle("came-in", screens.unheard()); b.setAttribute("aria-expanded", ui.help === "ask"); } }
+/* What's in front of them, so whoever answers knows what "this" is */
+const whereNow = () => ({ step: atStep(), ...(ui.help === "bojan" ? { who: "bojan" } : {}), ...(moment() === "ask" ? { round: room.name, question: question().id } : {}), ...(ui.needs ? { need: ui.thing || "" } : atStep() === "plan" ? { doc: ui.doc || papersThere()[0] || "" } : atStep() === "build" ? { milestone: openMilestone()?.id ?? "" } : {}) });
 /* Where there's no room beside the text, the board opens over it */
 function showBoard(on) { ui.boarded = on; document.body.classList.toggle("boarded", on); }
-function drawLines() { const box = $(".lines", helpBox); if (!box || !question()) return; const html = screens.lines(); if (box.dataset.now === html) return; const low = box.dataset.now !== undefined; box.dataset.now = html; box.innerHTML = html; if (low) box.scrollTop = box.scrollHeight; }
+function drawLines() {
+  drawAsk(); const box = $(".lines", helpBox); if (!box || (ui.help === "what" && !question())) return; const html = screens.lines(); if (box.dataset.now === html) return;
+  /* A new question goes to the top, and its answer grows under it. Nothing moves while somebody reads */
+  const many = $$(".mine", box).length, had = box.contains(document.activeElement) && document.activeElement.dataset.do; box.dataset.now = html; box.innerHTML = html; if ($$(".mine", box).length > many) toNewest(box); if (had) $(`[data-do="${CSS.escape(had)}"]`, box)?.focus({ preventScroll: true });
+}
 
 /** What they want changed goes to the agent: an earlier answer, a document, a milestone, or a thing they've done */
 async function change(what, text) { const [kind, id] = what.split(":"), slash = what.indexOf("/"), about = kind === "doc" ? { doc: id } : kind === "m" ? { milestone: id } : kind === "need" ? { need: id } : { round: what.slice(0, slash), question: what.slice(slash + 1) }; const r = await post("change", { ...about, words: text }); if (r.error) tell(r.error === "gone" ? t.gone : r.error); else happen({ keys: [what] }, t.gotIt); return !r.error; }
@@ -106,7 +119,10 @@ Object.assign(actions, {
   different() { put(question(), { own: true, picks: [] }); draw(); typeIn(); },
   picks() { const all = pickable(); for (const q of all) put(q, { picks: [...q.pick], words: "", own: false, taken: true }, 1); save(); draw(); happen({ keys: all.map(keyOf) }, t.notedAll(all.length)); $(".foot .main", stage).focus({ preventScroll: true }); },
   take(id) { const q = questions().find((one) => one.id === id), on = isAnswered(q); put(q, { picks: on ? [] : [...q.pick], words: "", own: false, unsure: false, taken: false }); draw(); if (!on) note(q); $(`[data-do="take:${id}"]`, stage)?.focus({ preventScroll: true }); },
-  help: () => showHelp(!ui.help),
+  help: () => showHelp(ui.help === "what" || !question()?.explain ? "" : "what"), askAi: () => showHelp(ui.help === "ask" ? "" : "ask"), bojan: () => showHelp(ui.help === "bojan" ? "" : "bojan"), closeHelp() { const from = { what: ".what-is", bojan: "[data-do=bojan]" }[ui.help] ?? ".ask-ai"; showHelp(""); $(from, stage)?.focus(); },
+  async pass(id, el) { el.disabled = true; const r = await post("pass", { id }); if (r.error) { el.disabled = false; tell(r.error === "gone" ? t.gone : r.error); } },
+  /* Their yes, to the plan or to the tasks. The server looks once more whether there's anything to say yes to */
+  async yes(what, el) { el.disabled = true; const r = await post("yes", what === "plan" ? { plan: true } : { milestone: what }); if (r.error) { el.disabled = false; tell(r.error === "gone" ? t.gone : r.error); } else { happen({ keys: what === "plan" ? papersThere().map((id) => `doc:${id}`) : [] }, t.yesGot); say(t.yesGot); } },
   async send() { hushAll(); await save(); ui.m = openMilestone()?.id ?? ui.m; const r = await post("send"); if (r.missing) go(questions().findIndex((q) => q.id === r.missing[0])); },
 });
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-do]"); if (b && !b.disabled) press(b.dataset.do, b, e); });
@@ -123,13 +139,13 @@ document.addEventListener("input", (e) => {
 const land = (place, words) => { const q = questionOf(place), add = (old) => [old.trimEnd(), words].filter(Boolean).join(" "); if (q) { const a = answerOf(q); put(q, { words: add(a.words), own: q.kind !== "open" && !a.picks.length ? true : a.own, unsure: false, taken: false }); draw(); happen({ keys: [keyOf(q)], pin: q.n }, t.notedOwn); } else ui.drafts.set(place, add(ui.drafts.get(place) ?? "")); return true; };
 openVoices({ voice: () => room.voice, waits: () => room.talk.some((one) => one.voice && one.state !== "answered"), setUp: () => post("ask", { voice: true }), land });
 
-async function askSveta() { const f = $("textarea", helpBox), words = f.value.trim(); if (midway() || !words) return; f.value = ""; ui.drafts.delete("help"); $('[type="submit"]', helpBox).disabled = true; const r = await post("ask", { question: question().id, words }); if (r.error) { f.value = words; $('[type="submit"]', helpBox).disabled = false; } else f.focus(); }
-helpBox.addEventListener("submit", (e) => { e.preventDefault(); askSveta(); });
+async function askAi() { const f = $("textarea", helpBox), words = f.value.trim(); if (midway() || !words) return; f.value = ""; ui.drafts.delete("help"); $('[type="submit"]', helpBox).disabled = true; const r = await post("ask", { at: whereNow(), words }); if (r.error) { f.value = words; $('[type="submit"]', helpBox).disabled = false; } else f.focus(); }
+helpBox.addEventListener("submit", (e) => { e.preventDefault(); askAi(); });
 document.addEventListener("keydown", (e) => {
   if (e.isComposing || e.altKey) return;
   const typing = e.target.matches("textarea"), all = e.metaKey || e.ctrlKey, pressed = e.target.closest("button, a");
-  if (e.key === "Escape") { if (typing) e.target.blur(); else if (ui.boarded) actions.board(); else if (ui.help) { showHelp(false); $(".what-is", stage)?.focus(); } else if (ui.change) actions.noChange(); else if (ui.needs) actions.needs(); return; }
-  if (e.target.dataset?.place === "help") { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askSveta(); } return; }
+  if (e.key === "Escape") { if (typing) e.target.blur(); else if (ui.boarded) actions.board(); else if (ui.help) actions.closeHelp(); else if (ui.change) actions.noChange(); else if (ui.needs) actions.needs(); return; }
+  if (e.target.dataset?.place === "help") { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAi(); } return; }
   if (typing) { if (e.key !== "Enter" || !all) return; e.preventDefault(); if (ui.change) $('[data-do="sendChange"]:not(:disabled)', stage)?.click(); else if (shown.startsWith("ask") && isAnswered(question())) single() ? actions.send() : next(); return; }
   if (all) return;
   if (e.key === " " && !pressed) { e.preventDefault(); return actions.still(); }
@@ -141,21 +157,25 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* What the look pages show follows the files and what the agent says. A page somebody is typing on isn't drawn again under their fingers */
-const stageIs = () => JSON.stringify([shown, room.build, room.doing, room.look, room.listening, room.talk, here, wall]);
-let was = "", opened = false;
+const stageIs = () => JSON.stringify([shown, room.build, room.doing, room.look, room.listening, room.talk, room.design, here, wall]);
+let was = "", opened = false, drew = null;
+/* Bojan started, or his screens are ready. Somebody in the middle of a document stays in it, and hears it from the crew */
+function designNews(before) { const is = designIs(); if (drew !== null && is !== drew && ["draws", "yours"].includes(is)) { if (before === "plan" && ui.doc && ui.step === null && nowStep() === "design") ui.step = "plan"; const words = is === "draws" ? t.bojanStarts : t.newDesign; happen({ keys: [] }, words); say(words); } drew = is; }
+let stepWas = "";
 function refresh(force) { const now = stageIs(), other = `${moment()} ${atStep()} ${ui.change}` !== shown; if (force || other || (now !== was && !["ask", "intro", "list"].includes(moment()))) { if (force || other || !document.activeElement?.matches(".stage textarea")) draw(); } was = stageIs(); drawBar(); drawWall(); }
 listen(({ other, changed }) => {
   if (round()) speak(round().lang);
+  designNews(stepWas); stepWas = nowStep();
   if (other && round() && !room.sent) {
     /* Somebody who comes back goes on where they stopped */
     const some = questions().some(isAnswered), first = questions().indexOf(left()[0]);
-    Object.assign(ui, { at: single() ? "ask" : !some ? "intro" : first < 0 ? "list" : "ask", i: Math.max(0, first), help: false, step: null, needs: false, change: "", m: null }); showBoard(false); say(round().title);
+    Object.assign(ui, { at: single() ? "ask" : !some ? "intro" : first < 0 ? "list" : "ask", i: Math.max(0, first), step: null, needs: false, change: "", m: null }); showBoard(false); say(round().title);
   }
   if (changed) ui.i = Math.min(ui.i, questions().length - 1);
   refresh(other || changed); drawLines(); voiceNews();
 }, (news) => {
   /* loxper-studio plan: they came to see the plan, not to answer */
   if (!opened) { opened = true; if (new URLSearchParams(location.search).has("plan") && plan() && nowStep() !== "build" && nowStep() !== "design") ui.step = "plan"; }
-  refresh(); wallNews(news.was);
+  designNews(stepWas); stepWas = nowStep(); refresh(); wallNews(news.was);
 });
 small.addEventListener("change", () => { showBoard(false); drawWall(); });

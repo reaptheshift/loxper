@@ -4,11 +4,13 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { STUDIO } from "./app-folder.mjs";
+import { IN_PROJECT, STUDIO } from "./app-folder.mjs";
+import { openHelper, openTalk } from "./ask-ai.mjs";
 import { openBuild } from "./build.mjs";
-import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, sendFile, serve, TYPES, writeKey } from "./http.mjs";
+import { answer, bodyOf, bytesOf, dropKey, isAgent, json, keyFile, openPages, sendFile, serve, TYPES, writeKey } from "./http.mjs";
 import { cleanAnswer, currentRound, FOLDER, inShort, isAnswered, keepAnswers, readAnswers, saveRound } from "./questions.mjs";
 import { openPlaces } from "./places.mjs";
+import { readJson, roomOf } from "./requests.mjs";
 import { openVoice, TEN_MINUTES } from "./voice.mjs";
 import { placeOf, readWall } from "./wall.mjs";
 
@@ -28,7 +30,18 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   /* There's something to look at: the plan is written, or the tasks are. Until then the page says what the agent is doing */
   let look = !!now?.kept.read;
   let wall = readWall(project), seen = JSON.stringify(wall), wallNow = 1;
-  const places = openPlaces(project), pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell), build = openBuild(project, folder, tell);
+  const places = openPlaces(project), pages = openPages(() => state()), tell = () => pages.tell(), voice = openVoice(tell), build = openBuild(project, folder, tell), chat = openTalk(folder), helper = openHelper(project, tell);
+  /* Bojan is drawing from the moment the agent says so, or his folder is there, until the design is opened for them: by the agent, in a server of its own */
+  let draws = 0;
+  const opened = () => { const pid = readJson(keyFile(path.join(path.resolve(project), IN_PROJECT)), null)?.pid; return !!pid && pid !== process.pid; };
+  const design = () => { if (wall.design.open && (draws ? opened() : !chat.seen && (wall.design.tried || opened()))) { draws = 0; chat.seen = true; chat.keep(); } return { is: wall.design.confirmed ? "yes" : chat.seen ? "yours" : draws || wall.design.begun ? "draws" : "", since: draws || wall.design.since }; };
+  /* The design has a page of its own, and the agent may listen only here. Something that still waits there while nothing is being made means nobody listens */
+  const designFolder = path.join(path.resolve(project), IN_PROJECT); let nudged = "";
+  const unheard = () => {
+    if (!fs.existsSync(keyFile(designFolder))) return null;
+    const book = readJson(path.join(roomOf(designFolder), "requests.json"), null), item = book?.items?.find((i) => i.state === "asked"), what = book?.news?.confirmed ? "confirmed" : item?.id;
+    return what && what !== nudged && !book.items.some((i) => i.state === "working") ? { what, words: item?.words } : null;
+  };
   const lookAtRounds = () => {
     const before = now; now = currentRound(folder);
     if (now?.round && !now.wrong.length) shown = { name: now.name, round: placeOf(now.name, now.round) }; else if (shown && now?.name !== shown.name) shown = null;
@@ -39,9 +52,9 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   /* The wall follows the project's files: a milestone hangs there as soon as it's written */
   const lookAtWall = () => { const fresh = readWall(project), text = JSON.stringify(fresh); if (text === seen) return false; [wall, seen] = [fresh, text]; wallNow++; return true; };
   lookAtRounds();
-  const working = () => now?.kept.talk.find((t) => t.state === "working");
-  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, look, closed, wall: wallNow, voice: voice.state(), build: build.state(), project: path.basename(path.resolve(project)) });
-  const keep = () => { keepAnswers(folder, now.name, now.kept); tell(); };
+  const said = () => [...(now?.kept.talk ?? []), ...chat.talk], working = () => said().find((t) => t.state === "working");
+  const state = () => ({ name: shown?.name ?? "", round: shown?.round ?? null, answers: now?.kept.answers ?? {}, talk: now?.kept.talk ?? [], chat: chat.talk.slice(-30), design: design(), sent: !!now?.kept.sent, read: !!now?.kept.read, listening: waiting.length > 0 || !!working() || Date.now() - heard < 8000, doing, look, closed, wall: wallNow, voice: voice.state(), build: build.state(), project: path.basename(path.resolve(project)) });
+  const keep = () => { if (now) keepAnswers(folder, now.name, now.kept); chat.keep(); tell(); };
 
   let soon = 0;
   const watcher = fs.watch(folder, (_, file) => {
@@ -52,15 +65,19 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   let later = 0;
   const wallWatcher = fs.watch(path.join(path.resolve(project), "docs"), { recursive: true }, (_, file) => { if (file && !/^(plan|design|constitution|discovery[\\/]questions)([\\/]|$)/.test(file)) return; clearTimeout(later); later = setTimeout(() => lookAtWall() && tell(), 250); });
   wallWatcher.on("error", () => {});
-  /* Which task a robot has in its hands shows outside docs/, so while something is built we look again by ourselves */
-  const again = setInterval(() => { if (build.state().is === "works" && lookAtWall()) tell(); }, 5000); again.unref();
+  /* We also look again by ourselves: which task a robot has in its hands shows outside docs/, and the system sometimes forgets to tell about a new file */
+  let was = design().is;
+  const again = setInterval(() => { const news = lookAtWall(), is = design().is; if (news || is !== was) { was = is; tell(); } if (unheard()) hand(); }, Number(process.env.LOXPER_CLAUDE_EVERY) || 5000); again.unref();
 
   /* What the agent gets next: a mistake in its file, then what somebody asks, then the answers */
   function next() {
     if (now?.wrong?.length) return { problem: `docs/discovery/questions/${now.name}.json isn't shown yet:\n${now.wrong.map((w) => "- " + w).join("\n")}` };
-    const item = working() ?? now?.kept.talk.find((t) => t.state === "asked");
+    const item = working() ?? said().find((t) => t.state === "asked");
+    if (item?.where) { item.state = "working"; keep(); return { id: item.id, about: item.where, words: item.words, next: "Answer it in two to five plain sentences: loxper-studio ask done <id> \"…\". Then wait again." }; }
     if (item) { item.state = "working"; keep(); const q = now.round?.questions.find((one) => one.id === item.question); if (item.change?.about) return { id: item.id, ...item.change, words: item.words, next: `${item.change.next} Then: loxper-studio ask done <id> "…", and wait again.` }; if (item.change) return { id: item.id, about: "an earlier answer", ...item.change, words: item.words, next: "They want this answer changed. Put it into its file under the old one, with the date, and correct what was built on it. An approved milestone stays as it is: say what it would take. Then: loxper-studio ask done <id> \"…\", and wait again." }; return { id: item.id, about: item.voice ? "voice" : q ? `${q.n}. ${q.ask}` : "the whole round", words: item.words, next: item.voice ? "They want to speak their answers. See what's missing: loxper-studio ask voice" : "Answer it: loxper-studio ask done <id> \"…\". Then wait again." }; }
-    if (now?.kept.sent && !now.kept.read) { now.kept.read = true; keep(); return { answered: now.name, file: now.kept.file, answers: inShort(shown.round, now.kept.answers), asked: now.kept.talk.filter((t) => t.answer && !t.voice && !t.change).map((t) => `${t.question}: ${t.words}`), next: "Say what you're doing now (loxper-studio ask say \"…\"), write the next round, or end: loxper-studio ask close \"…\"." }; }
+    const there = unheard();
+    if (there) { nudged = there.what; return { about: "the design", ...(there.what === "confirmed" ? { confirmed: true } : { words: there.words }), next: "This came from the design's own page, and nobody listens there. Run loxper-studio wait in the background now: it gives you this with its id and its place. A change goes to Bojan (the designer). Then wait here again too, so both pages are heard." }; }
+    if (now?.kept.sent && !now.kept.read) { now.kept.read = true; keep(); return { answered: now.name, file: now.kept.file, answers: inShort(shown.round, now.kept.answers), asked: chat.talk.filter((t) => t.round === now.name && t.answer).map((t) => `${t.question}: ${t.words}`), next: "Say what you're doing now (loxper-studio ask say \"…\"), write the next round, or end: loxper-studio ask close \"…\"." }; }
     return null;
   }
   const hand = () => { if (!waiting.length) return; const given = next(); if (given) { heard = Date.now(); waiting.shift()(given); tell(); setTimeout(tell, 8200).unref(); } };
@@ -76,8 +93,9 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     const body = await bodyOf(req);
     if (way === "here") return json(res, { ok: true });
     if (way === "say" || way === "show") { doing = text(body.words, way === "show" ? 300 : 140); look = way === "show"; tell(); return json(res, { ok: true }); }
+    if (way === "draws") { draws = Date.now(); look = false; doing = ""; chat.seen = false; chat.keep(); tell(); return json(res, { ok: true }); }
     if (way === "done") {
-      const item = now?.kept.talk.find((t) => t.id === body.id && t.state === "working");
+      const item = said().find((t) => t.id === body.id && t.state === "working");
       if (!item) return answer(res, { error: "Nobody asked that, or it's answered already." });
       Object.assign(item, { state: "answered", answer: text(body.words, 4000) }); heard = Date.now(); keep(); setTimeout(tell, 8200).unref();
       return json(res, { ok: true });
@@ -90,8 +108,19 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     const paper = wall.docs.find((d) => d.id === doc), n = wall.plan?.needs.find((one) => one.id === need), m = wall.plan?.milestones.find((one) => one.id === milestone);
     if (paper || (doc === "ms" && wall.plan)) return { key: `doc:${doc}`, change: { about: "the plan", file: paper?.file ?? "docs/plan/PLAN.md", next: "They read it and say what's wrong. Correct it there and everywhere it's repeated. An approved milestone stays as it is: say what the change would take." } };
     if (n) return { key: `need:${n.id}`, change: { about: "needed from them", item: `${n.id} ${n.name}`, file: "docs/plan/PREREQUISITES.md", next: `They say it's done. Don't take anybody's word for it: launch the \`prerequisite-verifier\` agent with “${n.id}”. It checks every step, writes what it found on the item, and ticks it only when all of it works. Tell them in plain words what works and what's still missing. A key or a password never goes through this page.` } };
-    if (m) return { key: `m:${m.id}`, change: { about: m.id, milestone: m.title, next: m.state === "built" || m.state === "done" ? "They tried it and found this. Take it like anything they find on their tour (/qa)." : "It's about this milestone's tasks. Correct them, or say why they're right. Their yes to it is given in the chat, never here." } };
+    if (m) return { key: `m:${m.id}`, change: { about: m.id, milestone: m.title, next: m.state === "built" || m.state === "done" ? "They tried it and found this. Take it like anything they find on their tour (/qa)." : "It's about this milestone's tasks. Correct them, or say why they're right. Their yes to it comes from Approve on the page or from the chat, never from these words." } };
     return null;
+  };
+  /* Where somebody is when they ask, in words for whoever answers */
+  const STEP = { idea: "their idea", rules: "how the app works", plan: "reading the plan", design: "the design", build: "the build" };
+  const placeOfAsking = ({ at = {} }) => {
+    const q = shown && at.round === shown.name ? shown.round.questions.find((one) => one.id === at.question) : null, paper = wall.docs.find((d) => d.id === at.doc), m = wall.plan?.milestones.find((one) => one.id === at.milestone), n = wall.plan?.needs.find((one) => one.id === at.need);
+    if (q) { const mine = now.kept.answers[q.id]; return { question: q.id, where: `${q.n}. ${q.ask}`, more: [q.say, ...q.options.map((o) => `${o.id}) ${o.label}${o.say ? `: ${o.say}` : ""}${q.pick.includes(o.id) ? " (recommended)" : ""}`), q.why && `Recommended because ${q.why}`, q.explain, mine && isAnswered(q, mine) && `They answered: ${[...(mine.picks ?? []), mine.words].filter(Boolean).join(" ")}`].filter(Boolean).join("\n") }; }
+    if (n) return { question: "", where: `Needed from them: ${n.id} ${n.name}`, more: "It's in docs/plan/PREREQUISITES.md, and its guide may be in docs/plan/guides/." };
+    if (paper) return { question: "", where: `Reading ${paper.file}`, more: "" };
+    if (m) return { question: "", where: `Milestone ${m.id} ${m.title}`, more: "It's in docs/plan/." };
+    if (at.step === "design") return { question: "", where: "The design", more: { draws: `Bojan is drawing right now, since ${new Date(design().since).toTimeString().slice(0, 5)}, and it isn't open for them yet. ${wall.design.screens ? `His list has ${wall.design.screens} screens.` : "He hasn't written his list of screens yet."}`, yours: "It's open for them to look at, and not confirmed yet.", yes: "They confirmed it." }[design().is] ?? "Nothing is drawn yet." };
+    return { question: "", where: `At the step: ${STEP[at.step] ?? "planning"}`, more: "" };
   };
   /* While a round is shown, only that round takes answers: one that was sent is part of the project */
   const open = (name) => (now && shown && name === now.name && name === shown.name && !now.kept.sent ? shown.round : null);
@@ -113,6 +142,39 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
       return answer(res, await build.start(start.run).catch((e) => ({ error: e.message })));
     }
     if (way === "attach") return answer(res, await build.open().catch((e) => ({ error: e.message })));
+    if (way === "ask") {
+      const words = text(body.words, 2000);
+      if (body.voice) {
+        if (!now) return answer(res, { error: "That isn't here any more." });
+        if (!now.kept.talk.some((t) => t.voice && t.state !== "answered")) { now.kept.talk.push({ id: "v" + Date.now().toString(36), question: "", words: "I'd like to speak my answers. Set it up on this computer, please.", voice: true, state: "asked", answer: "" }); keep(); hand(); }
+        return json(res, { ok: true });
+      }
+      if (!words) return answer(res, { error: "Nothing was written." });
+      lookAtWall();
+      const { where, more, question } = placeOfAsking(body), before = chat.talk.filter((t) => t.state === "answered"), item = { id: "a" + Date.now().toString(36) + chat.talk.length, round: question ? now.name : "", question, where, words, state: "thinking", doing: "", answer: "", change: "", ...(body.at?.who === "bojan" && { who: "bojan" }) };
+      chat.talk.push(item); keep(); json(res, { ok: true });
+      /* Claude Code couldn't: then the agent that plans gets it, as soon as it listens */
+      const good = await helper.answer(item, { where: `${where}\n${more}`, before: before.filter((t) => t.who === item.who), bojan: !!item.who }); if (over) return;
+      Object.assign(item, good ? { state: "answered", doing: "" } : { state: "asked", doing: "", answer: "", change: "" }); keep(); if (!good) hand();
+      return;
+    }
+    /* Something they decided while asking. Only what the answer offered goes on, word for word as they saw it */
+    if (way === "pass") {
+      const item = chat.talk.find((t) => t.id === body.id && t.change && !t.passed);
+      if (!item || !now) return answer(res, { error: "That isn't here any more." });
+      item.passed = true;
+      now.kept.talk.push({ id: "p" + Date.now().toString(36), question: "", words: item.change, state: "asked", answer: "", key: `ask:${item.id}`, change: { about: "something they decided while asking", asked: item.words, next: "They saw these words and pressed Change it. Put it where it belongs, and everywhere it's repeated: the answer's file with the date, the documents, the plan. An approved milestone stays as it is: say what the change would take." + (item.who ? " It's about the design, so it's for Bojan: a message to the designer that's drawing, or a new one with requests." : "") } });
+      keep(); hand(); return json(res, { ok: true });
+    }
+    /* Their yes, with a button of its own. The agent does what it does for “approved” in the chat */
+    if (way === "yes") {
+      lookAtWall(); const all = wall.plan?.milestones.filter((m) => m.state === "yours").map((m) => m.id) ?? [], which = body.plan ? (wall.plan && !wall.plan.approved && !wall.plan.yes ? ["plan"] : []) : body.milestone === "all" ? all : all.filter((id) => id === body.milestone);
+      const waits = which.filter((id) => !now?.kept.talk.some((t) => t.yes?.includes(id) && t.state !== "answered"));
+      if (!waits.length || !now) return answer(res, { error: "There's nothing here to approve now." });
+      const plan = body.plan, late = plan && ["draws", "yours"].includes(design().is);
+      now.kept.talk.push({ id: "y" + Date.now().toString(36), question: "", words: "approved", yes: waits, state: "asked", answer: "", key: `yes:${waits.join(",")}`, change: { about: "their yes", approves: plan ? "the plan" : waits.join(", "), next: `They pressed Approve on the page. It's their yes, the same as “approved” in the chat. ${!plan ? "Do what /plan-milestone says in § 6 for it, for these milestones." : late ? "They haven't confirmed the screens yet, so it's a yes to what the plan says now: add ` · **Yes:** <today's date>, before the screens` to PLAN.md's status line and leave it 🟡 Draft. When they've confirmed the design, correct the plan by the screens, tell them what changed, and set it to 🔵 Approved without asking again, unless something changed that they didn't ask for." : "The screens of this app are still ahead (/plan-project, step 5b)? Then add ` · **Yes:** <today's date>, before the screens` to PLAN.md's status line, leave it 🟡 Draft, and set it to 🔵 Approved without asking again once they've confirmed the design. Otherwise do what /plan-project says in § 6 for it, and go on."}` } });
+      keep(); hand(); return json(res, { ok: true });
+    }
     if (way === "change") {
       const words = text(body.words, 2000), round = wall.rounds.find((r) => r.name === body.round), q = round?.questions.find((one) => one.id === body.question), other = about(body);
       if ((!q && !other) || !now) return answer(res, { error: "That isn't here any more." });
@@ -127,13 +189,6 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     if (way === "answers") {
       for (const q of round.questions) if (body.answers && Object.hasOwn(body.answers, q.id)) now.kept.answers[q.id] = cleanAnswer(q, body.answers[q.id]);
       keep(); return json(res, { ok: true });
-    }
-    if (way === "ask") {
-      const words = text(body.words, 2000), q = round.questions.find((one) => one.id === body.question);
-      if (!words && !body.voice) return answer(res, { error: "Nothing was written." });
-      if (body.voice && now.kept.talk.some((t) => t.voice && t.state !== "answered")) return json(res, { ok: true });
-      now.kept.talk.push({ id: "t" + (now.kept.talk.length + 1), question: q?.id ?? "", words: words || "I'd like to speak my answers. Set it up on this computer, please.", voice: !!body.voice, state: "asked", answer: "" });
-      keep(); hand(); return json(res, { ok: true });
     }
     if (way === "send") {
       const missing = round.questions.filter((q) => !isAnswered(q, now.kept.answers[q.id]));
@@ -160,6 +215,6 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   const server = await serve({ agent, page, file }, asked);
   writeKey(folder, { port: server.port, token });
   let over = false;
-  const close = () => { if (over) return; over = true; clearTimeout(later); clearInterval(again); pages.close(); watcher.close(); wallWatcher.close(); places.close(); build.close(); server.close(); dropKey(folder); onClosed(); };
+  const close = () => { if (over) return; over = true; clearTimeout(later); clearInterval(again); pages.close(); watcher.close(); wallWatcher.close(); places.close(); build.close(); helper.close(); server.close(); dropKey(folder); onClosed(); };
   return { port: server.port, address: server.address, close, problem: () => now?.wrong?.join("\n") ?? "" };
 }

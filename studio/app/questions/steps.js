@@ -5,6 +5,12 @@ import { answerOf, isAnswered, question, questions, room, round, ui, wall } from
 export const STEPS = ["idea", "rules", "plan", "design", "build"], PAPERS = ["product", "tech", "data", "look"];
 export const plan = () => wall.plan, docs = () => wall.docs, needs = () => plan()?.needs ?? [], milestones = () => plan()?.milestones ?? [], milestone = (id) => milestones().find((m) => m.id === id);
 export const isBuilt = (m) => ["built", "done"].includes(m.state), nextUp = () => { const by = (...states) => milestones().find((m) => states.includes(m.state)); return by("work") ?? by("yours") ?? by("built") ?? by("ready", "waits", "later"); }, counted = (m) => m.tasks.filter((x) => x.state === "built").length, openNeeds = () => needs().filter((n) => !n.done);
+/** The design: "" not yet, "draws" while Bojan is at it, "yours" when it's open for them, "yes" after Confirm */
+export const designIs = () => room?.design?.is ?? "";
+/** They pressed Approve, and the agent hasn't written it down yet, or the plan waits for the screens. id: plan, or a milestone */
+export const saidYes = (id) => (id === "plan" && !!plan()?.yes) || room.talk.some((one) => one.yes?.includes(id) && one.state !== "answered");
+/** Milestones whose tasks wait for a yes */
+export const waitsForYes = () => milestones().filter((m) => m.state === "yours" && !saidYes(m.id));
 /** Is somebody being asked right now */
 export const asking = () => !!round() && !room.sent && !room.closed;
 /** The question is on the screen now, not another step */
@@ -15,14 +21,14 @@ const lastSent = () => wall.rounds.at(-1), begun = () => !!plan() && (plan().app
 export function nowStep() {
   if (asking()) return round().step;
   if (begun()) return "build";
-  if (wall.design.open && !wall.design.confirmed && plan()) return "design";
+  if (["draws", "yours"].includes(designIs()) && plan()) return "design";
   /* While the plan is being written, its papers come one by one */
   const last = lastSent(); if (plan() || (last?.step === "rules" && docs().some((d) => d.now > Date.parse(last.sent)))) return "plan";
   return last?.step === "rules" ? "rules" : "idea";
 }
 export const atStep = () => ui.step ?? nowStep();
-export const steps = () => STEPS.filter((id) => id !== "design" || wall.design.open || !begun());
-export const canOpen = (id) => ({ idea: true, rules: wall.rounds.some((r) => r.step === "rules") || (asking() && round().step !== "idea") || !!plan(), plan: !!plan() || nowStep() === "plan", design: wall.design.open, build: begun() || nowStep() === "build" })[id];
+export const steps = () => STEPS.filter((id) => id !== "design" || designIs() || !begun());
+export const canOpen = (id) => ({ idea: true, rules: wall.rounds.some((r) => r.step === "rules") || (asking() && round().step !== "idea") || !!plan(), plan: !!plan() || nowStep() === "plan", design: !!designIs(), build: begun() || nowStep() === "build" })[id];
 /** Nobody is asked anything, and there's nothing to look at yet: the agent is at work */
 export const busy = () => !asking() && !room.closed && !room.look;
 

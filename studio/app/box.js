@@ -4,7 +4,8 @@ import { cam, onMove, view } from "./camera.js";
 import { robot } from "./crew.js";
 import { asking, focusWords, onAsk, redrawAsk, send, write } from "./ask.js";
 import { frame as live, onSize, zoomOfLive } from "./live.js";
-import { requestOf } from "./room.js";
+import { requestOf, room } from "./room.js";
+import { rich } from "./rich.js";
 import { DESIGNER, onView, ui } from "./state.js";
 import { answerTo, DOTS, isSend, markWords, targetLine, typing, UNHEARD } from "./words.js";
 
@@ -16,14 +17,14 @@ function draw() {
   const on = isOpen(), was = !box.hidden;
   box.hidden = !on; document.body.classList.toggle("boxing", on);
   if (!on) { drawn = box.innerHTML = ""; return; }
-  const { target, sent, kept, unheard, problem } = asking, item = sent && requestOf(sent), busy = item?.state === "working", now = [target.route, target.path, sent, kept, item?.state, item?.now, unheard, problem].join("|");
+  const { target, sent, kept, unheard, problem } = asking, item = sent && requestOf(sent), busy = ["working", "heard"].includes(item?.state), now = [target.route, target.path, sent, kept, item?.state, item?.now, item?.answer, item?.doing, room.listening, unheard, problem].join("|");
   if (now !== drawn) {
     drawn = now;
     const { says, undo } = item ? answerTo(item, item.id) : {}, more = (text) => `<button type="button" data-do="more">${text}</button>`;
     box.innerHTML = `<span class="stands ${busy ? "paints" : "blinks"}">${robot("bojan", busy ? ["work", "work2"] : ["rest", "blink"])}</span>${targetLine(true)}
-      ${item ? `<div class="said"><p>${esc(item.words)}</p><p class="says" role="status">${esc(says)}${busy ? DOTS : ""}</p><div>${undo}${more("Ask for something else")}</div></div>`
-        : kept ? `<div class="said"><p class="says" role="status">Kept as note ${kept.slice(1)}. It goes into the plan.</p><div>${more("Write something else")}</div></div>`
-        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div>${more("Back to my words")}</div></div>` : `${typing("box")}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
+      ${item ? `<div class="said"><p>${esc(item.words)}</p><div class="says" role="status">${rich(says)}${busy ? DOTS : ""}</div><div class="does">${undo}${more("Ask for something else")}</div></div>`
+        : kept ? `<div class="said"><p class="says" role="status">Kept as note ${kept.slice(1)}. It goes into the plan.</p><div class="does">${more("Write something else")}</div></div>`
+        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div class="does">${more("Back to my words")}</div></div>` : `${typing("box")}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
     if (!item && !unheard && !kept) focusWords(box);
   } else if (!item && !unheard && !kept) { const field = $("textarea", box); if (field && field.value !== asking.words) { field.value = asking.words; markWords(box); } }
   place();

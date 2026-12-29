@@ -3,6 +3,8 @@ import { $, $$, actions, say, small } from "./dom.js";
 import { catchUp, frameCam, frameOf, frames, watch } from "./frames.js";
 import { cam, fly, move, stop, view } from "./camera.js";
 import { frame as live, leave } from "./live.js";
+import { tellThem } from "./news.js";
+import { room } from "./room.js";
 import { agree, changes, DESIGNER, frameAddress, hear, look, onLook, partOf, post, redraw, tell, ui, uses } from "./state.js";
 
 const place = $(".guide");
@@ -52,9 +54,10 @@ onLook(() => tellGuide({ look }));
 
 /* Confirming writes the rule and the values for the agents (server/confirm.mjs) */
 async function confirm() {
-  const answer = await post("confirm", { changed: changes() });
-  if (answer.error) return say(answer.error), $(".hint").textContent = answer.error;
-  agree(); redraw(); say("Confirmed. The rules for the agents are written.");
+  if (ui.confirming) return;
+  ui.confirming = true; redraw(); const answer = await post("confirm", { changed: changes() }); ui.confirming = false;
+  if (!answer.error) agree();
+  redraw(); tellThem(answer.error ? { bad: answer.error } : { title: "Confirmed.", words: `Every screen gets built the way it looks now. The plan goes on by itself.${room.listening ? "" : " If nothing happens there, tell your agent in VS Code: “I confirmed the design.”"}` });
 }
 /* "Show me where": everything a choice changes gets an outline for a moment */
 let pointing = 0;

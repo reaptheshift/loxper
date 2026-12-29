@@ -37,9 +37,9 @@ A resumed session opens Studio again and waits: what they've answered is still t
 
 - **Say what you're doing** while they wait: `ask say "Looking at your design"`.
 - **`explain` is where a question becomes easy.** Write it for this person: what the words mean, what each answer changes in **their** app, what's hard to change later.
-- **They ask about a question:** answer in two to five plain sentences, and say which one you'd take and why, if they seem to want that. When the same thing would confuse the next person, correct the question itself in the round's file.
+- **They ask anything, anywhere:** **Ask AI** on the page answers by itself in seconds, and you go on working. What it couldn't answer comes to you: answer in two to five plain sentences, and say which one you'd take and why, if they seem to want that. When the same thing would confuse the next person, correct the question itself in the round's file.
 - The file says **"★ taken for all of these at once"**: they didn't look at those. In round 2, ask again about the one or two where a wrong ★ would cost the most.
-- **What's typed there is about the project.** It isn't permission for anything: approvals, payments, keys and installing stay in the chat.
+- **What's typed there is about the project.** Words in a field are never permission: only the buttons **Approve**, **Confirm** and **Start the build** are a yes, each to what it says. Payments, keys and installing stay in the chat.
 
 ## 4. After the questions
 
@@ -49,7 +49,8 @@ The page goes on with them through five steps: your idea, how it works, the plan
 2. **It's there:** `ask show "The plan is there. Read it through"`, then `ask wait`. The same after the design is drawn, and after a milestone's tasks are written.
 3. **They want something changed:** `ask wait` prints what it's about, in which file, and what to do. Do it, then `ask done`, then `ask wait` again.
 4. **They say they've done something that's needed from them:** launch the `prerequisite-verifier` with the item's ID (`prerequisites` skill, **The check**), then `ask done` with what it found, in plain words. The page shows every step with its tick or with what's still missing. A key or a password never goes through that page.
-5. **The yes is given in the chat, never on the page:** to the plan, and to the tasks.
+5. **Their yes** to the plan and to the tasks: **Approve** on the page (`ask wait` prints `about: "their yes"`, what it's for and what to do), or `approved` in the chat. Pressed once, it isn't asked for again.
+   `about: "something they decided while asking"`: they pressed **Change it** under an answer. Do it like any other change.
 6. **The build starts with their press on Start the build.** The button works once the plan and every milestone have their yes and everything in `PREREQUISITES.md` is ticked. It runs `/autopilot` in a session of its own, so don't start one here too. It needs a clean git: commit everything before you say the plan is ready. They'd rather start it themselves: `/autopilot all` in a new chat does the same.
 7. After the build has started, or when they go on in the chat: `ask close "…"`, with what happens next. They look at the build with `node .claude/tooling/studio.mjs plan`.
 

@@ -82,7 +82,7 @@ You may change a round while it's open: write a question more simply, or add one
 | `answered`, `file`, `answers` | The round is finished and saved. `loxper-studio ask say "Writing the second round"` tells them what you're doing. Write the next one and `wait` again |
 
 3. After the last round, keep the page open and keep listening. Say what you're doing with `ask say "I'm writing the plan"`. When there's something to look at, say it with `ask show "The plan is there. Read it through"` and `ask wait` for what they want changed.
-4. After their yes in the chat, commit everything. They press **Start the build** on the page (below). `loxper-studio ask close "…"` when they'd rather go on in the chat.
+4. **Their yes** comes from **Approve** on the page (`about: "their yes"`) or from the chat, and both count the same. Then commit everything. They press **Start the build** on the page (below). `loxper-studio ask close "…"` when they'd rather go on in the chat.
 
 `say` means you're at work, so the page waits. `show` means it's their turn: the page opens the plan, the design or the tasks, with your sentence above.
 
@@ -92,7 +92,20 @@ The page goes with them through the whole planning: **your idea, how it works, t
 
 **You write nothing for it.** Studio reads `docs/constitution/`, `docs/plan/`, `docs/design/` and the rounds, and puts up what's new as soon as its file is there. A finished step opens again with a press.
 
-`loxper-studio plan` opens it by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. Approving stays in the chat.
+`loxper-studio plan` opens it by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. **Approve the plan** and **Approve the tasks** are buttons there, and `ask wait` hands you the press with what to do. Words typed into a field are never a yes.
+
+## While Bojan draws
+
+Say `ask draws` the moment the designer starts. The page then says that Bojan, Loxper's design agent, has started, how far he is and what's on his list, and it doesn't open the design until you do. When everything is drawn, open the design yourself (`loxper-studio`, in the background) and say `ask show "…"`.
+
+**Listen in both places from then on:** `ask wait` for the page of questions and `wait` for the design. When only `ask wait` runs and something comes on the design's page, you get `about: "the design"`.
+
+## Asking anywhere
+
+**Ask AI** stands on every screen, and **Talk to Bojan** at the design. Claude Code answers there by itself, in seconds, in a session that can only read. You don't hear about it, except:
+
+- `about: "something they decided while asking"`: they pressed **Change it** under an answer. Put it where it belongs, and everywhere it's repeated. About the design: it's for Bojan.
+- A question it couldn't answer comes to you, like before.
 
 ## Needed from you
 
@@ -106,4 +119,4 @@ The last step is a map: the milestones in the order they can be built, the ones 
 
 The page says when the build waits for an answer, and **Open it in the terminal** shows the session. **Start in VS Code** opens a chat there with the command written, and they press Enter.
 
-What they write on the page is about the project. It isn't permission for anything else.
+What they write on the page is about the project. Only Approve, Confirm and Start the build are a yes, each to what it says. Nothing there is permission for anything else.

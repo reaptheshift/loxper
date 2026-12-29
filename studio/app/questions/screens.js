@@ -1,11 +1,12 @@
 /* The left side: the one thing to do now. A question, the list of all of them, what they've said already, the plan, the design, a milestone, or
    what's needed from them. What it's about stands on the board (wall.js) */
 import { esc } from "../dom.js";
-import { logo } from "../crew.js";
+import { logo, robot } from "../crew.js";
 import { icon } from "../icons.js";
 import { answerOf, here, isAnswered, left, pickable, question, questions, room, round, single, ui, wall } from "./state.js";
-import { answers, atStep, busy, canOpen, canSay, counted, docs, isBuilt, inTheWay, milestone, milestones, needs, nowStep, onQuestion, openMilestone, openNeeds, plan, start, steps, talkOf } from "./steps.js";
+import { answers, atStep, busy, canOpen, canSay, counted, designIs, docs, isBuilt, inTheWay, milestone, milestones, needs, nowStep, onQuestion, openMilestone, openNeeds, plan, saidYes, start, steps, talkOf, waitsForYes } from "./steps.js";
 import { serviceIcon } from "./services.js";
+import { linked, rich } from "../rich.js";
 import { voiced } from "../voice.js";
 import { t } from "./words.js";
 
@@ -16,11 +17,14 @@ const button = (kind, what, words, more = "") => `<button type="button" class="$
 /* ---- The bar on top: the five steps, and what's needed from them, which is no step */
 export function bar() {
   const at = atStep(), now = steps().indexOf(nowStep()), wait = openNeeds().length;
-  return `<span class="home">${logo()}<span>Studio</span></span><ol>${steps().map((id, n) => { const on = id === at && !ui.needs, over = n < now || (id === "build" && milestones().length > 0 && milestones().every(isBuilt)); return `<li><button type="button" data-do="step:${id}" class="${canOpen(id) ? "past" : ""}" ${on ? 'aria-current="step"' : ""} ${canOpen(id) ? "" : "disabled"}>${over ? icon("tick") : ""}<span>${t.steps[id]}</span></button></li>`; }).join("")}</ol>${needs().length ? `<button type="button" class="yours" data-do="needs" aria-pressed="${ui.needs}"><span>${t.needed}</span>${wait ? `<i>${wait}</i>` : icon("tick")}</button>` : ""}`;
+  return `<span class="home">${logo()}<span>Studio</span></span><ol>${steps().map((id, n) => { const on = id === at && !ui.needs, over = n < now || (id === "build" && milestones().length > 0 && milestones().every(isBuilt)); return `<li><button type="button" data-do="step:${id}" class="${canOpen(id) ? "past" : ""}" ${on ? 'aria-current="step"' : ""} ${canOpen(id) ? "" : "disabled"}>${over ? icon("tick") : ""}<span>${t.steps[id]}</span>${id !== "design" || on ? "" : designIs() === "draws" ? DOTS : designIs() === "yours" ? `<i class="new"></i>` : ""}</button></li>`; }).join("")}</ol>${needs().length ? `<button type="button" class="yours" data-do="needs" aria-pressed="${ui.needs}"><span>${t.needed}</span>${wait ? `<i>${wait}</i>` : icon("tick")}</button>` : ""}`;
 }
 
+/* On every screen, always in the same place. A dot says that an answer came while the panel was closed */
+export const unheard = () => room.chat.some((one) => one.state === "answered" && !ui.heard?.has(one.id));
+const askButton = () => `<button type="button" class="ask-ai ${unheard() ? "came-in" : ""}" data-do="askAi" aria-expanded="${ui.help === "ask"}">${icon("sparkle")}<span>${t.askAi}</span></button>`;
 /* ---- One page of the left side. more says what of the step it is, side is what stands at the end of that line */
-const page = ({ kind = t.steps[atStep()], more = "", side = "", title, body = "", foot = "", id = "" }) => `<div class="ask ${id}"><main class="question"><div class="turn"><div class="kind"><b>${esc(kind)}</b><span class="more">${more}</span>${side}<button type="button" class="quiet to-board" data-do="board">${icon("pin")}<span>${t.seeBoard}</span></button></div><h1 tabindex="-1">${esc(title)}</h1>${body}</div></main><footer class="foot">${foot}</footer></div>`;
+const page = ({ kind = t.steps[atStep()], more = "", side = "", title, body = "", foot = "", id = "" }) => `<div class="ask ${id}"><main class="question"><div class="turn"><div class="kind"><b>${esc(kind)}</b><span class="more">${more}</span>${side}${here && !room.closed ? askButton() : ""}<button type="button" class="quiet to-board" data-do="board">${icon("pin")}<span>${t.seeBoard}</span></button></div><h1 tabindex="-1">${esc(title)}</h1>${body}</div></main><footer class="foot">${foot}</footer></div>`;
 const goOn = () => (ui.step || ui.needs || ui.change ? main("on", asking() ? t.toQuestions : t.goOn) : ""), asking = () => !!round() && !room.sent && !room.closed;
 /** Between two rounds, and at the end */
 export const big = (title, words, { working = false } = {}) => page({ title, body: lead(`<span>${esc(words)}</span>${working ? DOTS : ""}`, 'aria-live="polite"'), foot: "" });
@@ -59,14 +63,21 @@ export function foot() {
 export function ask() {
   const q = question(), a = answerOf(q), n = questions().length, { kind, more } = about(q);
   return page({ kind, id: ui.help ? "helped" : "", more: [more, single() ? "" : `<span class="count">${t.of(ui.i + 1, n)}</span>`].filter(Boolean).join(" · "), side: single() ? "" : `<button type="button" class="quiet" data-do="list">${icon("list")}<span>${t.answers}</span></button>`, title: q.ask,
-    body: `${lead(esc(q.say))}${q.kind === "read" ? "" : `<button type="button" class="quiet what-is" data-do="help" aria-expanded="${ui.help}">${icon("help")}<span>${q.explain ? t.what : t.talk}</span></button>`}${q.kind === "options" ? choices(q, a) : q.kind === "read" ? reading(q, a) : openly(q, a)}`, foot: foot() });
+    body: `${lead(esc(q.say))}${q.explain ? `<button type="button" class="quiet what-is" data-do="help" aria-expanded="${ui.help === "what"}">${icon("help")}<span>${t.what}</span></button>` : ""}${q.kind === "options" ? choices(q, a) : q.kind === "read" ? reading(q, a) : openly(q, a)}`, foot: foot() });
 }
 
-const answerLines = (talk) => talk.map((one) => `<div class="mine">${paragraphs(one.words)}</div><div class="hers">${one.answer ? paragraphs(one.answer) : room.listening || one.state === "working" ? `<p>${t.thinking}${DOTS}</p>` : `<p>${t.notNow}</p>`}</div>`).join("");
-/** What the explanation says, and what was asked and answered about this question */
-export const lines = () => { const q = question(); return `${q.explain ? `<div class="explain">${paragraphs(q.explain)}</div>` : ""}${answerLines(room.talk.filter((one) => one.question === q.id && !one.voice))}`; };
-export const help = () => `<header><h2>Sveta</h2><button type="button" class="quiet" data-do="help" aria-label="${t.closeHelp}">${icon("x")}</button></header><div class="lines" tabindex="0" aria-live="polite">${lines()}</div>
-  <form class="write">${field("help", t.askMe, 2, "", t.askMe)}<button type="submit" class="main" disabled>${t.sendAsk}</button></form>`;
+/* What came back is read as text: words in bold, lists, and addresses that open beside this page. Nothing else of it is ever a tag */
+/* What they decided while asking goes on only after a press, in the words they see */
+const offer = (one) => { const back = talkOf(`ask:${one.id}`).at(-1); return typeof one.change !== "string" || !one.change ? "" : `<div class="offer"><p>${esc(one.change)}</p>${one.passed ? `<p class="passed">${back?.answer ? esc(back.answer) : t.passed}</p>` : canSay(here) ? `<button type="button" class="main" data-do="pass:${one.id}">${t.changeIt}</button>` : ""}</div>`; };
+const reply = (one) => (one.answer ? rich(one.answer) + (one.state === "thinking" ? "" : offer(one)) : one.state === "thinking" || one.state === "working" || room.listening ? `<p>${one.doing === "web" ? t.lookingUp : one.doing === "files" ? t.readingIt : t.thinking}${DOTS}</p>` : `<p>${t.notNow}</p>`);
+const answerLines = (list) => list.map((one) => `<div class="mine">${paragraphs(one.words)}</div><div class="hers">${reply(one)}</div>`).join("");
+/** The explanation of a question with what was asked about it, or everything that was asked so far */
+export function lines() {
+  const q = ui.help === "what" ? question() : null, bojan = ui.help === "bojan", mine = q ? room.chat.filter((one) => one.round === room.name && one.question === q.id) : room.chat.filter((one) => !bojan || one.who === "bojan");
+  return `${q ? `<div class="explain">${paragraphs(q.explain)}</div>` : mine.length ? "" : `<p class="first-words">${bojan ? t.bojanFirst : t.askFirst}</p>`}${answerLines(mine)}`;
+}
+export const help = () => `<header>${ui.help === "bojan" ? robot("bojan", ["rest", "blink"], [0, 0, 19, 14]) : icon("sparkle")}<h2>${ui.help === "bojan" ? "Bojan" : t.askAi}</h2><button type="button" class="quiet" data-do="closeHelp" aria-label="${t.closeHelp}">${icon("x")}</button></header><div class="lines" tabindex="0" aria-live="polite">${lines()}</div>
+  <form class="write">${field("help", t.askMe, 1, "", t.askMe)}<button type="submit" class="main" disabled>${t.sendAsk}</button></form>`;
 
 /* ---- All the questions of a round. What isn't answered yet comes first, each with what we'd take and why, so it can be read through and taken at
    once. One that's taken here stays where it is, so nothing moves under somebody's finger */
@@ -95,18 +106,25 @@ export const said1 = (q) => (q.unsure ? t.unsure : [q.right ? t.confirmed : "", 
 const ICONS = { prd: "text", tech: "work", db: "box", ms: "map" };
 export const papersThere = () => [...docs().map((d) => d.id), ...(milestones().length ? ["ms"] : [])];
 function thePlan() {
-  const works = busy() && !plan()?.approved, there = papersThere(), open = ui.doc || (works ? "" : there[0]), state = plan()?.approved ? t.approved : t.draft;
-  const says = works ? `${esc(room.doing || t.writingSay)}${DOTS}` : room.doing && !ui.step ? esc(room.doing) : plan()?.approved ? t.approvedSay : wall.design.confirmed ? t.afterDesign : t.draftSay;
-  return page({ more: state, title: works ? t.writingPlan : wall.design.confirmed && !plan()?.approved ? t.isThisPlan : t.readPlan, body: `${lead(says, 'aria-live="polite"')}<div class="contents">${there.map((id) => `<button type="button" data-do="doc:${id}" aria-pressed="${id === open}">${icon(ICONS[id])}<span><b>${t.docs[id][0]}</b><span>${t.docs[id][1]}</span></span></button>`).join("")}</div>`,
-    foot: `${open && canSay(here) ? second(`change:doc:${open}`, t.wrongHere) : ""}${gap}${goOn()}` });
+  const p = plan(), works = busy() && !p?.approved && designIs() !== "draws", there = papersThere(), open = ui.doc || (works ? "" : there[0]), yes = !!p && !p.approved && saidYes("plan"), can = !!p && !p.approved && !yes && !works && milestones().length > 0;
+  const says = works ? `${esc(room.doing || t.writingSay)}${DOTS}` : yes ? `${wall.design.confirmed ? t.yesSay : t.yesEarly}${room.listening || p.yes ? "" : ` ${t.yesWaits}`}` : p?.approved ? t.approvedSay : wall.design.confirmed ? t.afterDesign : designIs() === "draws" ? t.draftDraws : room.doing && !ui.step ? esc(room.doing) : t.draftSay;
+  const go = goOn(), approve = can && canSay(here) ? main("yes:plan", t.approve) : "";
+  return page({ more: p?.approved ? t.approved : yes ? t.youSaidYes : t.draft, title: works ? t.writingPlan : wall.design.confirmed && !p?.approved && !yes ? t.isThisPlan : t.readPlan, body: `${lead(says, 'aria-live="polite"')}<div class="contents">${there.map((id) => `<button type="button" data-do="doc:${id}" aria-pressed="${id === open}">${icon(ICONS[id])}<span><b>${t.docs[id][0]}</b><span>${t.docs[id][1]}</span></span></button>`).join("")}</div>`,
+    foot: `${open && canSay(here) ? second(`change:doc:${open}`, t.wrongHere) : ""}${gap}${approve ? go.replace('class="main"', 'class="second"') : go}${approve}` });
 }
-const theDesign = () => page({ more: [wall.design.confirmed ? t.confirmedLook : "", wall.design.screens ? t.screens(wall.design.screens) : ""].filter(Boolean).join(" · "), title: t.lookAt, body: `${room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ? DOTS : ""}`, 'aria-live="polite"') : ""}${lead(wall.design.confirmed ? t.designYes : t.lookSay)}`, foot: `${goOn() ? goOn().replace('class="main"', 'class="second"') : ""}${gap}<a class="main" href="/design" target="_blank">${t.openDesign}</a>` });
+/* While Bojan draws, the page says so, and how far he is: what he reads, what he prepares, and the screens on his list */
+function drawing() {
+  const d = wall.design, at = d.screens ? 2 : d.begun ? 1 : 0, since = room.design.since ? new Date(room.design.since).toTimeString().slice(0, 5) : "";
+  return page({ more: since ? t.bojanSince(since) : "", title: t.bojanDraws, id: "drawing", body: `<div class="bojan"><span class="paints">${robot("bojan", ["work", "work2"])}</span><p>${t.bojanSay}</p></div>
+    <ol class="way" aria-live="polite">${t.bojanWay.map(([title, now], i) => `<li class="${i < at ? "ok" : i === at ? "at" : ""}"><span class="mark">${i < at ? icon("tick") : i + 1}</span><span><b>${title}${i === at ? DOTS : ""}</b>${i === at ? `<span>${i === 2 ? t.bojanList(d.screens) : now}</span>` : ""}</span></li>`).join("")}</ol>${room.doing && !room.look ? lead(esc(room.doing)) : ""}`, foot: `${second("step:plan", t.readMeanwhile)}${gap}${main("bojan", t.talkBojan)}` });
+}
+const theDesign = () => (designIs() === "draws" ? drawing() : page({ more: [wall.design.confirmed ? t.confirmedLook : "", wall.design.screens ? t.screens(wall.design.screens) : ""].filter(Boolean).join(" · "), title: t.lookAt, body: `${room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ? DOTS : ""}`, 'aria-live="polite"') : ""}${lead(wall.design.confirmed ? t.designYes : t.lookSay)}`, foot: `${goOn() ? goOn().replace('class="main"', 'class="second"') : second("bojan", t.talkBojan)}${gap}<a class="main" href="/design" target="_blank">${t.openDesign}</a>` }));
 
 /* A milestone that waits for them: its questions, their yes, or their tour. The rest of its way is the build's */
 function theMilestone(m) {
   const all = second("all", t.allMilestones), make = (title, says, foot = "") => page({ kind: t.milestone(m.id), more: esc(m.title), title, body: `${doing()}${says}`, foot: `${all}${gap}${foot || goOn()}` }), wrong = (words) => (canSay(here) ? second(`change:m:${m.id}`, words) : "");
   if (m.state === "later") return busy() && !ui.step && round()?.step === "build" ? make(t.plansTasks, lead(`${t.plansSay}${DOTS}`)) : make(t.laterTitle, lead(t.laterSay));
-  if (m.state === "yours") return make(t.yoursTitle, lead(t.yoursSay(m.tasks.length)), wrong(t.wrongHere));
+  if (m.state === "yours") return saidYes(m.id) ? make(t.youSaidYes, lead(`${t.yesSay}${room.listening ? "" : ` ${t.yesWaits}`}`)) : make(t.yoursTitle, lead(t.yoursSay(m.tasks.length)), `${wrong(t.wrongHere)}${canSay(here) ? main(`yes:${m.id}`, t.approveTasks(1)) : ""}`);
   if (m.state === "built") return make(t.builtTitle, lead(t.builtSay), wrong(t.found));
   return make(t.doneTitle(m.title), lead(t.doneSay));
 }
@@ -114,9 +132,11 @@ const doing = () => (room.doing && !ui.step ? lead(`${esc(room.doing)}${busy() ?
 const command = (words) => `<div class="command"><code>${esc(words)}</code><button type="button" class="second" data-do="copy:${esc(words)}">${t.build.copy}</button></div>`;
 /* Everything that has to be there before the button works. What's left comes first, and says what to do about it */
 function before(w) {
-  const rows = [["plan", !w.plan, t.build.plan, w.plan ? t.build.planSay : t.build.ok, "step:plan"], ["needs", !w.needs.length, t.build.needs, w.needs.length ? t.build.needsSay(w.needs.length) : t.build.needsOk, "needs"], ["tasks", !w.tasks.length, t.build.tasks, w.tasks.length ? t.build.tasksSay(w.tasks.join(", ")) : t.build.tasksOk, w.tasks.length ? `open:${w.tasks[0]}` : ""], ["yes", !w.yes.length && !w.tasks.length, t.build.yes, w.yes.length ? t.build.yesSay(w.yes.join(", ")) : w.tasks.length ? "" : t.build.ok, w.yes.length ? `open:${w.yes[0]}` : ""]].filter(([id]) => id !== "needs" || needs().length);
+  const rows = [["plan", !w.plan, t.build.plan, w.plan ? t.build.planSay : t.build.ok, "step:plan"], ["needs", !w.needs.length, t.build.needs, w.needs.length ? t.build.needsSay(w.needs.length) : t.build.needsOk, "needs"], ["tasks", !w.tasks.length, t.build.tasks, w.tasks.length ? t.build.tasksSay(w.tasks.join(", ")) : t.build.tasksOk, w.tasks.length ? `open:${w.tasks[0]}` : ""], ["yes", !w.yes.length && !w.tasks.length, t.build.yes, w.yes.length ? (waitsForYes().length ? t.build.yesSay(w.yes.join(", ")) : t.youSaidYes) : w.tasks.length ? "" : t.build.ok, w.yes.length ? `open:${w.yes[0]}` : ""]].filter(([id]) => id !== "needs" || needs().length);
   return `<ul class="before">${rows.map(([, ok, title, says, to]) => { const inside = `<span class="mark">${ok ? icon("tick") : ""}</span><span><b>${title}</b>${says ? `<span>${esc(says)}</span>` : ""}</span>`; return `<li class="${ok ? "ok" : ""}">${ok || !to ? `<div>${inside}</div>` : `<button type="button" data-do="${to}">${inside}${icon("next")}</button>`}</li>`; }).join("")}</ul>`;
 }
+/* Everything is planned and only their yes is missing: one press for all of it */
+const approveAll = () => { const all = waitsForYes(); return all.length && !start().waits.tasks.length && canSay(here) ? main("yes:all", t.approveTasks(all.length)) : ""; };
 /* The whole build: what's in the way, the button, and how it's going */
 function theBuild() {
   const s = start(), b = room.build, w = t.build, all = milestones().flatMap((m) => m.tasks), a = all.filter((x) => x.state === "built").length, make = (title, body, foot = "") => page({ more: esc(plan()?.title ?? ""), title, body: `${doing()}${body}`, foot: `${foot}${gap}${goOn().replace('class="main"', 'class="second"')}` });
@@ -129,7 +149,7 @@ function theBuild() {
   if (b.is === "waits") return make(w.waits, `${lead(w.waitsSay, 'aria-live="polite"')}${attach}`, main("attach", w.open));
   if (b.is === "over") return make(w.over, `${lead(w.overSay(a, all.length), 'aria-live="polite"')}${attach}`, main("attach", w.open) + again);
   if (hands.length) return make(w.works, `${lead(w.worksSay(a, all.length), 'aria-live="polite"')}${busyWith}`);
-  if (inTheWay()) return make(w.before, `${lead(w.beforeSay)}${before(s.waits)}`, main("build", w.start, "disabled"));
+  if (inTheWay()) return make(w.before, `${lead(w.beforeSay)}${before(s.waits)}`, approveAll() || main("build", w.start, "disabled"));
   const run = `/autopilot ${s.run}`, says = lead(w.readySay(s.tasks, s.milestones, s.first));
   if (!b.can) return make(w.ready, `${says}${lead(w.noClaude)}${command(run)}`);
   return make(w.ready, `${says}${lead(w.alone)}${ui.wrong ? `<p class="came wrong" role="alert">${esc(ui.wrong)}</p>` : ""}${lead(w.codeSay)}`, `${main("build", w.start)}<a class="second" href="vscode://anthropic.claude-code/open?prompt=${encodeURIComponent(run)}">${w.inCode}</a>`);
@@ -148,8 +168,6 @@ export function change() {
 }
 
 /* ---- What only they can do. It's a list of its own, apart from the questions, and the agent ticks it after it has checked */
-/* An address in a step opens beside this page. Everything else of it is only words */
-const linked = (text) => esc(text).replace(/https:\/\/[\w.-]*\w(?:\/[\w\-./?=%~+]*[\w\-/=%~+])?/g, (at) => `<a href="${at}" target="_blank" rel="noreferrer">${at.slice(8).replace(/\/$/, "")}</a>`);
 /* Every step has its own sign that it worked, and after a check what was found there */
 const step = (n) => (s, i) => { const found = n.checked?.steps[i + 1], is = n.done ? "yes" : found?.is ?? ""; return `${s.part ? `<li class="part">${esc(s.part)}</li>` : ""}<li class="${is}"><span class="mark">${is === "yes" ? icon("tick") : is === "no" ? icon("x") : i + 1}</span><span>${linked(s.text)}${s.see ? `<small>${t.youSee} ${esc(s.see)}</small>` : ""}${is === "no" ? `<em>${t.notYet}. ${esc(found.say)}</em>` : is === "you" ? `<em>${t.askYou}. ${esc(found.say)}</em>` : ""}</span></li>`; };
 function howTo(n) {

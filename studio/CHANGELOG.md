@@ -2,6 +2,18 @@
 
 What changed in each version of `loxper-studio`.
 
+## 0.2.1 · 2026-12-29
+
+- **Ask AI, on every screen of planning.** Ask about a question, the plan or a milestone and get the answer right there in seconds, also while your agent is busy. It knows your answers, looks things up on the web (is this internet address free?), and can't change anything. When you decide something, one press passes it on. It runs Claude Code on your computer, with your own plan.
+- **Talk to Bojan.** He answers by himself now, on the design's page and while he's still drawing, without "Listen to the Studio". A question gets an answer. A change gets his word on how he'll do it, and goes into his queue.
+- **Approve the plan with a button,** and the tasks too.
+- **You see that Bojan has started,** how far he is and which screens are on his list. The design opens when it's finished, and if you're already looking at it, it says that he's still drawing.
+- **Confirm says what it did,** and while something is being changed the button says that instead of doing nothing.
+- **Fixed:** no space between a checkbox, a radio button or a switch and its words. The colors for one part of a button or a card were shrunk to tiny dots. The chosen part stays marked in the list. Something asked on the design's page didn't reach an agent that listened only to the questions.
+- **Bojan has his colors** next to your app too.
+- **Speaking works at once when the model is already on your computer.** Studio first looks whether another app for speaking keeps Whisper Large V3 Turbo here (SpeakType, Handy, VoiceInk, MacWhisper, superwhisper), and uses it where it is. Nothing is downloaded or copied.
+- **When a download is needed, it says where it goes:** `~/.loxper/voice`, once for all your projects. `LOXPER_VOICE=<folder>` puts it somewhere else.
+
 ## 0.2.0 · 2026-12-29
 
 **Planning's questions, answered with a tap.** One question on a screen, in the browser, instead of typing `1: a` in a chat.

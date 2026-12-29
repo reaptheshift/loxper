@@ -572,6 +572,45 @@ And about the seven buttons in Studio's bar, after seeing them:
 - **Websites in Astro:** all pages first (`site-design` → `all-pages.md`), a page of its own that shows them on seven sizes, and a lock: pictures of every page on three sizes, compared by a program in seconds. Playwright's usual tolerance let a paler green through, so ours is ten times stricter.
 - **Not in Studio yet:** a website's pages can't be pointed at and talked about there. The owner says it in the chat.
 
+## The first real test: setup and the microphone (29 December, after 0.7.0)
+
+The owner, from an empty folder, as a user would:
+
+> this is what I got, and I just copied the npm command from npm
+
+> Also, I must say this part created is not understanding to me. We need to, like, the sentence, instead of saying created, just needs to be slightly more better and needs to say, like, it needs to explain what are we doing, because created doesn't mean anything, if you ask me.
+
+> For example, it asks me if I have Whisper v3 Turbo on my PC without even checking if I have it. And I think I have it because I'm using another app that uses it. And I would prefer downloading the voice model somewhere else, but this is just my opinion.
+
+**What changed** (`create-loxper` 0.7.1, `loxper-studio` 0.2.1):
+
+- npm's page shows `npm i create-loxper`, which isn't how it's started: the README says `npx create-loxper@latest` at the top.
+- The setup's last question says what will happen, that nothing is built yet, and what comes after it.
+- Studio looks for the model first, in the folders of five known apps for speaking, and uses it where it is. Tried with a real one: a sentence is written down in about three seconds.
+- Without one, the page says where the download goes. **Claude's decision:** it stays `~/.loxper/voice`, once for all projects, and `LOXPER_VOICE` moves it. The owner may have meant another place; not settled.
+
+## The first real test: asking, saying yes, and Bojan (29 December, the same evening)
+
+> in this specific thing and through all specific questions, we should have an option to talk to an AI agent, and we should have nicer icon there so people know ask AI or something like that, so they can ask it immediately and get answers in the screen.
+
+> there isn't an option where I can approve the plan by clicking. [...] I think it's a really important thing.
+
+> we need to have a clear indication when the design process is doing, like, hey, our design, Boyan, the loxper's design agent, has started working through the design.
+
+> If I want to talk to Boyan, I should be able to talk to Boyan, basically.
+
+> some of the things that he generated isn't good. I cannot even talk to him. So not sure what is going on here, to be honest.
+
+> And Boyan is colorless as well. [...] when I click confirm the style guide, the button stays and it doesn't react like it did something
+
+> the color selector is not good when I wanted to change some of the things there.
+
+**What was wrong:** the planning page opened the design while Bojan was only trying his colors out, and nobody listened there. Everything about the look they pointed at was Studio's own mistake, not his: no space beside a checkbox, colors shrunk to dots (two styles with one name), and a button whose answer stood in small gray letters.
+
+**What changed** (`loxper-studio` 0.2.1, `create-loxper` 0.7.1): the changelogs have the list. The rules that stay are in `studio/CLAUDE.md`, **Decisions**. A test now fails when two style files of a page use one name.
+
+**Claude's decisions:** whoever answers at once is Claude Code itself with the person's own plan, and can only read. One yes to the plan is enough: given before the screens, it isn't asked for again.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.
