@@ -1,6 +1,6 @@
 # Studio: the app's screens, seen and shaped before the plan is approved
 
-The owner sees their whole app, every screen, usable, on a computer, a tablet and a phone, and shapes it by pointing and saying what they want. They approve the plan **from what they see**, not from a list of features. Loxper Studio is a package of its own, started with `node .claude/tooling/studio.mjs`.
+The owner sees their whole app, every screen, usable, on seven sizes from a big desktop to a phone, and shapes it by pointing and saying what they want. They approve the plan **from what they see**, not from a list of features. Loxper Studio is a package of its own, started with `node .claude/tooling/studio.mjs`.
 
 **When:** an app people use **in a browser**, with a design or without. **Not** for a website people only read, a native app, one or two screens, something without screens, or an adopted project that keeps its look. Those go the other way: **Without Studio**, at the end.
 

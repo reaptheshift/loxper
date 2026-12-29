@@ -26,10 +26,10 @@ export function MemberKiln() {
       <PageHead title={`Bertha is at ${temp} °C`} note={mine.length ? `${mine.map((p) => nameOf(p.tag)).join(" and ")} ${mine.length === 1 ? "is" : "are"} in there until ${day(opens)}, ${time(opens)}.` : "None of your pots are in there now."} />
       <div className="mb-16 grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-end gap-x-16 gap-y-8 max-lg:grid-cols-1 max-md:mb-12">
         <div data-slot="hero" data-load="solid"><Kiln kiln="bertha" rows={rows} temp={temp} melted={isMelted(fire)} onPot={(p) => go(`pot/${p.id}`)} name={`Bertha at ${temp} °C`} className="-ml-[3%] w-[108%] max-w-none max-lg:mx-auto max-lg:w-full max-lg:max-w-105 max-md:max-w-72" /></div>
-        <div className="grid gap-10 max-md:gap-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10 max-md:gap-8">
           <div>
             <p className="text-muted-foreground">Nobody opens it before</p>
-            <p data-load="hide" className="relative bottom-[.055em] mt-6 font-head text-[calc(var(--size-huge)*2)] leading-[.74] font-heading text-paint max-md:text-[calc(var(--size-huge)*1.7)]">{time(opens)}</p>
+            <p data-load="hide" className="relative bottom-[.055em] mt-6 font-head text-[calc(var(--size-huge)*2)] leading-[.74] font-heading text-paint max-md:text-[calc(var(--size-huge)*1.5)]">{time(opens)}</p>
             <span data-load="solid" data-hot className="plank block" />
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pt-4"><b className="font-head text-h4 font-heading">{big(day(opens))}</b><span className="text-muted-foreground">below {SAFE} °C at {time(coldAt(fire))}, in the night</span></div>
           </div>

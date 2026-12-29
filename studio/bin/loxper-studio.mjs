@@ -17,7 +17,8 @@ For the agent that draws:
   loxper-studio check             does it build, does every screen open and fit, does every link lead where it says
   loxper-studio pictures [address …]   pictures of the screens, one file each, and one with all of them.
                                   loading/<address> is how that screen loads
-                                  --device desktop,tablet,phone   --dark or --light   --to <folder>
+                                  --device wide,desktop,laptop,side,tablet,large,phone   or all   --dark or --light   --to <folder>
+                                  they are 1920, 1440, 1240, 991, 768, 486 and 360 wide. Without it: desktop and phone
                                   --press "<selector>"   after pressing it, for what opens. More than once: one after another
                                   --look '{"font":"id","color":"#hex"}'   as it would be in another look
   loxper-studio note <address> "…"     a note for the owner to say yes to.  --at "<selector>"  --name "Main button"
@@ -66,11 +67,11 @@ const COMMANDS = {
     if (!findBrowser()) return console.log(`${app.name}: ${count(app)} screens, and everything builds. No screen was opened: there's no Chrome, Edge or Chromium here (LOXPER_BROWSER=<its program> names one).`);
     const { tryScreens } = await import("../server/screens.mjs"), wrong = await tryScreens(folder, app, chosenIn(folder));
     if (wrong.length) throw new Error(`${wrong.length} things to fix:\n${wrong.map((w) => "  - " + w).join("\n")}`);
-    console.log(`${app.name}: ${count(app)} screens open and fit on a computer and a phone, and ${app.links?.length ?? 0} links lead where they say.`);
+    console.log(`${app.name}: ${count(app)} screens open and fit on every size from 1920 to 360, and ${app.links?.length ?? 0} links lead where they say.`);
   },
   async pictures(routes) {
-    const folder = findApp(opt.app), app = readApp(folder), { pictures } = await import("../server/screens.mjs"), to = path.resolve(opt.to ?? fs.mkdtempSync(path.join(os.tmpdir(), "loxper-studio-pictures-")));
-    const { files, sheets } = await pictures(folder, app, { ...chosenIn(folder), ...JSON.parse(opt.look ?? "{}") }, { routes, to, press: opt.press, devices: (opt.device ?? "desktop,phone").split(","), dark: opt.dark ? true : opt.light ? false : undefined });
+    const folder = findApp(opt.app), app = readApp(folder), { pictures, SIZES } = await import("../server/screens.mjs"), to = path.resolve(opt.to ?? fs.mkdtempSync(path.join(os.tmpdir(), "loxper-studio-pictures-")));
+    const { files, sheets } = await pictures(folder, app, { ...chosenIn(folder), ...JSON.parse(opt.look ?? "{}") }, { routes, to, press: opt.press, devices: opt.device === "all" ? Object.keys(SIZES) : (opt.device ?? "desktop,phone").split(","), dark: opt.dark ? true : opt.light ? false : undefined });
     console.log(`${files.join("\n")}${sheets.length ? `\n\nAll of them together:\n${sheets.join("\n")}` : ""}`);
   },
   async note([route, words]) {

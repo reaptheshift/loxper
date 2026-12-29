@@ -27,7 +27,7 @@ server/                 the local server, plain Node
   confirm.mjs           the yes: ready/, style.json and the rule
   chosen-css.mjs        leaves only the chosen ways in the styles
   style-guide.mjs       the look in the format of the workflow's design-check
-look/                   the look as numbers. The server, the page and the screens all read these four
+look/                   the look as numbers. The server, the page and the screens all read these five. sizes.mjs has the seven sizes and what grows with the window
 app/                    Studio's own page: plain JavaScript, no build step, the Close up look
   questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian. steps.js says which of the five steps it is, screens.js draws the left side, wall.js the board, scenes.js and city.js the places it stands in and the crew, talks.js what they say. services.js finds a service by its name, brands.js has the icons (written by scripts/brands.mjs, never by hand)
   voice.js, css/voice.css      the microphone, for both pages
@@ -50,6 +50,8 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **The build doesn't start until everything needed from them is done and checked** (2026-12-29), by a separate agent, step by step. The last step is called **the build**: a map of the milestones, a table of the open one's tasks, and one button that builds as much as possible at the same time in a session of its own.
 - **Real services have their real icons,** from a source that can be checked (`scripts/brands.mjs --check`). Never draw one or take it from a site that collects logos.
 - **A microphone in every place to type,** on both pages: `voiced(place)` from `app/voice.js`, and every place has a name of its own.
+- **Seven sizes** (2026-12-29): 1920, 1440, 1240, 991, 768, 486, 360, in one menu with icons and pixels, never a row of buttons. The design is checked by the person's own eye on them, not by an agent.
+- **Sizes are fluid:** a `clamp()` for each (`fluid()` in `look/sizes.mjs`), never by growing `html`. An email gets the largest, in pixels.
 - **The laptop leads.** The phone works, but nothing is decided for it first.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.

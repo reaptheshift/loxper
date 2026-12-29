@@ -44,11 +44,11 @@ test("pictures: one of each screen, and one of all of them", { skip }, async () 
 test("pictures: what's fixed to the bottom of a tall page is at its end, what opens is seen after a press, and another look can be tried", { skip }, async () => {
   const { folder, project } = projectWith("sample"), to = join(project, "pictures"), help = join(folder, "screens", "help.tsx");
   writeFileSync(help, readFileSync(help, "utf8").replace(`<PageHead title="Before you come" />`, `<PageHead title="Before you come" /><div style={{ height: 3000 }} /><div data-bar style={{ position: "fixed", bottom: 0, left: 0, right: 0, height: 60, background: "rgb(255,0,0)" }} /><button id="more" onClick={() => (document.body.innerHTML = "<div style='position:fixed;inset:0;background:rgb(0,0,255)'></div>")}>More</button>`));
-  const color = (name, last) => { const { width, height, data } = readPng(join(to, name)), at = ((last ? height - 10 : 834) * width + 200) * 4; return { height, rgb: [...data.subarray(at, at + 3)] }; };
+  const color = (name, last) => { const { width, height, data } = readPng(join(to, name)), at = ((last ? height - 10 : 790) * width + 200) * 4; return { height, rgb: [...data.subarray(at, at + 3)] }; };
   const [plain, pressed] = await Promise.all([studio(folder, "pictures", "help", "--device", "phone", "--to", to, "--light", "--look", '{"color":"#aa0000"}'), studio(folder, "pictures", "help", "--device", "phone", "--to", to, "--light", "--press", "#more")]);
   assert.equal(plain.code, 0, plain.err); assert.equal(pressed.code, 0, pressed.err);
   const end = color("help.phone.png", true); assert.ok(end.height > 3000); assert.deepEqual(end.rgb, [255, 0, 0]); assert.notDeepEqual(color("help.phone.png").rgb, [255, 0, 0]);
-  assert.deepEqual(color("help.phone.pressed.png"), { height: 844, rgb: [0, 0, 255] });
+  assert.deepEqual(color("help.phone.pressed.png"), { height: 800, rgb: [0, 0, 255] });
   assert.match((await studio(folder, "pictures", "help", "--device", "phone", "--to", to, "--press", "#nothing")).err, /There's no #nothing to press on help/);
 });
 test("format: how a folder is written, with every part and what can be chosen", () => {

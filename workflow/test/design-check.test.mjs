@@ -143,7 +143,7 @@ test("on the finished page: planted mistakes are found in light and dark, a clea
     assert.equal(bad.code, 1);
     for (const said of [/gradient +a gradient {2}\/bad div\.g/, /divider +a line between things {2}\/bad div\.row/, /size +12 px letters {2}\/bad p\.tiny/, /color +#7a5cff behind {2}\/bad div\.card\.odd/, /corner +7 px {2}\/bad div\.card\.odd/, /shadow +rgba.* {2}\/bad div\.card\.odd/, /font +georgia {2}\/bad p\.serif/, /color +#f1f3f5 behind {2}\/bad div\.cream/, /corner +40% {2}\/bad div\.leaf/, /browser +the browser draws this list {2}\/bad select/]) assert.match(bad.text, said);
     assert.doesNotMatch(bad.text, /FIX.*(h1|\.btn|\.pill|td|svg|\.night|\.face|\.here|label)/, "nothing clean is blamed");
-    for (const f of ["design-bad@1440.png", "design-bad@390-dark.png", "design.json"]) assert.ok(existsSync(join(p.dir, "out", f)), f);
+    for (const f of ["design-bad@1440.png", "design-bad@360-dark.png", "design.json"]) assert.ok(existsSync(join(p.dir, "out", f)), f);
     const half = await run("/half,/away,/gone");
     const found = JSON.parse(p.read("out/design.json")).findings.find((f) => f.where.includes("light-only"));
     assert.deepEqual(found.on.sort(), ["desktop dark", "phone dark"], "white is right in light and wrong in dark");

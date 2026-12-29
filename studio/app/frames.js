@@ -1,7 +1,7 @@
 /* Every screen of the app, next to each other. Each one is the real screen in a frame of its own, only standing still */
 import { esc, small, store } from "./dom.js";
 import { bounds, cam, move, onMove, onRest, view, world } from "./camera.js";
-import { app, DESIGNER, DEVICES, frameAddress, hear, links, look, onLook, tell, ui } from "./state.js";
+import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, links, look, onLook, tell, ui } from "./state.js";
 import { bojanSign } from "./crew.js";
 import { icon } from "./icons.js";
 
@@ -16,9 +16,10 @@ export const frameOf = (route, device) => shown().find((f) => f.route === route 
 /* ---- Where they stand ---- */
 
 /* Between the screens there's room for the arrows: beside them, and in a strip above each row */
-export const GAP = { desktop: 320, tablet: 260, phone: 190, all: 320 }, STRIP = { desktop: 190, tablet: 160, phone: 120, all: 190 }, NAME = 330;
-const LABEL = { desktop: 120, tablet: 100, phone: 66, all: 120 }, INNER = 180, BETWEEN = 200;
-export const headHeight = () => NAME + STRIP[ui.device] + LABEL[ui.device];
+const ROOM = { desktop: [320, 190, 120], tablet: [260, 160, 100], phone: [190, 120, 66] }, room = (n) => ROOM[likeOf(ui.device)][n];
+export const gap = () => room(0), strip = () => room(1), NAME = 330;
+const label = () => room(2), INNER = 180, BETWEEN = 200;
+export const headHeight = () => NAME + strip() + label();
 export const rows = app.flows.map((flow) => ({ flow, y: 0 }));
 export let columns = [];
 const names = app.flows.map((flow) => { const el = document.createElement("div"); el.className = "flow-name"; el.innerHTML = `<h2>${esc(flow.name)}</h2><p>${esc(flow.say)}</p>`; world.append(el); return el; });
@@ -26,13 +27,13 @@ const laid = new Set();
 export const onLay = (run) => laid.add(run);
 
 export function lay() {
-  const { device } = ui, gap = GAP[device], w = device === "all" ? DEVICES.desktop.w : DEVICES[device].w, steady = nearest(), was = steady && [steady.x, steady.y];
+  const { device } = ui, side = gap(), w = DEVICES[device]?.w ?? DEVICES.desktop.w, steady = nearest(), was = steady && [steady.x, steady.y];
   let y = 0, widest = 0;
   columns = []; frames.forEach((f) => (f.on = false));
   rows.forEach((row, i) => {
     const mine = shown().filter((f) => f.row === i);
-    let x = gap, before = gap, tall = 0;
-    names[i].style.cssText = `--w:${w}px;transform:translate(${gap}px,${y}px)`;
+    let x = side, before = side, tall = 0;
+    names[i].style.cssText = `--w:${w}px;transform:translate(${side}px,${y}px)`;
     row.y = y; y += headHeight();
     mine.forEach((f, j) => {
       if (!f.el) make(f);
@@ -40,7 +41,7 @@ export function lay() {
       Object.assign(f, { on: true, x, y, col: j });
       columns[j] = [x, before];
       f.el.style.cssText = `width:${f.w}px;height:${f.h}px;transform:translate(${x}px,${y}px)`;
-      before = together ? INNER : gap; x += f.w + before; tall = Math.max(tall, f.h);
+      before = together ? INNER : side; x += f.w + before; tall = Math.max(tall, f.h);
       if (!next && !columns[j + 1]) columns[j + 1] = [x, before];
     });
     y += tall + BETWEEN; widest = Math.max(widest, x);
@@ -57,19 +58,21 @@ const far = (f, x, y) => Math.hypot(Math.max(f.x - x, 0, x - f.x - f.w), Math.ma
 function make(f) {
   const el = (f.el = document.createElement("div"));
   el.className = `frame ${f.device}`; el.f = f;
-  el.innerHTML = `<p>${label(f)}</p><div class="paper"></div><button type="button" class="cover" data-do="use" aria-label="Use: ${esc(f.name)}, ${DEVICES[f.device].name}"></button>
+  el.innerHTML = `<p>${nameplate(f)}</p><div class="paper"></div><button type="button" class="cover" data-do="use" aria-label="Use: ${esc(f.name)}, ${DEVICES[f.device].name}"></button>
     <div class="acts"><button type="button" class="use" data-do="use" tabindex="-1">Use this screen</button><button type="button" data-do="expand" tabindex="-1" aria-label="Expand ${esc(f.name)}">${icon("full")}<span>Expand</span></button><button type="button" class="ask" data-do="askAbout" tabindex="-1" aria-label="Ask ${DESIGNER} about ${esc(f.name)}">${bojanSign()}<span>Ask ${DESIGNER}</span></button></div>`;
   world.append(el);
 }
-const label = (f) => (ui.device !== "all" ? `<b>${esc(f.name)}</b>` : f.device === "desktop" ? `<b>${esc(f.name)}</b><span>Desktop</span>` : `<span>${DEVICES[f.device].name}</span>`);
-export const relabel = () => frames.forEach((f) => { if (f.el) f.el.firstElementChild.innerHTML = label(f); });
+const FIRST = Object.keys(DEVICES)[0], nameplate = (f) => `${ui.device !== "all" || f.device === FIRST ? `<b>${esc(f.name)}</b>` : ""}${ui.device === "all" ? `<span>${DEVICES[f.device].name}, ${f.w} px</span>` : ""}`;
+export const relabel = () => frames.forEach((f) => { if (f.el) f.el.firstElementChild.innerHTML = nameplate(f); });
 
 /* ---- Where to look from ---- */
 export function flowCam(row) {
   const w = view.clientWidth, head = headHeight(), phone = small.matches, { device } = ui;
-  const wide = { desktop: 1440 * 2 + 320, tablet: 820 * 3 + 520, phone: phone ? 390 * 1.6 : 390 * 4 + 570, all: 1440 + 820 + 390 + 2 * INNER }[device];
-  const z = Math.min(0.8, (w - (phone ? 56 : 120)) / wide), over = Math.min(head * z, (STRIP[device] + LABEL[device]) * z + (phone ? 96 : { phone: 112, tablet: 80 }[device] ?? 62));
-  return { z, x: (phone ? 28 : 72) - GAP[device] * z, y: 20 - (row.y + head) * z + over };
+  const like = likeOf(device), one = DEVICES[device]?.w, sizes = Object.values(DEVICES);
+  /* In sight at first: two screens of a computer, three of a tablet, four of a phone. With all sizes, one screen on every one of them */
+  const wide = device === "all" ? sizes.reduce((sum, d) => sum + d.w, (sizes.length - 1) * INNER) : { desktop: one * 2 + 320, tablet: one * 3 + 520, phone: phone ? one * 1.6 : one * 4 + 570 }[like];
+  const z = Math.min(0.8, (w - (phone ? 56 : 120)) / wide), over = Math.min(head * z, (strip() + label()) * z + (phone ? 96 : { phone: 112, tablet: 80, desktop: 62 }[like]));
+  return { z, x: (phone ? 28 : 72) - gap() * z, y: 20 - (row.y + head) * z + over };
 }
 export function frameCam(f) {
   const w = view.clientWidth, h = view.clientHeight, z = Math.min(0.9, (w - 90) / f.w, Math.max((h - 150) / f.h, (h - 150) / (DEVICES[f.device].h * 1.25)));

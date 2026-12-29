@@ -50,6 +50,23 @@ Defaults for when the project's design doesn't say. Sizes are for the web, on a 
 14. One word of a headline may have another color. Not italics, not a gradient.
 15. A command or two is set in the body font. Only a project full of code gets a monospace font, for code.
 
+## Sizes that grow with the window
+
+Every size that's different on a phone and on a computer gets **one `clamp()` of its own** (Timothy Ricks' way, from Lumos). It grows evenly between 360 and 1440 px and stands still outside them, so nothing jumps and no size needs a media query.
+
+```css
+/* from 32 px on a phone to 48 px on a computer */
+--size-h1: clamp(2rem, 1.6667rem + 1.4815vw, 3rem);
+```
+
+Counted once, for `small` and `large` in pixels: `slope = (large − small) / (1440 − 360)`, then `clamp(small/16 rem, (small − slope × 360)/16 rem + slope × 100 vw, large/16 rem)`.
+
+1. **Which ones:** headings, the space between and inside sections, a card's padding, large display numbers. Body text barely moves (16 to 18 at most). Controls, icons, corners and anything touched with a finger stay fixed.
+2. **Always `rem` together with `vw`,** never `vw` alone, and **the largest at most 2.5 times the smallest.** Otherwise the browser's zoom stops enlarging the text (WCAG 1.4.4).
+3. **Never by growing the size of `html`:** everything in `rem` grows with it, buttons and icons too, and zoom suffers.
+4. Values live in the tokens, by name. A `clamp()` written into one component is a size nobody confirmed.
+5. **What each tool is for:** `clamp()` for sizes, a media query for a layout that changes (two columns become one, the menu moves to the bottom), a container query for a part that stands in places of different width. A grid that fits itself (`repeat(auto-fit, minmax(min(100%, 18rem), 1fr))`) needs none of them.
+
 ## Buttons
 
 1. Part of the look, not taken from a kit.

@@ -1,5 +1,6 @@
 /* The confirmed look as docs/design/style.json, the format the workflow's design-check reads (its design-quality skill, style.md) */
 import { colorsOf, cornersOf, fontOf, SIZES, sizeOf, spacesOf } from "../look/look.mjs";
+import { FLUID, fluidAt } from "../look/sizes.mjs";
 import { mixed } from "../look/palette.mjs";
 import { kitOf, partsOf, SWATCHES } from "../look/parts.mjs";
 import { allRules, ownRules, takenAway } from "../look/rules.mjs";
@@ -46,7 +47,7 @@ export function styleGuideOf(app, look, { css, appCss, named, uses, folder }) {
   return {
     name: app.name, confirmed: null, tokens: [], mails: [], dark: "class", colors,
     fonts: [...new Set([first(font.body), first(font.head)])],
-    sizes: Object.fromEntries(SIZES.map((n) => [n, [sizeOf(look, n), sizeOf(look, n, true)]])),
+    sizes: Object.fromEntries(SIZES.map((n) => [n, [sizeOf(look, n), +fluidAt(sizeOf(look, n, true), sizeOf(look, n), FLUID[0]).toFixed(1)]])), fluid: FLUID,
     spaces: [...new Set(spacesOf(look))], corners: [...new Set([corner.control, corner.row, corner.box, corner.tool, corner.card])].sort((a, b) => a - b).concat("round", sharesIn(css)),
     shadows: shadowsIn(css, known), gradients: isOff("effects"), blur: isOff("effects") || look.veil === "blur",
     lines: isOff("dividers") ? ["*"] : [look.table === "lines" && "[data-slot=table]", look.faq === "lines" && "[data-slot=accordion]", look.tabs === "under" && "[data-slot=tabs-list]", ...(app.own ?? []).filter((o) => o.lines).map((o) => o.sel)].filter(Boolean), browser: [],

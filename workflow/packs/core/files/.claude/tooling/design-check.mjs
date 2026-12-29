@@ -32,12 +32,13 @@ function readStyle() {
   if (!s.sizes || !Object.keys(s.sizes).length) wrong.push("sizes");
   for (const [name, v] of Object.entries(s.sizes ?? {})) if (!list(v).length || list(v).some((n) => typeof n !== "number")) wrong.push(`sizes.${name}`);
   if (!Array.isArray(s.corners)) wrong.push("corners");
+  if (s.fluid !== undefined && !(Array.isArray(s.fluid) && s.fluid.length === 2 && s.fluid[0] < s.fluid[1])) wrong.push("fluid (two widths, like [360, 1440])");
   if (wrong.length) stop(`${STYLE} is missing or has wrong: ${wrong.join(", ")}`);
   return s;
 }
 /** What the owner said yes to. Parts can be added during a build, these can't change. */
-const SEALED = ["colors", "fonts", "sizes", "spaces", "corners", "shadows", "gradients", "blur", "lines", "browser", "always", "never", "own"];
-const seal = (s) => createHash("sha256").update(JSON.stringify(SEALED.map((k) => s[k] ?? null))).digest("hex").slice(0, 12);
+const SEALED = ["colors", "fonts", "sizes", "fluid", "spaces", "corners", "shadows", "gradients", "blur", "lines", "browser", "always", "never", "own"];
+const seal = (s) => createHash("sha256").update(JSON.stringify(SEALED.filter((k) => k !== "fluid" || s.fluid).map((k) => s[k] ?? null))).digest("hex").slice(0, 12);
 const darkOf = (s) => Object.values(s.colors).some((c) => c && typeof c === "object" && c.dark);
 
 const ALWAYS = [
@@ -60,6 +61,8 @@ function never(s) {
     "No icons just to fill a space, and no emoji as icons",
   ].filter(Boolean);
 }
+/** "fluid": [360, 1440]: a size grows from its phone value to its computer value between these two widths. How big it is in a window this wide */
+const sizesAt = (s, width) => Object.values(s.sizes).flatMap((v) => { const [large, small = large] = list(v); return s.fluid ? [small + (large - small) * Math.min(1, Math.max(0, (width - s.fluid[0]) / (s.fluid[1] - s.fluid[0])))] : [large, small]; });
 const line = (t) => String(t).replace(/\s+/g, " ").trim();
 function ruleText(s) {
   const dark = darkOf(s), point = (t) => `- ${line(t).replace(/\.$/, "")}.`, cell = (t) => line(t).replaceAll("|", "\\|"), own = list(s.own), waiting = list(s.waiting), parts = list(s.parts);
@@ -89,7 +92,7 @@ ${Object.entries(s.colors).map(([name, c]) => `| \`${name}\` | ${dark ? pair(c).
 
 ## Letters
 
-${list(s.fonts).join(", ")}. The size on a computer, and on a phone:
+${list(s.fonts).join(", ")}. The size on a computer, and on a phone${s.fluid ? `. From ${s.fluid[0]} to ${s.fluid[1]} px wide it grows by itself, so no screen gives letters a size of its own at a breakpoint` : ""}:
 
 | Name | Computer | Phone |
 |---|---|---|
@@ -284,7 +287,7 @@ async function checkPages(s, args) {
   for (const name of ["@playwright/test", "playwright", "playwright-core"]) try { ({ chromium } = need(name)); break; } catch { /* the next one */ }
   if (!chromium) stop("Playwright isn't in this folder's packages. Run this where the UI check is installed (.claude/tooling/README.md)");
   const browser = await chromium.launch().catch((e) => stop(`Chromium doesn't start: ${e.message.split("\n")[0]}`)), all = guard(s), excused = new Map(), pages = [], dark = darkOf(s), corners = s.corners;
-  const jobs = [[1440, 900], [390, 844]].flatMap((size) => (dark ? ["light", "dark"] : ["light"]).flatMap((mode) => routes.map((route) => ({ size, mode, route }))));
+  const jobs = [[1440, 900], [360, 800]].flatMap((size) => (dark ? ["light", "dark"] : ["light"]).flatMap((mode) => routes.map((route) => ({ size, mode, route }))));
   mkdirSync(out, { recursive: true });
   const one = async ({ size: [width, height], mode, route }) => {
     const phone = width < 800, context = await browser.newContext({ viewport: { width, height }, colorScheme: mode, reducedMotion: "reduce", isMobile: phone, hasTouch: phone, ...(opt["--storage-state"] ? { storageState: opt["--storage-state"] } : {}) });
@@ -299,7 +302,7 @@ async function checkPages(s, args) {
       if (dark && (s.dark ?? "class") === "class") await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), mode === "dark");
       await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight && y < 20000; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo(0, 0); });
       await page.waitForTimeout(350);
-      const seen = await page.evaluate(look, { colors: Object.values(s.colors).map((c) => pair(c)[mode === "dark" ? 1 : 0]), sizes: Object.values(s.sizes).flatMap(list), fonts: list(s.fonts), darkColors: dark && (s.dark ?? "class") === "class" ? Object.values(s.colors).map((c) => pair(c)[1]) : null, corners, shadows: list(s.shadows).flatMap((x) => pair(x)), lines: list(s.lines), browser: list(s.browser), gradients: !!s.gradients, blur: !!s.blur });
+      const seen = await page.evaluate(look, { colors: Object.values(s.colors).map((c) => pair(c)[mode === "dark" ? 1 : 0]), sizes: sizesAt(s, width), fonts: list(s.fonts), darkColors: dark && (s.dark ?? "class") === "class" ? Object.values(s.colors).map((c) => pair(c)[1]) : null, corners, shadows: list(s.shadows).flatMap((x) => pair(x)), lines: list(s.lines), browser: list(s.browser), gradients: !!s.gradients, blur: !!s.blur });
       const slug = route === "/" ? "home" : route.slice(1).replace(/[^\w-]+/g, "-");
       let picture = null;
       if (seen.found.length) { picture = `design-${slug}@${width}${mode === "dark" ? "-dark" : ""}.png`; await page.evaluate(draw); await page.screenshot({ path: join(out, picture), fullPage: true }); }

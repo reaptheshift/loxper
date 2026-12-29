@@ -32,6 +32,7 @@ General rules say what good looks like. This says how **this** project looks, so
   },
   "fonts": ["Inter"],
   "sizes": { "h1": [40, 32], "h2": [32, 26], "text": [17, 17], "small": [15, 15] },
+  "fluid": [360, 1440],
   "spaces": [4, 8, 12, 16, 24, 32, 48],
   "corners": [12, 20, "round"],
   "shadows": [],
@@ -53,6 +54,7 @@ General rules say what good looks like. This says how **this** project looks, so
 | `mails` | Folders with emails. They need written-out values, so `code` skips them and `mails` checks them |
 | `dark` | How the dark version is switched on: `class` (`.dark` on `html`) or `media`. It's checked when a color has a `dark`. A part with a class `dark` of its own stays dark in the light version, and is checked against the dark values |
 | `sizes` | On a computer, on a phone |
+| `fluid` | The two widths between which every size grows by itself, from its phone value to its computer value. In the code each one is a `clamp()` in `rem` and `vw`, never `vw` alone, and the largest is at most 2.5 times the smallest: that keeps the browser's zoom working (`look.md`). Left out: only the two values are allowed |
 | `corners` | In pixels. `"round"` allows pills and circles, `"30%"` a corner that grows with the thing |
 | `shadows` | Exactly as in the code, also a line drawn as one (`inset 0 -3px 0 var(--main)`). None: `[]` |
 | `lines` | Selectors where dividers are allowed. `["*"]` allows them everywhere |

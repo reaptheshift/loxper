@@ -12,6 +12,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **The build starts when nothing is missing from you,** with one button in Studio or `/autopilot all`. Planning now recommends writing the tasks for every milestone up front, so they can be built at the same time.
 - **The questions follow how technical you are,** read from what you write, never asked. Not a developer? Fewer questions, everyday words, and the technical decisions made for you with the reason. You build software? You choose.
 - **What can wait, waits.** Something that's easy to change later is decided for now and noted, so you don't stop at it.
+- **Sizes that grow with the window.** Headings and spaces grow evenly from a phone to a desktop, and the design check understands them (`fluid` in the style guide).
 - Also in `/adopt-project`, and in `/plan-milestone` when you planned in Studio.
 - Needs `loxper-studio` 0.2; the project gets it by itself.
 

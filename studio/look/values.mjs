@@ -1,11 +1,12 @@
 /* The look as CSS: every color, size, letter, corner and time by its name. The screens wear exactly this, and when the style guide is
    confirmed the project gets the same text as a file */
 import { colorsOf, cornersOf, fontOf, isText, lineOf, shadeOf, SIZES, sizeOf, SPEEDS, trackOf } from "./look.mjs";
+import { fluid } from "./sizes.mjs";
 
 const px = (n) => `${n}px`, rows = (o, pad = "  ") => Object.entries(o).map(([k, v]) => `${pad}--${k}: ${v};`).join("\n");
-const typeScale = (look, phone) => Object.assign({}, ...SIZES.map((name) => {
-  const size = sizeOf(look, name, phone);
-  return { [`size-${name}`]: px(size), [`size-${name}-line`]: isText(name) ? look.line : px(lineOf(size)), [`size-${name}-track`]: isText(name) ? "0em" : trackOf(look, size) };
+const typeScale = (look) => Object.assign({}, ...SIZES.map((name) => {
+  const large = sizeOf(look, name), small = sizeOf(look, name, true);
+  return { [`size-${name}`]: fluid(small, large), [`size-${name}-line`]: isText(name) ? look.line : fluid(lineOf(small), lineOf(large)), [`size-${name}-track`]: isText(name) ? "0em" : trackOf(look, large) };
 }));
 const sign = (box, attrs, inner) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='${box}' ${attrs}>${inner}</svg>`).replaceAll("%20", " ").replaceAll("%3D", "=").replaceAll("%2F", "/").replaceAll("%3A", ":").replaceAll("'", "%27")}")`;
 const TICK = sign("0 0 24 24", "fill='none' stroke='#000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'", "<path d='M5 12.5l4.5 4.5L19 7.5'/>");
@@ -18,7 +19,7 @@ export function values(app, look) {
     family: `${font.body}, system-ui, sans-serif`, "family-head": `${font.head}, system-ui, sans-serif`,
     "weight-words": 500, "weight-medium": 560, "weight-label": 600, "weight-semibold": 640, "weight-current": 660, "weight-bold": 700, "weight-heading": look.hw, "weight-brand": Math.min(900, look.hw + 180),
     radius: px(corner.control), "radius-row": px(corner.row), "radius-box": px(corner.box), "radius-tool": px(corner.tool), "radius-card": px(corner.card),
-    space: `${+((4 * look.space) / 100).toFixed(3)}px`, "card-x": "24px", "card-y": "24px", "work-x": "40px", "work-y": "32px",
+    space: `${+((4 * look.space) / 100).toFixed(3)}px`, "card-x": fluid(16, 24), "card-y": fluid(20, 24), "work-x": fluid(12, 40), "work-y": fluid(20, 32),
     control: px(look.bh), "control-x": px(look.bpad), "control-quiet": px(look.bh - 4), "control-quiet-x": px(look.bpad - 4), "field-height": px(look.fh), tap: "44px",
     icon: "22px", "icon-small": "18px", "icon-line": look.icon, box: "28px", "check-size": "18px", "switch-width": "50px", "switch-height": "30px", "switch-knob": "22px",
     avatar: "44px", "avatar-small": "40px", "avatar-large": "56px", progress: "150px", "progress-height": "10px", step: "5px", "step-gap": "2px", "step-height": "16px",
@@ -38,21 +39,18 @@ ${rows(light)}
 
 ${rows(values(app, look))}
 
-${rows(typeScale(look, false))}
+${rows(typeScale(look))}
 }
 ${night} {
   color-scheme: dark;
 ${rows(dark)}
 }
 @media (max-width: 1100px) {
-  ${root} { --side: 212px; --work-x: 24px; }
+  ${root} { --side: 212px; }
 }
-/* Phones: the steps between sizes are smaller, so headings still fit */
+/* Letters and spaces grow with the window by themselves. On a phone only the notifications move, over the bar at the bottom */
 @media (max-width: 760px) {
-  ${root} {
-${rows(typeScale(look, true), "    ")}
-    --card-x: 16px; --card-y: 20px; --work-x: 12px; --work-y: 20px; --toast-away: 84px;
-  }
+  ${root} { --toast-away: 84px; }
 }
 `;
 }

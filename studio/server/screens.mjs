@@ -6,8 +6,9 @@ import { pathToFileURL } from "node:url";
 import { each, openBrowser } from "./browser.mjs";
 import { startServer } from "./server.mjs";
 import { lookOf } from "../look/look.mjs";
+import { DEVICES, likeOf } from "../look/sizes.mjs";
 
-export const SIZES = { desktop: { width: 1440, height: 900 }, tablet: { width: 820, height: 1100 }, phone: { width: 390, height: 844 } };
+export const SIZES = Object.fromEntries(Object.entries(DEVICES).map(([id, d]) => [id, { width: d.w, height: d.h }]));
 const LOADING = "loading/";
 const routesOf = (app) => app.flows.flatMap((f) => f.screens.map(([route]) => route));
 const wordsFor = (look) => encodeURIComponent(JSON.stringify(look));
@@ -58,7 +59,7 @@ export function pictures(folder, app, changed, { routes, devices, dark, to, pres
 }
 /* All of them next to each other, small: whether one hand drew them is seen only this way */
 async function together(browser, jobs, app, file) {
-  const wide = jobs[0].device === "desktop" ? 460 : jobs[0].device === "tablet" ? 300 : 210, gap = 24, inRow = Math.max(1, Math.min(jobs.length, Math.floor((1960 - gap) / (wide + gap)))), page = file.replace(/png$/, "html");
+  const wide = { desktop: 460, tablet: 300, phone: 210 }[likeOf(jobs[0].device)], gap = 24, inRow = Math.max(1, Math.min(jobs.length, Math.floor((1960 - gap) / (wide + gap)))), page = file.replace(/png$/, "html");
   const names = new Map(app.flows.flatMap((f) => f.screens)), html = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   fs.writeFileSync(page, `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:${gap}px;width:${inRow * (wide + gap) - gap}px;display:grid;grid-template-columns:repeat(${inRow},${wide}px);gap:${gap}px;align-items:start;background:#dcdcde;font:14px sans-serif}figure{margin:0}figcaption{height:22px}div{max-height:${wide * 2.3}px;overflow:hidden}img{display:block;width:100%}</style>${jobs.map((j) => `<figure><figcaption>${html(names.get(j.route) ?? "Loading")} · ${html(j.route)}</figcaption><div><img src="${pathToFileURL(j.file).href}"></div></figure>`).join("")}`);
   const width = inRow * (wide + gap) + gap, tab = await browser.tab({ width, height: 900 });
@@ -83,17 +84,18 @@ async function pressOn(tab, route, sel) {
 
 /** Everything that's wrong, one line each. An empty list is a yes */
 export const tryScreens = (folder, app, changed) => withStudio(folder, async (browser, address) => {
-  const wrong = [], at = `${address}frame/frame.html?look=${wordsFor(changed)}#/`, both = (list) => ["desktop", "phone"].flatMap((device) => list.map((one) => [device, one]));
+  const wrong = [], at = `${address}frame/frame.html?look=${wordsFor(changed)}#/`, on = (devices, list) => devices.flatMap((device) => list.map((one) => [device, one]));
   const inTab = async (device, name, route, work) => {
     const tab = await browser.tab(SIZES[device]);
     try { await tab.go(at + route); const said = (await opened(tab)) ? await work(tab) : "doesn't open"; if (said || tab.mistakes.length) wrong.push(`${name} (${device}): ${said || tab.mistakes[0]}`); }
     catch (e) { wrong.push(`${name} (${device}): ${e.message}`); } finally { await tab.close(); }
   };
-  await each(both(routesOf(app)), ([device, route]) => inTab(device, route, route, async (tab) => {
+  /* Every screen has to fit on every size. Where the buttons lead is the same on all of them, but on a phone some are in a menu */
+  await each(on(Object.keys(SIZES), routesOf(app)), ([device, route]) => inTab(device, route, route, async (tab) => {
     const { shows, wide, words, cut } = await tab.run(`({ shows: document.body.dataset.at, wide: document.documentElement.scrollWidth - innerWidth, words: document.body.innerText.trim().length, cut: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute("src"))[0] })`), asked = route.replace(LOADING, "").split("/")[0];
     return shows !== asked ? `app.tsx has no screen for it, it shows ${shows}` : wide > 0 ? `${wide} px wider than the window` : cut ? `the picture ${cut.slice(0, 80)} isn't there` : words < 20 && !route.startsWith(LOADING) ? "is empty" : "";
   }));
-  await each(both(app.links ?? []), ([device, [from, sel, to]]) => inTab(device, `${from} → ${to}`, from, async (tab) => {
+  await each(on(["desktop", "phone"], app.links ?? []), ([device, [from, sel, to]]) => inTab(device, `${from} → ${to}`, from, async (tab) => {
     await tab.run(FILL);
     const spot = await tab.run(middleOf(sel));
     if (!spot) return device === "phone" ? "" : `there's no ${sel} on it`; // on a phone some are in a menu

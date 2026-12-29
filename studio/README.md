@@ -1,6 +1,6 @@
 # Loxper Studio
 
-Answer planning's questions with a tap, then see and shape your whole app before it's built: every screen next to each other, on a computer, a tablet and a phone, each one usable. One look changes them all, and when you confirm it, your agents get it as a rule.
+Answer planning's questions with a tap, then see and shape your whole app before it's built: every screen next to each other, on seven sizes from a big desktop to a phone, each one usable. One look changes them all, and when you confirm it, your agents get it as a rule.
 
 Studio is a part of [Loxper](https://github.com/reaptheshift/loxper), the spec-driven workflow for Claude Code, and a package of its own: planning works without it too.
 

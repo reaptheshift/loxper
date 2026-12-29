@@ -3,7 +3,7 @@
 import { $, actions, appear, say, small, store } from "./dom.js";
 import { fly, view } from "./camera.js";
 import { catchUp, frameCam, frameOf, lay } from "./frames.js";
-import { app, DEVICES, frameAddress, hear, look, onLook, redraw, tell, ui } from "./state.js";
+import { app, DEVICES, frameAddress, hear, likeOf, look, onLook, redraw, tell, ui } from "./state.js";
 import { wasDragged } from "./hands.js";
 
 const place = $(".live");
@@ -43,16 +43,17 @@ export const renewLive = () => { if (frame) frame.src = frameAddress(ui.open, `v
 
 export function size() {
   if (!frame) return;
-  const { w, h } = DEVICES[ui.openDevice], phone = small.matches, bare = phone || ui.expanded || ui.full, desktop = ui.openDevice === "desktop", EDGE = 20;
+  const { w, h } = DEVICES[ui.openDevice], phone = small.matches, bare = phone || ui.expanded || ui.full, like = likeOf(ui.openDevice), desktop = like === "desktop", EDGE = 20;
   const width = place.clientWidth, height = place.clientHeight - (phone && !ui.expanded && !ui.full ? 86 : 0), pad = bare && (desktop || phone) ? 0 : desktop ? 24 : 20, roomW = width - pad * 2, roomH = height - pad * 2;
   const shell = $(".shell", place), device = $(".device", place);
-  shell.className = `shell ${ui.openDevice} ${pad ? "" : "bare"}`;
+  shell.className = `shell ${like} ${pad ? "" : "bare"}`;
   if (!pad || desktop) {
-    const page = desktop ? (bare && !phone ? roomW : Math.max(1280, roomW)) : phone && ui.openDevice === "phone" ? width : w, z = Math.min(1, roomW / page);
+    /* The size is the one they chose. Only "Desktop" with nothing around it is as wide as their own screen */
+    const page = desktop ? (bare && !phone && ui.openDevice === "desktop" ? roomW : w) : phone && like === "phone" ? width : w, z = Math.min(1, roomW / page);
     shell.style.cssText = device.style.cssText = `width:${Math.min(roomW, page * z)}px;height:${roomH}px`;
     frame.style.cssText = `width:${page}px;height:${roomH / z}px;transform:scale(${z})`;
   } else {
-    const whole = w + EDGE, z = Math.min(1, roomW / whole, ui.openDevice === "phone" && !ui.expanded ? roomH / (h + EDGE) : 9), tall = Math.min(h + EDGE, roomH / z);
+    const whole = w + EDGE, z = Math.min(1, roomW / whole, like === "phone" && !ui.expanded ? roomH / (h + EDGE) : 9), tall = Math.min(h + EDGE, roomH / z);
     shell.style.cssText = `width:${whole * z}px;height:${tall * z}px`;
     device.style.cssText = `width:${whole}px;height:${tall}px;transform:scale(${z})`;
     frame.style.cssText = `width:${w}px;height:100%`;

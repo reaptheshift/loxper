@@ -36,14 +36,14 @@ export function AtHome({ args: [id] }: { args: string[] }) {
 function WhatItTook({ pot }: { pot: PotData }) {
   const took = [[madeIn(pot), "days"], [2, "fires"], [4, "shelves"]] as const
   return (
-    <section data-slot="hero" data-name="What it took" className="mb-16 grid grid-cols-[auto_repeat(3,auto)] grid-rows-[auto_14px_auto] items-end justify-between max-md:mb-12 max-md:grid-cols-[auto_auto_auto] max-md:grid-rows-[auto_14px_auto_auto_14px_auto]">
+    <section data-slot="hero" data-name="What it took" className="mb-16 grid grid-cols-[auto_repeat(3,auto)] grid-rows-[auto_14px_auto] items-end justify-between gap-x-6 max-md:mb-12 max-md:grid-cols-[auto_auto_auto] max-md:grid-rows-[auto_14px_auto_auto_14px_auto]">
       <span className="plank col-span-full row-start-2" />
       <span className="plank col-span-full row-start-5 md:hidden" />
       <span className="lands row-start-1 pr-8 max-md:col-span-full max-md:justify-self-center max-md:pr-0"><Pot {...drawn(pot)} scale={2.6} className="-mb-2 max-md:-mb-1.5 max-md:[--pot:.72]" /></span>
       <span className="row-start-3 self-start pt-4 max-md:col-span-full max-md:pb-9"><TagName tag={pot.tag} size="mid" /></span>
       {took.map(([n, what], i) => (
         <React.Fragment key={what}>
-          <b style={{ "--at": i + 1 } as React.CSSProperties} className="relative bottom-[.055em] -left-[.03em] col-start-[calc(var(--at)+1)] row-start-1 font-head text-[calc(var(--size-huge)*1.9)] leading-[.74] font-heading text-paint max-md:col-start-(--at) max-md:row-start-4 max-md:text-[calc(var(--size-huge)*1.25)]">{n}</b>
+          <b style={{ "--at": i + 1 } as React.CSSProperties} className="relative bottom-[.055em] -left-[.03em] col-start-[calc(var(--at)+1)] row-start-1 font-head text-[calc(var(--size-huge)*1.9)] max-lg:text-[calc(var(--size-huge)*1.55)] leading-[.74] font-heading text-paint max-md:col-start-(--at) max-md:row-start-4 max-md:text-[calc(var(--size-huge)*1.15)]">{n}</b>
           <span style={{ "--at": i + 1 } as React.CSSProperties} className="col-start-[calc(var(--at)+1)] row-start-3 self-start pt-4 pl-1.5 text-h4 font-medium max-md:col-start-(--at) max-md:row-start-6 max-md:pt-3 max-md:pl-0.5 max-md:text-base">{what}</span>
         </React.Fragment>
       ))}

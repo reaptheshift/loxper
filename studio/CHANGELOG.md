@@ -19,6 +19,8 @@ What changed in each version of `loxper-studio`.
 - **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.
 - **Speak instead of typing,** in your own language, everywhere there's a place to type: your answers, what you tell Bojan, a note that isn't quite right, and your own rules in the style guide. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
 - Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.
+- **Seven sizes instead of three:** 1920, 1440, 1240, 991, 768, 486 and 360 px, in one menu with their icons, or all of them side by side. `check` and `pictures` know the same seven.
+- **Letters and spaces grow with the window,** from the smallest phone to a desktop, instead of jumping at one width. The browser's zoom works as before.
 - For agents: `loxper-studio ask`, and `loxper-studio ask format` for how a round is written.
 
 ## 0.1.0 · 2026-12-29

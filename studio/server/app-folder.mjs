@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 export const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const IN_PROJECT = path.join("docs", "design", "studio");
-export const DEVICES = ["desktop", "tablet", "phone"];
 
 /* Asked for by name, or the project around this folder, or the sample that comes with Studio */
 export function findApp(asked, from = process.cwd()) {

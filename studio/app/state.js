@@ -4,7 +4,7 @@ import { changesOf, lookOf, pickOf } from "/look/look.mjs";
 import { kitOf, partsOf } from "/look/parts.mjs";
 import { $, esc, store } from "./dom.js";
 
-export const DEVICES = { desktop: { name: "Desktop", w: 1440, h: 900 }, tablet: { name: "Tablet", w: 820, h: 1100 }, phone: { name: "Phone", w: 390, h: 844 } };
+export { DEVICES, likeOf } from "/look/sizes.mjs";
 export const DESIGNER = "Bojan";
 
 const given = await fetch("/api/app").then((r) => r.json()).catch(() => ({ error: "Studio was closed." }));

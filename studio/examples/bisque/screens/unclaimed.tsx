@@ -55,7 +55,7 @@ export function Unclaimed({ args: [id] }: { args: string[] }) {
 }
 /* On a phone two pots stand on a board, or their names lie over each other */
 function Shelf({ pots, sign, title, words }: { pots: PotData[]; sign?: string; title: string; words: (pot: PotData) => string }) {
-  const board = (some: PotData[], first: boolean) => <Board key={some[0].id} pots={some} scale={0.9} sign={sign} title={first ? title : undefined} to={(p) => `unclaimed/${p.id}`} words={(p) => <>{firstName(p.who)}<br />{words(p)}</>} className="md:[&>div]:grid-rows-[minmax(10rem,auto)_14px_auto] max-md:[--pot:.55] max-md:[&_a]:pr-3 max-md:[&_span[aria-hidden]]:pr-2" />
+  const board = (some: PotData[], first: boolean) => <Board key={some[0].id} pots={some} scale={0.9} sign={sign} title={first ? title : undefined} to={(p) => `unclaimed/${p.id}`} words={(p) => <>{firstName(p.who)}<br />{words(p)}</>} className="md:[&>div]:grid-rows-[minmax(10rem,auto)_14px_auto] max-md:[--pot:.55] max-md:[&_a]:pr-2 max-md:[&_span[aria-hidden]]:pr-2 max-md:[&_span[aria-hidden]]:text-[calc(var(--size-huge)*.8)]" />
   return <div><div className="max-md:hidden">{board(pots, true)}</div><div className="grid gap-6 md:hidden">{Array.from({ length: Math.ceil(pots.length / 2) }, (_, i) => board(pots.slice(i * 2, i * 2 + 2), !i))}</div></div>
 }
 

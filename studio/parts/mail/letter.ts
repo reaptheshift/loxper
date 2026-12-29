@@ -9,8 +9,9 @@ const FONT = "Arial, Helvetica, sans-serif", WIDTH = 600, SIDE = 40
 export const PICTURE_WIDTH = WIDTH - 2 * SIDE
 
 export type Values = (name: string) => string
-/* The look's values as they are on this page now */
-export const valuesHere = (): Values => { const style = getComputedStyle(document.documentElement); return (name) => style.getPropertyValue("--" + name).trim() }
+/* The look's values as they are on this page now. A size that grows with the window is its largest in a letter: mail programs know no clamp */
+const LARGEST = /^clamp\(.*,\s*([\d.]+)rem\)$/
+export const valuesHere = (): Values => { const style = getComputedStyle(document.documentElement); return (name) => style.getPropertyValue("--" + name).trim().replace(LARGEST, (_, rem) => `${+rem * 16}px`) }
 const px = (value: string) => Math.round(parseFloat(value))
 const even = (n: number) => 2 * Math.round(n / 2)
 

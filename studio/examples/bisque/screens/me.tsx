@@ -73,7 +73,7 @@ export function Me() {
 function SoFar({ pots }: { pots: PotData[] }) {
   const made = [...pots].sort((a, b) => +new Date(a.on.drying!) - +new Date(b.on.drying!)), months = [...new Set(made.map((p) => month(new Date(p.on.drying!))))].map((name) => ({ name, pots: made.filter((p) => month(new Date(p.on.drying!)) === name) })), half = Math.ceil(months.length / 2)
   return (
-    <section data-name="Everything so far" className="mb-14 grid max-md:mb-12 max-md:gap-5 md:flex">
+    <section data-name="Everything so far" className="mb-14 grid gap-5 max-md:mb-12 lg:flex lg:gap-0">
       {[months.slice(0, half), months.slice(half)].map((some, i) => !!some.length && (
         <div key={i} style={{ flexGrow: some.reduce((n, m) => n + m.pots.length, 0) }} className="flex">{some.map((m) => (
           <div key={m.name} style={{ flexGrow: m.pots.length }}>

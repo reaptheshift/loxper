@@ -65,6 +65,23 @@ test("the notes: a yes, a correction the designer gets as a request, and a note 
   }), undefined);
   assert.equal(read("agreed")[0].id, "n1"); assert.equal(read("corrected")[0].answer, "He does, for tonight."); assert.deepEqual(read("kept").map((n) => [n.by, n.route, n.words]), [["owner", "now", "Only on weekends."]]);
 });
+test("the sizes: seven of them in one menu, with their pixels, by mouse and by keys", { skip }, async () => {
+  assert.equal(await onPage(COMPUTER, apps.sample.studio.address, async (page) => {
+    await page.evaluate(() => localStorage.setItem("studio hello Stalls", "true")); await page.reload(); await page.waitForFunction(() => window.studio?.frames);
+    const now = () => page.evaluate(() => [window.studio.ui.device, document.querySelector(".size").innerText.trim(), !!document.querySelector(".menu")]);
+    await page.click(".size"); const rows = await page.$$eval(".menu button", (all) => all.map((b) => `${b.querySelectorAll("svg").length} ${b.innerText.replace(/\s+/g, " ").trim()}`));
+    assert.deepEqual(rows, ["1 Big desktop 1920 px", "1 Desktop 1440 px", "1 Laptop 1240 px", "1 Tablet on its side 991 px", "1 Tablet 768 px", "1 Large phone 486 px", "1 Phone 360 px", "1 All sizes Side by side"]);
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); assert.deepEqual(await now(), ["laptop", "1240 px", false]);
+    await page.click(".size"); await page.keyboard.press("Escape"); assert.deepEqual(await now(), ["laptop", "1240 px", false]); assert.equal(await page.evaluate(() => document.activeElement.className), "size");
+    await page.click(".size"); await page.mouse.click(600, 700); assert.equal((await now())[2], false, "a press outside closes it");
+  }), undefined);
+});
+test("an email has its sizes in pixels: mail programs know no clamp", { skip }, async () => {
+  assert.equal(await onPage(COMPUTER, `${apps.bisque.studio.address}frame/frame.html#/mail`, async (page) => {
+    await page.waitForSelector("table h1"); const [title, ...rest] = await page.$$eval("table :is(h1, p)", (all) => all.map((el) => el.style.fontSize));
+    assert.match(title, /^\d{2}px$/); assert.ok(parseInt(title) >= 24, title); for (const one of rest) assert.match(one, /^1\d(\.\d+)?px$/);
+  }), undefined);
+});
 test("the board: it opens without mistakes, a new color is on every screen, and Confirm writes the rule", { skip }, async () => {
   const { app, studio, project, folder } = apps.sample, fresh = app.colors.find(([c]) => c !== app.look.color)[0];
   assert.equal(await onPage(COMPUTER, studio.address, async (page) => {

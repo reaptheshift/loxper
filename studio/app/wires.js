@@ -1,7 +1,7 @@
 /* The arrows: out of the button, beside the screen, along the strip above the row, and into the screen it opens */
 import { $$, esc, store } from "./dom.js";
 import { cam, isGoing, onMove, toWorld, view, world } from "./camera.js";
-import { columns, frames, NAME, onLay, rows, STRIP, watch, wiresDevice } from "./frames.js";
+import { columns, frames, NAME, onLay, rows, strip as stripHeight, watch, wiresDevice } from "./frames.js";
 import { links, ui } from "./state.js";
 import { isDragging } from "./hands.js";
 
@@ -70,7 +70,7 @@ function arrive(list) {
 }
 /* The long runs: down beside a column, and across in the strip above a row */
 function giveLanes(list) {
-  const down = new Map(), over = new Map(), add = (to, key, line) => { to.set(key, [...(to.get(key) ?? []), line]); return line; }, strip = (row) => rows[row].y + NAME, high = STRIP[ui.device];
+  const down = new Map(), over = new Map(), add = (to, key, line) => { to.set(key, [...(to.get(key) ?? []), line]); return line; }, strip = (row) => rows[row].y + NAME, high = stripHeight();
   for (const l of list) {
     if (l.near) { if (Math.abs(l.leaves - l.end) > 1) l.first = add(down, l.out, between(l.leaves, l.end)); continue; }
     if (l.out === l.goal) { l.first = add(down, l.out, between(l.leaves, l.end)); continue; }

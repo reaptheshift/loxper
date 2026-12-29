@@ -520,7 +520,7 @@ The owner:
 
 **Decided:** the button always starts the build in auto mode. Done.
 
-**Claude's proposal for the faster build, waiting for a yes:**
+**Claude's proposal for the faster build** (the yes is below):
 
 1. **Screens first.** What's confirmed in Studio is already React, with the same parts the app gets. So the screens are moved into the app, not built again: the shared parts first, then every screen at the same time, one agent each, still with the made-up data.
 2. **A script compares, not an agent.** With the same made-up data the screen in the app has to match its picture from Studio, pixel for pixel, on a computer and a phone, light and dark.
@@ -530,6 +530,30 @@ The owner:
 6. **States and long data are drawn in Studio already:** empty, failed, loading, the longest name, a hundred rows.
 
 **First a measurement:** Bisque's screens moved this way, with the time and the differences written down, before the workflow changes.
+
+**The yes to it: designs up front, seven sizes, the human eye** (the same day), the owner:
+
+> That's the most, I think, the slowest part, and definitely a part that isn't the best, especially on the speed. We need to make it 10 times faster, basically, by creating the designs upfront and making sure that whatever we're building, this is important. If we're building a web app, probably we're going to use Next.js, but we need to use some kind, I'm not sure what is the best possible solution here, but sometimes if you're going to build websites with Astro, you wouldn't use React components. You would use straight HTML and CSS. And that maybe needs to be written for Astro websites. We have a specific guide, okay, for Astro websites. If we're building Astro, if we're doing that, etc., the technology is that, go with Astro, definitely, And screens should be pre-built without any function, any integration, and anything can be built by Astro. We don't need to compare 21 sizes. I mean, that's an overkill, most likely. Let's reduce that. I mean, the QA agent still needs to go and verify on the, let's say, on landscape, mobile phone, 360 pixels. Then landscape, I think it's 500 or 487, something like that. Then tablet, 768. Then small desktop, 991. 1,200 or something, 1,440. Big laptops, 1,920. We need to have that in place and maybe just verify those ones. And that verifies and checks should be done pretty fast, if you ask me. Something like that. We need to do it. We need to check them out, see if everything is working correctly.
+>
+> So that is important thing. We need to lock the design. When design is locked, we should have like different previews of the design in different screens. The human eye is the best verifier for the design right now. Maybe that will change in the future, but for now, the human eye is the best verifier. And when we get to see all of the screens, we get to see the design. And we get to talk to the agent to explicitly improve some of the designs and change something. But we should have like different breakpoints, like 1920, 1440, 1240, maybe 991, 768, 486, for example, 360. Like we should have those breakpoints, the most common ones, basically. I think I picked this breakpoints from Webflow. And we need to verify how everything is functioning. Now, one really big and important thing that will help us, regardless of which design that we go with, especially for web apps, mobile, especially for web apps, websites, and in the future e-commerces, is using fluid font sizes. And I think Client First has a really good documentation about it. Timothy Ricks as well has a really good way of implementing this, and I think it can be implemented everywhere. And using fluid font sizes and fluid sizes, I think that's a really good strategy to make everything responsive. Using media queries, container queries, and other things just to make sure that the things work. There is also a lot of modern CSS rules that can help us with that, and I think Tailwind is also good.
+>
+> The verifier agent definitely in every single action that calls backend, like sign up, login, refreshing, fetching data, deleting, adding, closing, like of course verifier agent should exist there, but for the design part, which I think can have the most potential of slowing down the process, we should rely on the human eye in the design area instead of using optimized AI verifying if something is good or not. Because a human eye can catch bugs and things much faster if we give them all the screens at once instead of the AI agent doing that.
+>
+> Words should also be approved in the design part, because that is the most realistic thing to do. Now, regarding colors, fonts, spacing, overall design rules, etc., when you say they have a script, I'm not sure what are you meaning by that.
+
+And about the seven buttons in Studio's bar, after seeing them:
+
+> Okay, so for the screen sizes, you need to mention that there are pixel sizes, and maybe they can live like in a drop down or something like that, if it's possible, because, and also put icons besides them, because if you expand them, I'm afraid that everything will be cramped, you know, which I'm not really a big fan of.
+
+**Decided:**
+
+1. **All screens are built up front,** in the technology of the finished thing, with no function and no integration: a web app in Next.js, a website in Astro as plain HTML and CSS, without React.
+2. **Seven sizes, everywhere:** 1920, 1440, 1240, 991, 768, 486 and 360 px. Studio's board, the pictures and the build's checks have exactly these. In Studio they're one menu, each with its icon and its pixels.
+3. **The human eye checks the design,** in Studio, on all screens at once, and talks to the agent about it. With the yes the design and its words are locked. No agent compares or judges them afterwards.
+4. **Everything that calls the backend has the verifier:** sign up, sign in, refreshing, fetching, adding, changing, deleting, closing.
+5. **Sizes are fluid,** for web apps, websites and later shops.
+
+**The fluid way, chosen by Claude after reading both:** Timothy Ricks' (Lumos): every size gets a `clamp()` of its own, between its phone and its computer value, from 360 to 1440 px. Finsweet's Client-First grows the size of `html` instead, and everything in `rem` with it: in Tailwind that would also change every gap, icon and control, and by our own count the browser's zoom enlarges almost nothing between 992 and 1440 px. The largest value is at most 2.5 times the smallest, so 200% zoom still works.
 
 ## To settle in the next session (all settled, see above)
 
