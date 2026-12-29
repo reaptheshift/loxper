@@ -9,7 +9,7 @@ shadcn gives clean, accessible parts. As installed it also gives the same app ev
    - `--background` and `--card` are one step of lightness apart, so a card needs no border.
    - `--ring` is visible on every surface: 3:1.
    - The shared times and curves, and the "reduce motion" block (`design-quality` → `motion.md`), go into the same file.
-2. **The font** through `next/font`, not the starter's: one sans-serif family that reads well at 14 px and has `tabular-nums` (`start.md`).
+2. **The font** through `next/font`, not the starter's: one sans-serif family that reads well at 14 px and has `tabular-nums`. When the look has a second one for large headings (`start.md`), it's a variable of its own, used only there.
 3. **The parts in `src/components/ui/`** are ours to change:
 
 | Part | As installed | Ours |

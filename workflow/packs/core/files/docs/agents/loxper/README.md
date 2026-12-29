@@ -133,7 +133,7 @@ you: description
 - `.claude/skills/discovery-questions`: the intake checklist and the question banks, one file per kind of project (`references/kinds/`) and product (`references/products/`).
 - `.claude/rules/general/interface.md`: how every screen behaves, whatever its style: when things may move and for how long, how they answer, load and check what's typed. It's short and always loaded; the explanations are in `design-quality` (`motion.md`, `speed.md`), and the UI check measures part of it.
 - `.claude/skills/design-quality`: the design rules, how your design is read (`given.md`), how an app's screens are made with you in Studio (`studio.md`), and how a look is made without either (a conversation, then a brand sheet you approve).
-- `.claude/skills/app-design`: how an app is organized and looks, on any technology: the map of screens for apps Studio isn't for (`docs/design/app-map.html`), one sans-serif font, the kinds of screens, and a short note for web, Mac, Windows, Linux, iPhone and Android.
+- `.claude/skills/app-design`: how an app is organized and looks, on any technology: the map of screens for apps Studio isn't for (`docs/design/app-map.html`), usually one sans-serif font, the kinds of screens, and a short note for web, Mac, Windows, Linux, iPhone and Android.
 - `.claude/skills/copywriting` and `marketing`: how texts are written and cleaned, and what a page or a sign-up has to say. Text that isn't in English waits for your word.
 - Model choice per agent: the `model:` and `effort:` lines in `.claude/agents/*.md` (Opus at medium effort by default) and the table in `AGENTS.md` § 1.
 

@@ -319,8 +319,9 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [x] No wireframes: a short list per role and the real screens instead (the owner, 28 December 2026).
   - [x] **Step 2: Loxper Studio as a package** (`studio/`), approved by the owner on 28 December 2026. **Built, seen and liked by the owner the same day:** `pnpm studio` opens the sample, `pnpm --filter loxper-studio jeti` opens Jeti.
   - [ ] **Step 3: Bojan, notes on the screens, and the new order in `/plan-project`.** Built on 29 December 2026 and tried on an invented app, Bisque: `pnpm --filter loxper-studio bisque`. Waits for the owner's look, before step 4. What Claude decided alone is in `workflow/notes/builder-answers.md`, **Step 3 is built**.
-  - [ ] **One font or two?** The rule says an app has one sans-serif family. Bojan's first choice for Bisque has a heavy one for headings and another for text, and it looks good. Keep the rule, or allow a heading font when the app is loud?
+  - [x] **One font or two?** Two at most. Apps mostly one, websites one or two, whichever suits (the owner, 29 December 2026). Written into the rules; Bisque keeps its two.
   - [ ] Bojan in the game and in the CLI's intro picture. Until then both show five robots.
+  - [ ] **What comes next, Claude's suggestion (29 December 2026), waits for the owner's yes:** first a rehearsal of the whole `/plan-project` on an invented app, then steps 4 and 5 together on a real app the owner is about to build, then the design module for websites.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
   - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.
   - [ ] **Before this branch is ever pushed:** Jeti's photographs of unknown origin are in its commits (`studio/examples/jeti/photos`, `workflow/notes/jeti-look/photos`). Replacing the files isn't enough, they'd stay in the history.

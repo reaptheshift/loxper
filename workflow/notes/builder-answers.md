@@ -425,6 +425,18 @@ So nobody was asked anything during it. **These are Claude's decisions, not the 
 
 **Tried on Bisque,** an invented shared pottery studio, from half a page of description (`studio/examples/bisque`; its owner and answers are invented too). `pnpm --filter loxper-studio bisque` opens it.
 
+## Fonts, and what comes next (29 December)
+
+The owner:
+
+> Okay, so we can use maximum 2 fonts. Okay, if we're using apps, oftentimes we will prefer going with 1 font only. If it's apps, most of the times it's going to be 1 font due to UX. But when it comes to websites, it's basically 50-50. Sometimes we can use 2 fonts, sometimes we can use 1 font, whatever is the most easiest option to go with in that specific scenario. Regarding your second question, I must ask you, is there anything else that we need to do, adjust before we start? And do you suggest testing this out on a real app when we are about to build like a real app, or do you plan this out when website design is built? I mean the design module for websites.
+
+**Decided:** two fonts at most, anywhere. An app mostly has one, because of UX. A website has one or two, whichever suits it.
+
+**Claude's detail, not the owner's:** in an app the second font is only for large headings, sans serif, and needs a reason: the brand has it, the owner asks for it, or the app is playful or loud (`app-design` → `start.md`).
+
+**Suggested, waits for their yes:** first a rehearsal of the whole `/plan-project` on an invented app, then a real app, then websites.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

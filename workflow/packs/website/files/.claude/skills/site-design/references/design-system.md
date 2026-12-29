@@ -41,7 +41,7 @@ Tailwind's own palette and scales are switched off, so `bg-blue-500` doesn't exi
   --color-on-accent: var(--gray-0);
   --color-error: var(--red-700);
 
-  /* Type: two families, one scale. clamp(phone, fluid, desktop). */
+  /* Type: one or two families, one scale. With one, both names point to it. clamp(phone, fluid, desktop). */
   --font-display: var(--font-display-file, Georgia), serif;
   --font-body: var(--font-body-file, system-ui), sans-serif;
   --text-small: 0.875rem;
@@ -202,7 +202,7 @@ export const tv = createTV({
 - **No `clamp()`, hex, `rgb()` or font name anywhere else.** A computed value reaches CSS as a custom property: `style={{'--i': index}}`.
 - **CSS of its own.** When utilities can't say it (a grid trick, a pseudo-element, `@starting-style`), a component writes plain CSS in its own `<style>` block, using the tokens. Those classes start with `c-`, so lint tells them from a typo.
 - **A dark theme** only when the design has one or the owner asks: the job names stay and point to other shades.
-- **Fonts** (`design-quality` skill, `fonts.md`, when there's no design) are self-hosted, two families at most, with the character sets the languages need (č ć ž š đ need Latin Extended). Astro: its Fonts API, with `cssVariable: '--font-body-file'`. Next.js: `next/font`, with `variable: '--font-body-file'`.
+- **Fonts** (`design-quality` skill, `fonts.md`, when there's no design) are self-hosted, one family or two, whichever suits the site, never three, with the character sets the languages need (č ć ž š đ need Latin Extended). Astro: its Fonts API, with `cssVariable: '--font-body-file'`. Next.js: `next/font`, with `variable: '--font-body-file'`.
 
 ## 2. Primitives: `src/components/ui/`
 

@@ -38,7 +38,12 @@ A phone or a tablet at the counter is always loose, whatever the frequency. Size
 
 ## The font
 
-**One sans-serif family for the whole app,** headings, labels and numbers. A serif or a display font only when the owner asks for it or the brand already uses it, and then only in large headings, never in labels, buttons or tables.
+**Usually one sans-serif family for the whole app,** headings, labels and numbers: people read an app at small sizes for a long time, and one family keeps it calm. **Two at most.** A second one is for large headings only, never in labels, buttons, tables or anything under 20 px, and only when one of these is true:
+
+- the brand already uses it, or the owner asks for it;
+- the app is playful or loud (`taste.md`, 1), its headings are few and large, and the second font carries the one idea of the look. It's sans serif too.
+
+Say the reason in one line when you show it. A tool people work in all day has one.
 
 - **Web:** from `design-quality` → `fonts.md`, the line for apps, by the traits that lead. It has to read well at 14 px, have `tabular-nums`, tell `1`, `l` and `I` apart, and have every letter the languages need.
 - **Native:** the system's own font. It's sans serif everywhere, and it follows the text size people set.

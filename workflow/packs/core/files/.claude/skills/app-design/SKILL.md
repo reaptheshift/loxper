@@ -1,6 +1,6 @@
 ---
 name: app-design
-description: How an app's screens are organized, look and work, on any technology - web, Mac, Windows, Linux, iPhone, Android. The map of screens made with the owner before any look, one sans-serif font, density by use, what opens in a page, a panel or a dialog, lists, tables, forms, settings, dashboards, empty and error states, the taste layer (one idea through buttons, progress bars, movement, drawings and characters, in three levels from quiet to playful), and each platform's own habits. Load for every UI task in an app, in Foundation, and in /plan-project for anything people work in. Not for a website people only read.
+description: How an app's screens are organized, look and work, on any technology - web, Mac, Windows, Linux, iPhone, Android. The map of screens made with the owner before any look, usually one sans-serif font, density by use, what opens in a page, a panel or a dialog, lists, tables, forms, settings, dashboards, empty and error states, the taste layer (one idea through buttons, progress bars, movement, drawings and characters, in three levels from quiet to playful), and each platform's own habits. Load for every UI task in an app, in Foundation, and in /plan-project for anything people work in. Not for a website people only read.
 ---
 
 # App design
@@ -39,7 +39,7 @@ A kit as installed looks like every other app made with it. **One of M01's first
 1. **One job per screen,** and the most frequent action is the easiest to reach.
 2. **The same thing is in the same place everywhere.**
 3. **One main button per view.** Dangerous actions are quiet, apart from the others, and ask first.
-4. **One sans-serif family for everything,** headings and numbers too (`start.md`). Another kind only when the owner asks for it or the brand already has it.
+4. **Usually one sans-serif family for everything,** headings and numbers too. A second one only for large headings and with a reason, never a third (`start.md`).
 5. **Surfaces are neutral, close to gray.** People look at them for hours, and the content brings the color. The accent is for the main action and what's selected. Red, amber and green are for states, always with a word.
 6. **Every view has four more states:** loading, empty, error, no access. They're designed with it, not after.
 7. **Long content is the normal case:** the longest name, 0, 1 and 10,000 rows, a language that needs a third more room.
