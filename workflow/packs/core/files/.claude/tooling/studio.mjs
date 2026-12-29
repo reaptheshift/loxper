@@ -3,7 +3,8 @@
 // npx gets it the first time and keeps it. Node 20.12+, built-in modules only.
 //
 //   node .claude/tooling/studio.mjs            opens the app in docs/design/studio/; it prints its link
-//   node .claude/tooling/studio.mjs --help     its commands: format, check, pictures, note, notes, wait, say, done
+//   node .claude/tooling/studio.mjs ask        opens planning's questions in the browser
+//   node .claude/tooling/studio.mjs --help     its commands: format, check, pictures, note, notes, wait, say, done, ask
 //
 // A copy on this computer comes first: the folder in LOXPER_STUDIO, or a `loxper-studio` command you installed or linked.
 
@@ -12,7 +13,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 
 /** The versions of Studio that write the style guide this project's design-check reads. */
-const PACKAGE = "loxper-studio@0.1";
+const PACKAGE = "loxper-studio@0.2";
 const WINDOWS = process.platform === "win32";
 
 /** Studio's own script on this computer, or null. */
@@ -43,6 +44,6 @@ child.on("error", (error) => {
 });
 child.on("exit", (code, signal) => {
   // `check` also ends with 1 when it found something to fix
-  if (!script && code && given[0] !== "check") console.error(`If npm couldn't get ${PACKAGE}, check the internet connection and try again. Without Studio, planning goes on with the map of screens and three dashboards (design-quality skill, references/studio.md).`);
+  if (!script && code && given[0] !== "check") console.error(`If npm couldn't get ${PACKAGE}, check the internet connection and try again. Without Studio, planning goes on: ${given[0] === "ask" ? "ask the questions in the chat" : "with the map of screens and three dashboards (design-quality skill, references/studio.md)"}.`);
   process.exit(signal ? 0 : (code ?? 0));
 });

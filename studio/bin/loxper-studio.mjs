@@ -5,9 +5,10 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { findApp, readApp, STUDIO } from "../server/app-folder.mjs";
 import { callStudio } from "../server/agent.mjs";
+import { keyFile } from "../server/http.mjs";
 import { LOOK_FILE, readJson } from "../server/requests.mjs";
 
-const HELP = `Loxper Studio: see and shape every screen of an app before it's built.
+const HELP = `Loxper Studio: answer planning's questions with a tap, and see and shape every screen of an app before it's built.
 
   loxper-studio [folder]          open the app in this project (or in the folder). With no app: the sample
 
@@ -28,11 +29,21 @@ For the agent that listens:
   loxper-studio done <id> "…"     finished, with a short answer
                                   --look '{"button":"key"}' changes the look, --only-words when nothing changed
 
+For the agent that asks (planning's questions, docs/discovery/questions/):
+  loxper-studio ask               opens the page of questions in the browser and keeps running.  --no-open only prints its link
+  loxper-studio ask format        how a round of questions is written
+  loxper-studio ask wait          waits for the answers, or until someone asks about a question, prints it and ends
+  loxper-studio ask say "…"       what it's doing now, on the page
+  loxper-studio ask done <id> "…" the answer to what someone asked
+  loxper-studio ask close "…"     the last words on the page, and it ends
+  loxper-studio ask voice         what speaking the answers needs on this computer
+                                  --project <folder>   another project than this folder
+
   --app <folder>   the app's folder, or a project that has one
   --port <number>  a port of your choice (otherwise the first free one from 4640 on)
   --version        which Studio this is`;
 
-const { values: opt, positionals } = readOptions({ allowPositionals: true, options: { app: { type: "string" }, port: { type: "string" }, look: { type: "string" }, press: { type: "string", multiple: true }, "only-words": { type: "boolean" }, device: { type: "string" }, dark: { type: "boolean" }, light: { type: "boolean" }, to: { type: "string" }, at: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } });
+const { values: opt, positionals } = readOptions({ allowPositionals: true, options: { app: { type: "string" }, project: { type: "string" }, "no-open": { type: "boolean" }, port: { type: "string" }, look: { type: "string" }, press: { type: "string", multiple: true }, "only-words": { type: "boolean" }, device: { type: "string" }, dark: { type: "boolean" }, light: { type: "boolean" }, to: { type: "string" }, at: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } });
 /** A wrong option is said in words, with where the right ones are */
 function readOptions(config) {
   try { return parseArgs(config); }
@@ -70,6 +81,23 @@ const COMMANDS = {
     needsWords("done", id, words);
     const { files } = await callStudio(findApp(opt.app), "done", { id, words, look: opt.look ? JSON.parse(opt.look) : null, onlyWords: opt["only-words"] });
     console.log(`Changed: ${files.join(", ") || "only the look"}`);
+  },
+  async ask([what = "", ...given]) {
+    const { askFolder, openInBrowser, startQuestions } = await import("../server/ask-server.mjs"), project = path.resolve(opt.project ?? "."), folder = askFolder(project);
+    const call = (way, body) => callStudio(folder, way, body, "The questions aren't open. Open them: loxper-studio ask"), words = (n) => { if (!given[n]) throw new Error(`ask ${what} needs ${n ? "the id and " : ""}a sentence.`); return given[n]; };
+    if (what === "format") return console.log((await import("../server/questions.mjs")).formatText());
+    if (what === "voice") return console.log((await import("../server/voice.mjs")).voiceHelp());
+    if (what === "wait") return console.log(JSON.stringify(await call("wait"), null, 2));
+    if (what === "say") return void (await call("say", { words: words(0) }));
+    if (what === "done") return void (await call("done", { words: words(1), id: given[0] }));
+    if (what === "close") return void (await call("close", { words: given[0] }));
+    if (what) throw new Error(`ask ${what} isn't a command. See loxper-studio --help`);
+    const running = await call("here").then(() => readJson(keyFile(folder)), () => null), address = (port) => `http://127.0.0.1:${port}/`;
+    if (running) { if (!opt["no-open"]) openInBrowser(address(running.port)); return console.log(`The questions are open already: ${address(running.port)}`); }
+    const page = await startQuestions(project, { port: Number(opt.port) || 0, onClosed: () => process.exit(0) });
+    console.log(`Planning's questions: ${page.address}`); if (page.problem()) console.error(page.problem());
+    if (!opt["no-open"]) openInBrowser(page.address);
+    for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, page.close);
   },
   async open([asked]) {
     const folder = findApp(opt.app ?? asked), { startServer } = await import("../server/server.mjs"), studio = await startServer(folder, { port: Number(opt.port) || 0 });

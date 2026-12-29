@@ -1,14 +1,14 @@
 {
   "name": "loxper-studio",
-  "version": "0.1.0",
-  "description": "Loxper Studio: see and shape your whole app before it's built. Every screen next to each other, one look that changes them all, and a style guide your agents follow. Runs on your computer.",
+  "version": "0.2.0",
+  "description": "Loxper Studio: answer planning's questions with a tap, then see and shape your whole app before it's built. Every screen next to each other, one look that changes them all, and a style guide your agents follow. Runs on your computer.",
   "keywords": ["loxper", "design", "style-guide", "shadcn", "agents", "claude-code"],
   "author": "Miksadev",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/reaptheshift/loxper.git", "directory": "studio" },
   "type": "module",
   "bin": { "loxper-studio": "bin/loxper-studio.mjs" },
-  "files": ["app", "bin", "frame", "look", "parts", "sample", "!sample/look.json", "!sample/ready", "server", "CHANGELOG.md", "FORMAT.md", "LICENSES.md"],
+  "files": ["app", "bin", "frame", "look", "parts", "sample", "!sample/look.json", "!sample/ready", "server", "CHANGELOG.md", "FORMAT.md", "QUESTIONS.md", "LICENSES.md"],
   "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node bin/loxper-studio.mjs",

@@ -80,7 +80,7 @@ Write each fact into the task (full: under References; light: under Notes) with 
 
 ## 3. Ask
 
-Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom — …`, or `accept`. Ask what must be true when it's done, not what to build. Ask only what changes scope, behavior or cost, or where the ★ isn't obvious. **Check the facts an option rests on before asking** (**Facts**, § 2); an option built on a fact you couldn't confirm says so.
+Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom — …`, or `accept`. **When I answered the planning in Studio** (`docs/discovery/questions/` exists), ask there: `discovery-questions` → `references/studio.md`, one round per message below. Ask what must be true when it's done, not what to build. Ask only what changes scope, behavior or cost, or where the ★ isn't obvious. **Check the facts an option rests on before asking** (**Facts**, § 2); an option built on a fact you couldn't confirm says so.
 
 **This is the last time I'm asked.** After approval, `/autopilot` runs without questions, so every decision, approval and permission the build, the verifiers and the staging deploy will need is settled here: as a question with a ★, or as a prerequisite item (an approval I give here is recorded as provided, never asked again).
 

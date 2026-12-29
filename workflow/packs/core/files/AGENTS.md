@@ -86,7 +86,8 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 **From idea to build (both modes)**
 
 ```
-/plan-project   1. intake: you describe the project, show a design if you have one, we talk it through → the brief
+/plan-project   you choose where to answer: Loxper Studio (★ tap, speak, have it explained) or the chat
+                1. intake: you describe the project, show a design if you have one, we talk it through → the brief
                 2. shape: what kind of thing it is, and what it starts from (★ one of our templates or none; you decide)
                 3. round 1 (~30 Q) · 4. round 2 (~15 Q): 4 options, one ★ each
                 5. one plan: foundation · PRD · Tech · DB · mode · all milestones · prerequisites

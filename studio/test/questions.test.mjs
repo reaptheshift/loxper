@@ -1,0 +1,115 @@
+// Planning's questions: how a round is read and saved, who may answer, how the agent hears about it, and speaking
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { SR_AND_EN } from "../app/questions/words.js";
+import { askFolder, startQuestions } from "../server/ask-server.mjs";
+import { asMarkdown, formatText, readRound } from "../server/questions.mjs";
+import { roomOf } from "../server/requests.mjs";
+import { inLatin } from "../server/voice.mjs";
+import { browserOf, STUDIO } from "./help.mjs";
+
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), until = async (is) => { for (let i = 0; i < 60; i++) { if (await is()) return; await wait(50); } assert.fail("it never happened: " + is); };
+const ROUND = { title: "The details", say: "Now how it works.", heading: "Discovery: round 1", known: ["Next.js"], questions: [
+  { group: "People", ask: "Who can make an account?", options: ["Nobody", { label: "Clients may", say: "A phone number is enough" }, "Everyone"], pick: "b", why: "you said they book without one", explain: "An account keeps their things.\nWithout one it's faster." },
+  { group: "People", ask: "What may the counter do?", options: ["Move a booking", "See the prices", "Cancel a day"], many: true, pick: ["a", "b"], why: "you handle the money", explain: "What they can change." },
+  { group: "The day", ask: "What goes wrong on a Saturday?", example: "Two people come at ten." },
+  { group: "The day", ask: "Where are the clients kept now?", options: [{ label: "In another app", words: "Which one?" }, "On paper"], explain: "So nothing is lost." },
+] };
+const made = []; let project, page, at, voice;
+const put = (name, round) => writeFileSync(join(askFolder(project), name + ".json"), JSON.stringify(round));
+const post = (way, body, headers = { origin: at }) => fetch(`${at}/api/${way}`, { method: "POST", headers, body: body instanceof Uint8Array ? body : JSON.stringify(body) }).then(async (r) => ({ code: r.status, ...(await r.json()) }));
+const state = () => new Promise((ok) => { const req = http.get(at + "/api/events", (r) => r.once("data", (d) => { req.destroy(); ok(JSON.parse(String(d).slice(6))); })); req.on("error", () => {}); });
+const agent = (...args) => new Promise((ok) => execFile(process.execPath, [join(STUDIO, "bin", "loxper-studio.mjs"), "ask", ...args, "--project", project], (e, out, err) => ok({ code: e?.code ?? 0, out: out.trim(), err: err.trim() })));
+const listens = async (...args) => JSON.parse((await agent("wait", ...args)).out);
+
+before(async () => {
+  project = realpathSync(mkdtempSync(join(tmpdir(), "loxper-questions-"))); voice = join(project, "voice"); mkdirSync(voice); made.push(project, roomOf(askFolder(project)));
+  Object.assign(process.env, { LOXPER_VOICE: voice, LOXPER_WHISPER: join(voice, "none") });
+  page = await startQuestions(project); at = page.address.slice(0, -1);
+});
+after(() => { page.close(); made.forEach((f) => rmSync(f, { recursive: true, force: true })); });
+
+test("the format's own example is a right one, and a wrong round is explained in words", () => {
+  assert.deepEqual(readRound(JSON.parse(formatText().match(/```json\n([\s\S]*?)```/)[1])).wrong, []);
+  const { wrong } = readRound({ title: "x", save: "../out.md", questions: [{ ask: "a", options: ["1"], pick: "d", colour: 1 }, { ask: "", options: ["1", "2"], pick: ["a", "b"], why: "y", explain: "z" }] });
+  for (const said of ["save has to be a .md file in docs/", "“colour” isn't part", "question 1: it needs 2 to 6 options", "question 1: pick is a letter", "question 1: a pick needs why", "question 1: explain is missing", "question 2: ask is missing", "question 2: more than one pick"]) assert.ok(wrong.some((w) => w.includes(said)), said);
+  assert.ok(readRound([]).wrong.length && readRound({ title: "x", questions: [null] }).wrong.length);
+});
+test("the saved file is the one the workflow reads: ★, ← chosen, and their words word for word", () => {
+  const { round } = readRound(ROUND), text = asMarkdown(round, { 1: { picks: ["b"], taken: true }, 2: { picks: [], own: true, words: "Only move them,\nnothing else" }, 3: { unsure: true }, 4: { picks: ["a"], words: "Fresha" } }, "2026-12-29");
+  assert.match(text, /^# Discovery: round 1\n\n_Captured: 2026-12-29, in Studio_\n_Already decided \(not asked\): Next\.js_\n_★ taken for all of these at once, without looking at each: 1_\n\n## People\n/);
+  assert.match(text, /- \(b\) Clients may ★ ← chosen\n/); assert.match(text, /← custom:\n> Only move them,\n> nothing else\n/); assert.match(text, /Saturday\?\*\*\n← doesn't know yet\n/); assert.match(text, /- \(a\) In another app ← chosen\n[^]*← and in their words:\n> Fresha\n$/);
+});
+test("a whole round: a mistake goes back to the agent, a question is answered, and the answers land in the project", async () => {
+  assert.equal((await state()).round, null, "it waits for the first round");
+  put("round-1", { title: "x", questions: [] });
+  assert.match((await listens()).problem, /round-1\.json isn't shown yet:\n- questions is empty/);
+  put("round-1", ROUND); await until(async () => (await state()).name === "round-1");
+  const hears = listens(); await until(async () => (await state()).listening);
+  await post("ask", { name: "round-1", question: "1", words: "Do they need a password?" });
+  const asked = await hears; assert.deepEqual([asked.id, asked.about, asked.words], ["t1", "1. Who can make an account?", "Do they need a password?"]);
+  assert.equal((await agent("done", "t1", "No, a phone number is enough.")).code, 0); assert.equal((await state()).talk[0].answer, "No, a phone number is enough.");
+  assert.match((await agent("done", "t1", "Again")).err, /answered already/);
+
+  assert.deepEqual((await post("send", { name: "round-1" })).missing, ["1", "2", "3", "4"], "nothing is sent half finished");
+  await post("answers", { name: "round-1", answers: { 1: { picks: ["b", "c", "z"] }, 2: { picks: ["b", "a"], taken: true }, 3: { words: "Two come at ten" }, 4: { picks: [], own: true, words: "Everywhere" }, 9: { words: "not a question" } } });
+  const kept = (await state()).answers; assert.deepEqual(kept[1].picks, ["b"], "one answer where one is asked for"); assert.deepEqual(kept[2].picks, ["a", "b"]); assert.equal(kept[9], undefined);
+  const sent = listens(); assert.equal((await post("send", { name: "round-1" })).ok, true);
+  const got = await sent; assert.equal(got.answered, "round-1"); assert.equal(got.answers[1], "b: Clients may ★"); assert.equal(got.answers[4], "Everywhere"); assert.deepEqual(got.asked, ["1: Do they need a password?"]);
+  assert.match(readFileSync(join(project, got.file), "utf8"), /> Two come at ten/);
+  assert.equal((await post("answers", { name: "round-1", answers: { 1: { picks: ["a"] } } })).code, 409, "what was sent stays as it was sent");
+
+  await agent("say", "Writing the second round"); assert.equal((await state()).doing, "Writing the second round");
+  writeFileSync(join(project, "docs", "discovery", "mine.md"), "Mine.\n");
+  put("round-2", { title: "One more", save: "docs/discovery/mine.md", questions: [{ ask: "Right?", read: [{ title: "People", list: ["Clients"] }] }] });
+  await until(async () => (await state()).name === "round-2"); assert.equal((await state()).doing, "");
+  await post("answers", { name: "round-2", answers: { 1: { picks: ["a"] } } }); await post("send", { name: "round-2" });
+  assert.match(readFileSync(join(project, "docs", "discovery", "mine.md"), "utf8"), /^Mine\.\n\n# One more\n[^]*← confirmed\n$/, "a file that was there is kept");
+});
+test("only this page may answer, and only the agent may listen", async () => {
+  for (const headers of [{}, { origin: "https://example.com" }, { origin: "null" }]) for (const way of ["answers", "send", "ask", "voice", "model"]) assert.equal((await post(way, {}, headers)).code, 403);
+  for (const way of ["wait", "close", "done"]) assert.equal((await fetch(`${at}/agent/${way}`, { method: "POST", headers: { origin: at } })).status, 403);
+  assert.equal(await new Promise((ok) => http.get({ host: "127.0.0.1", port: page.port, path: "/", headers: { host: "example.com" } }, (r) => { r.resume(); ok(r.statusCode); })), 403);
+  for (const path of ["/docs/discovery/round-1.md", "/../server/voice.mjs", "/%2e%2e/package.json"]) assert.equal((await fetch(at + path)).status, 404);
+});
+test("speaking: what's missing is said, and what's heard is written down and thrown away", { skip: process.platform === "win32" && "the stand-in is a script" }, async () => {
+  const wav = Buffer.alloc(64); wav.write("RIFF", 0); wav.write("WAVE", 8);
+  assert.equal((await state()).voice.state, "no program"); assert.match((await agent("voice")).out, /whisper-cli: missing[^]*only after the owner said yes/);
+  assert.match((await post("voice", wav)).error, /isn't ready/);
+  const seen = join(voice, "seen"), program = join(voice, "whisper"); process.env.LOXPER_WHISPER = program;
+  writeFileSync(program, `#!${process.execPath}\nconst fs=require("fs"),a=process.argv,to=a[a.indexOf("-of")+1];fs.writeFileSync(${JSON.stringify(seen)},a[a.indexOf("-f")+1]);fs.writeFileSync(to+".json",JSON.stringify({result:{language:"sr"},transcription:[{text:" Клијенти закажу"},{text:" сами. [BLANK_AUDIO]"}]}));`); chmodSync(program, 0o755);
+  assert.equal((await state()).voice.state, "no model"); writeFileSync(join(voice, "ggml-large-v3-turbo-q5_0.bin"), "x"); assert.equal((await state()).voice.state, "ready");
+  assert.equal((await post("voice", wav)).words, "Klijenti zakažu sami."); assert.equal(existsSync(readFileSync(seen, "utf8")), false, "the recording is gone");
+  assert.match((await post("voice", new Uint8Array(100))).error, /isn't a recording/); assert.equal(inLatin("Њега Џеп љут"), "Njega Džep ljut");
+});
+test("the page says the same things in both languages", () => { const [en, sr] = SR_AND_EN; assert.deepEqual(Object.keys(sr), Object.keys(en)); for (const k in en) assert.equal(typeof sr[k], typeof en[k], k); });
+
+const chromium = browserOf();
+test("in a browser: taps lead through, keys too, our picks fill the rest, and it's sent", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
+  put("round-3", ROUND); await until(async () => (await state()).name === "round-3");
+  const browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
+  try {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
+      const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = []; p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
+      const title = () => p.textContent("h1"), first = viewport.width > 1000, fits = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing is wider than the page");
+      await p.goto(at + "/"); await p.waitForSelector("h1");
+      if (first) {
+        assert.equal(await title(), "The details"); await p.click('[data-do="start"]'); assert.match(await p.textContent(".option .ours"), /Our pick: you said they book without one/);
+        await p.click('[data-do="help"]'); assert.match(await p.textContent(".lines"), /An account keeps their things/); await p.keyboard.press("Escape"); assert.equal(await p.isHidden(".help"), true);
+        await p.click('[data-do="choose:c"]'); await p.waitForFunction(() => document.querySelector("h1").textContent.includes("counter")); assert.match(await title(), /What may the counter do/);
+        await p.keyboard.press("a"); await p.keyboard.press("c"); await p.keyboard.press("ArrowRight"); assert.match(await title(), /Saturday/); await p.keyboard.type("Two come"); await until(async () => (await state()).answers[3]?.words === "Two come");
+      } else { assert.match(await title(), /Where are the clients/, "it goes on where they stopped"); await fits(); await p.click('[data-do="list"]'); await fits(); await p.click('[data-do="go:3"]'); await p.click('[data-do="choose:a"]'); await p.fill("textarea", "Fresha"); await p.click('[data-do="next"]'); assert.equal(await title(), "Your answers"); await p.click('[data-do="send"]'); await p.waitForFunction(() => !document.querySelector(".rows")); }
+      assert.deepEqual(wrong, []); await p.close();
+    }
+  } finally { await browser.close(); }
+  const saved = readFileSync(join(project, "docs", "discovery", "round-3.md"), "utf8"); assert.match(saved, /\(c\) Everyone ← chosen/); assert.match(saved, /> Fresha/); assert.deepEqual(readdirSync(askFolder(project)).filter((f) => f.endsWith(".new")), []);
+});
+test("closing it says goodbye on the page, and then says how to open it again", async () => {
+  assert.equal((await agent("close", "I'm writing the plan now.")).code, 0); await wait(900);
+  const later = await agent("wait"); assert.equal(later.code, 1); assert.match(later.err, /aren't open\. Open them: loxper-studio ask/);
+});

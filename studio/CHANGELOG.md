@@ -2,6 +2,17 @@
 
 What changed in each version of `loxper-studio`.
 
+## Unreleased
+
+**Planning's questions, answered with a tap.** One question on a screen, in the browser, instead of typing `1: a` in a chat.
+
+- **Tap an answer and the next one comes,** or press its letter. Nothing fits? Something else, in your own words.
+- **Our pick** has its reason next to it. Take our picks for all the questions you don't want to go through, and see the whole list before you send it.
+- **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.
+- **Speak instead of typing,** in your own language. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
+- Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.
+- For agents: `loxper-studio ask`, and `loxper-studio ask format` for how a round is written.
+
 ## 0.1.0 · 2026-12-29
 
 **The first version.** Your whole app before it's built: every screen next to each other, usable, on a computer, a tablet and a phone.

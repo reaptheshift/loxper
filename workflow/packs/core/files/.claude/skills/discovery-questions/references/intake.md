@@ -4,6 +4,8 @@ The first conversation. The owner is the expert on their business, their users a
 
 ## How it runs
 
+**In Studio** (`studio.md`) steps 1 and 2 are the page's first two questions, step 3 is a round of 3 to 5 questions at a time, and step 4 is a question with `read`. In the chat, as written here.
+
 1. **The description.** Save the owner's first description word for word to `docs/discovery/description.md`, with the date. If there's none yet, ask for one in a single open question ("Tell me about the project in your own words: what is it, who is it for, and why now?") and stop.
 2. **"Do you have a design for this?"** Right after the description, when people will look at it, and before any other question: *Yes, all of it · part of it · no.* A design they have is read first, whole (`design-quality` → `references/given.md`), and nothing it answers is asked. "No" is a full answer: say that you'll design it together once you both know what it is.
 3. **Follow-ups**, a few at a time, until the checklist below is complete:
@@ -105,6 +107,9 @@ _Confirmed by the owner: <date>_
 
 ## Constraints and preferences
 - ...
+
+## How technical they are
+<One sentence, with their words as the reason. Read from the conversation, never asked (`SKILL.md`).>
 
 ## Open
 - <What the owner didn't know yet; the rounds come back to it.>

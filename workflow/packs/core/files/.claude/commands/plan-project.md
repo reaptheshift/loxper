@@ -38,9 +38,11 @@ Input: $ARGUMENTS
 
 Tell me in one line which step you're starting from.
 
+**Before your first question, ask me where I want to answer: in Loxper Studio (★) or here in the chat** (`discovery-questions` → `references/studio.md`). Once, for the whole planning. In Studio, "one message" and "stop and wait" below mean one round on its page, and you listen for it. My `approved`, accounts, keys and installing stay in the chat.
+
 ## 1. Intake
 
-Follow `discovery-questions` → `references/intake.md`: save my description word for word, **ask at once whether I have a design, and read it before asking anything else** (`design-quality` → `references/given.md`), then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words and stop. **In an adopted project** the conversation is about what comes next, not about the product from the beginning: `intake.md` → **An adopted project**.
+Follow `discovery-questions` → `references/intake.md`: save my description word for word, **ask at once whether I have a design, and read it before asking anything else** (`design-quality` → `references/given.md`), then talk with me (open questions, a few at a time, with example answers) until its checklist is complete, then play back "Here's what I understood" and save `docs/discovery/brief.md` when I confirm. If the input above is empty, ask me to describe the project in my own words (in Studio it's the first question on the page) and stop. **In an adopted project** the conversation is about what comes next, not about the product from the beginning: `intake.md` → **An adopted project**.
 
 ## 2. Shape: what it is, and what it starts from
 
@@ -48,7 +50,7 @@ Follow `references/shape.md`. Tell me what kind of thing this is and **recommend
 
 ## 3. Round 1
 
-Read the question files `SKILL.md` names for this kind, product and surfaces, and list them at the top. Ask about 30 questions in **one message**: 4 options each, one ★ with its reason. Don't ask what the brief already answers. Add the project-specific questions no bank covers. With more than one surface, include `references/layout.md`'s questions; without a template (manifest `type` null) and before any technology row is Decided, `references/technology.md`'s (the "Kind of product" row doesn't count). In an adopted project, the stack found in the code is confirmed in round 1 instead (each **Found in code** row as a question: keep it ★, or change it), and nothing is proposed from scratch. **Stop** and wait. Then save `round-1.md` and continue straight to step 4.
+Read the question files `SKILL.md` names for this kind, product and surfaces, and list them at the top. Ask about 30 questions in **one message** (in Studio: one round): 4 options each, one ★ with its reason. Don't ask what the brief already answers. Add the project-specific questions no bank covers. With more than one surface, include `references/layout.md`'s questions; without a template (manifest `type` null) and before any technology row is Decided, `references/technology.md`'s (the "Kind of product" row doesn't count). In an adopted project, the stack found in the code is confirmed in round 1 instead (each **Found in code** row as a question: keep it ★, or change it), and nothing is proposed from scratch. **Stop** and wait. Then save `round-1.md` and continue straight to step 4.
 
 ## 4. Round 2
 

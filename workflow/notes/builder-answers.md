@@ -437,6 +437,16 @@ The owner:
 
 **What comes next, decided the same day:** no rehearsal. Everything goes live first, and the owner tries it the way a user would, on Yeti from an empty folder. There's no design for an app to try "I have a design" on. The design module for websites comes later.
 
+## Planning's questions in Studio (29 December, after going live)
+
+The owner:
+
+> During the questioning of the user, when we ask like, hey, what does your app do? What is your opinion? What do you need to do like this? Could we please create like an HTML or something like that that will be represented so we can just click instead of like typing first question A, second question B, where we can just click tap, tap, tap, tap, tap, tap, and have a voice model using Whisper 3 large turbo. If we want to explain something different, we can click other and just explain it by our words. Have the option to choose all the recommended options and have a let's say possibility to go next. And for each and every question, maybe directly in the HTML, and you can build this to be dynamic with React or with Next.js, whatever you think it's better. And this can be the part of the studio, as I see, where you'll be asked, hey, we recommend answering and doing all the things in our studio. Studio opens. I mean, no, questions, like you should get probably a question about, hey, do you want to answer our questions in the studio about the app and all the other things? We strictly recommend doing that, or like we really recommend doing that because it's much easier. And for each and every question, you should have the option to explain it and ask the AI agent further for it and get the explanation about the question and what is potentially there, etc. if something is unclear. And maybe I'm just thinking, but this could be done later, like how familiar you are with APIs, backend, and all the other things. But that question is like, I think it's maybe not relevant because we're asking something the user which we cannot like conceive and understand just from the question, but rather from the conversation, how technical the user is and how much does he understand programming and workflows, and the flow should adjust itself like based on those things. Okay.
+
+**Decided:** planning asks once where they want to answer, in Studio (recommended) or in the chat. In Studio every question is tapped, answered in their own words (typed or spoken, Whisper Large V3 Turbo), or explained. All our picks can be taken at once. How technical somebody is isn't asked: it's read from the conversation, and the flow follows it (this replaces the question in task 10).
+
+**Claude's details, not the owner's:** plain JavaScript like the rest of Studio, not React or Next.js, so there's nothing to build and it opens at once. One question on a screen, and a list of all the answers before they're sent. Every project gets the offer, also one without screens; until now those never met Studio.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

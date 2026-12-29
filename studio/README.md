@@ -1,8 +1,8 @@
 # Loxper Studio
 
-See and shape your whole app before it's built: every screen next to each other, on a computer, a tablet and a phone, each one usable. One look changes them all, and when you confirm it, your agents get it as a rule.
+Answer planning's questions with a tap, then see and shape your whole app before it's built: every screen next to each other, on a computer, a tablet and a phone, each one usable. One look changes them all, and when you confirm it, your agents get it as a rule.
 
-Studio is a part of [Loxper](https://github.com/reaptheshift/loxper), the spec-driven workflow for Claude Code, and a package of its own: a project without screens never needs it.
+Studio is a part of [Loxper](https://github.com/reaptheshift/loxper), the spec-driven workflow for Claude Code, and a package of its own: planning works without it too.
 
 ## Start
 
@@ -24,7 +24,15 @@ It opens the app of the project you're in (`docs/design/studio/`) and prints one
 
 **Notes** are for what a screen can't say by itself. Point at a part and keep your words there as a note: it goes into the plan ("only managers see this"). The designer leaves notes too, wherever something was assumed. You say yes, or what it should be.
 
+## Planning's questions
+
+`/plan-project` offers it: one question on a screen instead of a long list in the chat. Tap an answer, take our picks for the rest, or say something else, typed or out loud. **What does this mean?** explains every question, and you can ask more. The answers are saved in your project, word for word.
+
+**Speaking** uses Whisper Large V3 Turbo through [whisper.cpp](https://github.com/ggml-org/whisper.cpp), on your computer. Nothing you say leaves it, and the recording is deleted once it's written down. The model is one download of 574 MB, after you press the button. whisper.cpp itself comes from Homebrew on a Mac; on Windows and Linux your agent tells you what's needed.
+
 ## For the agent
+
+`loxper-studio ask` opens the questions, and [QUESTIONS.md](QUESTIONS.md) (`loxper-studio ask format`) says how a round is written.
 
 `loxper-studio --help` lists the commands: `check` and `pictures` show the agent its own screens in the Chrome, Edge or Chromium that's already on the computer; `wait`, `say` and `done` are the conversation; `note` and `notes` are the notes.
 

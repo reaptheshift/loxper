@@ -1,0 +1,23 @@
+{
+  "title": "Let's start with your idea",
+  "say": "Tell me what you have in mind. After this I ask only about what I still don't know.",
+  "heading": "The description",
+  "save": "docs/discovery/description.md",
+  "questions": [
+    {
+      "ask": "What do you want to build?",
+      "say": "What is it, who is it for, and why now? Say it the way you'd tell a friend.",
+      "example": "An app for hair salons. Clients book by themselves, without calling, and the salon sees its whole day in one place. Now half of the bookings come by phone, and some of them get lost."
+    },
+    {
+      "ask": "Do you have a design for it?",
+      "options": [
+        { "label": "Yes, all of it", "words": "Where is it? A link, or a folder on this computer" },
+        { "label": "A part of it", "words": "Where is it, and what's missing?" },
+        { "label": "No, not yet", "say": "Then we make one together, once we both know what it is" },
+        { "label": "It has no screens", "say": "A tool or a script, something nobody looks at" }
+      ],
+      "explain": "A design is a picture of how it should look: screens in Figma, a website you like and want to keep, even photographs of a drawing on paper.\nIf you have one, I read it first and don't ask about anything that's already in it. If you don't, that's fine. You'll see every screen before anything is built, and change what you want."
+    }
+  ]
+}

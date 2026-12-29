@@ -6,7 +6,7 @@ One repository, three packages. Read this first, then the `CLAUDE.md` of the par
 |---|---|---|
 | `workflow/` | `create-loxper` | The CLI and the packs it copies into projects: agents, commands, skills, templates, the Plan overview. TypeScript and Markdown. `workflow/CLAUDE.md` |
 | `game/` | `loxper-game` | The game: a local server and the page it serves. Plain JavaScript, no build step, no packages. `game/CLAUDE.md` |
-| `studio/` | `loxper-studio` | Loxper Studio: every screen of an app before it's built, one look for all, and the style guide. A local server, React and shadcn/ui. `studio/CLAUDE.md` |
+| `studio/` | `loxper-studio` | Loxper Studio: planning's questions as a page, every screen of an app before it's built, one look for all, and the style guide. A local server, React and shadcn/ui. `studio/CLAUDE.md` |
 | `.claude/commands/` | – | Commands for working on this repository, not shipped. `/visual-builder`: the builder where people find the look of their app |
 | `notes/tasks.md` | – | **Open work for all, and the choices still open.** Tick a box when it's done and checked |
 
@@ -16,13 +16,13 @@ Owner: Mihajlo Andjelkovic (Miksadev). They're called **the Loxper game** and **
 
 - **The workflow and the game are separate things.** The workflow never needs the game: no game file in `workflow/packs/core/`, and core texts mention it only as "when the `game` skill exists".
 - **The person chooses** how to follow a build: `--follow game|terminal`, a question at setup, switched with `update --follow`. `--yes` means terminal. The plan, the agents and the checks are the same either way.
-- **Studio is a thing of its own** (the owner, 2026-12-28): a project without screens never meets it, and the workflow works without it.
+- **Studio is a thing of its own** (the owner, 2026-12-28): the workflow works without it. Since 2026-12-29 every project is offered it for planning's questions; only one with screens uses the rest.
 - **It goes public** (the owner, 2026-12-29): a new repository, `reaptheshift/loxper`, and three packages on npm. The old one, `reaptheshift/specpilot`, stays as it is and points here (its push address in this clone is switched off). Push only when the owner asks; **the owner publishes on npm.**
 - **Trials with Yeti's screens, photographs without a known origin and rules from somebody else's videos stay on the owner's computer** (`.gitignore`). They were taken out of the history before the first push: never add them with `-f`, and never push the branches from before (`backup/before-publishing`, `workflow/app-design`).
 
 ## How they meet
 
-The game and Studio never touch each other. There are only six points, and tests watch each one. A change to one of them is one commit that changes both sides.
+The game and Studio never touch each other. There are only seven points, and tests watch each one. A change to one of them is one commit that changes both sides.
 
 1. **The plan files** (`docs/plan/`, `.evidence/`, the agent files): the workflow writes them, the game reads them (`game/app/plan-state.mjs`). `game/test/contract.test.mjs` takes the workflow's own templates and reads them with the game.
 2. **The Plan overview and the sample plan:** the source is `workflow/packs/core/files/.claude/tooling/plan-view/`, the game has a copy in `game/app/plan/`. After a change there: `pnpm sync`. The same test fails when the copy is old.
@@ -30,6 +30,7 @@ The game and Studio never touch each other. There are only six points, and tests
 4. **Starting it:** `create-loxper game` and the launcher look for the game in `LOXPER_GAME=<folder>`, then (the CLI, in this repository) in `game/`, then a linked or installed `loxper-game` command, then on npm. The launcher names the version it asks npm for (`PACKAGE`); `workflow/test/game.test.mjs` fails when `game/package.json` has moved past it.
 5. **The style guide:** Studio writes `docs/design/style.json`, and the workflow's `design-check.mjs` checks it and writes the rule. The format is in the workflow (`design-quality` → `references/style.md`). `studio/test/confirm.test.mjs` takes the workflow's own files.
 6. **Starting Studio:** the workflow's launcher (`.claude/tooling/studio.mjs`, in every project) looks for it in `LOXPER_STUDIO=<folder>`, then a linked or installed `loxper-studio` command, then on npm, in the version it names (`PACKAGE`). Bojan (`designer`) and `design-quality` → `studio.md` use its commands; `workflow/test/studio.test.mjs` fails when a command or the version isn't Studio's.
+7. **Planning's questions:** the agent writes `docs/discovery/questions/<name>.json` (the format: `studio/QUESTIONS.md`), Studio writes the answers to `docs/discovery/<name>.md` in the format of `discovery-questions` → **Saving answers**. How the agent asks: `discovery-questions` → `references/studio.md`. `workflow/test/studio.test.mjs` reads the workflow's first round with Studio.
 
 ## Commands
 

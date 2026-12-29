@@ -1,0 +1,61 @@
+/* Planning's questions. The question always starts at the same height, so the eyes stay where they are from one to the next */
+.stage { height: 100dvh; } .stage .step { height: 100dvh; min-height: 0; overflow: hidden auto; }
+.step .do .second { padding: 0 28px; }
+.ask { --u: round(down, min(24vw / 16, 74vh / 31), 1px); height: 100dvh; display: grid; grid-template: 8px 76px minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+.gap { flex: 1; }
+.quiet { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+.quiet[aria-pressed=true] { color: var(--ink); }
+
+/* One cell for each question */
+.cells { grid-column: 1 / 3; display: flex; gap: 2px; align-items: start; } .cells i { flex: 1; height: 4px; background: var(--more); transition: height var(--pop) var(--ease-out); } .cells .on { background: var(--ink); } .cells .now { height: 8px; background: var(--soft); } .cells .now.on { background: var(--ink); }
+.bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 24px; padding: 0 48px; } .count { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.question { overflow: hidden auto; scrollbar-gutter: stable; padding: 24px 48px 32px; } .turn { max-width: 760px; }
+.question h1 { font-size: 38px; line-height: 1.12; letter-spacing: -.025em; text-wrap: balance; } .question .lead { margin-top: 12px; font-size: 16px; text-wrap: pretty; }
+.what-is { margin-top: 4px; } .many { margin-top: 16px; font-weight: 700; }
+.options { display: grid; gap: 6px; margin-top: 16px; } .many + .options { margin-top: 8px; }
+.options li { background: var(--step); transition: background-color var(--press); }
+.option { width: 100%; min-height: 60px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 16px; padding: 17px 20px; } .option:active { scale: .99; }
+.key { height: 26px; display: grid; place-items: center start; font-weight: 700; font-size: 14px; color: var(--soft); } .key .i { width: 18px; height: 18px; }
+.what { display: grid; gap: 2px; } .what > b { font-size: 21px; line-height: 26px; font-weight: 700; letter-spacing: -.01em; } .what > span { color: var(--soft); text-wrap: pretty; }
+.what .ours { display: flex; gap: 8px; margin-top: 4px; color: var(--ink); } .ours .i { width: 16px; height: 16px; margin-top: 4px; }
+.options li:has([aria-pressed=true]) { background: var(--ink); color: var(--page); } .options [aria-pressed=true] :is(.key, .what > span) { color: inherit; } .options [aria-pressed=true]:focus-visible { outline-offset: 3px; }
+
+.typed { padding: 0 20px 16px 60px; } .typed > p { margin-bottom: 8px; } .typed.alone { padding: 0; margin-top: 20px; }
+textarea { display: block; width: 100%; padding: 14px 16px; border: 0; resize: none; field-sizing: content; max-height: 40vh; background: var(--page); color: var(--ink); font-size: 16px; line-height: 1.5; } .alone textarea { background: var(--step); padding: 18px 20px; font-size: 21px; min-height: 172px; } textarea::placeholder { color: var(--soft); opacity: 1; } textarea:focus-visible { outline-offset: 0; }
+.alone textarea:focus-visible { outline-width: 2px; }
+.example { margin-top: 20px; color: var(--soft); max-width: 62ch; text-wrap: pretty; } .example b { color: var(--ink); }
+
+/* The microphone, under every place to type */
+.voice { min-height: 44px; display: flex; align-items: center; gap: 16px; margin-top: 8px; } .mic { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; } .mic.on { padding: 0 20px 0 16px; background: var(--ink); color: var(--page); } li .mic.on { background: var(--page); color: var(--ink); }
+.bars { flex: 1; height: 28px; display: flex; align-items: center; gap: 4px; } .bars i { width: 4px; height: 4px; background: currentColor; }
+.needs { padding: 8px 0; } .needs div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } li .needs .main { background: var(--page); color: var(--ink); } li .needs .second { background: var(--ink-over); color: var(--page); }
+.dots { display: inline-flex; gap: 4px; margin-left: 8px; } .dots i { width: 4px; height: 4px; background: currentColor; animation: wait 1.2s steps(1) infinite; } .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes wait { 0% { opacity: 1; } 50% { opacity: .2; } }
+
+.read { display: grid; gap: 24px; margin-top: 24px; } .read h2 { font-size: 21px; margin-bottom: 4px; } .read li { position: relative; padding-left: 20px; } .read li::before { content: ""; position: absolute; left: 0; top: 10px; width: 6px; height: 6px; background: var(--ink); }
+
+.foot { grid-column: 1; display: flex; align-items: center; gap: 24px; max-width: 856px; width: 100%; padding: 12px 48px 28px; } .foot :is(.main, .second) { min-height: 56px; padding: 0 28px; text-align: center; } .foot .main { min-width: 132px; } .foot .second + .main { margin-left: -16px; }
+.beside { grid-area: 3 / 2 / 5 / 3; align-self: end; padding-right: 48px; } .beside .robot { width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+
+/* What Sveta says about a question, where she stands */
+.help { position: fixed; z-index: 2; inset: 0 0 0 auto; width: min(440px, 100vw); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--board); }
+.help header { display: flex; align-items: center; gap: 12px; padding: 24px 12px 12px 24px; } .help header .robot { --px: 5; } .help h2 { font-size: 21px; flex: 1; } .help header .quiet { width: 44px; justify-content: center; color: var(--ink); }
+.lines { overflow: auto; padding: 8px 24px 24px; display: grid; gap: 16px; align-content: start; } .lines:focus { outline: none; } .lines p + p { margin-top: 8px; } .lines p { text-wrap: pretty; overflow-wrap: anywhere; } .mine { justify-self: end; max-width: 86%; padding: 10px 14px; background: var(--ink); color: var(--page); }
+.write { padding: 12px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } .write textarea { grid-column: 1 / 3; } .write > .main { margin-top: 8px; min-height: 44px; } .write .main:disabled, .foot .main:disabled { background: var(--more); color: var(--soft); }
+.helped .beside { visibility: hidden; }
+
+.rows h2 { font-size: 21px; margin: 32px 0 8px; } .rows ul:first-child { margin-top: 24px; } .rows ul { display: grid; gap: 2px; }
+.row { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 14px 16px; background: var(--step); } .row > span { color: var(--soft); } .row b { display: flex; gap: 8px; overflow-wrap: anywhere; } .row b > span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; } .row .i { width: 16px; height: 16px; margin-top: 4px; } .row .n { font-variant-numeric: tabular-nums; } .row.empty b { font-weight: 400; color: var(--soft); }
+.all .question, .all .foot { grid-column: 1 / 3; } .all .bar { grid-row: 2; } .all .question { grid-row: 3; } .all .turn { max-width: 960px; } .all .foot { grid-row: 4; max-width: 1056px; } .lead .ours { display: inline-flex; gap: 6px; margin-left: 12px; color: var(--ink); }
+
+@media (hover: hover) { .options li:not(:has([aria-pressed=true])):hover, .row:hover { background: var(--more); } .quiet:hover { color: var(--ink); } }
+@media (max-width: 1080px) { .beside { display: none; } .question, .foot { grid-column: 1 / 3; } .bar, .question, .foot { padding-left: 24px; padding-right: 24px; } }
+@media (max-height: 760px) { .question { padding-top: 8px; } .question h1 { font-size: 28px; } .option { min-height: 52px; padding-block: 13px; } .foot { padding-bottom: 16px; } .ask { grid-template-rows: 8px 60px minmax(0, 1fr) auto; } }
+@media (max-width: 860px) {
+  .ask { grid-template-rows: 8px 52px minmax(0, 1fr) auto; } .bar { gap: 8px; } .bar .quiet { width: 44px; justify-content: center; margin-right: -12px; } .bar .quiet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .bar, .question { padding-inline: 20px; } .question { padding-block: 12px 24px; } .question h1 { font-size: 28px; }
+  .what > b { font-size: 16px; } .option { gap: 8px; padding: 14px 16px; min-height: 54px; } .typed { padding: 0 16px 12px; } .alone textarea { font-size: 16px; min-height: 140px; }
+  .foot { flex-wrap: wrap; gap: 8px; padding: 8px 20px 16px; } .foot .gap { display: none; } .foot .quiet { order: -1; width: 100%; justify-content: center; } .foot :is(.main, .second) { min-height: 52px; padding: 0 16px; flex: 1; } .foot .second + .main { margin-left: 0; }
+  .help { inset: auto 0 0; width: auto; height: 82dvh; } .help header { padding: 12px 8px 8px 20px; } .lines { padding: 8px 20px 16px; } .write { padding: 8px 20px 16px; }
+  .row { grid-template-columns: 24px minmax(0, 1fr); gap: 2px 8px; } .row b { grid-column: 2; }
+}

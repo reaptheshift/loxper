@@ -238,7 +238,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 ## What happens next
 
 ```
-/plan-project <your idea, and your design if you have one> ── intake ── template? ── round 1 ── round 2
+/plan-project <your idea, and your design if you have one> ── the questions, in Loxper Studio or the chat ── intake ── template? ── round 1 ── round 2
    ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites
    ── an app in a browser: every screen in Loxper Studio, yours to change ── "approved"
    ── setup: the project, its rules and checks ── prepare: every key and account, checked
@@ -249,7 +249,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 | Command | What it does |
 |---------|--------------|
 | `/adopt-project` | For an app that existed before Loxper: scans it, writes the docs as it is today, reports the gaps, lets you choose how far to align |
-| `/plan-project <description>` | A conversation about your idea, then two rounds of questions (four options each, one recommended with its reason; answer a whole round in one line), then one plan to approve: the foundation, PRD, Tech, DB, milestones and prerequisites. For an app in a browser you see and shape every screen in Loxper Studio before you approve it. Then it sets up the starter app and collects every prerequisite with you |
+| `/plan-project <description>` | A conversation about your idea, then two rounds of questions (four options each, one recommended with its reason). Answer them in Loxper Studio, with a tap or out loud, or in the chat, then one plan to approve: the foundation, PRD, Tech, DB, milestones and prerequisites. For an app in a browser you see and shape every screen in Loxper Studio before you approve it. Then it sets up the starter app and collects every prerequisite with you |
 | `/plan-milestone M01` · `all` | Plans one milestone (or every one) into tasks with a build order, and asks the open questions |
 | `/autopilot M01` · `all` | Per task: implement → verify → rework → commit, every ready task in parallel; with `all`, the whole project milestone by milestone; stops only when it needs you |
 | `/implement T014` · `/verify-task T014` · `/rework T014` | One step by hand |

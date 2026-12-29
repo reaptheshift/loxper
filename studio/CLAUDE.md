@@ -5,10 +5,15 @@ The npm package `loxper-studio`. The root `CLAUDE.md` says how it meets the work
 ## Layout
 
 ```
-bin/loxper-studio.mjs   the command: open, and what agents use (format, check, pictures, notes, wait, say, done)
+bin/loxper-studio.mjs   the command: open, and what agents use (format, check, pictures, notes, wait, say, done, ask)
 FORMAT.md               how an app's folder is written. `loxper-studio format` prints it, with every part
+QUESTIONS.md            how a round of planning's questions is written, and how the agent listens. `loxper-studio ask format`
 server/                 the local server, plain Node
-  server.mjs            addresses, who may ask what, building again after a change
+  http.mjs              what both servers share: who may talk to them, sending files, ports, the agent's key
+  server.mjs            the board: its addresses, building again after a change
+  ask-server.mjs        planning's questions: a page and a server of their own, because they come before there's an app
+  questions.mjs         a round: what's wrong with it, the answers so far, and the file they're saved to
+  voice.mjs             speaking: whisper.cpp, the model's download, and what's missing on this computer
   app-folder.mjs        finds an app's folder and says what's missing in it
   bundle.mjs            the app as one script and one style file, in memory
   requests.mjs          what was asked, done and undone. Kept in the computer's temporary folder
@@ -21,6 +26,7 @@ server/                 the local server, plain Node
   style-guide.mjs       the look in the format of the workflow's design-check
 look/                   the look as numbers. The server, the page and the screens all read these four
 app/                    Studio's own page: plain JavaScript, no build step, the Close up look
+  questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian
 frame/                  what runs inside every screen: the look, loading, pointing, the style guide (guide/)
 parts/                  shadcn/ui, changed. The only parts an app has, and what a project gets
   styles/kinds.css      every way a part can be drawn, as [data-card="line"]
@@ -35,6 +41,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **One question on a screen,** three at most, and nothing extra on the page.
 - **Every design is unique.** An app brings its own ways and its own idea; Studio has no templates.
 - **Studio's own page is Close up:** Schibsted Grotesk, square corners, filled Phosphor icons, neutral grays, light and dark.
+- **Questions are tapped, not typed** (2026-12-29): one on a screen, our pick with its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 
@@ -42,6 +49,8 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 
 - `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
 - **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
+- **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size.
+- **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.
 - `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.
 

@@ -15,7 +15,7 @@ Talk with the owner in **Serbian**: every message, question, explanation, summar
 
 ## Where it applies
 
-- **Discovery** (`discovery-questions` skill): the questions and their options in Serbian. The reply format stays as it is (`1: a`, `custom — …`, `accept`).
+- **Discovery** (`discovery-questions` skill): the questions and their options in Serbian. The reply format stays as it is (`1: a`, `custom — …`, `accept`). In Loxper Studio every round has `"lang": "sr"`; the answers it saves stay in Serbian, word for word.
 - **Reports and summaries** at the end of every command: in Serbian.
 - **Stays in English:** code, comments, file and folder names, commit messages, and the files in `docs/` and the task files. Agents read them, and one language keeps them consistent. The owner can change this in `AGENTS.md` § **Project-specific notes**, which wins over this rule.
 - **Product copy** (what the app's users read) follows `AGENTS.md` § **Project-specific notes**, not this rule.

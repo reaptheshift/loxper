@@ -16,6 +16,22 @@ Discovery builds a shared understanding of the project before anything is planne
 
 **Open questions where the owner is the expert** (their business, their users, their problem). **Options with a ★ where the agent is the expert** (technology, standard choices, trade-offs).
 
+## Where they answer
+
+**In Loxper Studio** (recommended: a page where every question is tapped, spoken or explained) **or in the chat.** Ask once, before the first question: `references/studio.md`. What's asked and how the ★ is chosen is the same in both.
+
+## How technical they are
+
+**Never ask it.** Nobody can say it about themselves, and it's in what they write: the words they use for things, whether they say *what should happen* or *how it's built*, what they ask about. Read it from the description and every answer after it, write it into `brief.md` (`## How technical they are`: one sentence, with their words as the reason), and correct it whenever they show you otherwise. It can differ by topic: somebody may know databases and nothing about design.
+
+| | They don't talk about code | They know some of it | They build software |
+|---|---|---|---|
+| **Words** | Everyday ones. What a thing does, never its name alone | The name, with what it does | The name |
+| **Technical decisions** | You make them. They hear what it means for them: cost, what's hard to change, who has to look after it | Your pick, and the one other option that's worth a thought | They choose. Give the trade-off, not a lesson |
+| **How many questions** | Fewer: only what they can know, about people, money, rules and what happens when | As written | Add what they'll have an opinion on: the stack, tests, where it runs |
+
+**What can wait, waits.** A question they can't answer yet, whose answer changes nothing in the first milestones and is easy to change later, isn't asked: take the ★ and list it in `brief.md` under **Open** as "decided for now". What's hard to change later (who may see what, money, where data lives) is always asked, in words they understand. The checks, the proof and security never get smaller because somebody isn't technical.
+
 ## The Miksadev rule for questions
 
 Don't ask *what to build*. Ask *what doesn't work today* and *what must be true when the work is done*.
@@ -39,6 +55,7 @@ Read them **before writing round 1**, and list the ones you read at the top of t
 | Read | When |
 |------|------|
 | `references/intake.md` | Always, before the intake |
+| `references/studio.md` | Always, before the first question: where they answer, and how you ask and listen there |
 | `references/shape.md` | Always, after the intake |
 | `references/product.md` | Always: the questions every kind of project gets |
 | `references/kinds/web.md` | A web app or website, or any surface that is one |
@@ -53,7 +70,9 @@ Read them **before writing round 1**, and list the ones you read at the top of t
 
 A product with several kinds of surfaces (a web dashboard and a mobile app) reads every kind that applies.
 
-## Round format: one message per round
+## Round format in the chat: one message per round
+
+_In Studio: `references/studio.md`. The rules for the options and the ★ are the same._
 
 Present all questions of a round in **one message**, as text (not AskUserQuestion, which fits only 4 questions per dialog). Every question has **4 lettered options**, short (≤ 8 words) and mutually exclusive, and **exactly one ★ recommended option** with its reason in a few words.
 
@@ -104,6 +123,8 @@ If no option is clearly best, mark none and write `(no recommendation — please
 - Technology questions a non-technical owner can't answer ("which framework?"). Ask about needs and constraints; propose the technology in the plan with the reason (`references/technology.md`).
 
 ## Saving answers
+
+Studio writes these files itself. After a round in the chat, you do.
 
 `docs/discovery/round-1.md` and `round-2.md`:
 

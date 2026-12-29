@@ -42,7 +42,7 @@ test("Studio in LOXPER_STUDIO comes first, and gets every argument and gives bac
 test("the real Studio answers through the launcher", { skip: !existsSync(join(STUDIO, "node_modules")) && "studio's packages aren't installed" }, () => {
   const res = start(["--help"], { LOXPER_STUDIO: STUDIO });
   assert.equal(res.status, 0, res.text);
-  for (const command of ["format", "check", "pictures", "note", "notes", "wait", "say", "done"]) assert.match(res.text, new RegExp(`loxper-studio ${command}\\b`));
+  for (const command of ["format", "check", "pictures", "note", "notes", "wait", "say", "done", "ask"]) assert.match(res.text, new RegExp(`loxper-studio ${command}\\b`));
 });
 
 test("then a linked command, then npm; and when npm can't, planning goes on", { skip: process.platform === "win32" && "commands are .cmd files there" }, () => {
@@ -95,4 +95,18 @@ test("planning: the design is asked for first, the screens come after the draft 
 
 test("the build is held to the screens the owner saw", () => {
   for (const file of ["commands/implement.md", "agents/task-verifier.md", "agents/milestone-verifier.md", "commands/plan-milestone.md"]) assert.match(read(".claude", file), /docs\/design\/screens\//, file);
+});
+
+test("planning's questions: Studio understands the first round, and planning offers it once and never asks how technical somebody is", async () => {
+  const { formatText, readRound } = await import("../../studio/server/questions.mjs"), skill = read(".claude/skills/discovery-questions/SKILL.md"), how = read(".claude/skills/discovery-questions/references/studio.md");
+  const { wrong, round } = readRound(JSON.parse(read(".claude/skills/discovery-questions/references/start.json")));
+  assert.deepEqual(wrong, []);
+  assert.equal(round.save, "docs/discovery/description.md", "the description is saved word for word where planning looks for it");
+  assert.ok(workflowFiles(["core"]).has(".claude/skills/discovery-questions/references/start.json"));
+  for (const command of ["plan-project", "adopt-project", "plan-milestone"]) assert.match(read(`.claude/commands/${command}.md`), /`discovery-questions` → `references\/studio\.md`/, command);
+  assert.match(skill, /## How technical they are\n\n\*\*Never ask it\.\*\*/);
+  assert.match(how, /ask in the chat\. Nothing waits for it/);
+  // Every way it's called is a command Studio has
+  const help = spawnSync(process.execPath, [join(STUDIO, "bin/loxper-studio.mjs"), "--help"], { encoding: "utf8" }).stdout;
+  for (const [, word] of (how + formatText()).matchAll(/`(?:node \.claude\/tooling\/studio\.mjs |loxper-studio )?ask (\w+)/g)) assert.match(help, new RegExp(`loxper-studio ask ${word}\\b`), word);
 });

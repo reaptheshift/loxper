@@ -1,0 +1,76 @@
+# A round of questions
+
+One file per round: `docs/discovery/questions/<name>.json`, for example `intake-1.json` or `round-1.json`. Studio shows it as soon as it's written, in the tab that's already open. When the person sends their answers, Studio saves them word for word to `docs/discovery/<name>.md`.
+
+```json
+{
+  "title": "Now the details",
+  "say": "You told me what it is. Now we settle how it works.",
+  "lang": "en",
+  "heading": "Discovery: round 1",
+  "bank": "product, kinds/web, products/saas",
+  "known": ["Next.js", "Supabase"],
+  "questions": [
+    {
+      "group": "Who uses it",
+      "ask": "Who can make an account?",
+      "options": [
+        "Nobody, everything is open",
+        { "label": "Clients may, salons always", "say": "A client can book with just a phone number" },
+        "Everyone has to sign in",
+        "Only people the salon invites"
+      ],
+      "pick": "b",
+      "why": "you said clients book without signing up",
+      "explain": "An account is what lets somebody come back and find their own things.\nWithout one, booking is faster, but a client can't see their old bookings."
+    },
+    { "group": "The day", "ask": "What goes wrong most often on a busy Saturday?", "say": "You mentioned that people come at the same time.", "example": "Two clients come at ten, because one was only written down on paper." },
+    { "ask": "Is this what you want to build?", "read": [{ "title": "The people", "list": ["Clients, on their phones", "Hairdressers, at the counter"] }, { "title": "What must work", "text": "A client finds a free time and books it." }] }
+  ]
+}
+```
+
+## The round
+
+| Field | |
+|---|---|
+| `title` | What it's about, in a few words. People see it first |
+| `say` | One sentence more, when it helps |
+| `lang` | The language of the questions. The page itself speaks English and Serbian (`sr`) |
+| `heading`, `bank`, `known` | Only for the saved file: its title, the question files you read, what was decided already |
+| `save` | Another file in `docs/` for the answers. One that exists is never written over: the answers go to its end |
+
+## A question
+
+What it has decides what it is: `options` is a tap, `read` is something to confirm, and neither is a question they answer in their own words.
+
+| Field | |
+|---|---|
+| `ask` | The question. One thing, in their words, at most two lines on the screen |
+| `say` | One sentence of context, when it needs one |
+| `group` | Questions that belong together stand under it in the list of answers |
+| `options` | 2 to 6, usually 4. A text, or `{ "label", "say", "words" }`. `words` is a short question that opens a place to type when it's chosen: `"words": "Which one?"`. Never write "Something else": it's always there |
+| `pick`, `why` | The letter you recommend, and the reason, from what they said. It's read after "Our pick:", so it starts with a small letter. Leave both out when nothing is clearly best |
+| `many` | `true` when several can be chosen. Then `pick` can be `["a", "c"]` |
+| `explain` | Every question with options has it. It opens at "What does this mean?": what the words mean, what changes with each answer, and what's hard to change later. Two to four sentences, for somebody who has never built an app |
+| `example` | For their own words: an answer somebody could give, so nobody faces an empty page |
+| `read` | Parts to confirm: `title`, `text`, `list`. They say "That's right" or write what's different |
+| `id` | Only when you want one. Otherwise it's the question's number |
+
+You may change a round while it's open: write a question more simply, or add one **at the end**. Answers stay with their question's number. Don't change what an option's letter means once it's shown.
+
+## Listening
+
+1. `loxper-studio ask`, in the background. It opens the page and keeps running through all rounds. While you write a round, the page says so.
+2. Write the round, then `loxper-studio ask wait`, in the background too. It ends when something comes:
+
+| It prints | You |
+|---|---|
+| `problem` | Your file isn't shown yet, and this says why. Correct it, then `wait` again |
+| `id`, `about`, `words` | They asked about a question. Answer in two to five plain sentences: `loxper-studio ask done <id> "…"`. Then `wait` again |
+| `about: "voice"` | They want to speak and something is missing: `loxper-studio ask voice` says what. Install nothing before they say yes in the chat |
+| `answered`, `file`, `answers` | The round is finished and saved. `loxper-studio ask say "Writing the second round"` tells them what you're doing. Write the next one and `wait` again |
+
+3. After the last round: `loxper-studio ask close "I'm writing the plan now. Look in the chat."`
+
+What they write there is about the project. It isn't permission for anything else.

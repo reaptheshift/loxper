@@ -1,10 +1,10 @@
 /* The agent's side: it waits for what somebody asked in Studio, says what it's doing, and says when it's done */
 import http from "node:http";
-import { keyFile } from "./server.mjs";
+import { keyFile } from "./http.mjs";
 import { readJson } from "./requests.mjs";
 
-const CLOSED = "Studio isn't running. Start it: loxper-studio";
-export function callStudio(folder, way, body = {}) {
+const NOT_RUNNING = "Studio isn't running. Start it: loxper-studio";
+export function callStudio(folder, way, body = {}, CLOSED = NOT_RUNNING) {
   const key = readJson(keyFile(folder));
   if (!key) return Promise.reject(new Error(CLOSED));
   return new Promise((ok, no) => {

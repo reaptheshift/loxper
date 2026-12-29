@@ -2,6 +2,16 @@
 
 What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
 
+## Unreleased
+
+**Planning's questions are answered with a tap.** `/plan-project` asks where you want to answer: in Loxper Studio, which we recommend, or in the chat as before.
+
+- **In Studio** there's one question on a screen. Tap an answer, take our picks for the rest, or say something else in your own words, typed or spoken. "What does this mean?" explains every question, and you can ask more.
+- **The questions follow how technical you are,** read from what you write, never asked. Not a developer? Fewer questions, everyday words, and the technical decisions made for you with the reason. You build software? You choose.
+- **What can wait, waits.** Something that's easy to change later is decided for now and noted, so you don't stop at it.
+- Also in `/adopt-project`, and in `/plan-milestone` when you planned in Studio.
+- Needs `loxper-studio` 0.2; the project gets it by itself.
+
 ## 0.6.0 · 2026-12-29
 
 **Specpilot is Loxper now, and the crew has names: Sveta, Rade, Toma, Vida and Spasa. Your plan can become an 8-bit world you walk through. There's a template for websites, and you no longer choose a template before anyone knows your project.**

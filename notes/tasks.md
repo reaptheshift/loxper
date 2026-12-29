@@ -351,7 +351,9 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 **Why:** someone who knows nothing about code should be able to build a project correctly. Today Loxper talks plainly in places, but doesn't know who it's talking to.
 
 - [ ] Go through a whole project as someone non-technical and write down every place where they'd stop: words, choices, accounts, the terminal, errors.
-- [ ] Find out the level in the first conversation (★ one plain question with three answers: I don't write code · I know a little · I'm a developer), save it in the project, and let it be changed later.
+- [x] Find out the level: it isn't asked, it's read from the conversation and written into the brief (the owner, 2026-12-29). In `discovery-questions`, for planning.
+- [ ] The same after planning: prerequisites, `/qa`, errors and reports read it from the brief.
+- [ ] **Questions in Studio:** the owner tries a real `/plan-project` in it, and speaks an answer in their own voice. Built 2026-12-29 on `both/questions-in-studio`; `loxper-studio` 0.2.0 goes out before the next `create-loxper`. Voice wasn't tried on Windows or Linux.
 - [ ] **What it changes for a non-technical owner:** a smaller first version, fewer outside services, technical decisions made for them with the reason in plain words, guides with every click, errors that say what to do next, one next step at a time.
 - [ ] **What it never changes:** the checks, the verifiers, the proof and security.
 - [ ] A developer gets the opposite: shorter messages, more choices, the technical detail.
