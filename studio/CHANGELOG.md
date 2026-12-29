@@ -2,7 +2,7 @@
 
 What changed in each version of `loxper-studio`.
 
-## Unreleased
+## 0.2.0 · 2026-12-29
 
 **Planning's questions, answered with a tap.** One question on a screen, in the browser, instead of typing `1: a` in a chat.
 

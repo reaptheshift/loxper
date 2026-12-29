@@ -2,7 +2,9 @@
 
 What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.7.0 · 2026-12-29
+
+**You see and approve the whole design first, and the build never draws it again. Planning is answered with a tap, and the build starts with one button.**
 
 **Planning's questions are answered with a tap.** `/plan-project` asks where you want to answer: in Loxper Studio, which we recommend, or in the chat as before.
 

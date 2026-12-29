@@ -290,6 +290,7 @@ Playing never changes your project; only a message you send as **Work** can. The
 ## The ideas it's built on
 
 - **Spec-driven.** The PRD (what), Tech (how), DB (data) and the task file are the spec. Agents don't change them silently: conflicts stop and ask.
+- **The design has one judge: you.** You see every screen of your app, or every page of an Astro website, on seven sizes, and approve the look and the words. After that a program keeps every pixel as it was, and the build only connects it.
 - **No agent judges its own work.** Implement, verify and rework are separate agents. Verifiers need evidence; reading code doesn't count.
 - **Understand, decide, then build.** A conversation about your idea comes first, one plan is approved, and only then is anything built, in the layout that plan chose.
 - **Prerequisites up front, all of them.** Every account, key, MCP access and login is provided and checked before building starts, so nothing is mocked and nothing blocks halfway.
