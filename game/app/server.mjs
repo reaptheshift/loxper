@@ -155,12 +155,16 @@ function createRequestHandler(root, example, game) {
 }
 
 // Tries the requested port, then the next ones, on 127.0.0.1 only.
-function listenOnFreePort(server, firstPort, attempts = 30) {
+// Windows keeps whole blocks of ports for itself and refuses them (EACCES): then it's a long step, out of the block.
+export function listenOnFreePort(server, firstPort, attempts = 30) {
   return new Promise((resolve, reject) => {
     let port = firstPort;
+    let left = attempts;
     function handleListenError(error) {
-      if (error.code === "EADDRINUSE" && port < firstPort + attempts && port < 65535) {
-        port += 1;
+      const step = error.code === "EADDRINUSE" ? 1 : error.code === "EACCES" && port > 1023 ? 100 : 0;
+      if (step && left > 0 && port + step <= 65535) {
+        left -= 1;
+        port += step;
         tryListen();
       } else reject(error);
     }

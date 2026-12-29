@@ -115,8 +115,8 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
   const close = () => { clearInterval(alive); watcher.close(); server.closeAllConnections(); server.close(); if (readJson(keyFile(folder), {}).pid === process.pid) fs.rmSync(keyFile(folder), { force: true }); };
   return { port, close, address: `http://127.0.0.1:${port}/`, problem: () => problem };
 }
-/* A port someone named has to be free. Otherwise the first free one from 4640 on */
+/* A port someone named has to be free. Otherwise the first free one from 4640 on. Windows refuses whole blocks of ports (EACCES): then a long step */
 const listen = (server, asked, next = asked || 4640) => new Promise((ok, no) => {
-  const failed = (e) => { server.off("listening", ready); e.code === "EADDRINUSE" && !asked ? ok(listen(server, 0, next + 1)) : no(e); }, ready = () => { server.off("error", failed); ok(server.address().port); };
+  const failed = (e) => { server.off("listening", ready); const step = { EADDRINUSE: 1, EACCES: 100 }[e.code]; step && !asked && next + step < 65536 ? ok(listen(server, 0, next + step)) : no(e); }, ready = () => { server.off("error", failed); ok(server.address().port); };
   server.once("error", failed); server.once("listening", ready); server.listen(next, "127.0.0.1");
 });

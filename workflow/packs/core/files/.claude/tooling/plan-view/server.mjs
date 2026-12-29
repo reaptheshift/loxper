@@ -60,11 +60,12 @@ function requestHandler(root) {
   };
 }
 
-/** Listens on the first free port from `port` on, on this computer only. */
+/** Listens on the first free port from `port` on, on this computer only. Windows refuses whole blocks of ports (EACCES): then a long step. */
 function listen(server, port, attempts = 30) {
   return new Promise((resolve, reject) => {
     server.once("error", (error) => {
-      if (error.code === "EADDRINUSE" && attempts > 0 && port < 65535) resolve(listen(server, port + 1, attempts - 1));
+      const step = error.code === "EADDRINUSE" ? 1 : error.code === "EACCES" && port > 1023 ? 100 : 0;
+      if (step && attempts > 0 && port + step <= 65535) resolve(listen(server, port + step, attempts - 1));
       else reject(error);
     });
     server.listen(port, "127.0.0.1", () => {

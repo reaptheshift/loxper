@@ -3,6 +3,7 @@
 // ever reaches a real model.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
@@ -896,4 +897,21 @@ test("every robot's persona is its own, and the files never name the product's o
   }
   const old = ["spec", "pilot"].join("");
   for (const name of ["game-agents.mjs", "game-server.mjs", "server.mjs"]) assert.doesNotMatch(readFileSync(join(APP, name), "utf8").toLowerCase(), new RegExp(old), name);
+});
+
+test("a port that's taken, or that Windows keeps for itself, is stepped over", async () => {
+  const { listenOnFreePort } = await load("server.mjs");
+  const asked = [];
+  /** A server that gets this answer for each port: an error's code, or nothing when the port is free */
+  const pretend = (answer) => {
+    const server = new EventEmitter();
+    server.listen = (port, host, ready) => { asked.push(port); queueMicrotask(() => (answer(port) ? server.emit("error", Object.assign(new Error("no"), { code: answer(port) })) : ready())); };
+    return server;
+  };
+  assert.equal(await listenOnFreePort(pretend((port) => port < 4176 && "EADDRINUSE"), 4173), 4176);
+  assert.equal(await listenOnFreePort(pretend((port) => port >= 49668 && port < 49768 && "EACCES"), 49700), 49800, "out of the whole block");
+  asked.length = 0;
+  await assert.rejects(listenOnFreePort(pretend(() => "EACCES"), 80), { code: "EACCES" });
+  assert.deepEqual(asked, [80], "a port only an administrator may have is said at once");
+  await assert.rejects(listenOnFreePort(pretend(() => "EADDRINUSE"), 4173), { code: "EADDRINUSE" }, "it doesn't look for ever");
 });

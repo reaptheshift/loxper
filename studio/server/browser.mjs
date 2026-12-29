@@ -18,7 +18,7 @@ export function findBrowser() {
   return places.find((p) => fs.existsSync(p)) ?? null;
 }
 
-const TOO_LONG = 20000;
+const TOO_LONG = 20000, TO_START = 60000; // the first tab waits for the whole browser, and that can be slow the first time
 export async function openBrowser() {
   const program = findBrowser();
   if (!program) throw new Error("No Chrome, Edge or Chromium was found on this computer. LOXPER_BROWSER=<its program> names one.");
@@ -39,7 +39,7 @@ export async function openBrowser() {
   });
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => {
     if (closed) return no(new Error("The browser closed."));
-    const id = ++n, late = setTimeout(() => { waiting.delete(id); no(new Error(`${method} took too long`)); }, TOO_LONG);
+    const id = ++n, late = setTimeout(() => { waiting.delete(id); no(new Error(`${method} took too long`)); }, method === "Target.createTarget" ? TO_START : TOO_LONG);
     waiting.set(id, { ok, no, late }); to.write(JSON.stringify({ id, method, params, sessionId }) + "\0");
   });
 
