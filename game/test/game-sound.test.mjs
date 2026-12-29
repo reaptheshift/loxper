@@ -374,7 +374,7 @@ test("every vehicle has an engine of its own, and its recordings go around witho
       const at = `${name}, ${point}, ${pulling}`;
       assert.ok(loop.every(Number.isFinite) && loudest(loop) <= 0.91 && rms(loop) > 0.08, at);
       const jumps = Array.from(loop.subarray(1), (v, i) => Math.abs(v - loop[i]));
-      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= Math.max(...jumps) * 1.05, `${at}: a seam`);
+      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= loudest(jumps) * 1.05, `${at}: a seam`);
       if (!synth.isElectric(engine)) {
         const cycles = (loop.length / synth.RATE) * (speeds[point] / 120);
         assert.ok(Math.abs(cycles - Math.round(cycles)) < 0.01, `${at}: ${cycles} cycles`);
@@ -449,7 +449,7 @@ test("every ride and every journey has an engine or feet of its own", () => {
       const loop = synth.makeLoop(engine, point, pulling);
       assert.ok(loop.every(Number.isFinite) && loudest(loop) <= 0.91 && rms(loop) > 0.02, `${kind}, ${point}: ${rms(loop).toFixed(3)}`);
       const jumps = Array.from(loop.subarray(1), (v, i) => Math.abs(v - loop[i]));
-      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= Math.max(...jumps) * 1.05, `${kind}: a seam`);
+      assert.ok(Math.abs(loop[0] - loop.at(-1)) <= loudest(jumps) * 1.05, `${kind}: a seam`);
     } else assert.deepEqual(synth.mixLoops(engine, 100, 1), [], kind);
     const { log } = drive(engine);
     assert.ok(log.every((e) => Number.isFinite(e.rpm) && Number.isFinite(e.pull) && e.falls >= 0), kind);

@@ -743,7 +743,9 @@ export function startRun({ provider, executable, root, limitMs, onEvent = () => 
     if (ended) return;
     ended = true;
     clearTimeout(limit);
-    if (!WINDOWS && child.pid) signalAll([-child.pid], "SIGTERM"); // what it left running goes with it
+    // What it left running goes with it. Windows has no groups: there the tool itself is ended when it's still here.
+    if (!WINDOWS && child.pid) signalAll([-child.pid], "SIGTERM");
+    if (WINDOWS && child.exitCode === null && child.signalCode === null) killTree(child);
     if (pending.length) takeLines(Buffer.from("\n"));
     conclude(code, error);
   };

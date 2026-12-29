@@ -29,9 +29,16 @@ For the agent that listens:
                                   --look '{"button":"key"}' changes the look, --only-words when nothing changed
 
   --app <folder>   the app's folder, or a project that has one
-  --port <number>  a port of your choice (otherwise the first free one from 4640 on)`;
+  --port <number>  a port of your choice (otherwise the first free one from 4640 on)
+  --version        which Studio this is`;
 
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { app: { type: "string" }, port: { type: "string" }, look: { type: "string" }, press: { type: "string", multiple: true }, "only-words": { type: "boolean" }, device: { type: "string" }, dark: { type: "boolean" }, light: { type: "boolean" }, to: { type: "string" }, at: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" } } });
+const { values: opt, positionals } = readOptions({ allowPositionals: true, options: { app: { type: "string" }, port: { type: "string" }, look: { type: "string" }, press: { type: "string", multiple: true }, "only-words": { type: "boolean" }, device: { type: "string" }, dark: { type: "boolean" }, light: { type: "boolean" }, to: { type: "string" }, at: { type: "string" }, name: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } });
+/** A wrong option is said in words, with where the right ones are */
+function readOptions(config) {
+  try { return parseArgs(config); }
+  catch (e) { console.error(`loxper-studio: ${e.message.split(". To specify")[0]}. See loxper-studio --help`); process.exit(1); }
+}
+if (opt.version) { console.log(readJson(path.join(STUDIO, "package.json"), {}).version); process.exit(0); }
 const count = (app) => app.flows.reduce((n, f) => n + f.screens.length, 0);
 /* What was chosen on the board counts too: that's how the screens look now */
 const chosenIn = (folder) => readJson(path.join(folder, LOOK_FILE), {})?.changed ?? {};

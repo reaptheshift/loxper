@@ -62,3 +62,9 @@ test("what's missing in studio.json is said in words", () => {
   const wrong = mistakesIn({ name: "A", lang: "en", fonts: [{}], colors: [["blue", "Blue"]], flows: [{ id: "a", name: "A", say: "A.", screens: [["one", "One"], ["one", "Two"]] }], links: [["one", "a", "two"]], under: { one: "three" } });
   assert.deepEqual(wrong, ["colors: blue isn't a color like #2275b5", "flows: one is there twice", "links: there's no screen two", "under: there's no screen three"]);
 });
+test("a wrong option is said in words, and --version is only the number", async () => {
+  const run = (...args) => new Promise((ok) => execFile(process.execPath, [join(STUDIO, "bin", "loxper-studio.mjs"), ...args], (e, out, err) => ok({ code: e?.code ?? 0, out, err })));
+  const wrong = await run("--nonsense"), version = await run("--version");
+  assert.equal(wrong.code, 1); assert.match(wrong.err, /^loxper-studio: Unknown option '--nonsense'\. See loxper-studio --help\n$/);
+  assert.equal(version.code, 0); assert.match(version.out, /^\d+\.\d+\.\d+\n$/);
+});

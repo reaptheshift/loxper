@@ -40,7 +40,7 @@ async function bundleScript(folder) {
     define: { "process.env.NODE_ENV": '"production"' },
     loader: { ".jpg": "file", ".png": "file", ".webp": "file", ".svg": "file", ".woff2": "file" },
     plugins: [names(folder)],
-  }).catch((e) => { throw new Error((e.errors ?? []).map((x) => `${x.location ? `${path.relative(folder, path.resolve(STUDIO, x.location.file))}:${x.location.line}: ` : ""}${x.text}`).join("\n") || e.message); });
+  }).catch((e) => { throw new Error((e.errors ?? []).map((x) => `${x.location ? `${path.relative(folder, path.resolve(STUDIO, x.location.file)).split(path.sep).join("/")}:${x.location.line}: ` : ""}${x.text}`).join("\n") || e.message); });
   const files = built.outputFiles.map((f) => ["/built/" + path.basename(f.path).replace("stdin", "app"), Buffer.from(f.contents)]);
   return { files, uses: usesOf(built.metafile.inputs) };
 }

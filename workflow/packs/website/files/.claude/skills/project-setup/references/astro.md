@@ -31,10 +31,10 @@ pnpm add -D typescript@6 @astrojs/check cf eslint typescript-eslint eslint-plugi
   eslint-plugin-boundaries eslint-import-resolver-typescript eslint-plugin-better-tailwindcss \
   prettier prettier-plugin-astro prettier-plugin-tailwindcss
 node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("package.json"));for(const g of ["dependencies","devDependencies"])for(const n in p[g])p[g][n]=JSON.parse(fs.readFileSync("node_modules/"+n+"/package.json")).version;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
-pnpm install
+pnpm install --no-frozen-lockfile
 ```
 
-The last two lines pin what the installer wrote as a range (`^7.5.2`) to the version that's installed. `savePrefix` does it for every package added later, so a build next month is the build you tested. Upgrades are a task of their own.
+The last two lines pin what the installer wrote as a range (`^7.5.2`) to the version that's installed (the flag, because pnpm refuses to touch the lock file on a machine that sets `CI`). `savePrefix` does it for every package added later, so a build next month is the build you tested. Upgrades are a task of their own.
 
 **TypeScript stays on 6** until `astro check` and `typescript-eslint` accept 7: with 7 the type check refuses to run (checked 2026-12-22).
 

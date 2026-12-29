@@ -69,11 +69,15 @@ export async function openBrowser() {
       close: () => { hearers.delete(hear); return send("Target.closeTarget", { targetId }).catch(() => {}); },
     };
   }
+  const gone = () => child.exitCode !== null || child.signalCode !== null;
+  const waitForExit = (time) => gone() || new Promise((r) => { const late = setTimeout(r, time); child.once("exit", () => { clearTimeout(late); r(); }); });
   const close = async () => {
-    await Promise.race([send("Browser.close").catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
-    if (child.exitCode === null) { child.kill(); await new Promise((r) => { child.once("exit", r); setTimeout(r, 2000); }); }
-    /* The profile was made above, for this run only */
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    send("Browser.close").catch(() => {});
+    await waitForExit(4000);
+    if (!gone()) { child.kill("SIGKILL"); await waitForExit(2000); }
+    /* The profile was made above, for this run only. Its helpers can still be writing a moment after the browser is gone, and a leftover in the
+       temporary folder is never a reason to call a good result failed */
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch {}
   };
   return { tab, close };
 }

@@ -115,7 +115,7 @@ function codex(said) {
   out({ type: "item.completed", item: { id: "item_0", type: "command_execution", command: "/bin/zsh -lc 'cat docs/plan/PLAN.md'", aggregated_output: "…", exit_code: 0, status: "completed" } });
   out({ type: "item.completed", item: { id: "item_1", type: "agent_message", text: resumed ? "Still building." : "Built." } });
   out({ type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } });
-  if (said === "lingers") setInterval(() => {}, 1000);
+  if (said === "lingers") { fs.writeFileSync(path.join(home, "pids.json"), JSON.stringify([process.pid])); setInterval(() => {}, 1000); }
 }
 `;
 
@@ -847,7 +847,7 @@ test("a time limit ends a run", async () => {
   await until(() => !JSON.parse(readFileSync(join(home, "pids.json"), "utf8")).some(isAlive), "the run to end");
 });
 
-test("a Codex that lingers after its answer isn't waited for", async () => {
+test("a Codex that lingers after its answer isn't waited for, and doesn't stay behind", async () => {
   const home = join(scratch, "lingers");
   makeBin(join(home, "bin"), ["codex"]);
   const found = await agents.findCommand("codex", { PATH: join(home, "bin") });
@@ -857,6 +857,7 @@ test("a Codex that lingers after its answer isn't waited for", async () => {
   delete process.env.FAKE_HOME;
   assert.equal(result.text, "Built.");
   assert.ok(Date.now() - started < 8000);
+  await until(() => !JSON.parse(readFileSync(join(home, "pids.json"), "utf8")).some(isAlive), "Codex to be gone");
 });
 
 test("Windows' .cmd files lead to the program behind them", () => {
