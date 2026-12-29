@@ -5,7 +5,8 @@
 //   node .claude/tooling/studio.mjs            opens the app in docs/design/studio/; it prints its link
 //   node .claude/tooling/studio.mjs ask        opens planning's questions in the browser
 //   node .claude/tooling/studio.mjs plan       opens the plan: answers, documents, the design, milestones
-//   node .claude/tooling/studio.mjs --help     its commands: format, check, pictures, note, notes, wait, say, done, ask, plan
+//   node .claude/tooling/studio.mjs --help     its commands: format, check, pictures, note, notes, wait, say, done, ask, plan,
+//                                              and for the build: move, compare, connected
 //
 // A copy on this computer comes first: the folder in LOXPER_STUDIO, or a `loxper-studio` command you installed or linked.
 
@@ -44,7 +45,7 @@ child.on("error", (error) => {
   process.exit(1);
 });
 child.on("exit", (code, signal) => {
-  // `check` also ends with 1 when it found something to fix
-  if (!script && code && given[0] !== "check") console.error(`If npm couldn't get ${PACKAGE}, check the internet connection and try again. Without Studio, planning goes on: ${given[0] === "ask" ? "ask the questions in the chat" : "with the map of screens and three dashboards (design-quality skill, references/studio.md)"}.`);
+  // `check` and `compare` also end with 1 when they found something to fix
+  if (!script && code && !["check", "compare"].includes(given[0])) console.error(`If npm couldn't get ${PACKAGE}, check the internet connection and try again. Without Studio, planning goes on: ${given[0] === "ask" ? "ask the questions in the chat" : "with the map of screens and three dashboards (design-quality skill, references/studio.md)"}.`);
   process.exit(signal ? 0 : (code ?? 0));
 });

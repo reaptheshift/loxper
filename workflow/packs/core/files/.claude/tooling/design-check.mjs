@@ -6,10 +6,12 @@
 //   pages --base-url <url> --routes </a,/b> --out <folder> [--storage-state <file>]
 //                                 the finished pages, in light and dark, on a phone and a desktop (needs the project's Playwright)
 //   mails <files>                 emails: only what mail programs can show
+//   words [--since <rev>] [files or folders]
+//                                 what people read: phrases that say nothing, and text somebody forgot to write (copywriting skill, 4)
 // Exit code 0: fine, 1: something to fix, 2: can't check (the reason is printed). No packages of its own.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 
@@ -346,8 +348,41 @@ function checkMails(s, files) {
   return out;
 }
 
+/* ---------- the words ---------- */
+/** Only what is never right. How a text sounds is for a person. English, except the first three */
+const PHRASES = [
+  [/\blorem ipsum\b|\bdolor sit amet\b/i, "text that was never written"],
+  [/\b(?:john|jane) doe\b|\bacme\b/i, "a made-up name from a template"],
+  [/\[(?:(?:your|insert|company|client|customer) [\w ]{2,40}|todo|tbd)\](?!\()/i, "a hole somebody forgot to fill"],
+  [/(?<!\w )\bsomething went wrong\b|\ban (?:unknown |unexpected )?error (?:has )?occurred\b|\boops\b/i, "say what happened and what to do now"],
+  [/>\s*(?:submit|click here|learn more)\s*</i, "a button or link says what it does"],
+  [/\b(?:supercharge|game[- ]chang(?:er|ing)|cutting[- ]edge|state[- ]of[- ]the[- ]art|seamless(?:ly)?|effortless(?:ly)?|reimagined|revolutioni[sz]e|next-level|to the next level|all-in-one|elevate your|unlock (?:your|the|new) (?:\w+ )?(?:potential|power|possibilit\w+|growth))\b/i, "a phrase that fits any product. Say the fact"],
+  [/\bsay (?:goodbye|hello) to\b|\btake your [\w ]{2,24} to the next\b/i, "a phrase that fits any product. Say the fact"],
+  [/\bin today's (?:\w+[- ]){0,3}(?:world|age|landscape|market)\b|\bwhether you're (?:an? )?[\w ]{2,30} or (?:an? )?\w+|\bhere's the (?:thing|catch)\b/i, "start with the subject"],
+  [/\b(?:it's|it is|this is|we're|we are) not (?:just|only|about)\b|\bisn't (?:just|only) (?:an? |about )/i, "say what it is"],
+  [/\bstudies show\b|\bexperts agree\b|\btrusted by thousands\b/i, "name them, or leave it out"],
+];
+const READ = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".astro", ".html", ".vue", ".svelte", ".md", ".mdx", ".json"]), SHOWN = /^(?:(?:apps|packages)\/[^/]+\/)?(?:src|app|pages|content|emails)\//, TESTS = /\.(?:test|spec)\.|(?:^|\/)(?:tests?|__tests__|e2e|fixtures)\//;
+const inside = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? inside(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+function checkWords(args) {
+  const at = args.indexOf("--since"), since = at < 0 ? "" : args[at + 1] ?? stop("--since needs a revision"), named = args.filter((_, i) => at < 0 || (i !== at && i !== at + 1)), out = [];
+  for (const f of named) if (!existsSync(f)) stop(`${f} doesn't exist`);
+  const files = (named.length ? named.flatMap((f) => (statSync(f).isDirectory() ? inside(f.replace(/[\\/]+$/, "")) : [f])) : codeFiles(since).filter((f) => SHOWN.test(f.replaceAll("\\", "/")))).map((f) => f.replaceAll("\\", "/")).filter((f) => READ.has(extname(f)) && !TESTS.test(f) && existsSync(f));
+  for (const file of files) {
+    const raw = readFileSync(file, "utf8"), lines = raw.split("\n"), text = /\.(?:md|mdx|json)$/.test(file) ? raw : raw.replace(/\/\*[^]*?\*\//g, blank).replace(/<!--[^]*?-->/g, blank).replace(/(^|[\s;{}])\/\/[^\n]*/g, (m, a) => a + blank(m.slice(a.length)));
+    const add = (index, what) => { const n = text.slice(0, index).split("\n").length, why = [lines[n - 1], lines[n - 2]].map((l) => l?.match(/words-ok:\s*([^*\n}]*[^*\s}/>-])/)?.[1]).find(Boolean); out.push({ kind: "words", where: `${file}:${n}`, what, ...(why ? { why: why.trim() } : {}) }); };
+    /* A straight and a curly apostrophe are the same word */
+    const plain = text.replace(/[\u2018\u2019]/g, "'");
+    for (const [re, why] of PHRASES) for (const m of plain.matchAll(new RegExp(re.source, "gi"))) add(m.index, `“${line(m[0].replace(/[<>]/g, ""))}”: ${why}`);
+    /* A long dash in a short English text. Other languages have their own rules for it */
+    if (!/\.mdx?$/.test(file)) for (const m of plain.matchAll(/["'`>]([^"'`<>{}\n]*\w ?\u2014 ?\w[^"'`<>{}\n]*)["'`<]/g)) if (m[1].length <= 120 && /\b(?:the|and|your|you|with|for)\b/i.test(m[1])) add(m.index + 1, `a long dash in “${line(m[1]).slice(0, 60)}”: a period, a comma or a colon`);
+  }
+  console.log(`${files.length} ${files.length === 1 ? "file" : "files"} read`);
+  return out;
+}
+
 /* ---------- */
-function tell(found) {
+function tell(found, fineWords = "Everything is from the style guide.") {
   const bad = found.filter((f) => !f.why), fine = found.filter((f) => f.why), groups = new Map();
   for (const f of bad) { const k = `${f.kind}|${f.what}`; groups.set(k, [...(groups.get(k) ?? []), f]); }
   /* One mistake in twenty places is one line: usually it's one value in one shared part */
@@ -357,11 +392,12 @@ function tell(found) {
   }
   if (groups.size > 60) console.log(`      and ${groups.size - 60} more`);
   for (const f of fine) console.log(`OK    ${f.kind.padEnd(9)} ${f.where}  ${f.why}`);
-  console.log(bad.length ? `${groups.size} to fix, in ${bad.length} ${bad.length === 1 ? "place" : "places"}.` : "Everything is from the style guide.");
+  console.log(bad.length ? `${groups.size} to fix, in ${bad.length} ${bad.length === 1 ? "place" : "places"}.` : fineWords);
   return bad.length ? 1 : 0;
 }
 async function main([job, ...args]) {
-  if (!["confirm", "rule", "code", "pages", "mails"].includes(job)) stop("say what to do: confirm, rule, code, pages or mails");
+  if (!["confirm", "rule", "code", "pages", "mails", "words"].includes(job)) stop("say what to do: confirm, rule, code, pages, mails or words");
+  if (job === "words") return tell(checkWords(args), "No empty phrases."); // needs no style guide
   const s = readStyle();
   if (job === "confirm") {
     const d = new Date(), on = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");

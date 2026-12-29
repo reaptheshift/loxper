@@ -64,7 +64,7 @@ Spec-driven workflow skills:
 | `project-foundation`         | The foundation document, the starter app setup, the project's rules  |
 | `prerequisites`              | The pre-build checklist and the Prepare step                         |
 | `proof-ladder`               | How a change is proven: tests, automated proof, your check           |
-| `ui-verification`            | Verifying UI: breakpoint sets, checks, evidence, the `ui-check` tool |
+| `ui-verification`            | Verifying UI: seven sizes, checks, evidence, the `ui-check` tool     |
 | `verification-orchestration` | Running `/verify-*` and `/autopilot` as the orchestrator             |
 | `qa-testing`                 | The QA agent: real usage and breaking a finished milestone           |
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |

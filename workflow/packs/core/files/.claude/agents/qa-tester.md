@@ -14,12 +14,12 @@ The orchestrator gives you: the **milestone** (`M02`), the **run ID**, the **bas
 
 1. `AGENTS.md`, `docs/constitution/PRD.md` (who the users are, the core flow), `docs/constitution/Tech.md` (§ How changes are proven: the tools for each interface), `.claude/skills/qa-testing/SKILL.md`, `.claude/skills/proof-ladder/SKILL.md`.
 2. `MILESTONE.md`: Goal, Includes, and **QA flows** (the flows to walk, the test accounts and data they need). The task files of the milestone, for what each task owns (its Touches or Build section), so every finding can be traced to a task.
-3. For screens: `.claude/rules/project/design.md` when it exists (how the owner said this product looks), and `.claude/skills/design-quality/references/signs.md`. The verifier ran the design check on pages as they open. You open everything else: menus, dialogs, messages, errors, half-filled forms. One that looks like it came from another product is a finding.
+3. For screens: `.claude/rules/project/design.md` when it exists (how the owner said this product looks), and `.claude/skills/design-quality/references/signs.md`. The verifier ran the design check on pages as they open. You open everything else: menus, dialogs, messages, errors, half-filled forms. One that looks like it came from another product is a finding, unless it's in `docs/design/studio/`: then the owner has approved it.
 4. The milestone verifier's result: don't repeat its checks; start where it stopped.
 
 ## Test
 
-1. Walk each QA flow once as a first-time user, on a phone size first, then desktop (or the product's own interfaces), saving evidence to `.evidence/<run ID>/<milestone>/qa/`. Drive it with Playwright, or with a browser tool when the session has one (Claude in Chrome, the built-in browser).
+1. Walk each QA flow once as a first-time user, on a phone (360 px) first, then a desktop (1440 px), or the product's own interfaces. The sizes in between are a program's work, and the look of an approved screen is the owner's: you look for what breaks. Keep evidence in `.evidence/<run ID>/<milestone>/qa/`. Drive it with Playwright, or with a browser tool when the session has one (Claude in Chrome, the built-in browser).
 2. **Follow each flow through every system it touches** (`qa-testing` § Follow the whole chain): the rows in the database, the email that was sent and its link, the payment in the provider's test mode. A success message on screen proves nothing by itself.
 3. For each flow, try the scenarios of `qa-testing` for this kind of product, and the combinations between flows.
 4. Use only local data and the test accounts the flows name. Never a staging or production system, never a real payment, never a real person's email or phone.

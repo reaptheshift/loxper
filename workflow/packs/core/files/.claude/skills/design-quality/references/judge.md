@@ -2,14 +2,14 @@
 
 A script finds a wrong color. It doesn't see that a screen is dull, crowded or could belong to anybody. Somebody has to look, and never the one who drew it.
 
-**When:** the screens in Studio (`studio.md`), or the brand sheet and the first screens, before the owner sees them, and every finished milestone with screens.
+**When:** the screens in Studio (`studio.md`), or the brand sheet and the first screens, before the owner sees them, and at the end of a milestone **only the screens the owner hasn't seen.** A screen with the owner's yes isn't judged again.
 **Who:** in planning, a fresh subagent that gets this file, `docs/design/style.json` when it exists, the pages or their pictures, and nothing about how they were made. At the end of a milestone, the milestone verifier.
 
 ## How
 
 1. Take the screenshots first: a phone and a computer, light and dark if there is a dark version, and also the loading, empty and failed state of one screen. Put two or three screens next to each other.
 2. Give each question 1 to 5, **with the picture it was seen on**. No score without a picture. In doubt, the lower one.
-3. **Anything under 4 goes back,** with what's wrong and where, not with a solution. After three rounds it stops, and the owner gets it with what's left, said plainly.
+3. **Anything under 4 goes back,** with what's wrong and where, not with a solution. For Studio's screens once; elsewhere three rounds at most. Then the owner gets it with what's left, said plainly.
 
 | # | Question | 5 | 1 |
 |---|---|---|---|

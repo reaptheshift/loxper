@@ -7,7 +7,7 @@ The app runs on its own domain for real teams, with backups on, the final checks
 
 ## Includes
 - Production deploy and the domain
-- Final checks: Lighthouse and the UI check at the full set
+- Final checks: Lighthouse and the UI check on every page
 - Phone QA on a real iPhone and Android
 - Handoff notes for the team lead
 

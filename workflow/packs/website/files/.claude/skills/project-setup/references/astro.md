@@ -67,6 +67,8 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file' },
   session: false,
+  // It would lie over every page on /all-pages
+  devToolbar: { enabled: false },
   vite: { plugins: [tailwindcss()] },
 });
 ```

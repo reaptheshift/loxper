@@ -116,6 +116,7 @@ Import feature types from `src/types/` when shared; do not duplicate.
 | `src/components/ui/`           | shadcn/ui primitives—`pnpm dlx shadcn@<version in Tech.md § 1> add`; no business logic; product UI composes them in feature `components/` |
 | `src/components/composites/`   | Multi-part, domain-agnostic patterns                                                                                    |
 | `src/components/layout/`       | Global nav, footer, shells                                                                                              |
+| `src/components/{screens,pieces,drawings,mail}/` | The approved screens from Loxper Studio and what they're made of. No loading, no actions: props only |
 | `src/features/<f>/components/` | Feature-specific UI (UsersTable, UserCard)                                                                              |
 
 Implementation rules: `components` skill (PascalCase exports, kebab-case files, RSC/client split, skeleton twins).

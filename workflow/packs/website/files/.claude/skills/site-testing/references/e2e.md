@@ -21,6 +21,8 @@ export default defineConfig({
   // Production is only ever read. This holds whatever the command line asks for.
   ...(isProduction ? { grep: /@smoke/, grepInvert: /@form/ } : {}),
   use: { baseURL: address, trace: 'retain-on-failure' },
+  // The design the owner said yes to (site-design skill, all-pages.md)
+  snapshotPathTemplate: 'docs/design/locked/{arg}{ext}',
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 800 } } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
@@ -156,6 +158,7 @@ export default defineConfig({
 ```json
 {
   "test:e2e": "playwright test",
+  "design:lock": "playwright test locked --project=desktop --update-snapshots",
   "test:links": "linkinator http://localhost:4321 --recurse --check-fragments --redirects error --skip \"^(?!http://localhost:4321)\"",
   "test:links:all": "linkinator --recurse --check-fragments",
   "test:lighthouse": "pnpm test:lighthouse:at http://localhost:4321",

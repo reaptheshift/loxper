@@ -133,6 +133,23 @@ describe("the Astro recipes build a real site", { skip, concurrency: true }, () 
     const config = join(app, "playwright.config.ts");
     writeFileSync(config, readFileSync(config, "utf8").replaceAll("4321", "4328"));
     await ok(app, "pnpm test:e2e");
+    // The approved design: locked, still the same, and one changed word and one paler color are found
+    const locked = () => sh(app, "pnpm exec playwright test locked --project=desktop", { CI: "" });
+    assert.match((await locked()).output, /9 skipped/, "nothing to compare before the owner's yes");
+    await ok(app, "pnpm design:lock", { CI: "" });
+    const same = await locked();
+    assert.match(same.output, /9 passed/, same.output.slice(-2000));
+    const plant = async (file, from, to, found) => {
+      const path = join(app, file), good = readFileSync(path, "utf8");
+      assert.ok(good.includes(from), from);
+      writeFileSync(path, good.replace(from, to));
+      await ok(app, "pnpm build --mode staging");
+      assert.match((await locked()).output, found);
+      writeFileSync(path, good);
+    };
+    await plant("src/pages/index.astro", "bring customers", "bring visitors", /3 failed[\s\S]*6 passed/);
+    await plant("src/styles/global.css", "--green-700: oklch(0.44 ", "--green-700: oklch(0.47 ", /[5-9] failed/);
+    await ok(app, "pnpm build --mode staging");
     // The recipes keep our own rules for movement, hover and buttons: check 10 of the UI check every project gets.
     const checker = join(root, "ui-check");
     mkdirSync(checker);

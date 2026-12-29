@@ -26,4 +26,4 @@ The method is the `design-quality` skill's `references/brand.md`. This is how it
 5. **The brand's own movement** from the brand sheet is used where it fits (`site-motion` skill).
 6. Before showing it: `signs.md`, line by line, on the screenshots.
 
-Screenshots of what the owner approved go to `docs/design/screens/`, and what they decided to `docs/design/README.md`. From here on that's the design: tasks link to it and verifiers compare with it.
+Screenshots of what the owner approved go to `docs/design/screens/`, and what they decided to `docs/design/README.md`. From here on that's the design, and tasks link to it. When every page is built, the owner sees them all and the lock takes over (`all-pages.md`).

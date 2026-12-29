@@ -108,7 +108,7 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
   - the proof tools from Tech.md § How changes are proven that setup didn't already install (`project-foundation` skill, **Ready for parallel building**; the web's UI check is installed there), each in an early task that the tasks needing it depend on,
   - the env example file and every outside service connected and verified (the values come from the Prepare step),
   - for a project with a UI: base layout per surface, design tokens (from the design, or from the approved brand sheet) and shared components,
-  - **with screens from Studio:** the parts, styles, fonts and the frame with the navigation, taken from `docs/design/studio/ready/` (`design-quality` → `references/studio.md`, 5). The look has its yes, so there's no `**Look:**` line,
+  - **with screens from Studio, two tasks:** every screen moved into the app with one command and compared by a program, as early as the project runs, then what all screens share connected: who's signed in, the frame with the navigation, the kinds, the time (`design-quality` → `references/connect.md`, 1 and 2). Every later screen depends on the second one. The look has its yes, so there's no `**Look:**` line,
   - **without a design and without Studio, the look, as M01's last tasks:** the first screen and one or two parts of a different kind, in real words (`brand.md` step 4). `PLAN.md`'s status line gets `· **Look:** approve after M01`, and every build waits there for my yes,
   - the way a change reaches people: a deploy pipeline to preview or staging (web), a release build (apps, tools), a package publish (libraries), as far as M01 can go without production. The task that sets it up proves it once and writes the steps into the Project-specific notes; there is no "final deploy" task, because `/verify-milestone` deploys each verified milestone to staging,
   - the Checks table in Tech.md updated,
@@ -181,7 +181,7 @@ _Planned with `/plan-milestone M02`._
 
 Only for an app people use in a browser, with a design or without. Not for a website people only read, a native app, one or two screens, something without screens, or an adopted project that keeps its look.
 
-Follow the `design-quality` skill's `references/studio.md`: Bojan draws every screen of the drafted plan (from my design when I have one), somebody who didn't draw them judges them, and then Loxper Studio opens. **I look, use, change and leave notes, and press Confirm.** You listen the whole time. After it, correct the PRD, the milestones and the prerequisites by the screens and the notes, then go on to step 6. If Studio doesn't start, say so in one sentence and do 4c, 4d and the brand sheet instead.
+Follow the `design-quality` skill's `references/studio.md`: Bojan draws every screen of the drafted plan (from my design when I have one), somebody who didn't draw them judges them, and then Loxper Studio opens. **I look at every screen on seven sizes, read the words, use it, change it, leave notes, and press Confirm.** That locks the look and the words: the build moves these screens into the app and gives them real data, and no agent draws or judges them again. You listen the whole time. After it, correct the PRD, the milestones and the prerequisites by the screens and the notes, then go on to step 6. If Studio doesn't start, say so in one sentence and do 4c, 4d and the brand sheet instead.
 
 ## 6. Present and approve
 

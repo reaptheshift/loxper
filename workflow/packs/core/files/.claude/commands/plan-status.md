@@ -11,7 +11,7 @@ Scope: $ARGUMENTS (empty → the whole project, with detail for the milestones t
 
 ## 1. Read
 
-- `docs/discovery/` (description, brief, rounds, foundation), `docs/plan/PLAN.md` (status, `**Build:**`, `**QA:**`, `**Look:**`), `docs/plan/PREREQUISITES.md` (ticks), `.claude/rules/project/`.
+- `docs/discovery/` (description, brief, rounds, foundation), `docs/plan/PLAN.md` (status, `**Build:**`, `**QA:**`, `**Look:**`, `**Pages:**`), `docs/plan/PREREQUISITES.md` (ticks), `.claude/rules/project/`.
 - Every milestone's `MILESTONE.md` (status, mode, prerequisites) and `NOTES.md`; every task file `docs/plan/**/T*_*.md`, its status from the file suffix. For light-mode `.REVIEW.md` tasks, the last section heading tells "built, not verified", "verified PASS" and "has open findings" apart.
 - `git status --short`, `git log --oneline -10`, the current branch, and `git worktree list` (a `task/<ID>` branch is a task in flight in its own copy; its status is the suffix of its task file inside that copy).
 
@@ -54,7 +54,7 @@ Stages 7–9 repeat per milestone when `**Build:**` is milestone by milestone.
 <Only from stage 7 on. Then, for each milestone in scope that is being built: its task table `ID · task · status · Verify · depends on` with open findings and blockers called out, **Ready now** (the `.TODO.md` tasks whose dependencies are done, which `/autopilot` would start together) and **In flight** (tasks with a copy: path, branch, status inside it).>
 
 ## Waiting for you, in detail
-<Only what applies: discovery questions not answered; the plan to approve; unticked prerequisites (Start-now items first, each with its ID, who provides it and the tasks that need it); `BLOCKED` tasks with their NEEDED line; rework escalations; the look to approve, when M01 is built and `**Look:**` still says approve; the tours waiting for `/qa` (one per milestone whose check passed, or one at the end with `**QA:** at the end`); milestones waiting for client approval; notes from the build without a decision (how many, and every Fix now and Your decision in full).>
+<Only what applies: discovery questions not answered; the plan to approve; unticked prerequisites (Start-now items first, each with its ID, who provides it and the tasks that need it); `BLOCKED` tasks with their NEEDED line; rework escalations; the look to approve, when M01 is built and `**Look:**` still says approve; a website's pages to approve, when M02 is built and `**Pages:**` still says approve; the tours waiting for `/qa` (one per milestone whose check passed, or one at the end with `**QA:** at the end`); milestones waiting for client approval; notes from the build without a decision (how many, and every Fix now and Your decision in full).>
 
 ## Git
 <Branch, uncommitted work if any, the last commits in one line each.>

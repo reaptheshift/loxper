@@ -206,6 +206,8 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 
 **The look:** when `PLAN.md`'s status line says `**Look:** approve after M01`, the run stops after M01's check, whatever `**QA:**` says. Show me the first screens (the addresses, and screenshots on a phone and a desktop), ask what feels right and what doesn't, and turn what I say into changes of the shared values (`design-quality` → `brand.md` step 4). Before I see them, a fresh subagent judges them (`judge.md` there). On my yes: put what I changed into `docs/design/style.json` and run `confirm` (`style.md` there), save the screenshots to `docs/design/screens/`, change the line to `**Look:** approved <date>`, commit, and go on.
 
+**All pages** (a website in Astro): when that line says `**Pages:** approve after M02`, the run also stops after M02's check and before anything is connected. Open `/all-pages` for me, change what I say while I look, words included, and on my yes lock the design (`site-design` skill, `references/all-pages.md`, 2 and 3), change the line to `**Pages:** approved <date>`, commit, and go on. No subagent judges them first.
+
 **Release tasks** (Go live, a store submission, a publish) are never run past their pre-release checks: they wait for me, and only the milestones that depend on them wait too.
 
 ## 3. Rules

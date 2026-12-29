@@ -13,7 +13,7 @@ General rules say what good looks like. This says how **this** project looks, so
 
 ## 1. Making it
 
-**After Studio it's already made:** Confirm there writes `style.json` and the rule (`studio.md`). M01 only moves `tokens` to the files in the code.
+**After Studio it's already made:** Confirm there writes `style.json` and the rule (`studio.md`). M01 moves the screens and points `tokens` to the files in the code (`connect.md`).
 
 1. **Take the values from what the owner approved:** the brand sheet, or their own design (Figma variables, the code's tokens, a brand guide). In an adopted project, from the code as it is. Two values that almost match are one question to the owner, not two names.
 2. **Write `docs/design/style.json`:**
@@ -71,9 +71,10 @@ After every task with a screen, before handing over:
 node .claude/tooling/design-check.mjs code --since <base revision>
 node .claude/tooling/design-check.mjs pages --base-url <URL> --routes </a,/b> --out .evidence/<run ID>/<ID>
 node .claude/tooling/design-check.mjs mails <the finished HTML files>
+node .claude/tooling/design-check.mjs words --since <base revision>
 ```
 
-- `code` and `pages` find different things. Run both. `mails` only when the task touches an email.
+- `code` and `pages` find different things. Run both. `mails` only when the task touches an email, `words` when it writes something people read.
 - `pages` runs where Playwright is installed. It opens each page on a computer and a phone, in light and dark, saves a picture with every finding marked, and writes `design.json`. Behind a sign-in: `--storage-state <file>`.
 - **It sees a page as it is when it opens.** What opens with a press (a menu, a dialog, a message) isn't on it: look at those yourself, and give them an address of their own where the project has a page for its parts.
 - **In an adopted project** old screens may hold values from before. `code --since` shows only what the task changed; what `pages` finds in parts the task didn't touch goes under notes, not into its findings.

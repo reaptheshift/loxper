@@ -561,7 +561,16 @@ And about the seven buttons in Studio's bar, after seeing them:
 - **Comparing takes about half a minute:** 28 screens on seven sizes by day and two by night, 252 looks, pixel for pixel and word for word.
 - **It finds what matters.** Ten mistakes were planted (1 px to the side, 3% paler, another color of a word, bolder, a corner 3 px rounder, one word changed…). It found all ten.
 - **It found a real mistake of ours:** Confirm dropped a few of the ways a part is drawn. Fixed.
+- **The page check** (`ui-check`) on the same four pages: 146 seconds with the old 21 sizes, 42 with the old six, 16 with the seven now. On Bisque it called 278 things wrong. Most weren't, and the check knows better now; the rest were real and are fixed in Studio's parts. Both sample apps pass on all seven sizes.
+- **One screen really connected** ("Unclaimed", in a trial project): real data, a button that saves, still there after a reload, and all 28 screens still the same to the pixel. How it's done is in the workflow now (`design-quality` → `connect.md`).
 - **Not measured yet:** a whole app built this way, with the backend. That's the number that matters.
+
+**How the workflow holds it** (2026-12-29):
+
+- M01 moves the screens and connects what they share; every later task gives a screen its data. `compare` holds the look and the words, `connected` finds a screen that still shows made-up people.
+- **The judge before the owner looks stays, once instead of up to three rounds:** a fresh drawing with an obvious mistake shouldn't be the first thing the owner sees. Claude's decision; the owner can take it out.
+- **Websites in Astro:** all pages first (`site-design` → `all-pages.md`), a page of its own that shows them on seven sizes, and a lock: pictures of every page on three sizes, compared by a program in seconds. Playwright's usual tolerance let a paler green through, so ours is ten times stricter.
+- **Not in Studio yet:** a website's pages can't be pointed at and talked about there. The owner says it in the chat.
 
 ## To settle in the next session (all settled, see above)
 

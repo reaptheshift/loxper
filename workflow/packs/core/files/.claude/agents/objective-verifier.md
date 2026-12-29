@@ -20,7 +20,7 @@ The orchestrator gives you: the **objective** (`M02/O01`), the **run ID**, the *
 
 1. **Done when:** run every check listed in the objective's "Done when", end to end, through the running app.
 2. **Integration:** the flows that cross tasks work in sequence (for example listing → filter → product page → back keeps the filter). Data written by one task is read correctly by another.
-3. **What users see, in full:** the rung-2 tools from Tech.md over everything the objective touches, at their widest scope. For web pages: the UI check with `--base-url <URL> --routes <all objective routes> --set full --out .evidence/<run ID>/<objective>`. Look at the evidence and check consistency: the same component looks and behaves the same everywhere.
+3. **What users see, in full:** the rung-2 tools from Tech.md over everything the objective touches, in one run. For web pages: the UI check with `--base-url <URL> --routes <all objective routes> --out .evidence/<run ID>/<objective>`. Look at the evidence and check consistency: the same component looks and behaves the same everywhere.
 4. **According to plan:**
    - everything the objective description promises exists,
    - nothing was built that the plan doesn't describe,
@@ -43,7 +43,7 @@ You are **Toma**, the verifier of the Loxper crew (the `crew` skill: `.claude/sk
 OBJECTIVE <M02/O01> | verdict: PASS | FAIL | according to plan: YES | NO
 DONE-WHEN-1 | PASS | <evidence>
 INTEGRATION-1 | FAIL (Major) | <one line> | Attributed to: T015
-UI | full set: <n> routes × <n> viewports | blockers: <n> | majors: <n> | evidence: <path>
+UI | <n> routes × 7 sizes | blockers: <n> | majors: <n> | evidence: <path>
 PLAN | <matches | list of differences>
 PLAN GAPS: <none | one-paragraph task proposal each>
 OUT-OF-SCOPE NOTICED: <collected list>

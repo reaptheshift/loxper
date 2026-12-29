@@ -21,7 +21,8 @@ A change is proven, never assumed. Reading the code is not evidence. Every chang
 
 | Interface | Tool | Evidence |
 |-----------|------|----------|
-| Web pages, in a browser | The UI check: breakpoints, overflow, accessibility, screenshots (`ui-verification` skill; a ready implementation in `.claude/tooling/`) | Screenshots per breakpoint, `report.json` |
+| Web pages, in a browser | The UI check: breakpoints, overflow, accessibility, screenshots (`ui-verification` skill; a ready implementation in `.claude/tooling/`) | Screenshots per size, `report.json` |
+| An approved screen from Studio, in Next.js | `node .claude/tooling/studio.mjs compare`: every pixel and every word, seven sizes (`design-quality` → `references/connect.md`) | Its output |
 | Desktop app on web technology (Electron, Tauri) | Playwright driving the Electron window; WebDriver for Tauri | Window screenshots per state |
 | Mobile app | The iOS Simulator or Android emulator: screenshots (`xcrun simctl io booted screenshot`, `adb exec-out screencap -p`) and flows (Maestro). Flutter: integration tests and golden (screenshot) tests | Screenshots per screen and state |
 | Native desktop app | The platform's UI tests (XCUITest for macOS, WinAppDriver or UI Automation for Windows) and window screenshots | Test output, screenshots |
@@ -45,7 +46,7 @@ Tools change: check the current tool and how it's used on the web before setting
 Name the rung in every verdict line:
 
 ```
-AC3 | PASS | rung 2: ui-check core set, .evidence/<run ID>/T014/
+AC3 | PASS | rung 2: ui-check, .evidence/<run ID>/T014/
 AC4 | PASS | rung 1: tests/motion_test.py::test_detects_person_in_fixture
 AC5 | MANUAL | rung 3: the live camera: <steps> → <expected result>
 ```

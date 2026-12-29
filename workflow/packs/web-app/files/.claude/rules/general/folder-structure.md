@@ -24,6 +24,8 @@ Feature names come from the plan (the task names the feature). Never invent one;
 
 ## Promotion
 
+**Screens approved in Loxper Studio** live in `src/components/{screens,pieces,drawings,mail}/`, where the move puts them, and stay there: they only draw, and take data and actions as props. The feature loads, calls the actions and gives them to the screen. `src/design/` is made-up data for `/design`: no page of the product imports it (`design-quality` → `references/connect.md`).
+
 One feature only → feature folder. Two or more (or no domain) → top-level `src/<folder>/`. Shared UI without domain → `src/components/{ui,composites,layout}/`.
 
 ## Imports

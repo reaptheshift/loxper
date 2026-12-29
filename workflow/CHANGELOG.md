@@ -13,6 +13,10 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **The questions follow how technical you are,** read from what you write, never asked. Not a developer? Fewer questions, everyday words, and the technical decisions made for you with the reason. You build software? You choose.
 - **What can wait, waits.** Something that's easy to change later is decided for now and noted, so you don't stop at it.
 - **Sizes that grow with the window.** Headings and spaces grow evenly from a phone to a desktop, and the design check understands them (`fluid` in the style guide).
+- **The build no longer draws your app a second time.** The screens you approved in Studio move into the app with one command, early in M01, and a program compares every pixel and every word. Each task then only gives them real data. No agent judges a design that has your yes.
+- **Everything that calls the backend is checked by somebody else:** sign up, sign in, loading, adding, changing, closing, deleting, also as somebody who may not.
+- **You approve the words with the design.** `design-check.mjs words` finds empty phrases and text nobody wrote before you have to read them.
+- **Websites in Astro: all pages first.** Every page is built with its final words before a form or a CMS is connected, in plain Astro without React. You see all of them on `/all-pages`, on seven sizes, and after your yes a program keeps them as they are.
 - **The page check looks at seven sizes,** 1920, 1440, 1240, 991, 768, 486 and 360 px, always the same ones, several at a time. It no longer calls something wrong when it's only behind an open window, inside a drawing, or scrolled on purpose.
 - Also in `/adopt-project`, and in `/plan-milestone` when you planned in Studio.
 - Needs `loxper-studio` 0.2; the project gets it by itself.

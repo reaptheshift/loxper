@@ -105,6 +105,18 @@ test("emails: what mail programs drop is found, and a letter made of tables pass
   assert.equal(p.run("mails", "good.html").code, 0, p.run("mails", "good.html").text);
 });
 
+test("the words: empty phrases and forgotten text are found, plain ones pass, and it needs no style guide", () => {
+  const bad = ["<h1>Supercharge your clinic</h1>", "<p>Lorem ipsum dolor sit amet</p>", "<p>Something went wrong.</p>", "<button> Submit </button>", "<p>It’s not just a calendar.</p>", "<p>Whether you're a nurse or a doctor, read on.</p>", "<p>Call [your phone number]</p>", 'const t = "Fast — and free for you";'];
+  const p = project({ "src/page.tsx": `${bad.join("\n")}\n`, "src/fine.tsx": ["// a seamless comment", "const [name, setName] = useState([company]);", "<p>Never a joke when something went wrong at the door.</p>", "<button>Send the invoice</button>", "<p>The next level is on the second floor.</p>", "<td>—</td>", '<p>Nije samo kalendar — to je raspored.</p>', "{/* words-ok: the product's own name */}", "<p>Effortless Mornings</p>"].join("\n"), "tests/page.test.ts": "Lorem ipsum" }, null);
+  const found = p.run("words");
+  assert.equal(found.code, 1);
+  bad.forEach((_, i) => assert.match(found.text, new RegExp(`src/page\\.tsx:${i + 1}\\b`), bad[i]));
+  const fine = p.run("words", "src/fine.tsx").text;
+  assert.deepEqual([...fine.matchAll(/^FIX.*$/gm)].map((m) => m[0]), [], fine);
+  assert.match(fine, /OK +words +src\/fine\.tsx:9/);
+  assert.equal(p.run("words", "nowhere").code, 2);
+});
+
 test("the rule, the script and the judge reach everybody who draws, builds or checks", () => {
   for (const packs of [["core"], ["core", "web-app"], ["core", "website"]]) {
     const files = workflowFiles(packs);

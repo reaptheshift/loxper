@@ -90,15 +90,15 @@ Light mode, unless there's checkout or accounts. A normal website is 4–6:
 | | Milestone | What's in it |
 |---|---|---|
 | **M01** | **Foundation** | The design system from the design, or from the approved brand sheet, with `/design-system` for the owner to approve; layouts, header, footer, 404; languages and the route table; the SEO base; staging deployed; end-to-end tests, link check and Unlighthouse running. **Without a design it ends with the first screen and one or two sections, in real words, and the run waits there for the owner's yes** (`design-quality` skill, `brand.md`) |
-| **M02** | **The main pages** | Every section and page the visitor needs to act, with final content, in every language, with motion. Texts that aren't in English are confirmed by the owner in this milestone's tour |
-| **M03** | **Forms, booking, payments** | Saved, emailed, protected from spam, tested. Merge into M02 when it's one contact form |
-| **M04** | **Blog, case studies** | When there are any |
+| **M02** | **All pages, to look at** | Every page of the sitemap at the same time, with the final words in every language and with motion, and **nothing connected**: forms, embeds and empty places are drawn as they'll look. It ends with `/all-pages`, where the owner sees all of them on seven sizes, changes what they like, words included, and says yes. Then the design is locked (`site-design` skill, `all-pages.md`). `PLAN.md`'s status line gets `· **Pages:** approve after M02`, and every build waits there. For Next.js the same order holds; only the page that shows them all is made for Astro |
+| **M03** | **Forms, booking, payments** | Connected behind the pages that already have their yes: saved, emailed, protected from spam, tested |
+| **M04** | **Blog, case studies, a CMS** | When there are any: where the content comes from. Their pages are in M02 |
 | **M05** | **Admin dashboard** | For a client |
 | **Last** | **Launch** | Share images and favicons final, analytics and Search Console, agent readiness, redirects from old addresses, every page 90+ in Unlighthouse, the launch checklist, the domain, the handoff |
 
-- **Sections are built in parallel** once the design system is approved: one task per section or page, all from the same tokens and components. That's why M01 finishes before any section starts.
+- **Sections are built in parallel** once the design system is approved: one task per section or page, all from the same tokens and components. That's why M01 finishes before any section starts. One early task of M02 has what they share: the route table, the interface words and the components two pages use.
 - **Shared files** (the route table, interface words, tokens) get their entries for every planned page in one early task, so parallel tasks don't meet in the same file.
-- In M01, the design system and the layouts are **Verify: yes**: everything builds on them. So is every form and everything about money.
+- In M01, the design system and the layouts are **Verify: yes**: everything builds on them. So is every form and everything about money. A page that's only read is **Verify: no**: the checks and the owner's eye are enough.
 - `QA flows` for a website: arrive on a phone from a link or a search, find what's offered, act (send, book, call), change language, land on a wrong address.
 
 ## 9. What only the owner can provide

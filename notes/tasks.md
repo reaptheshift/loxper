@@ -355,7 +355,12 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 - [ ] The same after planning: prerequisites, `/qa`, errors and reports read it from the brief.
 - [ ] **Questions in Studio:** the owner tries a real `/plan-project` in it, and speaks an answer in their own voice. Built 2026-12-29 on `both/questions-in-studio`, as five steps with a board beside them and a microphone in every place to type; `loxper-studio` 0.2.0 goes out before the next `create-loxper`. Voice wasn't tried on Windows or Linux.
 - [x] **The build in Studio** (the owner, 2026-12-29, `workflow/notes/builder-answers.md`): real icons of services, steps that say what you see when they worked, a separate agent that checks them, the milestones as a map with a table of tasks, and one button that starts the build once nothing is missing.
-- [ ] **A faster build for web apps** (asked by the owner, 2026-12-29; the proposal waits for a yes, `workflow/notes/builder-answers.md`): screens moved from Studio at the same time, a script instead of agents that compare, the drawing and the words locked. First measured on Bisque.
+- [x] **A faster build for web apps** (the owner, 2026-12-29, `workflow/notes/builder-answers.md`): screens moved from Studio, programs instead of agents that compare, the drawing and the words locked, a verifier for everything that calls the backend. Measured on Bisque.
+- [ ] **A whole app built this way, with its backend,** and timed from the yes to the last milestone. Only one screen was connected so far, by hand.
+- [ ] **Screens drawn ready to connect:** they take their data as props from the start, and the kinds stand apart from the made-up data, so connecting is even less work.
+- [ ] **Studio's `check` runs the build's page check** before the owner's yes, so nothing comes back after it.
+- [x] **Websites in Astro: all pages first,** in plain Astro, on seven sizes, then locked.
+- [ ] **A website in Studio:** point at a part of an Astro page and say what you'd change, like with an app. Idea: Studio shows the running site and adds its pointing script.
 - [ ] **The build in Studio, for real:** a whole `/autopilot all` started with the button, the terminal window it opens, and the way through VS Code. Only tried with a stand-in for `/autopilot` and with small sessions. Windows and Linux too.
 - [ ] **What it changes for a non-technical owner:** a smaller first version, fewer outside services, technical decisions made for them with the reason in plain words, guides with every click, errors that say what to do next, one next step at a time.
 - [ ] **What it never changes:** the checks, the verifiers, the proof and security.

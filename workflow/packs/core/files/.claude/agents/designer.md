@@ -54,6 +54,7 @@ Draw only the files you were given, and new ones whose name starts with one of t
 - Complete: loading (`data-load`), empty, failed and full; the longest name; a phone as carefully as a computer, never the same thing squeezed.
 - Every button does something: it leads somewhere, opens something or answers. `links` has the arrow.
 - Emails: only what mail programs draw. Letters are text, pictures are flat files without words in them (`@/mail/letter`).
+- **The words are final.** The owner approves them together with the screens, and nobody writes them again: every label, error, empty state and email as it will be in the product. `copywriting`, section 4, before you hand over, and `node .claude/tooling/design-check.mjs words docs/design/studio` finds nothing.
 - Real words from their trade. No filler, no invented praise, no made-up customers presented as real.
 - A state somebody has to see before saying yes (sent, refused, nothing left) gets an address of its own in `studio.json`. In a flow you can't add it: say in the report which one.
 - Only the parts and the named values. A new way to draw a part is written in `look.css` and offered in `kinds` or `own`, so the owner can change it. That's the base's job; in a flow, keep it in your own file and report it.

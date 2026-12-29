@@ -104,7 +104,7 @@ How the verifiers prove that a change works (`proof-ladder` skill). Rung 1, the 
 
 | Interface | Rung 2: automated proof | Command | Rung 3: your check |
 |-----------|-------------------------|---------|--------------------|
-| Web pages, in a browser | The UI check: breakpoints, overflow, accessibility, screenshots (`ui-verification` skill) | `pnpm ui-check --base-url <URL> --routes </a,/b> [--set core\|full] --out <dir>` (planned, setup) | Real phones and in-app browsers: the launch task's phone QA list |
+| Web pages, in a browser | The UI check: seven sizes, overflow, accessibility, screenshots (`ui-verification` skill) | `pnpm ui-check --base-url <URL> --routes </a,/b> --out <dir>` (planned, setup) | Real phones and in-app browsers: the launch task's phone QA list |
 | Speed, SEO and accessibility of every page | Unlighthouse on the production build (`site-testing` skill) | `pnpm test:lighthouse` (planned, M01) | — |
 | Forms, booking, email | Test mode, staging's own database and inbox (`site-testing` skill) | `pnpm test:e2e` (planned, M01) | One real message and one real booking, at launch |
 

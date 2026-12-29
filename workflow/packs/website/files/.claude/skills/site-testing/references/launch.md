@@ -15,7 +15,7 @@ The Launch milestone's release task holds this list. An agent proves each line i
 
 **Every page**
 - [ ] Unlighthouse 90 or more everywhere, the list of what isn't 100
-- [ ] UI check, full set: no findings
+- [ ] UI check on every page: no findings
 - [ ] End-to-end tests in Chromium, WebKit and Firefox
 - [ ] 0 broken links, links to other sites included
 - [ ] Titles, descriptions and share images looked at, every language

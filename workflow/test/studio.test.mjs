@@ -93,8 +93,22 @@ test("planning: the design is asked for first, the screens come after the draft 
   assert.match(read(".claude/skills/design-quality/references/studio.md"), /## Without Studio/);
 });
 
-test("the build is held to the screens the owner saw", () => {
-  for (const file of ["commands/implement.md", "agents/task-verifier.md", "agents/milestone-verifier.md", "commands/plan-milestone.md"]) assert.match(read(".claude", file), /docs\/design\/screens\//, file);
+test("after the owner's yes a program holds the design, and no agent draws or judges it again", () => {
+  const connect = read(".claude/skills/design-quality/references/connect.md"), help = readFileSync(join(STUDIO, "bin/loxper-studio.mjs"), "utf8");
+  for (const command of ["move", "compare", "connected"]) { assert.match(connect, new RegExp(`studio\\.mjs ${command}\\b`), command); assert.match(help, new RegExp(`loxper-studio ${command}\\b`), command); }
+  for (const file of ["commands/implement.md", "commands/plan-milestone.md", "commands/plan-project.md", "commands/rework.md", "agents/task-verifier.md", "agents/milestone-verifier.md", "skills/ui-verification/SKILL.md"]) assert.match(read(".claude", file), /connect\.md/, file);
+  assert.match(read(".claude/agents/milestone-verifier.md"), /are approved, words included: don't judge them/);
+  assert.match(read(".claude/skills/design-quality/references/judge.md"), /A screen with the owner's yes isn't judged again/);
+  // The seven sizes are the same everywhere, and the old sets are gone
+  const sizes = read(".claude/tooling/ui-check/viewports.ts.txt"), skill = read(".claude/skills/ui-verification/SKILL.md");
+  for (const [, w, h] of sizes.matchAll(/width: (\d+), height: (\d+)/g)) assert.ok(skill.includes(`${w}×${h}`), `${w}×${h}`);
+  assert.equal([...sizes.matchAll(/width: \d+/g)].length, 7);
+  for (const [name, content] of workflowFiles(["core", "web-app", "website"])) if (name.endsWith(".md")) assert.doesNotMatch(String(content), /--set (?:core|full)|\b(?:core|full) (?:breakpoint )?set\b/, name);
+});
+
+test("whatever calls the backend for a person gets its own verifier", () => {
+  for (const file of ["AGENTS.md", ".claude/commands/plan-milestone.md"]) assert.match(read(file), /calls the backend for a person\*\*: sign up/, file);
+  assert.match(read(".claude/agents/task-verifier.md"), /as somebody who may not, signed out, twice in a row/);
 });
 
 test("planning's questions: Studio understands the first round, and planning offers it once and never asks how technical somebody is", async () => {

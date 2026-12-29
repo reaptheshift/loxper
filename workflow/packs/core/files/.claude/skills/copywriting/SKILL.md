@@ -76,6 +76,7 @@ Then:
 
 ## 5. The check before showing it
 
+0. `node .claude/tooling/design-check.mjs words <files or folders>`: a program finds the worst of section 4, unwritten text and forgotten holes. What it finds is fixed, or has its reason next to it (`words-ok: <why>` in a comment). English only, and the rest of this list is yours.
 1. Search the text for `not`, `isn't`, `no `, `without`, `just`, `?`, `:`, `—` and `!`, and look at every hit.
 2. Read every sentence over 20 words.
 3. Read the headings alone, top to bottom. They tell the story.

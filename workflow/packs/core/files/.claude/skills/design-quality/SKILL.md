@@ -21,6 +21,7 @@ Generated pages have a recognizable look, and the client's audience recognizes i
 | Judging what somebody else drew, before the owner sees it | `references/judge.md` |
 | **They have a design:** reading it before the first question | `references/given.md` |
 | **An app in a browser:** all its screens, seen and shaped with the owner before the plan is approved | `references/studio.md` |
+| **Building an app whose screens are approved:** moving them in, giving them real data | `references/connect.md` |
 | **There's no design,** and the look has to be made | `references/brand.md` (planning), with `references/brand-questions.md` |
 | **An app:** its screens and how they connect, its font, what its platform expects | `app-design` skill |
 | Choosing fonts | `references/fonts.md` |
