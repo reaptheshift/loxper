@@ -4,7 +4,7 @@
 // This file only reads that folder, and only files with such a name.
 
 import { constants } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { lstat, open, readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { songOf } from "./sound-recipes.js";
@@ -35,9 +35,11 @@ export function readRange(header, size) {
 // Answers one song, whole or the part the browser asks for (Safari always asks for parts). False when there's no such song.
 export async function sendSong(request, response, name, folder = musicFolder()) {
   if (!songOf(name)) return false;
+  const place = path.join(folder, name);
   let file;
   try {
-    file = await open(path.join(folder, name), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    if (!(await lstat(place)).isFile()) return false; // a link leads out of the folder, and Windows has no O_NOFOLLOW
+    file = await open(place, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   } catch {
     return false;
   }

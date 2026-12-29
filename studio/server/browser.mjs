@@ -81,8 +81,8 @@ export async function openBrowser() {
   };
   return { tab, close };
 }
-/** The same work for every one in the list, some at a time */
-export async function each(list, work, atOnce = 5) {
+/** The same work for every one in the list, some at a time: fewer on a small computer, where more only wait for each other */
+export async function each(list, work, atOnce = Math.min(5, Math.max(2, os.availableParallelism()))) {
   const left = [...list.entries()], out = [];
   await Promise.all(Array.from({ length: Math.min(atOnce, list.length) }, async () => { while (left.length) { const [i, one] = left.shift(); out[i] = await work(one); } }));
   return out;

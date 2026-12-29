@@ -13,6 +13,9 @@ const routesOf = (app) => app.flows.flatMap((f) => f.screens.map(([route]) => ro
 const wordsFor = (look) => encodeURIComponent(JSON.stringify(look));
 const READY = `!!document.querySelector("#app > *") && document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true)))))`;
 
+/* A slow computer gets more time. A page that already complained doesn't: it won't come */
+const opened = async (tab) => (await tab.until(READY)) || (!tab.mistakes.length && (await tab.until(READY, 25000)));
+
 /* A Studio of its own, that nobody else sees, and a browser. Both are gone afterwards */
 async function withStudio(folder, work) {
   const studio = await startServer(folder, { quiet: true, agents: false });
@@ -37,7 +40,7 @@ export function pictures(folder, app, changed, { routes, devices, dark, to, pres
       const size = SIZES[job.device], tab = await browser.tab({ ...size, dark: look.dark });
       try {
         await tab.go(`${address}frame/frame.html?${press.length ? "" : `still=${size.height}&`}look=${wordsFor(look)}#/${job.route}`);
-        if (!(await tab.until(READY))) throw new Error(`${job.route} didn't open${tab.mistakes[0] ? `: ${tab.mistakes[0]}` : ""}`);
+        if (!(await opened(tab))) throw new Error(`${job.route} didn't open${tab.mistakes[0] ? `: ${tab.mistakes[0]}` : ""}`);
         /* Pictures that come a little later */
         await tab.until(`[...document.images].every((i) => i.complete)`, 4000);
         if (press.length) { for (const sel of press) await pressOn(tab, job.route, sel); return await tab.picture(job.file); }
@@ -83,7 +86,7 @@ export const tryScreens = (folder, app, changed) => withStudio(folder, async (br
   const wrong = [], at = `${address}frame/frame.html?look=${wordsFor(changed)}#/`, both = (list) => ["desktop", "phone"].flatMap((device) => list.map((one) => [device, one]));
   const inTab = async (device, name, route, work) => {
     const tab = await browser.tab(SIZES[device]);
-    try { await tab.go(at + route); const said = (await tab.until(READY)) ? await work(tab) : "doesn't open"; if (said || tab.mistakes.length) wrong.push(`${name} (${device}): ${said || tab.mistakes[0]}`); }
+    try { await tab.go(at + route); const said = (await opened(tab)) ? await work(tab) : "doesn't open"; if (said || tab.mistakes.length) wrong.push(`${name} (${device}): ${said || tab.mistakes[0]}`); }
     catch (e) { wrong.push(`${name} (${device}): ${e.message}`); } finally { await tab.close(); }
   };
   await each(both(routesOf(app)), ([device, route]) => inTab(device, route, route, async (tab) => {
@@ -96,7 +99,7 @@ export const tryScreens = (folder, app, changed) => withStudio(folder, async (br
     if (!spot) return device === "phone" ? "" : `there's no ${sel} on it`; // on a phone some are in a menu
     await tab.press(...spot);
     if (sel.includes("select-trigger")) { const choice = `[data-slot="select-item"][data-state="unchecked"]`; await tab.until(`!!document.querySelector('${choice}')`, 2000); const other = await tab.run(middleOf(choice, true)); if (other) await tab.press(...other); }
-    return (await tab.until(`decodeURIComponent(location.hash) === ${JSON.stringify("#/" + to)}`, 3000)) ? "" : `the press led to ${await tab.run("location.hash")}`;
+    return (await tab.until(`decodeURIComponent(location.hash) === ${JSON.stringify("#/" + to)}`, 6000)) ? "" : `the press led to ${await tab.run("location.hash")}`;
   }));
   return wrong.sort();
 });
