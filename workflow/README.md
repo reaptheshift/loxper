@@ -100,6 +100,8 @@ npx create-loxper@latest
 pnpm create loxper
 ```
 
+Don't use the `npm i create-loxper` npm shows on its page: that adds a package to a project, and Loxper isn't one. It sets the project up.
+
 <p align="center">
   <img src="assets/demo.svg" alt="create-loxper asks for the language, the folder and the VS Code extensions, adds the Loxper workflow and shows the prompt to paste into Claude Code" width="100%">
 </p>

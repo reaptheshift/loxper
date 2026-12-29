@@ -455,6 +455,9 @@ async function review(opts: {
   template: Template;
   title: string;
   question: string;
+  /** What the yes does, and what comes after it. */
+  yes: string;
+  next: string;
   cancelled: string;
   summary: (template: Template) => string[];
   accept: (template: Template) => Promise<boolean>;
@@ -466,7 +469,7 @@ async function review(opts: {
       select({
         message: opts.question,
         options: [
-          { value: "go", label: t("Yes", "Da") },
+          { value: "go", label: opts.yes, hint: opts.next },
           {
             value: "advanced",
             label: template
@@ -476,7 +479,7 @@ async function review(opts: {
                 : t("Advanced: add a template's rules and skills", "Napredno: dodaj pravila i skill-ove šablona"),
             hint: t("only if you already know which one you want", "samo ako već znaš koji hoćeš"),
           },
-          { value: "cancel", label: t("No, cancel", "Ne, prekini") },
+          { value: "cancel", label: t("No, cancel", "Ne, prekini"), hint: t("nothing changes", "ništa se ne menja") },
         ],
         initialValue: "go",
       }),
@@ -635,6 +638,18 @@ type Args = {
   force?: boolean;
 };
 
+/** The nearest folder above the project with packages in it, or null. */
+function packagesAbove(target: string): string | null {
+  for (let dir = dirname(target); dir !== dirname(dir); dir = dirname(dir)) {
+    try {
+      if (readdirSync(join(dir, "node_modules")).some((name) => !name.startsWith("."))) return dir;
+    } catch {
+      // no such folder, or not ours to read
+    }
+  }
+  return null;
+}
+
 async function create(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
   // 1. Where? Empty means this folder. A folder with files is an existing project.
   let dirInput = dirArg;
@@ -694,6 +709,17 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     p.log.warn(t("git wasn't found: the project won't get a repository or a first commit.", "git nije pronađen: projekat neće dobiti repozitorijum ni prvi commit."));
   }
 
+  // Node looks for packages in every folder above, so old ones there end up in this project's builds.
+  const stray = repo ? null : packagesAbove(target);
+  if (stray) {
+    p.log.warn(
+      t(
+        `There are npm packages in ${stray}, a folder above this one. Your project may pick them up by mistake, and then a build fails for no visible reason. If you don't use them, rename ${join(stray, "node_modules")}.`,
+        `U folderu ${stray}, iznad ovog, stoje npm paketi. Projekat može greškom da ih pokupi, i onda build pukne bez vidljivog razloga. Ako ti ne trebaju, preimenuj ${join(stray, "node_modules")}.`,
+      ),
+    );
+  }
+
   // 3. VS Code extensions, how many agents may build at once, and where the owner follows them.
   const editor = await chooseExtensions(args, template, interactive);
   const agents = await chooseAgents(args, interactive);
@@ -704,8 +730,10 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     template = await review({
       mode: "new",
       template,
-      title: t("Ready to create your project", "Sve je spremno za tvoj projekat"),
-      question: t("Create it?", "Da ga napravim?"),
+      title: t("What you chose", "Tvoj izbor"),
+      question: `${t("Prepare your project folder?", "Da pripremim folder tvog projekta?")} ${pc.dim(t("(adds the crew's instructions and a place for your plan; nothing is built yet)", "(dodajem uputstva za ekipu i mesto za tvoj plan; još se ništa ne gradi)"))}`,
+      yes: t("Yes, prepare it", "Da, pripremi ga"),
+      next: t("then you tell Sveta what you want to build", "posle toga kažeš Sveti šta hoćeš da napraviš"),
       cancelled: nothingCreated(),
       summary: (final) => [
         row("Folder", shown === "." ? t(`this folder (${basename(target)})`, `ovaj folder (${basename(target)})`) : shown),
@@ -867,8 +895,10 @@ async function addToExisting(args: Args, target: string, interactive: boolean): 
     template = await review({
       mode: "existing",
       template,
-      title: t("Ready to add Loxper", "Sve je spremno da dodam Loxper"),
-      question: t("Add it?", "Da ga dodam?"),
+      title: t("What will happen", "Šta će se desiti"),
+      question: t("Add Loxper to this project?", "Da dodam Loxper u ovaj projekat?"),
+      yes: t("Yes, add it", "Da, dodaj ga"),
+      next: t("your code stays as it is", "tvoj kod ostaje kakav jeste"),
       cancelled: cancelledUnchanged(),
       summary: (final) => [
         row(t("Adds", "Dodaje"), t("the Loxper workflow (.claude/, AGENTS.md, CLAUDE.md, docs/)", "Loxper workflow (.claude/, AGENTS.md, CLAUDE.md, docs/)")),

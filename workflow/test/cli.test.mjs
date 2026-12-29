@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
@@ -211,6 +211,19 @@ test("an existing project: refuses the Next.js template without Next.js, uncommi
   assert.equal(noGit.status, 1);
   assert.match(out(noGit), /isn't in a git repository/);
   assert.equal(existsSync(join(dir, ".loxper")) || existsSync(join(plain, ".loxper")), false);
+});
+
+test("old npm packages in a folder above are named, and a folder without them says nothing", () => {
+  const above = scratch(), make = () => cli(["app", "--no-template", "--extensions", "none", "--yes"], above);
+  assert.doesNotMatch(out(make()), /npm packages/);
+  rmSync(join(above, "app"), { recursive: true });
+  mkdirSync(join(above, "node_modules", ".cache"), { recursive: true });
+  assert.doesNotMatch(out(make()), /npm packages/, "an empty one harms nobody");
+  rmSync(join(above, "app"), { recursive: true });
+  mkdirSync(join(above, "node_modules", "cookie"));
+  const res = make();
+  assert.equal(res.status, 0, "a warning, never a stop");
+  assert.match(out(res), /npm packages in [\s\S]*rename/);
 });
 
 test("builds in the current folder when it's empty, and Serbian adds the language rule", () => {

@@ -2,6 +2,12 @@
 
 What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
 
+## 0.7.1 · 2026-12-29
+
+- **The last question of the setup says what will happen:** it prepares the project's folder, builds nothing yet, and what comes after it. It used to be only "Create it?".
+- **Old npm packages in a folder above the project** (often left in the home folder by accident) are named at setup. A website's build could pick them up and fail for no visible reason.
+- **To start, use `npx create-loxper@latest`,** not the `npm i` command npm shows on its page. The README says so at the top.
+
 ## 0.7.0 · 2026-12-29
 
 **You see and approve the whole design first, and the build never draws it again. Planning is answered with a tap, and the build starts with one button.**

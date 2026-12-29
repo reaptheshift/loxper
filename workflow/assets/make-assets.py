@@ -88,7 +88,7 @@ lines = [  # (delay seconds, [(text, color, bold)])
  (3.1, [("◇  ", G, 0), ("VS Code extensions?  ", B, 0), ("Claude Code, Material Icon Theme +4", D, 0)]),
  (3.5, [("◇  ", G, 0), ("How many agents may build at the same time?  ", B, 0), ("Normal: 10", D, 0)]),
  (3.8, [("◇  ", G, 0), ("How do you want to follow the build?  ", B, 0), ("In the terminal", D, 0), ("   (or in the game)", F, 0)]),
- (4.1, [("◇  ", G, 0), ("Create it?  ", B, 0), ("Yes", D, 0), ("   (Advanced: start from a template)", F, 0)]),
+ (4.1, [("◇  ", G, 0), ("Prepare your project folder?  ", B, 0), ("Yes, prepare it", D, 0), ("   (Advanced: start from a template)", F, 0)]),
  (5.0, [("◆  ", G, 0), ("Add the Loxper workflow ", T, 0), ("(agents, commands, rules, skills)", D, 0)]),
  (6.4, [("◆  ", G, 0), ("Install 6 VS Code extensions", T, 0)]),
  (7.8, [("◆  ", G, 0), ("Create the git repository and first commit", T, 0)]),
