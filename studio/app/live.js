@@ -3,8 +3,10 @@
 import { $, actions, appear, say, small, store } from "./dom.js";
 import { fly, view } from "./camera.js";
 import { catchUp, frameCam, frameOf, lay } from "./frames.js";
-import { app, DEVICES, frameAddress, hear, likeOf, look, onLook, redraw, tell, ui } from "./state.js";
+import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, look, onLook, redraw, tell, ui } from "./state.js";
 import { wasDragged } from "./hands.js";
+import { tellThem } from "./news.js";
+import { isComing } from "./room.js";
 
 const place = $(".live");
 let cameFrom = null, fading = 0;
@@ -30,7 +32,7 @@ export function leave() {
   const route = ui.open, device = ui.openDevice;
   left.forEach((run) => run());
   Object.assign(ui, { open: "", expanded: false });
-  place.hidden = true; place.innerHTML = ""; frame = null; view.inert = false;
+  place.hidden = true; place.innerHTML = ""; frame = next = null; stale.clear(); view.inert = false;
   if (ui.device !== "all" && ui.device !== device) { ui.device = device; lay(); }
   catchUp(); redraw();
   const f = frameOf(route) ?? cameFrom;
@@ -38,8 +40,26 @@ export function leave() {
   if (f !== cameFrom || !f.seen) fly(frameCam(f));
   $(".cover", f.el).focus({ preventScroll: true });
 }
-/* The files changed: the same page again, with a new address so nothing old is kept */
-export const renewLive = () => { if (frame) frame.src = frameAddress(ui.open, `v=${Date.now()}&`); };
+/* The screen in use is different now: it loads again behind the one they're looking at, and takes its place when it's there. Another screen that
+   changed waits until they go to it, so nobody loses what they typed because of it */
+const stale = new Set(); let next = null, nextIs = "";
+const drop = () => { next?.remove(); next = null; };
+export function renewLive(routes) {
+  if (!frame) return;
+  routes.forEach((r) => stale.add(r));
+  if (!stale.has(ui.open)) return;
+  drop(); next = frame.cloneNode(false); nextIs = ui.open; next.src = frameAddress(ui.open, `v=${Date.now()}&`); next.className = "next"; frame.after(next);
+}
+function takeOver() {
+  const old = frame, had = document.activeElement === old;
+  next.contentWindow.scrollTo(0, old.contentWindow.scrollY);
+  frame = next; next = null; stale.clear(); frame.className = "next here"; size();
+  /* The old one is under it until the new one is painted */
+  setTimeout(() => { old.remove(); if (frame?.classList.contains("here")) frame.className = ""; }, 200);
+  if (had) frame.focus();
+  if (ui.open !== nextIs) tell(frame, { go: ui.open });
+  if (ui.slow) slowly();
+}
 
 export function size() {
   if (!frame) return;
@@ -81,8 +101,9 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 
 const slowly = () => tell(frame, { slow: ui.slow });
 hear((m, from) => {
+  if (next && from === next.contentWindow) return void (m.ready && takeOver());
   if (!frame || from !== frame.contentWindow) return;
-  if (m.at && m.at !== ui.open) { ui.open = m.at; redraw(); }
+  if (m.at && m.at !== ui.open) { ui.open = m.at; if (next) nextIs !== m.at && drop(); redraw(); if (stale.has(m.at) && !next) renewLive([m.at]); }
   if (m.ready && ui.slow) slowly();
   if (m.escape) ui.full ? fullScreen(false) : ui.expanded ? expand(false) : leave();
 });
@@ -90,7 +111,7 @@ onLook(() => tell(frame, { look }));
 /* A press on a screen of the board. A drag ends with a press too, and that one isn't meant */
 const screenOf = (el) => el.closest(".frame")?.f;
 Object.assign(actions, {
-  use: (_, el) => { if (wasDragged() || ui.pointing) return; cameFrom = screenOf(el); use(cameFrom.route, cameFrom.device); },
+  use: (_, el) => { if (wasDragged() || ui.pointing) return; cameFrom = screenOf(el); if (isComing(cameFrom.route)) return tellThem({ title: `${DESIGNER} hasn't drawn this one yet.`, words: "It comes up here by itself." }); use(cameFrom.route, cameFrom.device); },
   expand: (_, el) => { const f = screenOf(el); if (f && wasDragged()) return; if (f) { cameFrom = f; use(f.route, f.device); } expand(!ui.expanded); },
   leave, full: () => fullScreen(true), smaller: () => (ui.expanded ? expand(false) : fullScreen(false)),
   slow: () => { ui.slow = !ui.slow; store("slow", ui.slow); slowly(); redraw(); say(ui.slow ? "Every page now loads slowly, once." : "Everything is there at once."); },

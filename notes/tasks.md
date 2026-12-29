@@ -328,6 +328,7 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [ ] Bojan in the game and in the CLI's intro picture. Until then both show five robots.
   - [ ] **What comes next (the owner, 29 December 2026):** publish, then Yeti again from the very start, as a user would, without a design. After it the design module for websites. The owner has no app design to try \"I have a design\" on, only a website's, about 90% done, so step 4 waits.
   - [x] **From the owner's first real test** (2026-12-29): the setup says what it will do, and Studio uses a voice model that's already on the computer. `create-loxper` 0.7.1 and `loxper-studio` 0.2.1.
+  - [x] **Skeletons, and nothing flickers** (2026-12-29): a screen that isn't drawn yet or is being changed stands in gray, and a saved file moves only what it changed. `loxper-studio` 0.2.2 and `create-loxper` 0.7.2. Not tried yet: a real Bojan drawing a whole app with `<Coming>`.
   - [x] **The same evening** (2026-12-29): Ask AI on every screen, Bojan answers by himself, Approve as a button, a clear sign that he's drawing, Confirm answers, and the mistakes in the style guide (checkbox space, colors).
   - [ ] Where the voice model is downloaded: `~/.loxper/voice` for now. The owner would prefer somewhere else; ask where. Of the five apps it looks into, only SpeakType was tried for real.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.

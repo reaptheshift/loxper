@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { IN_PROJECT } from "./app-folder.mjs";
+import { comingIn } from "./coming.mjs";
 import { cleanAnswer, FOLDER, isAnswered, readAnswers, readRound } from "./questions.mjs";
 import { readJson } from "./requests.mjs";
 
@@ -120,7 +121,9 @@ function readDesign(project) {
   /* It's another design when a file of it changed: then the picture on the board is taken again */
   const now = app ? Math.max(0, ...inside(folder).filter((f) => f.isFile()).map((f) => fs.statSync(path.join(folder, f.name)).mtimeMs)) : 0;
   const flows = Array.isArray(app?.flows) ? app.flows : [], begun = fs.existsSync(folder);
-  return { open: !!app, begun, since: begun ? Math.round(fs.statSync(folder).birthtimeMs) : 0, tried: fs.existsSync(path.join(folder, "look.json")), flows: flows.slice(0, 40).map((f) => ({ name: String(f?.name ?? ""), screens: (Array.isArray(f?.screens) ? f.screens : []).map((s) => String(s?.[1] ?? "")).filter(Boolean) })), name: String(app?.name ?? ""), confirmed: !!style.confirmed, screens: flows.reduce((n, f) => n + (Array.isArray(f?.screens) ? f.screens.length : 0), 0), colors: colors.length ? colors : [look.color, look.second].filter(hex), now: Math.round(now) };
+  /* Which ones only stand in for what's coming. While none do, nobody knows how far he is, and then the page doesn't say */
+  let coming = []; try { coming = app ? comingIn(folder, app) : []; } catch { /* studio.json is being written */ }
+  return { open: !!app, begun, coming: coming.length, since: begun ? Math.round(fs.statSync(folder).birthtimeMs) : 0, tried: fs.existsSync(path.join(folder, "look.json")), flows: flows.slice(0, 40).map((f) => ({ name: String(f?.name ?? ""), screens: (Array.isArray(f?.screens) ? f.screens : []).map((s) => String(s?.[1] ?? "")).filter(Boolean), coming: (Array.isArray(f?.screens) ? f.screens : []).filter((s) => coming.includes(s?.[0])).map((s) => String(s?.[1] ?? "")) })), name: String(app?.name ?? ""), confirmed: !!style.confirmed, screens: flows.reduce((n, f) => n + (Array.isArray(f?.screens) ? f.screens.length : 0), 0), colors: colors.length ? colors : [look.color, look.second].filter(hex), now: Math.round(now) };
 }
 
 export function readWall(project) {

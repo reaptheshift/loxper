@@ -17,13 +17,20 @@ const chosen = new Set();
 export const onChoose = (run) => chosen.add(run);
 export const tellGuide = (m) => ready && tell(frame, m);
 
+/* A new one loads behind the one that's seen, and takes its place when it's there, at the same spot */
+let next = null;
 function open(again = false) {
   if (frame && !again) return;
-  ready = false; place.innerHTML = "";
-  frame = document.createElement("iframe"); frame.title = "The style guide"; frame.src = frameAddress("", `guide=1&v=${again ? Date.now() : 1}&`);
-  place.append(frame);
+  const made = document.createElement("iframe"); made.title = "The style guide"; made.src = frameAddress("", `guide=1&v=${again ? Date.now() : 1}&`);
+  next?.remove(); next = null;
+  if (frame) { next = made; made.className = "next"; } else { ready = false; frame = made; }
+  place.append(made);
 }
-export const renewGuide = () => { if (frame) ui.guide ? open(true) : (frame.remove(), (frame = null)); };
+function takeOver() {
+  const old = frame; next.contentWindow.scrollTo(0, old.contentWindow.scrollY);
+  frame = next; next = null; frame.className = "next here"; setTimeout(() => { old.remove(); if (frame) frame.className = ""; }, 200);
+}
+export const renewGuide = () => { if (frame) ui.guide ? open(true) : (place.replaceChildren(), (frame = next = null)); };
 
 export function showGuide(on) {
   if (on === ui.guide) return;
@@ -43,8 +50,10 @@ export function choose(part, piece = "", scroll = false) {
 const passing = (id) => { for (const a of $$(".list [data-part]")) { const yes = a.dataset.part === id; a.toggleAttribute("aria-current", yes); if (yes) a.scrollIntoView({ block: "nearest" }); } };
 
 hear((m, from) => {
+  const renewed = next && from === next.contentWindow;
+  if (renewed && m.ready) takeOver();
   if (!frame || from !== frame.contentWindow) return;
-  if (m.ready) { ready = true; tellGuide({ look, chosen: ui.part, piece: ui.piece, to: ui.part || undefined, used: uses, who: DESIGNER }); }
+  if (m.ready) { ready = true; tellGuide({ look, chosen: ui.part, piece: ui.piece, to: renewed ? undefined : ui.part || undefined, used: uses, who: DESIGNER }); }
   if (m.first) { first = m.first; chosen.forEach((run) => run(true)); }
   if (m.now !== undefined && JSON.stringify(m.now) !== JSON.stringify(now)) { now = m.now; if (!m.part) chosen.forEach((run) => run(true)); }
   if (m.part) { Object.assign(ui, { part: m.part, piece: m.piece ?? "" }); passing(m.part); chosen.forEach((run) => run()); if (small.matches) document.body.classList.add("looking"); }

@@ -59,8 +59,8 @@ onRoom((news) => {
   problem.hidden = !room.problem; problem.textContent = room.problem ? `This can't be shown yet. The board still has the last version that worked.\n${room.problem}` : "";
   if (room.problem && !was) appear(problem, { transform: "translateY(8px)" });
   drawNews();
-  const now = `${room.drawing} ${!!atWork()}`; if (now !== stands) { stands = now; redraw(); }
-  if (news.changed) { renew(); renewLive(); renewGuide(); renewSamples(); }
+  const now = `${room.drawing} ${!!room.coming.length} ${!!atWork()}`; if (now !== stands) { stands = now; redraw(); }
+  if (news.changed) { renew(news.changed.routes); renewLive(news.changed.routes); if (news.changed.guide) { renewGuide(); renewSamples(); } }
 });
 
 /* The microphone. The panel and the box beside a part share their words, so what's said for one that's closed comes to them. Everything else

@@ -27,10 +27,11 @@ const names = (folder) => ({
   },
 });
 
-/* files: what a browser asks for. uses: which of Studio's parts the app really has in it, by their files */
+/* files: what a browser asks for. uses: which of Studio's parts the app really has in it, by their files. reach: every file of the app a
+   file brings in, itself too */
 export async function bundle(folder) {
   const [script, style] = await Promise.all([bundleScript(folder), bundleStyle(folder)]);
-  return { files: new Map([...script.files, ...style]), uses: script.uses };
+  return { files: new Map([...script.files, ...style]), uses: script.uses, reach: script.reach };
 }
 
 async function bundleScript(folder) {
@@ -42,7 +43,15 @@ async function bundleScript(folder) {
     plugins: [names(folder)],
   }).catch((e) => { throw new Error((e.errors ?? []).map((x) => `${x.location ? `${path.relative(folder, path.resolve(STUDIO, x.location.file)).split(path.sep).join("/")}:${x.location.line}: ` : ""}${x.text}`).join("\n") || e.message); });
   const files = built.outputFiles.map((f) => ["/built/" + path.basename(f.path).replace("stdin", "app"), Buffer.from(f.contents)]);
-  return { files, uses: usesOf(built.metafile.inputs) };
+  return { files, uses: usesOf(built.metafile.inputs), reach: reachOf(folder, built.metafile.inputs) };
+}
+
+function reachOf(folder, inputs) {
+  const own = new Map(Object.keys(inputs).map((key) => [path.relative(folder, path.resolve(STUDIO, key)).split(path.sep).join("/"), key])), short = new Map([...own].map(([name, key]) => [key, name]));
+  return (name) => {
+    const seen = new Set(), walk = (key) => { if (!key || seen.has(key) || !inputs[key]) return; seen.add(key); for (const i of inputs[key].imports) walk(i.path); };
+    walk(own.get(name)); return new Set([...seen].map((key) => short.get(key)).filter((f) => !f.startsWith("..")));
+  };
 }
 
 /* What the app's own files bring in, and what those parts bring in. The style guide shows every part, so what only it brings in isn't used */

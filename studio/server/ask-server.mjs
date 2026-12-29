@@ -119,7 +119,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
     if (n) return { question: "", where: `Needed from them: ${n.id} ${n.name}`, more: "It's in docs/plan/PREREQUISITES.md, and its guide may be in docs/plan/guides/." };
     if (paper) return { question: "", where: `Reading ${paper.file}`, more: "" };
     if (m) return { question: "", where: `Milestone ${m.id} ${m.title}`, more: "It's in docs/plan/." };
-    if (at.step === "design") return { question: "", where: "The design", more: { draws: `Bojan is drawing right now, since ${new Date(design().since).toTimeString().slice(0, 5)}, and it isn't open for them yet. ${wall.design.screens ? `His list has ${wall.design.screens} screens.` : "He hasn't written his list of screens yet."}`, yours: "It's open for them to look at, and not confirmed yet.", yes: "They confirmed it." }[design().is] ?? "Nothing is drawn yet." };
+    if (at.step === "design") return { question: "", where: "The design", more: { draws: `Bojan is drawing right now, since ${new Date(design().since).toTimeString().slice(0, 5)}, and it isn't open for them yet. ${wall.design.screens ? `His list has ${wall.design.screens} screens${wall.design.coming ? `, and ${wall.design.screens - wall.design.coming} of them are drawn` : ""}.` : "He hasn't written his list of screens yet."}`, yours: "It's open for them to look at, and not confirmed yet.", yes: "They confirmed it." }[design().is] ?? "Nothing is drawn yet." };
     return { question: "", where: `At the step: ${STEP[at.step] ?? "planning"}`, more: "" };
   };
   /* While a round is shown, only that round takes answers: one that was sent is part of the project */

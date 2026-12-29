@@ -45,11 +45,21 @@ function thePlan() {
   const there = papersThere(), open = ui.doc || (busy() && !plan()?.approved ? "" : there[0]);
   return open ? documentOf(open) : there.length ? sheets(there.map((id) => paper({ title: t.docs[id][0], say: t.docs[id][1], kind: "now", key: `doc:${id}` }))) : rules();
 }
+/* The design as it was when it stood still for a while: somebody who draws saves every few seconds, and every picture needs a browser of its
+   own. The old one stays until the new one is there */
+let taken = 0, asks = 0, wants = 0;
+function takePicture() {
+  const shot = $(".shot img", board), now = wall.design.now; if (!shot || now === taken || now === wants) return;
+  wants = now; clearTimeout(asks);
+  asks = setTimeout(async () => { const fresh = new Image(); fresh.src = `/design.png?${now}`; try { await fresh.decode(); } catch { return; } if (wants !== now) return; taken = now; const seen = $(".shot img", board); if (seen) { seen.src = fresh.src; board.dataset.now = onBoard()[2]; } }, taken ? 6000 : 0);
+}
+/* Each of his screens as a small sheet: gray while it's still to come, and with a tick once it's drawn */
+const drawnSoFar = (f) => `<ul class="drawn">${f.screens.map((name) => (f.coming.includes(name) ? `<li><i class="gray"></i><span>${esc(name)}</span></li>` : `<li class="ok"><i>${icon("tick")}</i><span>${esc(name)}</span></li>`)).join("")}</ul>`;
 function design() {
   const d = wall.design;
-  /* Nothing to look at yet: what he draws from, and then his list, flow by flow */
-  if (designIs() === "draws") { const look = answers().filter((q) => q.paper === "look" && q.on); return d.flows.length ? sheets(d.flows.map((f) => paper({ title: f.name, body: points(f.screens) }))) : paper({ title: t.bojanFrom, kind: "big", body: `<ul class="facts">${facts(look) || nothing}</ul>` }); }
-  return `<div class="shot"><div><span class="nothing">${d.colors.length ? `<span class="swatches">${d.colors.map((c) => `<i style="background:${esc(c)}"></i>`).join("")}</span>` : robot("bojan")}</span><img src="/design.png?${d.now}" alt=""></div></div>`;
+  /* Nothing to look at yet: what he draws from, and then his list, flow by flow. What's still to come is on top */
+  if (designIs() === "draws") { const look = answers().filter((q) => q.paper === "look" && q.on); return d.flows.length ? sheets([...d.flows].sort((a, b) => !!b.coming.length - !!a.coming.length).map((f) => paper({ title: f.name, body: d.coming ? drawnSoFar(f) : points(f.screens) }))) : paper({ title: t.bojanFrom, kind: "big", body: `<ul class="facts">${facts(look) || nothing}</ul>` }); }
+  return `<div class="shot"><div><span class="nothing">${d.colors.length ? `<span class="swatches">${d.colors.map((c) => `<i style="background:${esc(c)}"></i>`).join("")}</span>` : robot("bojan")}</span><img alt="" ${taken ? `src="/design.png?${taken}"` : ""}></div></div>`;
 }
 const stages = (m) => { const n = stageOf(m); return `<ul class="steps">${t.stages.map((name, i) => `<li class="${n > i ? "ok" : n === i ? "at" : ""}">${n > i ? icon("tick") : ""}${name}</li>`).join("")}</ul>`; };
 const inShort = (m) => (m.state === "ready" && m.needs.length ? t.needsFirst : m.state === "waits" ? t.after(m.waits.join(", ")) : m.state === "work" ? t.beingBuilt : m.state === "later" && m !== nextUp() ? (m.after.length ? t.after(m.after.join(", ")) : "") : t.states[m.state]);
@@ -77,7 +87,7 @@ function onBoard() {
   if (at === "idea") return [t.steps.idea, t.ideaSay, idea()];
   if (at === "rules") return [t.papersTitle, t.papersSay, rules()];
   if (at === "plan") return [t.steps.plan, plan()?.approved ? t.approved : t.draft, thePlan()];
-  if (at === "design") return [t.steps.design, designIs() === "draws" ? (wall.design.screens ? t.bojanBoard(wall.design.screens) : "") : wall.design.confirmed ? t.confirmedLook : t.designSay, design()];
+  if (at === "design") return [t.steps.design, designIs() === "draws" ? (wall.design.coming ? t.bojanSoFar(wall.design.screens - wall.design.coming, wall.design.screens) : wall.design.screens ? t.bojanBoard(wall.design.screens) : "") : wall.design.confirmed ? t.confirmedLook : t.designSay, design()];
   if (onQuestion() && question().kind === "read") return [t.steps.build, "", paper({ title: question().ask, kind: "big", body: parts(question().read) })];
   if (m && asking() && !ui.step) return [`${m.id} ${m.title}`, "", oneMilestone(m)];
   const at1 = onTable(); return [t.steps.build, waves().some((some) => some.length > 1) ? t.sameSteps : "", at1 ? `${theMap(at1)}${oneMilestone(at1)}` : paper({ title: t.nothingYet, kind: "big" }), wall.game ? link("/game", "map", t.game) : ""];
@@ -91,7 +101,7 @@ export function drawWall() {
   /* The build is a plan with a table, so it gets the wider side */
   document.body.classList.toggle("wide", atStep() === "build" && !ui.needs && !(asking() && !ui.step));
   const [name, line, body, more = ""] = onBoard(), which = `${name} ${ui.doc} ${ui.needs}`, top = which === named ? board.scrollTop : 0; named = which;
-  put(plate, `<div><h2>${esc(name)}</h2>${line ? `<p>${esc(line)}</p>` : ""}</div>${more}<button type="button" class="to-text" data-do="board">${icon("back")}<span>${t.toText}</span></button>`); put(board, body); board.scrollTop = top;
+  put(plate, `<div><h2>${esc(name)}</h2>${line ? `<p>${esc(line)}</p>` : ""}</div>${more}<button type="button" class="to-text" data-do="board">${icon("back")}<span>${t.toText}</span></button>`); put(board, body); board.scrollTop = top; takePicture();
   put(stillButton, `${icon(isStill() ? "play" : "pause")}<span>${isStill() ? t.play : t.pause}</span>`);
   const now = $(".slot, .facts .now", board); if (now) { const a = now.getBoundingClientRect(), b = board.getBoundingClientRect(); if (a.bottom > b.bottom - 12) board.scrollTop += a.bottom - b.bottom + 24; else if (a.top < b.top + 8) board.scrollTop -= b.top - a.top + 24; }
   const all = talks(round()?.lang), scene = placeNow(); about(scene.scene === "build" ? (scene.n === 5 ? all.done : milestones().some((m) => m.state === "work") ? all.work : all.build) : scene.scene === "design" && designIs() === "draws" ? all.draws : all[scene.scene]);

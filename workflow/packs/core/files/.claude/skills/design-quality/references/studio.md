@@ -20,7 +20,7 @@ The owner sees their whole app, every screen, usable, on seven sizes from a big 
 3. When planning goes on in Studio: `node .claude/tooling/studio.mjs ask draws`, so the page says that Bojan has started. **Launch `designer` with the base.** The brief: which job it is, the files that exist (brief, rounds, brand, `given/reading.md`, PRD, milestones), the language of the app's words, and whether photographs were settled.
 4. When it comes back, look at its pictures yourself. Then launch **up to three `designer`s at once,** each with flows of its own, the exact files it may write, the buttons that must stay and the shared pieces: the base's report has all of it. Give each a number of notes, so there are about ten in all. Few screens: one is enough.
 5. **When they're all back, one of them joins the ends:** shared pieces and words that were missing, data two flows show differently, states that need an address, the same thing drawn twice. What they assumed without a note goes into the draft of the plan, or becomes a question there.
-6. `node .claude/tooling/studio.mjs check` finds nothing.
+6. `node .claude/tooling/studio.mjs check` finds nothing, and names no screen that isn't drawn yet.
 
 ## 2. The judge
 
@@ -28,7 +28,7 @@ A fresh subagent with `judge.md`, the sheets (`pictures --to <folder>`, and with
 
 ## 3. Open it
 
-1. **Only when everything is drawn,** start `node .claude/tooling/studio.mjs` **in the background** and give them its link. (They ask to see it earlier: open it, and say first that it isn't finished and what they'll see.) Planning goes on in Studio: `ask show "Your screens are ready. Look around"` too. Say three things, nothing more: look around and press anything, on every size, and read the words, because they're what gets built; point at something and say what you'd change; answer Bojan's notes, then Confirm.
+1. **Only when everything is drawn,** start `node .claude/tooling/studio.mjs` **in the background** and give them its link. (They ask to see it earlier: open it, and say first that it isn't finished: the gray screens are on their way and come up by themselves.) Planning goes on in Studio: `ask show "Your screens are ready. Look around"` too. Say three things, nothing more: look around and press anything, on every size, and read the words, because they're what gets built; point at something and say what you'd change; answer Bojan's notes, then Confirm.
 2. **Listen:** `node .claude/tooling/studio.mjs wait` in the background, next to `ask wait` when the questions' page is open. Bojan answers questions there by himself, in seconds. Only a wish for a change comes to you, with what he told them (`said`): keep to it. It ends when something comes, and prints it:
 
 | It prints | You |

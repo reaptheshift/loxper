@@ -29,12 +29,13 @@ const MOMENTS = {
   preparing: () => screens.big(t.preparing, room.doing || t.preparingSay, { working: true }), reading: () => screens.big(t.reading, room.doing || t.readingSay, { working: true }), unread: () => screens.big(t.unread, t.unreadSay),
   intro: screens.intro, ask: screens.ask, list: screens.list, look: screens.look, change: screens.change, needs: screens.neededFrom,
 };
-/* way: 1 forward, -1 back, 0 the same place */
+/* way: 1 forward, -1 back, 0 the same place. The same page isn't put there twice: that would only make it blink */
+let stands = "";
 function draw(way = 0) {
   const now = moment(); if (!MOMENTS[now]) return;
   const which = `${now} ${atStep()} ${ui.change}`, other = which !== shown, box = $(".question", stage), at = way || other ? 0 : box?.scrollTop ?? 0, field = document.activeElement?.matches?.(".stage textarea") && document.activeElement, where = field && [field.dataset.place, field.selectionStart, field.selectionEnd], had = stage.contains(document.activeElement) ? document.activeElement.dataset.do : "";
   if (other) hushAll();
-  shown = which; stage.innerHTML = MOMENTS[now](); drawBar();
+  shown = which; const html = MOMENTS[now](); if (other || way || html !== stands) stage.innerHTML = stands = html; drawBar();
   document.documentElement.lang = /^sr/i.test(round()?.lang ?? "") ? "sr" : round()?.lang || "en"; document.title = `${$("h1", stage).textContent} · Studio`; document.body.dataset.at = now;
   if (ui.help === "what" && now !== "ask") showHelp("");
   drawAsk();
@@ -45,7 +46,7 @@ function draw(way = 0) {
   drawWall();
 }
 function drawBar() { const html = screens.bar(); if (path.dataset.now === html) return; const had = path.contains(document.activeElement) && document.activeElement.dataset.do; path.dataset.now = html; path.innerHTML = html; if (had) $(`[data-do="${CSS.escape(had)}"]`, path)?.focus(); const on = $("[aria-current]", path), row = $("ol", path); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 20; }
-const drawFoot = () => { const foot = $(".foot", stage); if (!foot || !shown.startsWith("ask")) return; foot.innerHTML = screens.foot(); drawWall(); };
+const drawFoot = () => { const foot = $(".foot", stage); if (!foot || !shown.startsWith("ask")) return; foot.innerHTML = screens.foot(); stands = ""; drawWall(); };
 const typeIn = (sel = ".question textarea") => { const f = $(sel); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); f.closest("li, .typed")?.scrollIntoView({ block: "nearest" }); } };
 const show = (more, way = 1) => { showHelp(""); tidy(); showBoard(false); Object.assign(ui, { step: ui.step, needs: false, change: "" }, more); draw(way); };
 /* "Something else" that was never written isn't an answer */
@@ -157,7 +158,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* What the look pages show follows the files and what the agent says. A page somebody is typing on isn't drawn again under their fingers */
-const stageIs = () => JSON.stringify([shown, room.build, room.doing, room.look, room.listening, room.talk, room.design, here, wall]);
+const stageIs = () => JSON.stringify([shown, room.build, room.doing, room.look, room.listening, room.talk, room.design, here, { ...wall, design: { ...wall.design, now: 0 } }]);
 let was = "", opened = false, drew = null;
 /* Bojan started, or his screens are ready. Somebody in the middle of a document stays in it, and hears it from the crew */
 function designNews(before) { const is = designIs(); if (drew !== null && is !== drew && ["draws", "yours"].includes(is)) { if (before === "plan" && ui.doc && ui.step === null && nowStep() === "design") ui.step = "plan"; const words = is === "draws" ? t.bojanStarts : t.newDesign; happen({ keys: [] }, words); say(words); } drew = is; }

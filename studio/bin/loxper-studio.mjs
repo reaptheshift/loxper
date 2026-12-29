@@ -74,10 +74,11 @@ const COMMANDS = {
   async check([asked]) {
     const folder = findApp(opt.app ?? asked), app = readApp(folder), { bundle } = await import("../server/bundle.mjs"), { findBrowser } = await import("../server/browser.mjs");
     await bundle(folder);
-    if (!findBrowser()) return console.log(`${app.name}: ${count(app)} screens, and everything builds. No screen was opened: there's no Chrome, Edge or Chromium here (LOXPER_BROWSER=<its program> names one).`);
+    const later = (await import("../server/coming.mjs")).comingIn(folder, app), left = later.length ? `\nNot drawn yet, ${later.length} of ${count(app)}: ${later.join(", ")}` : "";
+    if (!findBrowser()) return console.log(`${app.name}: ${count(app)} screens, and everything builds. No screen was opened: there's no Chrome, Edge or Chromium here (LOXPER_BROWSER=<its program> names one).${left}`);
     const { tryScreens } = await import("../server/screens.mjs"), wrong = await tryScreens(folder, app, chosenIn(folder));
     if (wrong.length) throw new Error(`${wrong.length} things to fix:\n${wrong.map((w) => "  - " + w).join("\n")}`);
-    console.log(`${app.name}: ${count(app)} screens open and fit on every size from 1920 to 360, and ${app.links?.length ?? 0} links lead where they say.`);
+    console.log(`${app.name}: ${count(app)} screens open and fit on every size from 1920 to 360, and ${app.links?.length ?? 0} links lead where they say.${left}`);
   },
   async pictures(routes) {
     const folder = findApp(opt.app), app = readApp(folder), { pictures, SIZES } = await import("../server/screens.mjs"), to = path.resolve(opt.to ?? fs.mkdtempSync(path.join(os.tmpdir(), "loxper-studio-pictures-")));
@@ -86,6 +87,7 @@ const COMMANDS = {
   },
   async move() {
     const folder = findApp(opt.app), { moveApp } = await import("../server/move.mjs"), { projectOf } = await import("../server/app-folder.mjs"), root = projectOf(folder) ?? process.cwd(), project = path.resolve(root, opt.to ?? ".");
+    const later = (await import("../server/coming.mjs")).comingIn(folder, readApp(folder)); if (later.length) throw new Error(`Nothing was moved. These screens aren't drawn yet: ${later.join(", ")}`);
     const did = moveApp(folder, readApp(folder), readJson(path.join(folder, LOOK_FILE), {}), project), list = (files) => files.map((f) => `  - ${f}`).join("\n");
     console.log(`${did.written.length} files moved${did.same.length ? `, ${did.same.length} are the same as before` : ""}.`);
     if (did.install.length) console.log(`\nInstall what they need:\n  pnpm add ${did.install.join(" ")}`);

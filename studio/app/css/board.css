@@ -37,6 +37,7 @@ body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list vi
 .list li > button { width: 100%; min-height: 40px; padding: 6px 16px 6px 64px; line-height: 1.3; }
 .list li > .deep { padding-left: 80px; position: relative; }
 .list li > .deep::before { content: ""; position: absolute; left: 64px; top: calc(50% - 1px); width: 8px; height: 2px; background: currentColor; opacity: .45; }
+.list .not-yet { color: var(--soft); }
 .list [aria-current] { background: var(--ink); color: var(--page); font-weight: 700; }
 .leads { padding: 4px 0 8px; background: var(--step); }
 .leads p { padding: 6px 16px 2px 64px; font-size: 14px; color: var(--soft); }
@@ -55,14 +56,23 @@ body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list vi
 .frame { position: absolute; left: 0; top: 0; }
 .frame > p { position: absolute; left: 0; bottom: calc(100% + min(8px / var(--z), 36px)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: min(calc(14px / var(--z)), 66px); }
 .frame > p b { font-weight: 600; } .frame > p span { color: var(--board-soft); } .frame > p b + span { margin-left: .6em; }
-.paper { position: absolute; inset: 0; overflow: hidden; background: #fff; isolation: isolate; }
-.night .paper { background: #12161b; }
+.paper { position: absolute; inset: 0; overflow: hidden; background: var(--paper-ground, #fff); isolation: isolate; }
 .paper iframe { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--pop); pointer-events: none; }
 .ready .paper iframe { opacity: 1; } .ready .paper iframe.coming { opacity: 0; }
 .cover { position: absolute; inset: 0; width: 100%; }
 .cover:focus-visible { outline-width: calc(3px / var(--z)); outline-offset: calc(3px / var(--z)); }
 .far-off { visibility: hidden; } .far-off .cover { visibility: visible; }
 .goal .paper { outline: calc(3px / var(--z)) solid var(--ink); outline-offset: calc(3px / var(--z)); }
+
+/* Not drawn yet, or being changed: light goes over the gray, one screen after another. It rests while the board moves */
+.frame > p .not-yet { margin-left: .6em; } .tiny .frame > p .paints { font-size: 0; } .tiny .frame > p .robot { height: 100px; }
+:is(.coming, .changing) .paper::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .62) 50%, transparent 68%); transform: translateX(-100%); animation: light 2.4s cubic-bezier(.45, 0, .55, 1) var(--turn, 0s) infinite; }
+.night :is(.coming, .changing) .paper::after { background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .1) 50%, transparent 68%); }
+:is(.going, .far-off) .paper::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .paper::after { display: none !important; } }
+@keyframes light { 0% { transform: translateX(-100%); } 70%, 100% { transform: translateX(100%); } }
+.coming .acts { display: none; }
+.frame > p .robot { display: inline-block; vertical-align: -.35em; margin-right: .45em; width: auto; height: 1.6em; }
 
 /* What can be done with a screen, over the one the mouse is on */
 .acts { position: absolute; left: 50%; top: calc(16px / var(--z)); translate: -50%; display: flex; opacity: 0; pointer-events: none; transition: opacity var(--press); font-size: calc(16px / var(--z)); }
@@ -92,9 +102,11 @@ body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list vi
 .live { grid-area: view; position: relative; z-index: 3; display: grid; place-items: center; overflow: hidden; background: var(--board); }
 .device { position: relative; transform-origin: 0 0; overflow: hidden; }
 .live iframe { transform-origin: 0 0; background: #fff; }
+/* The new version of what's looked at, until it can be seen */
+iframe.next { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; } iframe.next.here { opacity: 1; pointer-events: auto; } .shell:is(.tablet, .phone):not(.bare) iframe.next { left: 10px; top: 10px; }
 .shell:is(.tablet, .phone):not(.bare) .device { padding: 10px; background: #111113; }
 .dark-look .shell:is(.tablet, .phone):not(.bare) .device { background: #3a3a41; }
-.guide { grid-area: view; z-index: 2; background: #fff; }
+.guide { grid-area: view; position: relative; z-index: 2; background: #fff; }
 .guide iframe { width: 100%; height: 100%; }
 .exit { position: fixed; z-index: 7; right: 16px; bottom: 16px; display: flex; background: var(--ink); color: var(--page); transition: opacity var(--pop); }
 .exit button { min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 600; }

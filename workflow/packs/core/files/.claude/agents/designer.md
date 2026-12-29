@@ -40,12 +40,14 @@ Every idea stands on something in the brief, the rounds or the plan. What isn't 
 2. **Fonts** come from Google Fonts, as `.woff2` files with their license (Fontsource packages have both). Usually ours is one sans-serif family for everything. A second one, sans serif too and only for large headings, needs a reason in this app (`app-design` → `start.md`), and then one of the other two choices is a single family. Never a third. Check in a picture, not in a list: every letter of the app's language, and the body font with `tabular-nums`, which every number here uses. Nothing is loaded from the network.
 3. **Write `studio.json` whole:** every flow and every screen of the plan, also those another Bojan draws, with their addresses, names and links. Every main job of the brief can be done from its first screen to its result. Include what's easily forgotten: signing in, the first run, empty, failed, no access, settings, and the emails the app sends. When it gets to be too much, a state joins the screen it belongs to, and a screen that's only a second list goes first. A main job never goes.
 4. **Write what they share:** `look.css`, the frame with the navigation, the pieces two screens use, `data/` with one consistent story (the same people, dates and amounts on every screen), and one state for whatever two flows change.
-5. **Register every address in `app.tsx`,** each from a file of its own, with a first simple screen where another Bojan will draw. It already has every button that `links` names, or `check` stops. After this nobody else edits `app.tsx` or `studio.json`.
+5. **Register every address in `app.tsx`,** each from a file of its own. Where nothing is drawn yet, also in your own flow, it has the frame and `<Coming as="…">` (`format`, **A screen that isn't drawn yet**), so the owner sees what's on its way. An older Studio without it: a first simple screen with every button that `links` names, or `check` stops. After this nobody else edits `app.tsx` or `studio.json`.
 6. **Draw the main flow** to the end. It sets the level for the others.
 7. **Try the other looks too:** `pictures shelf … --look '{"font":"<id>"}'`, and once with another main color. The owner will press them. Letters that get too thin or a color that says something else are fixed now.
 8. `about`: what the app is, who it's for, and three choices each with the owner's words behind it. With their own design: `given: true`, and what you read from it.
 
 ## A flow
+
+Your screens are on the board as gray shapes until you replace them. **Write one whole screen, then the next:** the owner may be watching, and each one appears the moment its file is there.
 
 Draw only the files you were given, and new ones whose name starts with one of theirs. What everybody shares you use and don't change: a missing piece you make in your own file, and shared data or words that are wrong go into your report, so they're put right once. A thing you'd draw that others may need too (a pile of clay, a calendar): say so before you finish, because two of you may have drawn it. Look at the main flow first, the pictures and the code, so that yours looks like the same hand drew it.
 

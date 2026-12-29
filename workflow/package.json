@@ -1,6 +1,6 @@
 {
   "name": "create-loxper",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Spec-driven agentic development: Loxper's robot crew (Sveta, Rade, Toma, Vida and Spasa) talks your idea through with you, plans it, then builds, checks and tries to break it in Claude Code. Templates for web apps (Next.js + Supabase) and websites (Astro or Next.js), or any stack.",
   "keywords": [
     "spec-driven-agentic-development",

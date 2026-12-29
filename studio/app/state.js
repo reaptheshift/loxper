@@ -13,7 +13,10 @@ if (given.error) {
   new EventSource("/api/events").onmessage = (e) => { if (!JSON.parse(e.data).problem) location.reload(); };
   throw new Error(given.error);
 }
-export const { app, uses } = given;
+export const { app } = given;
+/* Which of the parts are on a screen. It grows while screens are drawn */
+export let uses = given.uses;
+export const nowUses = (list) => { uses = list; };
 export const kit = kitOf(app), parts = partsOf(kit), pick = pickOf(app), screens = app.flows.flatMap((f) => f.screens), links = app.links ?? [], under = app.under ?? {};
 export const partOf = (id) => parts.find((p) => p.id === id), nameOf = (route) => screens.find(([r]) => r === route)?.[1] ?? "";
 export const sample = given.sample;

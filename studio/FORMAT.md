@@ -61,4 +61,15 @@ Every color, size, corner, shadow and time has a name, and a screen uses only na
 - After the yes the same files move into the app, and React's own rules are checked there: nothing outside a component, and nothing a list counts with, gets a new value while it draws (`let y` that a `.map()` adds to). Work it out first.
 - Everything works as far as it can without a server: typing, tabs, menus, choosing, opening. What's made up is in `data/`.
 
+## A screen that isn't drawn yet
+
+Every address of `studio.json` is in `app.tsx` from the start. Until its screen is drawn, its file holds only the app's own frame with the bars, and gray shapes where the content will be:
+
+```tsx
+import { Coming } from "@/components/coming"
+export function Clients() { return <WorkPage at="clients"><PageHead title="Clients" /><Coming as="list" /></WorkPage> }
+```
+
+`as` is what comes nearest: `list`, `cards`, `form` or `read`. On the board it's a skeleton with "Not drawn yet", and its links aren't checked. Write `<Coming>` in the screen's own file, never in a shared piece. **Never put half a screen on the board:** keep `<Coming>` until the whole screen is written, then replace the file at once. `check` names what's left. Nothing can be confirmed or moved while a screen still has it.
+
 An email is a letter in `@/mail/letter`, shown in `@/mail/inbox`, with only what mail programs can draw.

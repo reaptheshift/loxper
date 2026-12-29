@@ -20,6 +20,8 @@ server/                 the local server, plain Node
   voice.mjs             speaking: whisper.cpp, the model's download, and what's missing on this computer
   app-folder.mjs        finds an app's folder and says what's missing in it
   bundle.mjs            the app as one script and one style file, in memory
+  changed.mjs           which screens a save really changed. Only those load again
+  coming.mjs            which file a screen is drawn in, and which screens aren't drawn yet (`<Coming>`)
   requests.mjs          what was asked, done and undone. Kept in the computer's temporary folder
   notes.mjs             the notes on the screens, the designer's and the owner's (notes.json in the app's folder)
   browser.mjs           the Chrome, Edge or Chromium that's already here, driven without any package
@@ -61,6 +63,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **After the yes nobody draws a screen again** (2026-12-29): `move` copies them, `compare` checks them. No agent judges a design the owner has approved.
 - **Asking gets an answer at once** (2026-12-29), on every screen of planning and from Bojan, never only "tell your agent to listen". Whoever answers can only read. A change goes on after a press, or into Bojan's queue.
 - **A yes is a button** (2026-12-29): the plan, the tasks, the design, the build. Every press answers where it was pressed.
+- **A screen that isn't drawn yet, or is being changed, is a skeleton** (2026-12-29): in the app's own look and frame, never a general gray box. Half a screen is never shown.
 - **Everybody sees when Bojan draws** (2026-12-29), and the design isn't opened before it's finished. He keeps his colors, also next to the app.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 
@@ -71,6 +74,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **What somebody says never leaves the computer.** The recording is deleted as soon as it's written down, and the model is downloaded only after a press on a button that says its size and where it goes. First Studio looks whether another app already keeps it here (`APPS` in `voice.mjs`): used where it is, never changed or copied, and no other folder is looked into.
 - **The build is started in auto mode** (the owner, 2026-12-29), so nobody is asked before every step, and never with `bypassPermissions`. Studio never accepts a folder's trust question for somebody, and never reads an env file.
 - **The helper in `ask-ai.mjs` only reads:** five tools, no env files, no servers or hooks of the person's own. Never give it a tool that writes or runs something. No test talks to the real Claude Code (`LOXPER_CLAUDE` in `test/help.mjs`).
+- **Nothing blinks.** What's seen stays until the new one is painted over it: never set the `src` of a frame somebody looks at, and never put the same HTML there twice. A save loads only the screens it changed (`changed.mjs`). `test/coming.test.mjs` watches every picture the browser paints.
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **`compare` never forgives a difference to get to green.** It leaves out only what Chrome draws differently by itself (a quarter of a pixel at the edge of a letter). After a change in it, plant a few mistakes in the app (1 px, a paler color, one word) and see it find them all.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.

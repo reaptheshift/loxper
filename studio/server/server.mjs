@@ -6,6 +6,8 @@ import path from "node:path";
 import { projectOf, readApp, STUDIO } from "./app-folder.mjs";
 import { openHelper } from "./ask-ai.mjs";
 import { bundle } from "./bundle.mjs";
+import { openChanges } from "./changed.mjs";
+import { comingIn, drawnIn } from "./coming.mjs";
 import { confirmGuide } from "./confirm.mjs";
 import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, send, sendFile, serve, TYPES, writeKey } from "./http.mjs";
 import { addNote, answerNote, dropNote, NOTES_FILE, openNotes, readNotes } from "./notes.mjs";
@@ -16,20 +18,31 @@ import { openVoice, TEN_MINUTES } from "./voice.mjs";
 const PLACES = (folder) => [["/look/", path.join(STUDIO, "look"), [".mjs"]], ["/frame/", path.join(STUDIO, "frame"), [".html"]], ["/app/", folder, [".woff2", ".jpg", ".png", ".webp", ".svg"]], ["/", path.join(STUDIO, "app"), Object.keys(TYPES)]];
 
 /* Between two files he thinks, and that can take a minute or two */
-const STILL = 180000, TYPED = /\.(tsx?|css|json)$/;
+const STILL = 180000, QUIET = 600000, TYPED = /\.(tsx?|css|json)$/;
 export async function startServer(folder, { port: asked = 0, quiet = false, agents = true } = {}) {
   const token = randomUUID();
   let built = new Map(), uses = [], problem = "", building = null;
-  const helper = agents ? openHelper(projectOf(folder) ?? folder, () => tell()) : null, requests = openRequests(folder, (more) => tell(more), helper), voice = openVoice(() => tell());
+  const helper = agents ? openHelper(projectOf(folder) ?? folder, () => tell()) : null, requests = openRequests(folder, (more) => tell(more?.changed ? { ...more, changed: changes.take() } : more), helper), changes = openChanges(folder), voice = openVoice(() => tell());
   /* Somebody writes in the folder and nobody asked for a change: Bojan is still drawing, and what's on the board isn't finished */
   let drew = 0, quietUntil = 0, settles = 0; const started = Date.now();
   const drawing = () => Date.now() - drew < STILL;
   const drawn = () => { if (Date.now() < quietUntil || requests.state().items.some((i) => i.state === "working")) return; drew = Date.now(); clearTimeout(settles); settles = setTimeout(() => tell(), STILL + 50); settles.unref(); };
-  const state = (more) => ({ ...requests.state(), drawing: drawing(), talks: !!helper?.can(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
+  /* The screens a change is made on now: the one it was asked for, and every one whose file is written meanwhile. When nothing was heard of
+     the agent for ten minutes, nobody is at it, and the screens are shown as they are */
+  let coming = [], touched = { by: "", routes: new Set() }, fades = 0;
+  const changing = () => requests.state().items.find((i) => i.state === "working");
+  const touch = (name) => { const item = changing(); if (!item || !(fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > item.began)) return; if (touched.by !== item.id) touched = { by: item.id, routes: new Set() }; touched.at = Date.now(); try { drawnIn(folder, readApp(folder), name).forEach((r) => touched.routes.add(r)); } catch { /* studio.json is being written */ } };
+  const works = () => {
+    const item = changing(), mine = touched.by === item?.id, left = item ? Math.max(item.heard ?? 0, mine ? touched.at : 0) + QUIET - Date.now() : 0;
+    clearTimeout(fades); if (left <= 0) return [];
+    fades = setTimeout(() => tell(), left + 50); fades.unref();
+    return [...new Set([item.where.route, ...(mine ? touched.routes : [])])].filter(Boolean);
+  };
+  const state = (more) => ({ ...requests.state(), drawing: drawing(), coming, works: works(), talks: !!helper?.can(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
   const pages = openPages(state), tell = pages.tell;
 
   /* A mistake in a file never empties the board: the last good version stays, and the page says what's wrong */
-  const build = () => (building = (building ?? Promise.resolve()).then(async () => { try { readApp(folder); ({ files: built, uses } = await bundle(folder)); problem = ""; } catch (e) { problem = e.message; } }));
+  const build = () => (building = (building ?? Promise.resolve()).then(async () => { try { const app = readApp(folder); changes.begins(); const made = await bundle(folder); ({ files: built, uses } = made); coming = comingIn(folder, app); changes.built(app, made); problem = ""; } catch (e) { problem = e.message; } }));
   await build();
   /* The look isn't kept in the browser, so everyone who opens this app's Studio sees the same one, also an agent */
   const lookFile = path.join(folder, LOOK_FILE), plain = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
@@ -40,8 +53,8 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (name === NOTES_FILE) return void tell();
     if (!name || name === LOOK_FILE || /(^|[\\/])(\.|(ready|node_modules)([\\/]|$))/.test(name)) return;
     /* The system also tells about what happened just before we started, and about folders */
-    if (TYPED.test(name) && fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > started) drawn();
-    clearTimeout(soon); soon = setTimeout(() => build().then(() => tell({ changed: true })), 120);
+    if (TYPED.test(name) && fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > started) { drawn(); touch(name); }
+    clearTimeout(soon); soon = setTimeout(() => build().then(() => tell({ changed: changes.take() })), 120);
   });
 
   const agent = async (req, res, way) => {
@@ -79,6 +92,7 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (way === "confirm") {
       if (!plain(body.changed)) return answer(res, { error: "There's no look in it" });
       if (requests.state().items.some((i) => i.state === "working")) return answer(res, { error: "Wait until the change that's being made is finished." });
+      if (coming.length) return answer(res, { error: coming.length === 1 ? "One screen isn't drawn yet. Confirm when it's here." : `${coming.length} screens aren't drawn yet. Confirm when they're all here.` });
       const done = await confirmGuide(folder, readApp(folder), body.changed, uses);
       if (done.error) return answer(res, done);
       const kept = keep({ changed: body.changed, confirmed: body.changed });
@@ -99,6 +113,6 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
   /* One that only takes pictures or checks doesn't answer the agent, and leaves the key of the one people look at alone */
   if (agents) writeKey(folder, { port: server.port, token });
   if (problem && !quiet) console.error(problem);
-  const close = () => { clearTimeout(settles); helper?.close(); pages.close(); watcher.close(); server.close(); dropKey(folder); };
+  const close = () => { clearTimeout(settles); clearTimeout(fades); helper?.close(); pages.close(); watcher.close(); server.close(); dropKey(folder); };
   return { port: server.port, close, address: server.address, problem: () => problem };
 }

@@ -17,14 +17,14 @@ export function move(to) {
   drawing ||= requestAnimationFrame(() => {
     drawing = 0;
     world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
-    if (!going) { going = true; world.style.willChange = "transform"; }
+    if (!going) { going = true; world.style.willChange = "transform"; world.classList.add("going"); }
     clearTimeout(resting); resting = setTimeout(rest, 140);
     if (Math.abs(Math.log(cam.z / (sharp || 1e-9))) > 0.3) sharpen();
     moved.forEach((run) => run());
   });
 }
 /* While the board moves, the browser moves one finished picture of it. When it stops, everything is drawn sharp again */
-function rest() { going = false; world.style.willChange = ""; sharpen(); rested.forEach((run) => run()); }
+function rest() { going = false; world.style.willChange = ""; world.classList.remove("going"); sharpen(); rested.forEach((run) => run()); }
 function sharpen() {
   if (sharp === cam.z) return;
   sharp = cam.z;

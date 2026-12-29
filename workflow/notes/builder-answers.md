@@ -611,6 +611,16 @@ The owner, from an empty folder, as a user would:
 
 **Claude's decisions:** whoever answers at once is Claude Code itself with the person's own plan, and can only read. One yes to the plan is enough: given before the screens, it isn't asked for again.
 
+## Skeletons on the board, and nothing flickers (2026-12-29)
+
+> we should definitely have an option where in design, if the agent is working on some of the screens, we should show them as skeleton loaders, like they're like loading, etc., something like that. I think that's a pretty important thing to have.
+
+> there is a lot of flickering happening in the backend. [...] a lot of flickering is happening when using the studio. It's not, I would say, really stable.
+
+**What was wrong,** measured on an app with 119 screens: a saved file changed up to 31% of the board, 90% of the screen in use and 98% of the style guide for a moment, though nothing on them was different. When it opened, the arrows were rearranged 102 times in six seconds. After the change the same saves change under 0.5%.
+
+**Claude's decisions:** the skeleton of a screen that isn't drawn stands in the app's real frame, and one that's being changed is made from that very screen. A press on it still opens the screen being changed, so nobody is locked out. When nothing is heard of the agent for ten minutes, the screen is shown again.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

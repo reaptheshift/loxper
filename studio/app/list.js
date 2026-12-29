@@ -6,6 +6,7 @@ import { fly, onMove } from "./camera.js";
 import { flowCam, frameCam, frameOf, rowInSight, rows } from "./frames.js";
 import { leave, use } from "./live.js";
 import { tellGuide } from "./guide.js";
+import { isComing, onRoom, room } from "./room.js";
 import { app, kit, links, nameOf, onView, ui, under } from "./state.js";
 
 const list = $(".list"), folded = new Set();
@@ -15,7 +16,7 @@ const leadsTo = (route) => [...new Set(links.filter(([from, , to]) => from === r
 
 function page([route, name]) {
   const here = route === at, out = here ? leadsTo(route) : [];
-  return `<li><button type="button" data-do="go:${esc(route)}" class="${under[route] ? "deep" : ""}" ${here ? `aria-current="true"` : ""}>${esc(name)}</button>${out.length ? `<div class="leads"><p>Leads to</p>${out.map((to) => `<button type="button" data-do="go:${esc(to)}">${icon("next")}${esc(nameOf(to))}</button>`).join("")}</div>` : ""}</li>`;
+  return `<li><button type="button" data-do="go:${esc(route)}" class="${under[route] ? "deep" : ""} ${isComing(route) ? "not-yet" : ""}" ${here ? `aria-current="true"` : ""}>${esc(name)}${isComing(route) ? `<span class="sr">, not drawn yet</span>` : ""}</button>${out.length ? `<div class="leads"><p>Leads to</p>${out.map((to) => `<button type="button" data-do="go:${esc(to)}">${icon("next")}${esc(nameOf(to))}</button>`).join("")}</div>` : ""}</li>`;
 }
 function flow(f) {
   const shut = folded.has(f.id);
@@ -49,6 +50,8 @@ function markFlow() {
 let mode = null;
 onView(() => { if (mode !== ui.guide) { mode = ui.guide; drawList(); list.scrollTop = 0; } if (ui.open) standAt(ui.open); markFlow(); });
 onMove(markFlow);
+let later = "";
+onRoom(() => { const now = room.coming.join(); if (now === later) return; later = now; if (!ui.guide) drawList(); });
 
 export function goTo(route) {
   document.body.classList.remove("listing"); standAt(route);

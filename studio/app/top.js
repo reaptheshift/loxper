@@ -47,7 +47,7 @@ const button = (does, sign, text, pressed) => `<button type="button" data-do="${
 function next() {
   const state = agreed();
   /* Nothing is confirmed while he still draws */
-  if (room.drawing) return "";
+  if (room.drawing || room.coming.length) return "";
   /* While something is being changed the button says so, instead of saying no after a press */
   if (ui.guide && (ui.confirming || atWork())) return `<button type="button" class="next" disabled>${ui.confirming ? "Confirming" : `${DESIGNER} is changing it`}${DOTS}</button>`;
   if (ui.guide) return state === "yes" ? `<button type="button" class="next" disabled>${icon("tick")}<span>Confirmed</span></button>` : `<button type="button" class="next" data-do="confirm">${small.matches ? "Confirm" : state ? "Confirm the changes" : "Confirm the style guide"}</button>`;

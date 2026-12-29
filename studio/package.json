@@ -1,6 +1,6 @@
 {
   "name": "loxper-studio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Loxper Studio: answer planning's questions with a tap, then see and shape your whole app before it's built. Every screen next to each other, one look that changes them all, and a style guide your agents follow. Runs on your computer.",
   "keywords": ["loxper", "design", "style-guide", "shadcn", "agents", "claude-code"],
   "author": "Miksadev",

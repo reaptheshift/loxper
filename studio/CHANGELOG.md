@@ -2,6 +2,13 @@
 
 What changed in each version of `loxper-studio`.
 
+## 0.2.2 · 2026-12-29
+
+- **You see what's still to come.** A screen that isn't drawn yet stands on the board in gray, in your app's own colors and with its real bars, and comes up by itself when it's drawn. A screen that's being changed turns gray until the change is in. The planning page shows which screens are drawn, and nothing can be confirmed before they all are.
+- **Nothing flickers while your agent works.** Every saved file made all screens blink, and the screen you were using went blank. Now only what really changed loads again, over the old picture, and what you typed in another screen stays.
+- **The board stands still when it opens.** The arrows moved for seconds in a large app. Now they're drawn once and remembered.
+- **Fixed:** the whole page started again when a screen used a new part or got a new arrow, and planning drew its left side again at every saved file.
+
 ## 0.2.1 · 2026-12-29
 
 - **Ask AI, on every screen of planning.** Ask about a question, the plan or a milestone and get the answer right there in seconds, also while your agent is busy. It knows your answers, looks things up on the web (is this internet address free?), and can't change anything. When you decide something, one press passes it on. It runs Claude Code on your computer, with your own plan.

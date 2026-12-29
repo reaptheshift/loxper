@@ -1,14 +1,16 @@
 /* Every screen of the app, next to each other. Each one is the real screen in a frame of its own, only standing still */
-import { esc, small, store } from "./dom.js";
+import { $, esc, small, store } from "./dom.js";
 import { bounds, cam, move, onMove, onRest, view, world } from "./camera.js";
 import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, links, look, onLook, tell, ui } from "./state.js";
-import { bojanSign } from "./crew.js";
+import { bojanSign, robot } from "./crew.js";
 import { icon } from "./icons.js";
+import { colorsOf } from "/look/look.mjs";
+import { isChanging, isComing, onRoom } from "./room.js";
 
 /* How tall each screen was the last time, so nothing jumps while they load */
-const heights = store("heights " + app.name) ?? {};
+const heights = store("heights " + app.name) ?? {}, spotsKept = store("spots " + app.name) ?? {};
 export const frames = app.flows.flatMap((flow, row) => flow.screens.flatMap(([route, name, kind]) => Object.entries(DEVICES).map(([device, d]) => ({
-  flow, row, route, name, device, over: kind === "view", w: d.w, h: kind === "view" ? d.h : Math.max(d.h, heights[`${device} ${route}`] ?? 0), state: "", el: null,
+  flow, row, route, name, device, over: kind === "view", w: d.w, h: kind === "view" ? d.h : Math.max(d.h, heights[`${device} ${route}`] ?? 0), state: "", el: null, spots: spotsKept[`${device} ${route}`],
 }))));
 export const shown = () => frames.filter((f) => ui.device === "all" || f.device === ui.device);
 export const frameOf = (route, device) => shown().find((f) => f.route === route && (!device || f.device === device));
@@ -60,9 +62,21 @@ function make(f) {
   el.className = `frame ${f.device}`; el.f = f;
   el.innerHTML = `<p>${nameplate(f)}</p><div class="paper"></div><button type="button" class="cover" data-do="use" aria-label="Use: ${esc(f.name)}, ${DEVICES[f.device].name}"></button>
     <div class="acts"><button type="button" class="use" data-do="use" tabindex="-1">Use this screen</button><button type="button" data-do="expand" tabindex="-1" aria-label="Expand ${esc(f.name)}">${icon("full")}<span>Expand</span></button><button type="button" class="ask" data-do="askAbout" tabindex="-1" aria-label="Ask ${DESIGNER} about ${esc(f.name)}">${bojanSign()}<span>Ask ${DESIGNER}</span></button></div>`;
-  world.append(el);
+  world.append(el); stand(f);
 }
-const FIRST = Object.keys(DEVICES)[0], nameplate = (f) => `${ui.device !== "all" || f.device === FIRST ? `<b>${esc(f.name)}</b>` : ""}${ui.device === "all" ? `<span>${DEVICES[f.device].name}, ${f.w} px</span>` : ""}`;
+/* A screen that isn't drawn yet stands there in gray, and light goes over it. One that's being changed turns into its own gray shapes, which
+   the screen itself draws (frame/loading.ts), until the change is in */
+function stand(f) {
+  const coming = isComing(f.route), changing = isChanging(f.route);
+  if (coming === f.coming && changing === f.changing) return;
+  Object.assign(f, { coming, changing });
+  f.el.classList.toggle("coming", coming); f.el.classList.toggle("changing", changing); f.el.style.setProperty("--turn", `${((f.col ?? 0) * 0.18).toFixed(2)}s`);
+  f.el.firstElementChild.innerHTML = nameplate(f);
+  const cover = $(".cover", f.el), size = DEVICES[f.device].name; cover.setAttribute("aria-label", coming ? `Not drawn yet: ${f.name}, ${size}` : `Use: ${f.name}, ${size}${changing ? `. ${DESIGNER} is changing it` : ""}`);
+}
+/* What came with new files is shown by the screen that loads now. The old one stays gray until then, so its old look never flashes */
+onRoom((news) => { for (const f of frames) if (f.el) { const was = f.changing; stand(f); if (was !== f.changing && f.state === "ready" && !(news.changed?.routes.includes(f.route) && !f.changing)) tell(f.frame, { gray: f.changing }); } });
+const FIRST = Object.keys(DEVICES)[0], nameplate = (f) => `${ui.device !== "all" || f.device === FIRST ? `<b>${esc(f.name)}</b>` : ""}${ui.device === "all" ? `<span>${DEVICES[f.device].name}, ${f.w} px</span>` : ""}${f.coming ? `<span class="not-yet">Not drawn yet</span>` : f.changing ? `<span class="not-yet paints">${robot("bojan", ["work", "work2"])}Being changed</span>` : ""}`;
 export const relabel = () => frames.forEach((f) => { if (f.el) f.el.firstElementChild.innerHTML = nameplate(f); });
 
 /* ---- Where to look from ---- */
@@ -89,7 +103,9 @@ export const rowInSight = () => rows.findLast((r) => r.y * cam.z + cam.y < view.
 
 /* So many load at the same time, and so many stay alive. The ones nobody has seen for the longest are let go */
 const AT_ONCE = 3, ALIVE = 40, AROUND = 200, TOO_LONG = 4000;
-let loading = 0;
+/* After a change the screens nobody sees aren't measured again before the files have been still for a while: somebody who draws saves all the time */
+const CALM = 8000;
+let loading = 0, calmAt = 0, calming = 0;
 const kept = new Set();
 /* What must not be let go: the screen somebody is talking about */
 export const keepAlive = (test) => kept.add(test);
@@ -111,9 +127,9 @@ export function watch() {
     if (seen && !f.state) waiting.push([Math.hypot(left + (f.w * cam.z) / 2 - w / 2, top + (f.h * cam.z) / 2 - h / 2), f]);
   }
   /* With nothing else to do, the screens where arrows start say where their buttons are */
-  if (!waiting.length && !loading) {
-    const next = frames.find((f) => f.on && !f.state && !f.spots && !f.asked && f.device === (ui.device === "all" ? wiresDevice.now : ui.device) && spotsOf(f).length);
-    if (next) { next.asked = true; next.last = performance.now(); waiting.push([0, next]); }
+  if (!waiting.length && !loading && performance.now() > calmAt) {
+    const next = frames.find((f) => f.on && !f.state && !f.measured && !f.asked && f.device === (ui.device === "all" ? wiresDevice.now : ui.device) && spotsOf(f).length);
+    if (next) { next.asked = true; next.last = performance.now(); waiting.push([0, next]); } else settle();
   }
   waiting.sort((a, b) => a[0] - b[0]);
   for (const [, f] of waiting) { if (loading >= AT_ONCE) break; load(f); }
@@ -121,7 +137,7 @@ export function watch() {
 function load(f) {
   const frame = document.createElement("iframe");
   f.state = "loading"; loading++;
-  frame.tabIndex = -1; frame.title = f.name; frame.setAttribute("aria-hidden", "true"); frame.src = frameAddress(f.route, `still=${DEVICES[f.device].h}&`);
+  frame.tabIndex = -1; frame.title = f.name; frame.setAttribute("aria-hidden", "true"); frame.src = frameAddress(f.route, `still=${DEVICES[f.device].h}&${isChanging(f.route) ? "gray&" : ""}`);
   if (f.frame) { f.was = f.frame; frame.className = "coming"; }
   f.frame = frame; f.el.querySelector(".paper").append(frame);
   f.wait = setTimeout(() => loaded(f), TOO_LONG);
@@ -129,19 +145,25 @@ function load(f) {
 function loaded(f) {
   if (f.state !== "loading") return;
   clearTimeout(f.wait); f.state = "ready"; f.el.classList.add("ready"); loading--;
-  if (f.was) { f.was.remove(); f.was = null; f.frame.className = ""; }
+  /* The new one comes in over the old one, which leaves only when nothing of it is seen anymore */
+  if (f.was) { const { was } = f; f.was = null; f.frame.className = ""; setTimeout(() => was.remove(), 320); }
+  /* It began or ended while this one was loading */
+  if (f.changing !== f.frame.src.includes("&gray&")) tell(f.frame, { gray: !!f.changing });
   trim(); freshen(f); watch();
 }
-const letGo = (f) => { f.frame?.remove(); f.frame = null; f.state = ""; f.old = false; f.el.classList.remove("ready"); };
+const letGo = (f) => { f.el.querySelectorAll("iframe").forEach((one) => one.remove()); f.frame = null; f.state = ""; f.old = false; f.el.classList.remove("ready"); };
 function trim() {
-  const alive = frames.filter((f) => f.state === "ready"), justAsked = (f) => f.asked && !f.spots && performance.now() - f.last < TOO_LONG;
+  const alive = frames.filter((f) => f.state === "ready"), justAsked = (f) => f.asked && !f.measured && performance.now() - f.last < TOO_LONG;
   if (alive.length <= ALIVE) return;
   alive.filter((f) => !(f.on && f.seen) && !justAsked(f) && ![...kept].some((test) => test(f))).sort((a, b) => a.last - b.last).slice(0, alive.length - ALIVE).forEach(letGo);
 }
-/* Something in the app's files changed: every screen loads again, and the old one stays until the new one is there */
-export function renew() {
+/* These screens are different now, so they load again. The old one stays until the new one is there, also when it changes once more meanwhile */
+export function renew(routes) {
+  calmAt = performance.now() + CALM; clearTimeout(calming); calming = setTimeout(watch, CALM + 50);
   for (const f of frames) {
-    if (f.state === "loading") { clearTimeout(f.wait); loading--; f.was?.remove(); f.was = null; letGo(f); }
+    if (!routes.includes(f.route)) continue;
+    f.asked = f.measured = false;
+    if (f.state === "loading") { clearTimeout(f.wait); loading--; f.frame.remove(); f.frame = f.was; f.was = null; if (!f.frame) letGo(f); }
     else if (f.state === "ready" && !(f.on && f.seen)) letGo(f);
     f.state = ""; f.old = false;
   }
@@ -151,17 +173,28 @@ export function renew() {
 const inFront = () => ui.open || ui.guide;
 export const freshen = (f) => { if (f.old && f.on && f.seen && f.state === "ready" && !inFront()) { f.old = false; tell(f.frame, { look }); } };
 export const catchUp = () => frames.forEach(freshen);
+/* While a screen loads, its place already has the app's own color, and not a white one */
+const ground = () => world.style.setProperty("--paper-ground", colorsOf(look).background);
+ground(); onLook(ground);
 onLook(() => { frames.forEach((f) => { if (f.state) { f.old = true; freshen(f); } }); world.classList.toggle("night", look.dark); });
 
-let growing = 0;
+/* A screen in sight changes the board at once. What's learned about the others waits until all of them are measured, so the arrows and the
+   rows move once and not a hundred times. It's remembered, and the next time everything stands right from the start */
+const learned = new Map(); let growing = 0;
+function learn(f, what) { learned.set(f, { ...learned.get(f), ...what }); if (f.seen) take([f]); }
+const settle = () => { if (learned.size) take([...learned.keys()]); };
+function take(some) {
+  let grew = false;
+  for (const f of some) { const { spots, h } = learned.get(f) ?? {}; learned.delete(f); if (spots) f.spots = spotsKept[`${f.device} ${f.route}`] = spots; if (h) { f.h = heights[`${f.device} ${f.route}`] = h; grew = true; } }
+  again ||= grew; cancelAnimationFrame(growing);
+  growing = requestAnimationFrame(() => { if (again) lay(); else laid.forEach((run) => run()); again = false; store("heights " + app.name, heights); store("spots " + app.name, spotsKept); });
+}
+let again = false;
 hear((m, from) => {
   const f = frames.find((x) => x.frame?.contentWindow === from);
   if (!f) return;
-  if (m.spots) { f.spots = m.spots; laid.forEach((run) => run()); }
-  if (Math.abs(m.height - f.h) > 2 && !f.over) {
-    f.h = heights[`${f.device} ${f.route}`] = m.height;
-    cancelAnimationFrame(growing); growing = requestAnimationFrame(() => { lay(); store("heights " + app.name, heights); });
-  }
+  if (m.spots) { f.measured = true; if (JSON.stringify(m.spots) !== JSON.stringify(f.spots)) learn(f, { spots: m.spots }); }
+  if (Math.abs(m.height - f.h) > 2 && !f.over) learn(f, { h: m.height });
   if (m.ready) { loaded(f); askSpots(f); }
 });
 onMove(watch); onRest(trim);

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { each, openBrowser } from "./browser.mjs";
+import { comingIn } from "./coming.mjs";
 import { startServer } from "./server.mjs";
 import { lookOf } from "../look/look.mjs";
 import { DEVICES, likeOf } from "../look/sizes.mjs";
@@ -82,9 +83,9 @@ async function pressOn(tab, route, sel) {
   await tab.press(...spot); await new Promise((ok) => setTimeout(ok, 600)); // what opens has arrived by then
 }
 
-/** Everything that's wrong, one line each. An empty list is a yes */
+/** Everything that's wrong, one line each. An empty list is a yes. A screen that isn't drawn yet only has to open and fit: its buttons come with it */
 export const tryScreens = (folder, app, changed) => withStudio(folder, async (browser, address) => {
-  const wrong = [], at = `${address}frame/frame.html?look=${wordsFor(changed)}#/`, on = (devices, list) => devices.flatMap((device) => list.map((one) => [device, one]));
+  const wrong = [], later = comingIn(folder, app), at = `${address}frame/frame.html?look=${wordsFor(changed)}#/`, on = (devices, list) => devices.flatMap((device) => list.map((one) => [device, one]));
   const inTab = async (device, name, route, work) => {
     const tab = await browser.tab(SIZES[device]);
     try { await tab.go(at + route); const said = (await opened(tab)) ? await work(tab) : "doesn't open"; if (said || tab.mistakes.length) wrong.push(`${name} (${device}): ${said || tab.mistakes[0]}`); }
@@ -93,9 +94,9 @@ export const tryScreens = (folder, app, changed) => withStudio(folder, async (br
   /* Every screen has to fit on every size. Where the buttons lead is the same on all of them, but on a phone some are in a menu */
   await each(on(Object.keys(SIZES), routesOf(app)), ([device, route]) => inTab(device, route, route, async (tab) => {
     const { shows, wide, words, cut } = await tab.run(`({ shows: document.body.dataset.at, wide: document.documentElement.scrollWidth - innerWidth, words: document.body.innerText.trim().length, cut: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.getAttribute("src"))[0] })`), asked = route.replace(LOADING, "").split("/")[0];
-    return shows !== asked ? `app.tsx has no screen for it, it shows ${shows}` : wide > 0 ? `${wide} px wider than the window` : cut ? `the picture ${cut.slice(0, 80)} isn't there` : words < 20 && !route.startsWith(LOADING) ? "is empty" : "";
+    return shows !== asked ? `app.tsx has no screen for it, it shows ${shows}` : wide > 0 ? `${wide} px wider than the window` : cut ? `the picture ${cut.slice(0, 80)} isn't there` : words < 20 && !route.startsWith(LOADING) && !later.includes(route) ? "is empty" : "";
   }));
-  await each(on(["desktop", "phone"], app.links ?? []), ([device, [from, sel, to]]) => inTab(device, `${from} → ${to}`, from, async (tab) => {
+  await each(on(["desktop", "phone"], (app.links ?? []).filter(([from]) => !later.includes(from))), ([device, [from, sel, to]]) => inTab(device, `${from} → ${to}`, from, async (tab) => {
     await tab.run(FILL);
     const spot = await tab.run(middleOf(sel));
     if (!spot) return device === "phone" ? "" : `there's no ${sel} on it`; // on a phone some are in a menu

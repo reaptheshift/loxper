@@ -41,8 +41,9 @@ export function openRequests(folder, tell, helper = null) {
     if (waiting.length && book.news && !working()) { const news = book.news; delete book.news; save(); return void waiting.shift()(news); }
     const item = working() ?? book.items.find((i) => i.state === "asked");
     if (!waiting.length || !item) return;
-    if (item.state === "asked") { item.state = "working"; keep(item.id, "before", designOf(folder)); }
-    save(); waiting.shift()(item); tell();
+    if (item.state === "asked") { item.state = "working"; item.began = Date.now(); keep(item.id, "before", designOf(folder)); }
+    /* When the agent was last heard of */
+    item.heard = Date.now(); save(); waiting.shift()(item); tell();
   };
   async function hear(item) {
     const at = item.where, where = [at.name ? `They point at “${at.name}”${at.text ? ` with the words “${at.text}”` : ""}` : "They talk about the whole app", at.screen && `on the screen “${at.screen}” (${at.route}), seen on: ${at.device || "Desktop"}`, item.html && `Its code: ${item.html}`].filter(Boolean).join("\n");
@@ -68,7 +69,7 @@ export function openRequests(folder, tell, helper = null) {
     say(id, words) {
       const item = find(id, "working");
       if (!item) return { error: "There's no such request in work." };
-      item.now = text(words, 140); save(); tell();
+      item.now = text(words, 140); item.heard = Date.now(); save(); tell();
       return { ok: true };
     },
     done(id, { words, look, onlyWords }) {

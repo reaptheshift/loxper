@@ -33,7 +33,8 @@ export function start(app: Studio) {
   addEventListener("pointerdown", () => delete document.documentElement.dataset.input, true)
   if (address.has("guide") || address.has("samples")) return openGuide(app, root)
 
-  let slow = false, timer = 0, waits = false
+  /* gray: it's being changed right now, so on the board it stands there as its own gray shapes */
+  let slow = false, timer = 0, waits = false, gray = address.has("gray")
   const seen = new Set<string>()
   const show = (route: string) => {
     const [id, ...args] = route.split("/"), Screen = screens[id] ?? screens[info.missing] ?? (() => <p>There's no screen {id}</p>)
@@ -68,12 +69,13 @@ export function start(app: Studio) {
     tellBoard({ spots: Object.fromEntries(found.filter(([, r]) => r).map(([sel, r]) => [sel, [r!.x + scrollX, r!.y + scrollY, r!.width, r!.height]])) })
   }))
   const height = () => Math.ceil(oneWindow > 1 ? Math.max(oneWindow, page.getBoundingClientRect().height) : document.documentElement.scrollHeight)
-  const again = () => { if (waits) shapes() }
+  const again = () => { if (waits || gray) shapes() }
 
   fromBoard((m) => {
     if ("slow" in m) { slow = m.slow; seen.clear(); if (!waits) seen.add(location.hash.slice(2)) }
     if (m.spots) { spots = m.spots; measure() }
     if (m.look) { wear(m.look); again(); if (still) requestAnimationFrame(() => { tellBoard({ height: height() }); measure() }) }
+    if ("gray" in m && m.gray !== gray) { gray = m.gray; if (gray) shapes(); else if (!waits) arrive(page) }
     if ("show" in m) showWhere(info, m.show)
     if (m.go) location.hash = "/" + m.go
   })
@@ -86,5 +88,7 @@ export function start(app: Studio) {
   addEventListener("moved", () => { const route = location.hash.slice(2); seen.add(route); tellBoard({ at: route }) })
   addEventListener("resize", again)
   open()
-  document.fonts.ready.then(() => { again(); tellBoard({ ready: true, height: height(), look: currentLook() }) })
+  /* A picture that isn't there yet would come a moment after the rest */
+  const pictures = Promise.race([Promise.allSettled([...document.images].filter((i) => i.loading !== "lazy").map((i) => i.decode())), new Promise((ok) => setTimeout(ok, 1200))])
+  Promise.all([document.fonts.ready, pictures]).then(() => { again(); tellBoard({ ready: true, height: height(), look: currentLook() }) })
 }
