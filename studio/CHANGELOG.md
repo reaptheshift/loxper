@@ -6,8 +6,9 @@ What changed in each version of `loxper-studio`.
 
 **Planning's questions, answered with a tap.** One question on a screen, in the browser, instead of typing `1: a` in a chat.
 
-- **Tap an answer and the next one comes,** or press its letter. Nothing fits? Something else, in your own words.
-- **Our pick** has its reason next to it. Take our picks for all the questions you don't want to go through, and see the whole list before you send it.
+- **Tap an answer,** or press its letter, and go on when you're ready. Nothing fits? Something else, in your own words.
+- **All questions on one page:** what isn't answered yet comes first, each with what we recommend and why. Read through them, take one, or take them all.
+- **Sveta works beside you:** every answer is written down and put away while you watch.
 - **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.
 - **Speak instead of typing,** in your own language. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
 - Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.

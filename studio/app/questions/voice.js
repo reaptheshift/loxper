@@ -10,6 +10,7 @@ const mic = { what: "", place: "", since: 0, problem: "" };
 let recorder = null, sound = null;
 const BARS = 24;
 export const voiced = (place) => `<div class="voice" data-place="${place}">${inside(place)}</div>`;
+export const hearing = () => mic.what === "hearing";
 export const drawVoice = () => $$(".voice").forEach((el) => { const html = inside(el.dataset.place); if (el.dataset.now !== html) { const had = el.contains(document.activeElement); el.dataset.now = html; el.innerHTML = html; if (had) $("button", el)?.focus({ preventScroll: true }); } });
 const speakButton = (place) => `<button type="button" class="mic" data-do="speak:${place}">${icon("mic")}<span>${t.speak}</span></button>`;
 function inside(place) {

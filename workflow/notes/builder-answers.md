@@ -447,6 +447,12 @@ The owner:
 
 **Claude's details, not the owner's:** plain JavaScript like the rest of Studio, not React or Next.js, so there's nothing to build and it opens at once. One question on a screen, and a list of all the answers before they're sent. Every project gets the offer, also one without screens; until now those never met Studio.
 
+**After the first trial** (the same day), the owner:
+
+> I'm not sure if we should immediately progress to the next step when we select something. […] And take our picks for the other three. Like, why would I click that? Because I don't even know which questions are there. I should have some way to see all the questions and clear mark. You didn't answer this, but our recommendation is this. And so you can like quickly skim through and see like, okay, this makes sense. Let's go with all the recommended options. That is something really important. […] Sveta right now is too large and he's pixelated […] can we reduce the size and maybe create some scenery on the right side? It doesn't have to take all the space, but Sveta, it's like sitting somewhere, taking answers and doing different animations, like creating something, saving something, talking with you, maybe some other bots, like some scenery from the loxper game. […] we need to create a really nice right part of the screen where we will actually show what is being done in the real time
+
+**Done:** a tap only chooses, Next goes on. "All questions" shows what isn't answered with our recommendation and its reason, to take one or all. **To choose, shown moving in the page (`/?scenes`):** Sveta's room (answers go into drawers), the plan wall (cards on a board), the town (every answer builds something). The two that aren't chosen are deleted.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

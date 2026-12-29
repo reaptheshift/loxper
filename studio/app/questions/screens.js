@@ -1,23 +1,22 @@
 /* How each screen is drawn: the way in, one question, the list of answers, and the moments in between */
 import { esc } from "../dom.js";
-import { logo, robot } from "../crew.js";
+import { logo } from "../crew.js";
 import { icon } from "../icons.js";
 import { answerOf, isAnswered, left, pickable, question, questions, room, round, single, ui } from "./state.js";
 import { voiced } from "./voice.js";
 import { t } from "./words.js";
 
-const CLOSE = [0, -1, 16, 31], STRIP = [2, 5, 12, 8], home = () => `<span class="home">${logo()}<span>Studio</span></span>`;
+const home = () => `<span class="home">${logo()}<span>Studio</span></span>`;
 const paragraphs = (text) => esc(text).split(/\n+/).map((p) => `<p>${p}</p>`).join("");
 const DOTS = `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>`;
 
-/** Sveta close up, and what she says next to her: before a round, while she reads, at the end */
-export function big(title, lead, { buttons = "", busy = false, poses = ["rest", "blink", "look"] } = {}) {
-  return `<main class="step">${`<header>${home()}</header><div class="words"><h1 tabindex="-1">${esc(title)}</h1><p class="lead" aria-live="polite">${esc(lead)}${busy ? DOTS : ""}</p>${buttons ? `<div class="do">${buttons}</div>` : ""}</div>`}
-    <figure class="close" aria-hidden="true"><span class="wide blinks">${robot("sveta", poses, CLOSE)}</span><span class="strip blinks">${robot("sveta", poses, STRIP)}</span></figure></main>`;
+/** What Sveta says before a round, while he reads, and at the end. Beside it is the place where the answers go (scene.js) */
+export function big(title, lead, { buttons = "", busy = false } = {}) {
+  return `<main class="moment"><header class="bar">${home()}</header><div class="words"><h1 tabindex="-1">${esc(title)}</h1><p class="lead" aria-live="polite">${esc(lead)}${busy ? DOTS : ""}</p>${buttons ? `<div class="do">${buttons}</div>` : ""}</div></main>`;
 }
 export function intro() {
   const n = questions().length, some = questions().some((q) => q.pick.length);
-  return big(round().title, [round().say, questions().every((q) => q.kind === "open") ? t.how1 : t.how(n)].filter(Boolean).join(" "), { buttons: `<button type="button" class="main" data-do="start">${t.start}</button>${some ? `<button type="button" class="second" data-do="picks">${t.allPicks}</button>` : ""}` });
+  return big(round().title, [round().say, questions().every((q) => q.kind === "open") ? t.how1 : t.how(n)].filter(Boolean).join(" "), { buttons: `<button type="button" class="main" data-do="start">${t.start}</button>${some ? `<button type="button" class="second" data-do="list">${t.allPicks}</button>` : ""}` });
 }
 
 const field = (place, label, rows, value, hint = "") => `<textarea rows="${rows}" data-place="${place}" aria-label="${esc(label)}" ${hint ? `placeholder="${esc(hint)}"` : ""}>${esc(value)}</textarea>${voiced(place)}`;
@@ -35,11 +34,11 @@ const openly = (q, a) => `<div class="typed alone">${field("answer", t.yours, 5,
 
 /** The buttons under a question. They change with the answer, the question above them doesn't */
 export function foot() {
-  const q = question(), a = answerOf(q), last = ui.i === questions().length - 1, rest = pickable().filter((one) => one !== q || !isAnswered(q)).length, on = isAnswered(q);
+  const q = question(), a = answerOf(q), last = ui.i === questions().length - 1, on = isAnswered(q);
   const next = q.kind === "read" && !a.own ? `<button type="button" class="second" data-do="different">${t.notRight}</button><button type="button" class="main" data-do="right">${t.right}</button>`
     : single() ? `<button type="button" class="main" data-do="send" ${on ? "" : "disabled"}>${t.send}</button>`
     : `<button type="button" class="${on ? "main" : "second"}" data-do="next">${!on ? t.skip : last || !left().length ? t.done : t.next}</button>`;
-  return `${ui.i ? `<button type="button" class="second" data-do="back">${icon("back")}<span>${t.back}</span></button>` : ""}<span class="gap"></span>${rest > 0 && (questions().length > 2) ? `<button type="button" class="quiet" data-do="picks">${icon("star")}<span>${t.rest(rest)}</span></button>` : ""}${q.kind === "open" && !a.words.trim() ? `<button type="button" class="quiet" data-do="unsure" aria-pressed="${a.unsure}">${t.unsure}</button>` : ""}${next}`;
+  return `${ui.i ? `<button type="button" class="second" data-do="back">${icon("back")}<span>${t.back}</span></button>` : ""}<span class="gap"></span>${q.kind === "open" && !a.words.trim() ? `<button type="button" class="quiet" data-do="unsure" aria-pressed="${a.unsure}">${t.unsure}</button>` : ""}${next}`;
 }
 export const progress = () => questions().map((q, i) => `<i class="${isAnswered(q) ? "on" : ""} ${i === ui.i ? "now" : ""}"></i>`).join("");
 export function ask() {
@@ -49,7 +48,6 @@ export function ask() {
     <main class="question"><div class="turn"><h1 tabindex="-1">${esc(q.ask)}</h1>${q.say ? `<p class="lead">${esc(q.say)}</p>` : ""}
       ${q.kind === "read" ? "" : `<button type="button" class="quiet what-is" data-do="help" aria-expanded="${ui.help}">${icon("help")}<span>${q.explain ? t.what : t.talk}</span></button>`}
       ${q.kind === "options" ? choices(q, a) : q.kind === "read" ? reading(q, a) : openly(q, a)}</div></main>
-    <figure class="beside" aria-hidden="true"><span class="blinks">${robot("sveta", ["rest", "blink"], CLOSE)}</span></figure>
     <footer class="foot">${foot()}</footer></div>`;
 }
 
@@ -58,16 +56,25 @@ export function lines() {
   const q = question(), talk = room.talk.filter((one) => one.question === q.id && !one.voice);
   return `${q.explain ? `<div class="explain">${paragraphs(q.explain)}</div>` : ""}${talk.map((one) => `<div class="mine">${paragraphs(one.words)}</div><div class="hers">${one.answer ? paragraphs(one.answer) : room.listening || one.state === "working" ? `<p>${t.thinking}${DOTS}</p>` : `<p>${t.notNow}</p>`}</div>`).join("")}`;
 }
-export const help = () => `<header><span class="blinks">${robot("sveta", ["rest", "blink"], [2, 4, 12, 8])}</span><h2>Sveta</h2><button type="button" class="quiet" data-do="help" aria-label="${t.closeHelp}">${icon("x")}</button></header><div class="lines" tabindex="0" aria-live="polite">${lines()}</div>
+export const help = () => `<header><h2>Sveta</h2><button type="button" class="quiet" data-do="help" aria-label="${t.closeHelp}">${icon("x")}</button></header><div class="lines" tabindex="0" aria-live="polite">${lines()}</div>
   <form class="write">${field("help", t.askMe, 2, "", t.askMe)}<button type="submit" class="main" disabled>${t.sendAsk}</button></form>`;
 
-const said = (q) => { const a = answerOf(q); return a.unsure ? t.unsure : [...(q.kind === "read" && a.picks.length ? [t.confirmed] : q.options.filter((o) => a.picks.includes(o.id)).map((o) => o.label)), a.words.trim()].filter(Boolean).join(". "); };
+export const said = (q) => { const a = answerOf(q); return a.unsure ? t.unsure : [...(q.kind === "read" && a.picks.length ? [t.confirmed] : q.options.filter((o) => a.picks.includes(o.id)).map((o) => o.label)), a.words.trim()].filter(Boolean).join(". "); };
+const ours = (q) => q.pick.map((id) => q.options.find((o) => o.id === id).label).join(". ");
+/* What isn't answered yet comes first, each with what we'd take and why, so it can be read through and taken at once. One that's taken here
+   stays where it is, so nothing moves under somebody's finger */
 export function list() {
-  const open = left().length; let group = null;
-  const rows = questions().map((q, i) => {
-    const start = q.group !== group ? `${group === null ? "" : "</ul>"}${(group = q.group) ? `<h2>${esc(group)}</h2>` : ""}<ul>` : "", on = isAnswered(q), ours = on && q.pick.length && answerOf(q).picks.join() === q.pick.join();
-    return `${start}<li><button type="button" class="row ${on ? "" : "empty"}" data-do="go:${i}"><span class="n">${q.n}</span><span>${esc(q.ask)}</span><b>${ours ? icon("star") : ""}<span>${esc(on ? said(q) : t.none)}</span></b></button></li>`;
+  const open = questions().filter((q) => ui.open.includes(q.id)), answered = questions().filter((q) => !ui.open.includes(q.id)), more = pickable().length, rest = left(); let group = null;
+  const waiting = open.map((q) => {
+    const on = isAnswered(q), says = on ? `<span class="ours">${icon("tick")}<span>${esc(said(q))}</span></span>` : q.pick.length ? `<span class="ours">${icon("star")}<span><b>${esc(ours(q))}</b> ${esc(q.why)}</span></span>` : `<span class="ours none"><span>${q.kind === "open" ? t.ownWords : t.choose}</span></span>`;
+    return `<li class="${on ? "taken" : ""}"><button type="button" class="row" data-do="go:${q.n - 1}"><span class="n">${q.n}</span><span class="what"><b>${esc(q.ask)}</b>${says}</span></button>${q.pick.length ? `<button type="button" class="take" data-do="take:${q.id}" aria-pressed="${on}" aria-label="${esc(`${t.take}: ${ours(q)}`)}">${on ? t.taken : t.take}</button>` : ""}</li>`;
   }).join("");
-  return `<div class="ask all"><header class="bar">${home()}<span class="gap"></span></header><main class="question"><div class="turn"><h1 tabindex="-1">${t.list}</h1><p class="lead">${t.listSay} ${questions().some((q) => q.pick.length) ? `<span class="ours">${icon("star")}${t.pick}</span>` : ""}</p><div class="rows">${rows}</ul></div></div></main>
-    <footer class="foot"><button type="button" class="second" data-do="back">${icon("back")}<span>${t.back}</span></button><span class="gap"></span>${open ? `<button type="button" class="main" data-do="go:${questions().indexOf(left()[0])}">${t.left(open)}</button>` : `<button type="button" class="main" data-do="send">${t.send}</button>`}</footer></div>`;
+  const rows = answered.map((q) => {
+    const start = q.group !== group ? `${group === null ? "" : "</ul>"}${(group = q.group) ? `<h3>${esc(group)}</h3>` : ""}<ul>` : "", mine = q.pick.length && answerOf(q).picks.join() === q.pick.join();
+    return `${start}<li><button type="button" class="row two" data-do="go:${q.n - 1}"><span class="n">${q.n}</span><span>${esc(q.ask)}</span><b>${mine ? icon("star") : ""}<span>${esc(said(q))}</span></b></button></li>`;
+  }).join("");
+  const main = more ? `<button type="button" class="main" data-do="picks">${t.takeAll(more)}</button>` : rest.length ? `<button type="button" class="main" data-do="go:${rest[0].n - 1}">${t.left(rest.length)}</button>` : `<button type="button" class="main" data-do="send">${t.send}</button>`;
+  return `<div class="ask all"><header class="bar">${home()}</header><main class="question"><div class="turn">${open.length ? `<section class="waiting"><h1 tabindex="-1">${t.open}</h1><p class="lead">${questions().some((q) => q.pick.length) ? t.openSay : t.left(rest.length)}</p><ul>${waiting}</ul></section>` : ""}
+    ${answered.length ? `<section class="rows"><${open.length ? "h2" : 'h1 tabindex="-1"'}>${t.list}</${open.length ? "h2" : "h1"}><p class="lead">${t.listSay}</p>${rows}</ul></section>` : ""}</div></main>
+    <footer class="foot"><button type="button" class="second" data-do="back">${icon("back")}<span>${t.back}</span></button><span class="gap"></span>${main}</footer></div>`;
 }

@@ -90,19 +90,23 @@ test("speaking: what's missing is said, and what's heard is written down and thr
 test("the page says the same things in both languages", () => { const [en, sr] = SR_AND_EN; assert.deepEqual(Object.keys(sr), Object.keys(en)); for (const k in en) assert.equal(typeof sr[k], typeof en[k], k); });
 
 const chromium = browserOf();
-test("in a browser: taps lead through, keys too, our picks fill the rest, and it's sent", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
+test("in a browser: a tap stays where it is, all questions are seen with what we recommend, and it's sent", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
   put("round-3", ROUND); await until(async () => (await state()).name === "round-3");
   const browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
   try {
+    const wide = await browser.newPage(); await wide.goto(at + "/"); await wide.click('[data-do="start"]');
+    for (const [width, height] of [[1100, 800], [1280, 720], [1280, 844], [1440, 900], [1920, 1080]]) { await wide.setViewportSize({ width, height }); await wide.waitForTimeout(120); const [ends, starts, top] = await wide.evaluate(() => [Math.max(...[...document.querySelectorAll(".options, .foot button")].map((e) => e.getBoundingClientRect().right)), document.querySelector(".scene").getBoundingClientRect().left, document.querySelector(".scene").getBoundingClientRect().top]); assert.ok(ends < starts && top >= 0, `${width} × ${height}: the place beside the question covers nothing (${ends}, ${starts}, ${top})`); }
+    await wide.close();
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
       const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = []; p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
       const title = () => p.textContent("h1"), first = viewport.width > 1000, fits = async () => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing is wider than the page");
       await p.goto(at + "/"); await p.waitForSelector("h1");
       if (first) {
-        assert.equal(await title(), "The details"); await p.click('[data-do="start"]'); assert.match(await p.textContent(".option .ours"), /Our pick: you said they book without one/);
+        assert.equal(await title(), "The details"); await p.click('[data-do="list"]'); assert.equal(await title(), "Not answered yet"); assert.equal(await p.locator(".waiting li").count(), 4); assert.match(await p.textContent(".waiting li"), /Who can make an account\?\s*Clients may\s+you said they book without one/); assert.match(await p.textContent(".foot .main"), /Take all 2/);
+        await p.click('[data-do="take:1"]'); assert.match(await p.textContent(".foot .main"), /Take our recommendation/); await p.click('[data-do="picks"]'); assert.match(await p.textContent(".foot .main"), /2 questions left/); await until(async () => { const a = (await state()).answers; return a[2]?.taken && !a[1].taken; }); await p.click('[data-do="go:0"]'); assert.match(await p.textContent(".option .ours"), /We recommend this: you said they book without one/);
         await p.click('[data-do="help"]'); assert.match(await p.textContent(".lines"), /An account keeps their things/); await p.keyboard.press("Escape"); assert.equal(await p.isHidden(".help"), true);
-        await p.click('[data-do="choose:c"]'); await p.waitForFunction(() => document.querySelector("h1").textContent.includes("counter")); assert.match(await title(), /What may the counter do/);
-        await p.keyboard.press("a"); await p.keyboard.press("c"); await p.keyboard.press("ArrowRight"); assert.match(await title(), /Saturday/); await p.keyboard.type("Two come"); await until(async () => (await state()).answers[3]?.words === "Two come");
+        await p.click('[data-do="choose:c"]'); await p.waitForTimeout(400); assert.match(await title(), /account/, "nobody is sent on from what they just chose"); await p.keyboard.press("Enter"); assert.match(await title(), /What may the counter do/);
+        await p.keyboard.press("b"); await p.keyboard.press("c"); await p.keyboard.press("ArrowRight"); assert.match(await title(), /Saturday/); await p.keyboard.type("Two come"); await until(async () => (await state()).answers[3]?.words === "Two come");
       } else { assert.match(await title(), /Where are the clients/, "it goes on where they stopped"); await fits(); await p.click('[data-do="list"]'); await fits(); await p.click('[data-do="go:3"]'); await p.click('[data-do="choose:a"]'); await p.fill("textarea", "Fresha"); await p.click('[data-do="next"]'); assert.equal(await title(), "Your answers"); await p.click('[data-do="send"]'); await p.waitForFunction(() => !document.querySelector(".rows")); }
       assert.deepEqual(wrong, []); await p.close();
     }

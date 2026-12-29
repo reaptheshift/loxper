@@ -1,5 +1,5 @@
 /* The round that's shown, the answers so far, and the line to Studio's server */
-export const ui = { at: "intro", i: 0, help: false };
+export const ui = { at: "intro", i: 0, help: false, open: [] };
 export let room = null, here = false, answers = {};
 export const round = () => room?.round, questions = () => round()?.questions ?? [], question = () => questions()[ui.i], answerOf = (q) => answers[q.id] ?? { picks: [], words: "", own: false, unsure: false, taken: false };
 export const isAnswered = (q) => { const a = answerOf(q); return a.unsure || (q.kind === "options" ? a.picks.length > 0 || (a.own && !!a.words.trim()) : q.kind === "read" ? a.picks.length > 0 || !!a.words.trim() : !!a.words.trim()); };

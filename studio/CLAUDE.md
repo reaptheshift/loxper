@@ -41,7 +41,7 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **One question on a screen,** three at most, and nothing extra on the page.
 - **Every design is unique.** An app brings its own ways and its own idea; Studio has no templates.
 - **Studio's own page is Close up:** Schibsted Grotesk, square corners, filled Phosphor icons, neutral grays, light and dark.
-- **Questions are tapped, not typed** (2026-12-29): one on a screen, our pick with its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
+- **Questions are tapped, not typed** (2026-12-29): one on a screen, and nobody is sent on by a tap. What isn't answered is seen all at once with what we recommend, before it can be taken at once. Beside it is a small place where the answers go, never a big pixelated Sveta. What we recommend has its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 

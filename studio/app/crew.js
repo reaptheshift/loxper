@@ -13,6 +13,7 @@ const CREW = {
     work: ["........kssk....kk.", "....kkkkkkkkk..kaek", "..kkaaaaaaaaakkkaek", ".kasssaaaaaaaaakffk", ".kaaaaaaaaaaaaakdd.", ".kkeeeeeeeeeeekkdd.", "..kkkkkkkkkkkkk.dd.", "..kakvvvvvvvvkakdd.", "..kakvsvvvvsvkakbbk", "..kakvsvvvvsvkakbbk", "....kbbbkkbbbkkaak.", "....kkkkkkkkkkaak..", "...kkaaaaaaaakak...", "..kaakbbbbbbkkk....", "..kakbbbbbbbbk.....", "..kakbabbebbbk.....", "..kbkbbbbbbbbk.....", "..kkkkkkkkkkkk.....", "....kaaakkaaak.....", "....kbbbkkbbbk.....", "...kaaaakkaaaak....", "...kkkkkkkkkkkk...."],
     work2: ["........kssk.......", "....kkkkkkkkk......", "..kkaaaaaaaaakk....", ".kasssaaaaaaaaa.kk.", ".kaaaaaaaaaaaaakaek", ".kkeeeeeeeeeeekkaek", "..kkkkkkkkkkkkkkffk", "..kakvvvvvvvvkakdd.", "..kakvsvvvvsvkakdd.", "..kakvsvvvvsvkakdd.", "....kbbbccbbbk..dd.", "....kkkkkkkkkk.kbbk", "...kkaaaaaaaakkkbbk", "..kaakbbbbbbkkkaak.", "..kakbbbbbbbbkaak..", "..kakbabbebbbkak...", "..kbkbbbbbbbbkk....", "..kkkkkkkkkkkk.....", "....kaaakkaaak.....", "....kbbbkkbbbk.....", "...kaaaakkaaaak....", "...kkkkkkkkkkkk...."] },
 };
+export const FRAMES = CREW;
 /* One picture out of one or more poses. The CSS says which pose is seen when: .f0 is the first one. crop = [x, y, w, h] in pixels */
 export function robot(who, poses = ["rest", "blink"], crop) {
   const r = CREW[who], w = r.rest[0].length, h = Math.max(...poses.map((p) => r[p].length));
