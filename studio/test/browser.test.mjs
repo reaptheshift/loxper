@@ -15,7 +15,7 @@ const apps = {};
 before(async () => {
   if (!chromium) return;
   browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
-  for (const name of ["sample", "jeti"]) { const { project, folder } = projectWith(name, { workflow: true }); apps[name] = { project, folder, app: readApp(folder), studio: await startServer(folder, { quiet: true }) }; }
+  for (const name of ["sample", "bisque"]) { const { project, folder } = projectWith(name, { workflow: true }); apps[name] = { project, folder, app: readApp(folder), studio: await startServer(folder, { quiet: true }) }; }
 });
 after(async () => { await browser?.close(); for (const a of Object.values(apps)) a.studio.close(); cleanUp(); });
 
@@ -28,7 +28,7 @@ async function onPage(size, url, work) {
 }
 const VALUES = { email: "nora@example.com", password: "Long-enough-12", tel: "0601234567" };
 
-for (const name of ["sample", "jeti"]) for (const [device, size] of [["a computer", COMPUTER], ["a phone", PHONE]]) {
+for (const name of ["sample", "bisque"]) for (const [device, size] of [["a computer", COMPUTER], ["a phone", PHONE]]) {
   test(`${name} on ${device}: every screen opens and fits`, { skip }, async () => {
     const { app, studio } = apps[name], routes = app.flows.flatMap((f) => f.screens.map(([route]) => route));
     assert.deepEqual(await each(routes, (route) => onPage(size, `${studio.address}frame/frame.html#/${route}`, async (page) => {

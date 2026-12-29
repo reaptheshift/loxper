@@ -2,7 +2,7 @@
 
 See and shape your whole app before it's built: every screen next to each other, on a computer, a tablet and a phone, each one usable. One look changes them all, and when you confirm it, your agents get it as a rule.
 
-Studio is a part of [Loxper](https://github.com/reaptheshift/specpilot), the spec-driven workflow for Claude Code, and a package of its own: a project without screens never needs it.
+Studio is a part of [Loxper](https://github.com/reaptheshift/loxper), the spec-driven workflow for Claude Code, and a package of its own: a project without screens never needs it.
 
 ## Start
 

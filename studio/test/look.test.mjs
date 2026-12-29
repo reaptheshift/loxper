@@ -41,7 +41,7 @@ test("one color somebody picked stays, and the others are still worked out", () 
   assert.equal(colorsOf(look).card, "#abcdef"); assert.notEqual(colorsOf({ ...look, dark: true }).card, "#abcdef", "the dark one is picked by itself");
 });
 test("the values have both versions, and every corner of the look", () => {
-  const app = readApp(APPS.jeti), look = lookOf(app), css = valuesCss(app, look);
+  const app = readApp(APPS.bisque), look = lookOf(app), css = valuesCss(app, look);
   assert.match(css, /^:root \{\n {2}color-scheme: light;/); assert.match(css, /:root\.dark, \.dark \{\n {2}color-scheme: dark;/);
   assert.ok(css.includes(`--radius-card: ${cornersOf(look).card}px`)); assert.doesNotMatch(css, /undefined|NaN/);
 });

@@ -10,7 +10,7 @@ Three parts, each a package of its own:
 |---|---|---|---|
 | **[workflow/](workflow/README.md)** | Sets a project up with the agents, commands, rules and templates, from the first conversation to a checked build | `npx create-loxper@latest` | [Changelog](workflow/CHANGELOG.md) |
 | **[game/](game/README.md)** | Your project as an 8-bit city, with the crew at work in it and one big thing you build piece by piece | `npx create-loxper game` | [Changelog](game/CHANGELOG.md) |
-| **[studio/](studio/README.md)** | Your whole app before it's built: every screen, one look, and a style guide your agents follow | Not out yet | [Changelog](studio/CHANGELOG.md) |
+| **[studio/](studio/README.md)** | Your whole app before it's built: every screen, one look, and a style guide your agents follow | `loxper-studio` | [Changelog](studio/CHANGELOG.md) |
 
 **The workflow works without the other two.** At setup you choose how to follow a build, in the terminal or in the game, and you can switch any time.
 

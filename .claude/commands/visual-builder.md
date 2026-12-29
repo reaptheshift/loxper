@@ -36,5 +36,5 @@ Start at the first step that isn't done yet, and say in one line which one it is
 - Show things that move and can be pressed, in the browser, not descriptions. Look at them yourself before you show them, large and on a phone, light and dark.
 - Nothing in `workflow/packs/` changes before step 5 is approved.
 - The workflow never needs the game.
-- Commit only when the owner says so. Nothing goes to GitHub or npm.
+- Commit and push only when the owner says so. The owner publishes on npm.
 - After every decision, write it down: `workflow/notes/builder-answers.md`, and the box in `notes/tasks.md`, task 9.

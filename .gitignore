@@ -3,3 +3,13 @@ dist/
 *.tgz
 .DS_Store
 workflow/website-blueprint.zip
+
+# Only on the owner's computer: trials with Yeti's screens and photographs whose origin isn't known, and rules
+# written from somebody else's videos. What was learned from them is in workflow/notes/ and the packs.
+workflow/notes/jeti-look/
+workflow/notes/jeti-shadcn/
+workflow/notes/studio-look/
+workflow/notes/studio-questions/
+workflow/notes/workshop-app/
+workflow/notes/rules/
+studio/examples/jeti/

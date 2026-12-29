@@ -1,6 +1,6 @@
 # Loxper for Windows. In PowerShell, in the folder where you keep your projects:
 #
-#   irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/workflow/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/reaptheshift/loxper/main/workflow/install.ps1 | iex
 #
 # Why it exists: Windows PowerShell refuses script files until they're allowed, and plain `npx` is one (npx.ps1).
 # This runs as text, not as a file, and calls npx.cmd, so it works with the settings Windows comes with. It also

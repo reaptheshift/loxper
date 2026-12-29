@@ -5,17 +5,17 @@
   "keywords": ["loxper", "design", "style-guide", "shadcn", "agents", "claude-code"],
   "author": "Miksadev",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/reaptheshift/specpilot.git", "directory": "studio" },
+  "repository": { "type": "git", "url": "git+https://github.com/reaptheshift/loxper.git", "directory": "studio" },
   "type": "module",
   "bin": { "loxper-studio": "bin/loxper-studio.mjs" },
   "files": ["app", "bin", "frame", "look", "parts", "sample", "!sample/look.json", "!sample/ready", "server", "CHANGELOG.md", "FORMAT.md", "LICENSES.md"],
   "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node bin/loxper-studio.mjs",
-    "jeti": "node bin/loxper-studio.mjs --app examples/jeti",
     "bisque": "node bin/loxper-studio.mjs --app examples/bisque",
-    "check": "tsc -p tsconfig.json && tsc -p tsconfig.sample.json && tsc -p tsconfig.bisque.json",
-    "test": "pnpm check && node scripts/run-tests.mjs"
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.sample.json",
+    "test": "pnpm check && node scripts/run-tests.mjs",
+    "prepublishOnly": "pnpm test"
   },
   "dependencies": {
     "@tailwindcss/node": "4.3.5",

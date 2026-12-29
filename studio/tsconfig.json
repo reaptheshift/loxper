@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "bundler", "jsx": "react-jsx",
     "strict": true, "skipLibCheck": true, "noEmit": true, "allowJs": true, "checkJs": false, "types": [],
-    "paths": { "@/*": ["./examples/jeti/*", "./parts/*"] }
+    "paths": { "@/*": ["./examples/bisque/*", "./parts/*"] }
   },
-  "include": ["frame", "parts", "examples/jeti", "types.d.ts"]
+  "include": ["frame", "parts", "examples/bisque", "types.d.ts"]
 }

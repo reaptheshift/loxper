@@ -17,7 +17,8 @@ Owner: Mihajlo Andjelkovic (Miksadev). They're called **the Loxper game** and **
 - **The workflow and the game are separate things.** The workflow never needs the game: no game file in `workflow/packs/core/`, and core texts mention it only as "when the `game` skill exists".
 - **The person chooses** how to follow a build: `--follow game|terminal`, a question at setup, switched with `update --follow`. `--yes` means terminal. The plan, the agents and the checks are the same either way.
 - **Studio is a thing of its own** (the owner, 2026-12-28): a project without screens never meets it, and the workflow works without it.
-- **Nothing goes to GitHub or npm until the owner says so.** The push address of this clone is switched off on purpose. Don't push, and don't offer to.
+- **It goes public** (the owner, 2026-12-29): a new repository, `reaptheshift/loxper`, and three packages on npm. The old one, `reaptheshift/specpilot`, stays as it is and points here (its push address in this clone is switched off). Push only when the owner asks; **the owner publishes on npm.**
+- **Trials with Yeti's screens, photographs without a known origin and rules from somebody else's videos stay on the owner's computer** (`.gitignore`). They were taken out of the history before the first push: never add them with `-f`, and never push the branches from before (`backup/before-publishing`, `workflow/app-design`).
 
 ## How they meet
 

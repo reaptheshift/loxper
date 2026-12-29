@@ -26,7 +26,7 @@ parts/                  shadcn/ui, changed. The only parts an app has, and what 
   styles/kinds.css      every way a part can be drawn, as [data-card="line"]
 sample/                 Stalls, the app that ships with Studio
 examples/bisque/        Bisque, an invented app drawn by agents from half a page, to try the workflow's step 5b. Not shipped
-examples/jeti/          Jeti, the owner's app. Not shipped: the origin of its photographs isn't known
+examples/jeti/          Jeti, the owner's app. Only on their computer (ignored by git): the origin of its photographs isn't known. Open it with `node bin/loxper-studio.mjs --app examples/jeti`
 ```
 
 ## Decisions (the owner's; don't reopen)
@@ -42,7 +42,7 @@ examples/jeti/          Jeti, the owner's app. Not shipped: the origin of its ph
 
 - `../workflow/packs/core/files/.claude/rules/general/interface.md` holds for Studio's page and for every part.
 - **A new color or shadow gets a name** in `look/look.mjs` or `look/values.mjs`, and words in `server/style-guide.mjs`. Otherwise the project's own check calls it a mistake.
-- **Nothing about one app outside its folder.** Try every change on all three apps: Jeti is light with photographs, Stalls dark, and Bisque draws its own thing in every screen.
+- **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.
 - `app/` and an app's folder are read fresh. After a change anywhere else (`server/`, `look/`, `frame/`, `parts/`), start Studio again.
 
 ## Tests

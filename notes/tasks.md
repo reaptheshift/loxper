@@ -36,12 +36,12 @@ The release column is a proposal, from before the split: 0.6.0 and later are ver
 
 ### 1. Loxper's own GitHub repo and npm package
 
-**On hold (the owner, 2026-12-24):** nothing goes to GitHub or npm until the owner says so, because the repo will probably change.
+**The owner said go on 2026-12-29:** a new repository, everything merged into `main`, the packages on npm, and the old one forwarding to the new.
 
 **Why:** the package is still `create-specpilot` 0.5.0 for everyone, and the repo is still `reaptheshift/specpilot`. `create-loxper` isn't on npm yet.
 
-- [ ] Rename the repo on GitHub, or start a new one. **Owner decides** (★ rename to `reaptheshift/loxper`: the history, the stars and the old links stay).
-- [ ] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
+- [x] A new repository, not a renamed one (the owner, 2026-12-29): `reaptheshift/loxper`. It starts private, and goes public with the owner's yes, before the packages.
+- [x] Put the new address in the workflow's `install.ps1`, `README.md`, `CHANGELOG.md` (the Windows line), `CLAUDE.md`, `package.json`, `forwarder/package.json` and `packs/web-app/scaffold/README.md`, and the game's `package.json` and `README.md`.
 - [ ] Push `main` and check the results on GitHub, Windows included. (2026-12-23: [pull request 1](https://github.com/reaptheshift/specpilot/pull/1) runs the tests before `main` changes. The Windows installer passed; two tests failed on Windows and are fixed, not pushed yet. Nothing since then has run on Windows, the game's own tests never.)
 - [ ] Release 0.6.0 by `workflow/CLAUDE.md` → Release. **The owner publishes:** `loxper-game` and `loxper-studio` first (without them, choosing the game ends in "couldn't get it", and planning goes on without Studio), then `create-loxper`, then `forwarder/`, then deprecates the old `create-specpilot` versions (never unpublishes them).
 - [ ] Try it from npm on a clean Mac folder and on Windows, then tag the commit and write the GitHub release.
@@ -307,7 +307,6 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [ ] **The style guide, the chat and the design agent** (same folder): every part of the app on one page, one type scale, pieces inside a part, shadcn's Select, a chat that reaches the agent in VS Code. The guide comes first, and confirming it writes the app's design rule. Waits for the owner's judgement. Open: whether the agent may listen to the Studio page.
   - [x] The design agent is **Bojan, a robot** (the owner, 2026-12-28).
   - [x] Can the parts come from shadcn? Yes, tried on the hardest screen: `workflow/notes/jeti-shadcn/`.
-  - [ ] Before anything is public: replace the faces and `scene.jpg` in `jeti-look/photos`, their origin isn't known.
   - [x] **When to ask about the design:** after the milestones are drafted and before they're approved, for websites lighter (the owner, 2026-12-28, `builder-answers.md`). First how we understood the app, then what we recommend, then the board.
   - [ ] On the board: people say what we understood wrong, and change what's on a screen, not only its look. Needs the agent to answer.
   - [ ] New screens drawn by several agents at once, from the finished ones: do they hold the same quality? (All 45 were drawn by one.)
@@ -324,7 +323,7 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [ ] **What comes next, Claude's suggestion (29 December 2026), waits for the owner's yes:** first a rehearsal of the whole `/plan-project` on an invented app, then steps 4 and 5 together on a real app the owner is about to build, then the design module for websites.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
   - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.
-  - [ ] **Before this branch is ever pushed:** Jeti's photographs of unknown origin are in its commits (`studio/examples/jeti/photos`, `workflow/notes/jeti-look/photos`). Replacing the files isn't enough, they'd stay in the history.
+  - [x] **Before the first push** (2026-12-29): the trials, Jeti, the photographs of unknown origin and the two rule handoffs are out of the history. They're on the owner's computer, ignored by git. The tests use Bisque instead of Jeti.
   - [ ] Before Studio is published: is the name `loxper-studio` free on npm, and does the owner want a picture for its README?
   - [ ] Studio on Windows and Linux, Firefox, a real phone and with a screen reader. On this Mac: Chrome and WebKit.
   - [ ] The seven emails (`workflow/notes/jeti-look/mails/*.eml`) opened in real mail programs: Gmail, Outlook, Apple Mail.
@@ -424,7 +423,7 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
 Gathered 2026-12-24 from the notes, the branches and the conversations. ★ is the recommendation; nothing here is decided. Move a line to its task when it is.
 
 **Repository and publishing**
-- Rename the GitHub repo (★) or start a new one; keep it public (★) or not. On hold until the owner says so.
+- When the new repository goes public (★ before the packages: the Windows install and the pictures in the README need it).
 - Claim the npm names `loxper-game` and `loxper`: both were free on 2026-12-24.
 - [Pull request 1](https://github.com/reaptheshift/specpilot/pull/1) (`loxper-0.6.0`) is older than all of this: close it when the new `main` goes up (★).
 - The version refresh of 2026-12-21 (branch `refresh-pins/2026-12-21` on GitHub, one file) isn't taken: run the refresh again after the push (★). The one of 2026-12-14 is out of date.

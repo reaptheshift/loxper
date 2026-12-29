@@ -5,7 +5,7 @@
 <br>
 
 [![npm](https://img.shields.io/npm/v/create-loxper?style=flat-square&color=d9a13a&label=create-loxper)](https://www.npmjs.com/package/create-loxper)
-[![Tests](https://img.shields.io/github/actions/workflow/status/reaptheshift/specpilot/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/reaptheshift/specpilot/actions/workflows/test.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/reaptheshift/loxper/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/reaptheshift/loxper/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520.12-7dd3fc?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757?style=flat-square)](https://claude.com/claude-code)
@@ -104,7 +104,7 @@ pnpm create loxper
 **On Windows,** paste this into PowerShell instead. It works with the settings Windows comes with, and offers to install Node.js if you don't have it:
 
 ```powershell
-irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/workflow/install.ps1 | iex
+irm https://raw.githubusercontent.com/reaptheshift/loxper/main/workflow/install.ps1 | iex
 ```
 
 If you have Node.js and PowerShell says that *running scripts is disabled on this system*, write `npx.cmd` instead of `npx` and any command here works: `npx.cmd create-loxper@latest`.
@@ -360,7 +360,7 @@ pnpm pack                                  # the tarball npm would publish
   </tr>
 </table>
 
-Questions, ideas or a project you built with Loxper? [Open an issue](https://github.com/reaptheshift/specpilot/issues) or write to me.
+Questions, ideas or a project you built with Loxper? [Open an issue](https://github.com/reaptheshift/loxper/issues) or write to me.
 
 ## License
 

@@ -16,7 +16,7 @@ const read = (...p) => readFileSync(join(...p), "utf8"), check = (project, ...ar
 const confirmed = async (name, changed = {}) => { const { project, folder } = projectWith(name, { workflow: true }), app = readApp(folder), { uses } = await bundle(folder), yes = () => confirmGuide(folder, app, changed, uses); assert.deepEqual(await yes(), { ok: true, rule: true }); return { project, folder, yes, style: () => JSON.parse(read(project, "docs/design/style.json")) }; };
 const FORMAT = read(CORE, "skills/design-quality/references/style.md").match(/```json\n([^]*?)\n```/)[1];
 
-for (const name of ["sample", "jeti"]) test(`${name}: the workflow takes the style guide, and its own check finds nothing in the parts`, async () => {
+for (const name of ["sample", "bisque"]) test(`${name}: the workflow takes the style guide, and its own check finds nothing in the parts`, async () => {
   const { project, style } = await confirmed(name), s = style();
   assert.deepEqual(Object.keys(s).sort(), Object.keys(JSON.parse(FORMAT)).sort(), "the same fields as in style.md");
   assert.ok(s.confirmed.on); assert.match(read(project, ".claude/rules/project/design.md"), new RegExp(`How ${s.name} looks`));

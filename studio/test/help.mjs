@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { roomOf } from "../server/requests.mjs";
 
 export const STUDIO = join(import.meta.dirname, "..");
-export const APPS = { sample: join(STUDIO, "sample"), jeti: join(STUDIO, "examples", "jeti") };
+export const APPS = { sample: join(STUDIO, "sample"), bisque: join(STUDIO, "examples", "bisque") };
 export const CORE = join(STUDIO, "..", "workflow", "packs", "core", "files", ".claude");
 
 const made = [];

@@ -2,7 +2,7 @@
 
 What changed in each version of the Loxper game (`loxper-game`). The workflow has its own: `create-loxper`.
 
-## Unreleased
+## 0.1.0 · 2026-12-29
 
 **The first version of the game as a package of its own.** It used to be built into `create-loxper`.
 

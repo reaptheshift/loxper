@@ -26,8 +26,8 @@
     "next"
   ],
   "versions": {
-    "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
-    "skills": "1.10.1"
+    "_note": "Pinned to the newest releases on 2026-12-29. Every new project installs exactly these.",
+    "skills": "1.13.0"
   },
   "projectOwned": [
     ".vscode/settings.json"
@@ -38,14 +38,14 @@
       "skills": [
         "web-design-guidelines"
       ],
-      "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97"
     },
     {
       "source": "vercel-labs/skills",
       "skills": [
         "find-skills"
       ],
-      "ref": "2e23a462e251c5a93cb136196e6b01be07e3e748"
+      "ref": "f58cf8a2efce7e17020659d6d2b876f7eafcb878"
     }
   ],
   "editorExtensions": [

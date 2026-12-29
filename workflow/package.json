@@ -20,12 +20,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reaptheshift/specpilot.git",
+    "url": "git+https://github.com/reaptheshift/loxper.git",
     "directory": "workflow"
   },
-  "homepage": "https://github.com/reaptheshift/specpilot#readme",
+  "homepage": "https://github.com/reaptheshift/loxper#readme",
   "bugs": {
-    "url": "https://github.com/reaptheshift/specpilot/issues"
+    "url": "https://github.com/reaptheshift/loxper/issues"
   },
   "type": "module",
   "bin": {

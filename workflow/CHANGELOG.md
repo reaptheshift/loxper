@@ -2,7 +2,7 @@
 
 What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.6.0 · 2026-12-29
 
 **Specpilot is Loxper now, and the crew has names: Sveta, Rade, Toma, Vida and Spasa. Your plan can become an 8-bit world you walk through. There's a template for websites, and you no longer choose a template before anyone knows your project.**
 
@@ -13,7 +13,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **Loxper speaks Serbian too.** Pick *Srpski* in the first question and everything after it is in Serbian: the questions, the summary, the steps, the errors and what to do next. Before, only the agents did. `update`, `remove` and `setup` use the project's language by themselves. Code, commits and docs stay in English.
 - **The first conversation covers more:** who signs in and what they may see, what people pay for, who changes the content after launch, and whether you have a design.
 - **Windows:**
-  - A one-line install for PowerShell that works with the settings Windows comes with and offers to install Node.js: `irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/workflow/install.ps1 | iex`.
+  - A one-line install for PowerShell that works with the settings Windows comes with and offers to install Node.js: `irm https://raw.githubusercontent.com/reaptheshift/loxper/main/workflow/install.ps1 | iex`.
   - Commands Loxper prints work in PowerShell (`npx.cmd`, no `&&`).
   - VS Code is found when `code` isn't on the PATH, and installing pnpm no longer needs an administrator.
 - **Adding Loxper to an existing project is safer, and planning knows it's there:**

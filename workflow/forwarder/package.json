@@ -7,8 +7,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reaptheshift/specpilot.git",
-    "directory": "forwarder"
+    "url": "git+https://github.com/reaptheshift/loxper.git",
+    "directory": "workflow/forwarder"
   },
   "homepage": "https://www.npmjs.com/package/create-loxper",
   "type": "module",

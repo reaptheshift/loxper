@@ -2,7 +2,7 @@
 
 Your project as an 8-bit city you play in: the robot crew stands where the work is, and every finished task leaves a piece for the one big thing your project builds.
 
-The game reads the plan files and git of a project set up with [Loxper](https://github.com/reaptheshift/specpilot), the spec-driven workflow for Claude Code. It's a package of its own: a project works the same without it.
+The game reads the plan files and git of a project set up with [Loxper](https://github.com/reaptheshift/loxper), the spec-driven workflow for Claude Code. It's a package of its own: a project works the same without it.
 
 ## Start
 

@@ -2,7 +2,7 @@
 
 What changed in each version of `loxper-studio`.
 
-## Unreleased
+## 0.1.0 · 2026-12-29
 
 **The first version.** Your whole app before it's built: every screen next to each other, usable, on a computer, a tablet and a phone.
 

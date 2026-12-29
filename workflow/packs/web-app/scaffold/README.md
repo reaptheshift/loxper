@@ -1,6 +1,6 @@
 # {{name}}
 
-A Next.js + Supabase web app, built with [Loxper](https://github.com/reaptheshift/specpilot): agentic, spec-driven development in Claude Code.
+A Next.js + Supabase web app, built with [Loxper](https://github.com/reaptheshift/loxper): agentic, spec-driven development in Claude Code.
 
 ## Plan and build
 
