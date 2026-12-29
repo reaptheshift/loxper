@@ -5,11 +5,13 @@
   "save": "docs/discovery/description.md",
   "questions": [
     {
+      "short": "What it is",
       "ask": "What do you want to build?",
       "say": "What is it, who is it for, and why now? Say it the way you'd tell a friend.",
       "example": "An app for hair salons. Clients book by themselves, without calling, and the salon sees its whole day in one place. Now half of the bookings come by phone, and some of them get lost."
     },
     {
+      "short": "The design",
       "ask": "Do you have a design for it?",
       "options": [
         { "label": "Yes, all of it", "words": "Where is it? A link, or a folder on this computer" },

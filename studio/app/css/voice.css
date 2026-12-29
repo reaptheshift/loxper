@@ -1,0 +1,12 @@
+/* The microphone, under every place to type */
+.voice { min-height: 44px; display: flex; align-items: center; gap: 16px; margin-top: 8px; } .mic { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; } .mic.on { padding: 0 20px 0 16px; background: var(--ink); color: var(--page); } li .typed .mic.on { background: var(--page); color: var(--ink); }
+.bars { flex: 1; height: 28px; display: flex; align-items: center; gap: 4px; } .bars i { width: 4px; height: 4px; background: currentColor; }
+.needs { padding: 8px 0; } .needs div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } li .typed .needs .main { background: var(--page); color: var(--ink); } li .typed .needs .second { background: var(--ink-over); color: var(--page); }
+.dots { display: inline-flex; gap: 4px; margin-left: 8px; } .dots i { width: 4px; height: 4px; background: currentColor; animation: wait 1.2s steps(1) infinite; } .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes wait { 0% { opacity: 1; } 50% { opacity: .2; } }
+/* Beside the button that sends there's no room for more than the microphone: while it listens or asks for something, it has a line of its own */
+.row .voice { margin: 0 0 0 auto; } .row .send { margin-left: 0; }
+.row:has(.voice > :not([data-do^=speak])) { flex-wrap: wrap; } .row .voice:has(> :not([data-do^=speak])) { order: -1; flex: 1 0 100%; margin: 0; } .row:has(.voice > :not([data-do^=speak])) .send { margin-left: auto; }
+.row .voice .main, .row .voice .second, .new-rule .voice .main { min-height: 44px; } .new-rule .voice { margin: 0; }
+.write .voice .second { background: var(--page); }
+@media (max-width: 860px), (max-height: 780px) { .say:has(.needs) .him { display: none; } }

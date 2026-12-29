@@ -8,11 +8,14 @@ What changed in each version of `loxper-studio`.
 
 - **Tap an answer,** or press its letter, and go on when you're ready. Nothing fits? Something else, in your own words.
 - **All questions on one page:** what isn't answered yet comes first, each with what we recommend and why. Read through them, take one, or take them all.
-- **The plan wall hangs beside you.** Sveta puts every answer up where it belongs, and the milestones, objectives and tasks join it as they're written. You see which milestone you're answering for, which one is approved, which one can be built now, and what's needed from you first.
-- **Everything you've answered is one tap away,** and you can ask to change it.
-- **The whole plan on one screen,** with a way to the design, and to the game when your project has it. `loxper-studio plan` opens it any time.
+- **Five steps, one after the other:** your idea, how it works, the plan, the design, the milestones. You always see where you are, and a finished step opens again with a press.
+- **A board beside you shows only what the step is about:** your answers on the four papers the plan is written from, then the plan itself in plain words, the design, and the milestones with their tasks. What's new comes up as soon as your agent has written it.
+- **Something's wrong?** Say it right there, about an answer, a document or a milestone, and your agent corrects it.
+- **Needed from you** is a list of its own: accounts and decisions only you can take care of, how to do each, and which milestone waits for it. Your agent checks before it's ticked.
+- **The board stands in a small living city,** another place for every step, with the crew at work. Pause stops everything that moves.
+- `loxper-studio plan` opens it any time, with a way to the design, and to the game when your project has it.
 - **What does this mean?** explains every question in plain words, and you can ask Sveta more about it right there.
-- **Speak instead of typing,** in your own language. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
+- **Speak instead of typing,** in your own language, everywhere there's a place to type: your answers, what you tell Bojan, a note that isn't quite right, and your own rules in the style guide. Whisper Large V3 Turbo writes it down on your computer, and nothing you say leaves it. It needs one download, 574 MB, and asks first.
 - Your answers are kept after every tap, and saved word for word into your project. The page speaks English and Serbian.
 - For agents: `loxper-studio ask`, and `loxper-studio ask format` for how a round is written.
 

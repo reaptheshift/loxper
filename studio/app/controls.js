@@ -8,6 +8,7 @@ import { contrast } from "/look/palette.mjs";
 import { ownRules, rulesOf, takenAway } from "/look/rules.mjs";
 import { app, look, pick } from "./state.js";
 import { sampleBox } from "./samples.js";
+import { voiced } from "./voice.js";
 
 export const group = (name, inner, more = "") => `<section><header><h3>${esc(name)}</h3>${more}</header>${inner}</section>`;
 const chip = (does, on, inner, label = "") => `<button type="button" data-do="${esc(does)}" aria-pressed="${!!on}" ${label ? `aria-label="${esc(label)}" title="${esc(label)}"` : ""}>${inner}</button>`;
@@ -61,6 +62,6 @@ export function ruleLists() {
   const row = (text, does, back) => `<li><span>${esc(text)}</span><button type="button" data-do="${does}" aria-label="${back ? "Put back" : "Take away"}: ${esc(text)}">${icon(back ? "plus" : "x")}</button></li>`;
   const block = (name, rows, off = "") => (rows.length ? `<section><header><h3>${name}</h3></header><ul class="rules ${off}">${rows.join("")}</ul></section>` : "");
   const rules = rulesOf(app, look), kind = (k) => rules.filter((r) => r.kind === k).map((r) => row(r.rule, "ruleOff:" + r.id));
-  return `<section><form class="new-rule"><textarea rows="2" aria-label="Your own rule" placeholder="Never use green, it's our competitor's color"></textarea><button type="submit" class="main">Add this rule</button></form></section>
+  return `<section><form class="new-rule"><textarea rows="2" data-place="rule" aria-label="Your own rule" placeholder="Never use green, it's our competitor's color"></textarea>${voiced("rule")}<button type="submit" class="main">Add this rule</button></form></section>
     ${block("Yours", ownRules(look).map((t, i) => row(t, "ruleDrop:" + i)))}${block("Always", kind("always"))}${block("Never", kind("never"))}${block("Taken away", takenAway(app, look).map((r) => row(r.rule, "ruleBack:" + r.id, true)), "off")}`;
 }

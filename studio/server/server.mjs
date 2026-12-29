@@ -6,9 +6,10 @@ import path from "node:path";
 import { projectOf, readApp, STUDIO } from "./app-folder.mjs";
 import { bundle } from "./bundle.mjs";
 import { confirmGuide } from "./confirm.mjs";
-import { answer, bodyOf, dropKey, isAgent, json, openPages, send, sendFile, serve, TYPES, writeKey } from "./http.mjs";
+import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, send, sendFile, serve, TYPES, writeKey } from "./http.mjs";
 import { addNote, answerNote, dropNote, NOTES_FILE, openNotes, readNotes } from "./notes.mjs";
 import { LOOK_FILE, openRequests, readJson } from "./requests.mjs";
+import { openVoice, TEN_MINUTES } from "./voice.mjs";
 
 /* Where an address may lead: Studio's own page and shared modules, and in the app's folder only what a browser shows */
 const PLACES = (folder) => [["/look/", path.join(STUDIO, "look"), [".mjs"]], ["/frame/", path.join(STUDIO, "frame"), [".html"]], ["/app/", folder, [".woff2", ".jpg", ".png", ".webp", ".svg"]], ["/", path.join(STUDIO, "app"), Object.keys(TYPES)]];
@@ -16,8 +17,8 @@ const PLACES = (folder) => [["/look/", path.join(STUDIO, "look"), [".mjs"]], ["/
 export async function startServer(folder, { port: asked = 0, quiet = false, agents = true } = {}) {
   const token = randomUUID();
   let built = new Map(), uses = [], problem = "", building = null;
-  const requests = openRequests(folder, (more) => tell(more));
-  const state = (more) => ({ ...requests.state(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), ...more });
+  const requests = openRequests(folder, (more) => tell(more)), voice = openVoice(() => tell());
+  const state = (more) => ({ ...requests.state(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
   const pages = openPages(state), tell = pages.tell;
 
   /* A mistake in a file never empties the board: the last good version stays, and the page says what's wrong */
@@ -54,9 +55,12 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (way === "events" && req.method === "GET") return pages.add(req, res);
     if (way === "app" && req.method === "GET") return !built.size ? json(res, { error: problem }) : json(res, { app: readApp(folder), kept: kept(), uses, sample: folder === path.join(STUDIO, "sample") });
     if (req.method !== "POST") return json(res, { error: "Not from here" }, 403);
+    if (way === "voice") return answer(res, await voice.write(await bytesOf(req, TEN_MINUTES)));
     const body = await bodyOf(req);
+    if (way === "model") { voice.download(); return json(res, { ok: true }); }
+    if (way === "speaking") return requests.state().items.some((i) => i.voice && ["asked", "working"].includes(i.state)) ? json(res, { ok: true }) : answer(res, requests.ask({ words: "I'd like to speak instead of typing.", voice: true, next: "See what's missing on this computer: loxper-studio ask voice. Say in the chat what would be installed and with which command, and install it only after a yes. Then: loxper-studio done <id> \"…\" --only-words" }));
     if (way === "look") return answer(res, plain(body.changed) ? keep({ changed: body.changed }) : { error: "There's no look in it" });
-    if (way === "ask") return answer(res, requests.ask(body));
+    if (way === "ask") return answer(res, requests.ask({ words: body.words, where: body.where, html: body.html, look: body.look }));
     if (way === "note") return answer(res, addNote(folder, readApp(folder), "owner", body));
     if (way === "noteDrop") return answer(res, dropNote(folder, body.id));
     if (way === "noteAnswer") return answer(res, noteAnswered(body));

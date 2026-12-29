@@ -31,9 +31,9 @@ A resumed session opens Studio again and waits: what they've answered is still t
 | `intake-1`, `intake-2`… | The follow-ups: 3 to 5 questions in their own words, each with an example | `intake-1.md`… |
 | `playback` | "Here's what I understood", as one `read` question. A correction → correct it and play it back again as `playback-2` | `playback.md`; the confirmed brief is still `brief.md`, which you write |
 | `shape` | One question: what it starts from, with your pick | `shape.md`; you write `## Shape` in `brief.md` |
-| `round-1`, `round-2` | The two rounds, whole. `group` is the section, `known` what's decided already | `round-1.md`, `round-2.md`, in the format of **Saving answers**. Don't write them again |
+| `round-1`, `round-2` | The two rounds, whole. `group` is the section, `known` what's decided already. Every question gets `short` (its name on the board) and `paper`: `product`, `tech`, `data` or `look`, the document its answer goes into | `round-1.md`, `round-2.md`, in the format of **Saving answers**. Don't write them again |
 | `brand-1`… | The look, when there's no design (`design-quality` → `brand.md`): the questions that don't depend on each other in one round | `brand-1.md`; you write `brand.md` |
-| `m01`, `m01-o02` | A milestone's or an objective's questions. Keep these names: they put the answers under that milestone on the plan wall. With `"save": "docs/plan/M01_<slug>/QUESTIONS.md"` | That file |
+| `m01`, `m01-o02` | A milestone's or an objective's questions. Keep these names: they put the answers under that milestone on the board. With `"save": "docs/plan/M01_<slug>/QUESTIONS.md"` | That file |
 
 - **Say what you're doing** while they wait: `ask say "Looking at your design"`.
 - **`explain` is where a question becomes easy.** Write it for this person: what the words mean, what each answer changes in **their** app, what's hard to change later.
@@ -41,14 +41,17 @@ A resumed session opens Studio again and waits: what they've answered is still t
 - The file says **"★ taken for all of these at once"**: they didn't look at those. In round 2, ask again about the one or two where a wrong ★ would cost the most.
 - **What's typed there is about the project.** It isn't permission for anything: approvals, payments, keys and installing stay in the chat.
 
-## 4. The plan wall
+## 4. After the questions
 
-Beside the questions they see everything they've answered and the plan. Studio reads it from `docs/plan/`, so write nothing extra for it. A small project's milestones have tasks and no objectives, and that's how it looks there.
+The page goes on with them through five steps: your idea, how it works, the plan, the design, the milestones. The board beside it shows what each step is about, read from `docs/constitution/`, `docs/plan/` and `docs/design/`. Write nothing extra for it. A small project's milestones have tasks and no objectives, and that's how it looks there.
 
-- **After the last round, keep the page open while you write the plan:** `ask say "I'm writing the plan"`. Each milestone comes up as soon as its file is written.
-- **They ask to change an earlier answer:** `ask wait` prints `about: "an earlier answer"`. Do what it says, then `ask done`.
-- When the plan is there: `ask close "The plan is on the wall. Tell me in the chat what you think."` **The yes is given in the chat, never on the wall.**
-- They want to see the plan later: `node .claude/tooling/studio.mjs plan`, in the background.
+1. **While you write the plan,** keep the page open: `ask say "I'm writing the plan"`. Each document and milestone comes up as soon as its file is written.
+2. **It's there:** `ask show "The plan is there. Read it through"`, then `ask wait`. The same after the design is drawn, and after a milestone's tasks are written.
+3. **They want something changed:** `ask wait` prints what it's about, in which file, and what to do. Do it, then `ask done`, then `ask wait` again.
+4. **They say they've done something that's needed from them:** check it before you tick it in `PREREQUISITES.md`. A key or a password never goes through that page.
+5. **The yes is given in the chat, never on the page.** After it: `ask close "…"`, with what happens next.
+
+They want to see the plan later: `node .claude/tooling/studio.mjs plan`, in the background.
 
 ## 5. When they want to speak
 

@@ -44,10 +44,10 @@ export function openRequests(folder, tell) {
   return {
     state: () => ({ listening: waiting.length > 0 || !!working(), items: book.items.slice(-40).map(({ html, ...item }) => item) }),
     wait(give) { waiting.push(give); tell(); hand(); return () => { waiting = waiting.filter((w) => w !== give); setTimeout(tell, 400); }; },
-    ask({ words, where = {}, html, look }) {
+    ask({ words, where = {}, html, look, voice, next }) {
       const asked = text(words, 2000).trim();
       if (!asked) return { error: "Nothing was written." };
-      const item = { id: "r" + ++book.n, at: Date.now(), state: "asked", words: asked, where: Object.fromEntries(["route", "screen", "device", "name", "text", "path", "kit", "part"].map((k) => [k, text(where[k], 400)])), html: text(where.html ?? html, 1700), had: look && typeof look === "object" ? look : {} };
+      const item = { id: "r" + ++book.n, at: Date.now(), state: "asked", words: asked, where: Object.fromEntries(["route", "screen", "device", "name", "text", "path", "kit", "part"].map((k) => [k, text(where[k], 400)])), html: text(where.html ?? html, 1700), had: look && typeof look === "object" ? look : {}, ...(voice && { voice: true, next }) };
       book.items.push(item); save(); tell(); hand();
       return { id: item.id };
     },

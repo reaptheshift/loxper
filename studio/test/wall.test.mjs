@@ -1,6 +1,7 @@
-// The plan wall: what it reads from the files the workflow writes, asking to change an answer, and the doors to the design and the game
+// The board beside the questions: what it reads from the files the workflow writes, asking to change something, the five steps, and the doors to
+// the design and the game
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -40,12 +41,21 @@ test("a plan written with the workflow's templates hangs on the wall, with objec
   assert.deepEqual(plan.milestones.map((m) => m.state), ["work", "ready", "waits", "yours"], "being built, can be built, waits for another one, waits for a yes");
   assert.deepEqual(one.objectives, [{ id: "O01", title: "The seats" }]); assert.deepEqual(one.tasks.map((x) => [x.id, x.objective, x.state]), [["T001", "O01", "built"], ["T002", "O01", "todo"]]);
   assert.deepEqual(two.objectives, [], "a small project has tasks right under its milestone"); assert.deepEqual(two.tasks.map((x) => [x.id, x.objective, x.title, x.after]), [["T003", "", "The first page", []], ["T004", "", "How to get there", ["T003"]]]); assert.equal(two.tasks[0].say, "The first page, so it works.");
-  assert.deepEqual([two.needs, three.waits, three.needs, four.needs], [["The cinema's address"], ["M01"], [], []]);
+  assert.deepEqual([two.needs, three.waits, three.needs, four.needs], [["P02"], ["M01"], [], []], "only what isn't there yet");
+  assert.deepEqual(plan.needs.map((n) => [n.id, n.name, n.done, n.by]), [["P01", "Payments", true, ["M02"]], ["P02", "The cinema's address", false, ["M02"]]]);
+});
+test("the plan's documents are read for people: the workflow's own templates give nothing, and its filled-in example gives all three", { skip }, () => {
+  const root = project(), docs = join(root, "docs"), from = (at) => cpSync(at, join(docs, "constitution"), { recursive: true });
+  from(join(CORE, "..", "docs", "constitution")); assert.deepEqual(readWall(root).docs, [], "a template isn't a document yet");
+  from(join(CORE, "tooling", "plan-view", "example", "docs", "constitution")); const there = readWall(root).docs; assert.deepEqual(there.map((d) => d.id), ["prd", "tech", "db"]);
+  for (const d of there) { assert.ok(d.parts.length, d.id); assert.match(d.file, /^docs\/constitution\//); for (const p of d.parts) assert.ok(p.title && (p.text.length || p.list.length || p.rows.length), `${d.id}: ${p.title}`); assert.doesNotMatch(JSON.stringify(d.parts), /TBD|\`\`\`|<[A-Z]/); }
 });
 test("every answer has its place: from the question, from the round, or from the round's name", () => {
   const round = (more) => readRound({ title: "x", questions: [{ ask: "a", example: "b" }, { ask: "c", example: "d", for: "M03/O02" }], ...more }), places = (name, more) => placeOf(name, round(more).round).questions.map((q) => q.for);
   assert.deepEqual(places("round-1"), ["", "M03/O02"]); assert.deepEqual(places("m02"), ["M02", "M03/O02"]); assert.deepEqual(places("m02-o01"), ["M02/O01", "M03/O02"]); assert.deepEqual(places("m02", { for: "M04" }), ["M04", "M03/O02"]);
   assert.match(round({ for: "the counter" }).wrong.join(), /for/);
+  const step = (name, more) => placeOf(name, round(more).round).step; assert.deepEqual([step("start"), step("round-1"), step("m02")], ["idea", "rules", "build"]);
+  const named = readRound({ title: "x", questions: [{ ask: "a", example: "b", paper: "data", short: "A held seat" }] }); assert.deepEqual([named.wrong, named.round.questions[0].paper, named.round.questions[0].short], [[], "data", "A held seat"]); assert.match(readRound({ title: "x", questions: [{ ask: "a", example: "b", paper: "wall" }] }).wrong.join(), /paper/);
 });
 
 const ONE = { title: "How it works", questions: [{ group: "The seats", ask: "How long is a seat held?", options: ["5 minutes", "10 minutes"], pick: "b", why: "your guests take their time", explain: "Nobody else can take it." }] }, TWO = { title: "The counter", questions: [{ group: "Tonight", ask: "What is seen first?", options: ["The list", "A search"], explain: "It's the first thing." }, { group: "Tonight", ask: "What goes wrong?", example: "The same seat twice." }] };
@@ -63,6 +73,9 @@ test("an earlier answer can be asked to change, and only this page opens the doo
   assert.equal((await post({ round: "round-1", question: "1", words: "15" }, { origin: "https://example.com" }))[0], 403); assert.ok((await post({ round: "round-9", question: "1", words: "15" }))[1].error); assert.ok((await post({ round: "round-1", question: "1", words: " " }))[1].error);
   assert.equal((await post({ round: "round-1", question: "1", words: "15 minutes" }))[1].ok, true);
   const asked = (await state(at)).talk.find((t) => t.change); assert.deepEqual([asked.words, asked.key, asked.change.answered, asked.change.file], ["15 minutes", "round-1/1", "10 minutes", "docs/discovery/round-1.md"]);
+  put(root, "docs/plan/PREREQUISITES.md", "# Prerequisites\n\n### P02 — The address\n- [ ] Provided\n- **Needed by:** M02\n"); await until(async () => (await fetch(at + "/api/wall").then((r) => r.json())).plan.needs.length);
+  assert.ok((await post({ doc: "prd", words: "x" }))[1].error, "there's no such document yet"); assert.ok((await post({ need: "P09", words: "x" }))[1].error);
+  for (const [body, key, about] of [[{ doc: "ms" }, "doc:ms", "the plan"], [{ need: "P02" }, "need:P02", "needed from them"], [{ milestone: "M01" }, "m:M01", "M01"]]) { assert.equal((await post({ ...body, words: "Look at this" }))[1].ok, true); const got = (await state(at)).talk.findLast((t) => t.key === key); assert.equal(got.change.about, about); assert.ok(got.change.next); }
   put(root, "docs/discovery/questions/m02-o01.json", TWO); await until(async () => (await state(at)).name === "m02-o01"); assert.ok((await state(at)).talk.some((t) => t.id === asked.id), "it goes along to the next round");
   for (const name of ["/design", "/game"]) for (const from of ["", "cross-site", "same-site"]) assert.equal((await door(at, name, from))[0], 403); assert.equal((await door(at, "/design.png", "cross-site"))[0], 404);
   const [code, where] = await door(at, "/design", "same-origin"); assert.equal(code, 302); assert.match(where, /^http:\/\/127\.0\.0\.1:\d+\//); assert.match(await (await fetch(where)).text(), /<title>Loxper Studio/); assert.deepEqual(await door(at, "/design", "same-origin"), [302, where], "the one that's open is used");
@@ -71,21 +84,28 @@ test("an earlier answer can be asked to change, and only this page opens the doo
 });
 
 const chromium = browserOf();
-test("in a browser: every answer is put up where it belongs, the plan is seen whole, and new milestones come by themselves", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
+test("in a browser: the board shows only the open step, earlier ones open again, and what's new comes by itself", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
   const { root, at } = await started(), browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
+  const plan = (status) => put(root, "docs/plan/PLAN.md", `# Plan: Stalls\n\n**Status:** ${status} · **Default mode:** light\n`);
   try {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
-      const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = [], big = viewport.width > 1000; p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
+      const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = [], big = viewport.width > 1000, title = () => p.textContent("h1"), here = () => p.textContent(".path [aria-current]"); p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));
       await p.goto(at + "/"); await p.waitForSelector("h1");
       if (big) {
-        await p.click('[data-do="start"]'); assert.match(await p.textContent(".part:has(.here)"), /M02\s*The counter/); assert.equal(await p.locator(".open .note.blank").count(), 2);
-        await p.click('[data-do="choose:b"]'); assert.match(await p.textContent(".open .note.now"), /A search/);
-        await p.click('[data-do="part:idea"]'); await p.click('.note:has-text("10 minutes")'); assert.match(await p.textContent(".sheet"), /How long is a seat held\?/); assert.equal(await p.locator(".sheet textarea").count(), 1); await p.keyboard.press("Escape"); assert.equal(await p.isHidden(".sheet"), true);
-        await p.click('.sign[data-do="whole"]'); assert.equal(await p.locator(".column").count(), 4, "the idea, two milestones and the design"); assert.equal(await p.locator(".goal h4 .id").count(), 0, "no objectives, so none are shown");
-        put(root, "docs/plan/M03_monday/MILESTONE.md", "# M03 — Monday\n\n**Status:** 🟡 Draft · **Depends on:** —\n\n## Goal\nIt works.\n"); put(root, "docs/plan/M03_monday/T001_list.TODO.md", "# T001 — The list\n\n**Depends on:** —\n\n## Goal\nIt's there.\n");
-        await p.waitForSelector('.column:has-text("Monday") .task:has-text("The list")'); await p.keyboard.press("Escape"); await p.waitForFunction(() => !document.body.classList.contains("whole")); assert.match(await p.textContent("h1"), /What is seen first/, "they're back where they were");
-      } else { await p.click('.to-plan'); assert.ok(await p.isVisible(".board")); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing is wider than the page"); }
+        assert.match(await here(), /Milestones/); await p.click('[data-do="start"]'); assert.match(await p.textContent(".plate h2"), /M02 The counter/); assert.equal(await p.locator(".board .slot").count(), 1, "the one they decide now"); await p.click('[data-do="choose:b"]'); assert.match(await p.textContent(".board .facts .now"), /A search/);
+        await p.click('[data-do="step:rules"]'); assert.match(await here(), /How it works/); assert.equal(await title(), "What you decided"); assert.equal(await p.locator(".board .paper").count(), 4, "four papers"); assert.equal(await p.locator(".board .stop").count(), 0, "no milestones among the answers");
+        await p.click('.row:has-text("10 minutes")'); assert.match(await title(), /How long is a seat held\?/); await p.fill(".stage textarea", "15 minutes"); await p.click('[data-do="sendChange"]'); await until(async () => (await state(at)).talk.some((t) => t.change && t.words === "15 minutes"));
+        await p.click('[data-do="step:build"]'); assert.match(await title(), /What is seen first/, "they're back where they were");
+        assert.match(await p.textContent(".still"), /Play/, "it stands still for somebody who asked their computer for less motion"); for (const now of [/Pause/, /Play/]) { await p.click('[data-do="still"]'); await p.reload(); await p.waitForSelector(".still span"); assert.match(await p.textContent(".still"), now, "it stays as they left it"); }
+        const places = await p.evaluate(() => [...document.querySelectorAll("textarea")].map((f) => f.dataset.place && document.querySelectorAll(`.voice[data-place="${f.dataset.place}"]`).length)); assert.ok(places.every((n) => n === 1), "a microphone for every place to type");
+        put(root, "docs/plan/PREREQUISITES.md", "# Prerequisites\n\n### P01 — Payments\n- [ ] Provided\n- **Needed by:** M01\n"); await p.waitForSelector('.path [data-do="needs"]'); await p.click('.path [data-do="needs"]'); assert.match(await p.textContent(".howto"), /Payments/); await p.click('[data-do="did:P01"]'); await until(async () => (await state(at)).talk.some((t) => t.key === "need:P01"));
+      } else { assert.ok(await p.isHidden(".board")); await p.click(".to-board"); assert.ok(await p.isVisible(".board")); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing is wider than the page"); await p.click(".to-text"); assert.ok(await p.isHidden(".board")); }
       assert.deepEqual(wrong, []); await p.close();
     }
+    /* Nobody is asked now: the plan is read as a draft, and after the yes the milestones are there */
+    plan("🟡 Draft"); put(root, "docs/discovery/questions/m02.answers.json", { answers: { 1: { picks: ["a"] }, 2: { words: "It does." } }, talk: [], sent: "2026-12-28T12:00:00Z", read: true, file: "docs/discovery/m02.md" });
+    const again = await startQuestions(root); servers.push(again); const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" }); p.setDefaultTimeout(8000); await p.goto(again.address);
+    await p.waitForSelector('[data-do="doc:ms"]'); assert.match(await p.textContent(".path [aria-current]"), /The plan/); assert.match(await p.textContent(".board"), /M01 Tickets/);
+    plan("🔵 Approved"); put(root, "docs/plan/M03_monday/MILESTONE.md", "# M03 — Monday\n\n**Status:** 🟡 Draft · **Depends on:** —\n\n## Goal\nIt works.\n"); await p.waitForSelector('.board .stop:has-text("Monday")'); assert.match(await p.textContent(".path [aria-current]"), /Milestones/);
   } finally { await browser.close(); }
 });

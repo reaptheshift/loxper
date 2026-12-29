@@ -34,13 +34,14 @@ For the agent that asks (planning's questions, docs/discovery/questions/):
   loxper-studio ask format        how a round of questions is written
   loxper-studio ask wait          waits for the answers, or until someone asks about a question, prints it and ends
   loxper-studio ask say "…"       what it's doing now, on the page
+  loxper-studio ask show "…"      there's something to look at: the page shows the plan, the design or the tasks, with your sentence
   loxper-studio ask done <id> "…" the answer to what someone asked
   loxper-studio ask close "…"     the last words on the page, and it ends
   loxper-studio ask voice         what speaking the answers needs on this computer
                                   --project <folder>   another project than this folder
 
-The plan wall (every milestone, objective and task, all answers, what can be built now, and the way to the design and the game):
-  loxper-studio plan              opens it over the whole window. It's the page of questions, so the same commands end it and listen to it
+The plan (every answer, the documents, the design, the milestones with their tasks, and what's needed from the owner):
+  loxper-studio plan              opens it where the project is now. It's the page of questions, so the same commands end it and listen to it
 
   --app <folder>   the app's folder, or a project that has one
   --port <number>  a port of your choice (otherwise the first free one from 4640 on)
@@ -92,7 +93,7 @@ const COMMANDS = {
     if (what === "format") return console.log((await import("../server/questions.mjs")).formatText());
     if (what === "voice") return console.log((await import("../server/voice.mjs")).voiceHelp());
     if (what === "wait") return console.log(JSON.stringify(await call("wait"), null, 2));
-    if (what === "say") return void (await call("say", { words: words(0) }));
+    if (what === "say" || what === "show") return void (await call(what, { words: words(0) }));
     if (what === "done") return void (await call("done", { words: words(1), id: given[0] }));
     if (what === "close") return void (await call("close", { words: given[0] }));
     if (what) throw new Error(`ask ${what} isn't a command. See loxper-studio --help`);

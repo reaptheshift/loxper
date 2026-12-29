@@ -12,8 +12,8 @@ server/                 the local server, plain Node
   http.mjs              what both servers share: who may talk to them, sending files, ports, the agent's key
   server.mjs            the board: its addresses, building again after a change
   ask-server.mjs        planning's questions: a page and a server of their own, because they come before there's an app
-  wall.mjs              what hangs on the plan wall, read from docs/plan/, docs/design/ and the rounds. It writes nothing
-  places.mjs            the doors from the wall: the design and its picture, and the game through the project's own launcher
+  wall.mjs              what stands on the board: docs/constitution/, docs/plan/, docs/design/ and the rounds. It writes nothing
+  places.mjs            the doors from the board: the design and its picture, and the game through the project's own launcher
   questions.mjs         a round: what's wrong with it, the answers so far, and the file they're saved to
   voice.mjs             speaking: whisper.cpp, the model's download, and what's missing on this computer
   app-folder.mjs        finds an app's folder and says what's missing in it
@@ -28,7 +28,8 @@ server/                 the local server, plain Node
   style-guide.mjs       the look in the format of the workflow's design-check
 look/                   the look as numbers. The server, the page and the screens all read these four
 app/                    Studio's own page: plain JavaScript, no build step, the Close up look
-  questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian. wall.js is the plan wall, scene.js the room it hangs in and the crew
+  questions.html, questions/   planning's questions. words.js has everything the page says, in English and Serbian. steps.js says which of the five steps it is, screens.js draws the left side, wall.js the board, scenes.js and city.js the places it stands in and the crew, talks.js what they say
+  voice.js, css/voice.css      the microphone, for both pages
 frame/                  what runs inside every screen: the look, loading, pointing, the style guide (guide/)
 parts/                  shadcn/ui, changed. The only parts an app has, and what a project gets
   styles/kinds.css      every way a part can be drawn, as [data-card="line"]
@@ -43,7 +44,10 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **One question on a screen,** three at most, and nothing extra on the page.
 - **Every design is unique.** An app brings its own ways and its own idea; Studio has no templates.
 - **Studio's own page is Close up:** Schibsted Grotesk, square corners, filled Phosphor icons, neutral grays, light and dark.
-- **Questions are tapped, not typed** (2026-12-29): one on a screen, and nobody is sent on by a tap. What isn't answered is seen all at once with what we recommend, before it can be taken at once. Beside it, to the edge of the window, hangs **the plan wall** (the owner chose it over a room and a town): every answer under its milestone, objectives only when there are any, and which milestone is approved or can be built now. Its edge crumbles into the page in pixels. Sveta is small there. What we recommend has its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
+- **Questions are tapped, not typed** (2026-12-29): one on a screen, and nobody is sent on by a tap. What isn't answered is seen all at once with what we recommend, before it can be taken at once. What we recommend has its reason, their own words typed or spoken, and an explanation for every one. How technical somebody is isn't asked.
+- **Planning is five steps** (2026-12-29): your idea, how it works, the plan, the design, the milestones. The board beside it shows **only what the open step is about**; what's needed from them stands apart. The bar on top is plum by day and by night, the board stands in another place for every step, and Pause stops everything that moves. No dividers.
+- **A microphone in every place to type,** on both pages: `voiced(place)` from `app/voice.js`, and every place has a name of its own.
+- **The laptop leads.** The phone works, but nothing is decided for it first.
 - **What people see is what gets built.** The finished styles draw the same pixels as the board.
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 

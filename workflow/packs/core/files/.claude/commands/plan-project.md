@@ -191,6 +191,8 @@ Present, in this order: the foundation in a few lines (what it's made of, where 
 
 > Review it as a page: `node .claude/tooling/plan-view/server.mjs`, then open the address it prints (or read `docs/discovery/foundation.md`, `docs/constitution/` and `docs/plan/`). Ask me for changes or edit the files, then type `approved`.
 
+**When I answered in Studio,** its page has the plan already, in plain words: point me there instead, and listen for what I want changed (`discovery-questions` → `references/studio.md`, 4).
+
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
 - for anything people look at: `node .claude/tooling/design-check.mjs confirm` (step 5). After Studio it's done already,

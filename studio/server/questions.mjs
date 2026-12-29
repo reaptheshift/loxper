@@ -6,8 +6,10 @@ import { STUDIO } from "./app-folder.mjs";
 import { readJson } from "./requests.mjs";
 
 export const FOLDER = path.join("docs", "discovery", "questions"), LETTERS = "abcdef";
+/** The papers an answer about the whole app can be written on: the product (PRD), how it's built (Tech), what it remembers (DB), how it looks */
+export const PAPERS = ["product", "tech", "data", "look"];
 export const formatText = () => fs.readFileSync(path.join(STUDIO, "QUESTIONS.md"), "utf8").trim();
-const KNOWN = { round: ["title", "say", "lang", "heading", "bank", "known", "save", "for", "questions"], question: ["id", "for", "group", "ask", "say", "options", "pick", "why", "explain", "many", "example", "read"], option: ["label", "say", "words"], part: ["title", "text", "list"] };
+const KNOWN = { round: ["title", "say", "lang", "heading", "bank", "known", "save", "for", "questions"], question: ["id", "for", "paper", "short", "group", "ask", "say", "options", "pick", "why", "explain", "many", "example", "read"], option: ["label", "say", "words"], part: ["title", "text", "list"] };
 const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v), text = (v) => typeof v === "string" && v.trim() !== "", list = (v) => (Array.isArray(v) ? v : []);
 const letters = (pick) => list(Array.isArray(pick) ? pick : pick ? [pick] : []);
 
@@ -28,6 +30,8 @@ export function readRound(given) {
     if (!/^[\w-]{1,40}$/.test(id) || ["__proto__", "constructor", "prototype"].includes(id)) wrong.push(at + "its id can have letters, numbers and - only");
     if (seen.has(id)) wrong.push(`${at}the id “${id}” is there twice`); seen.add(id);
     if (!text(q.ask)) wrong.push(at + "ask is missing: the question itself");
+    if (q.paper !== undefined && !PAPERS.includes(q.paper)) wrong.push(`${at}paper is one of: ${PAPERS.join(", ")}`);
+    if (q.short !== undefined && (!text(q.short) || q.short.length > 40)) wrong.push(at + "short is its name on the board, at most 40 letters");
     const options = list(q.options).map((o, n) => { const one = isObject(o) ? o : { label: o }; odd("option", one, `${at}option ${LETTERS[n]}: `); if (!text(one.label)) wrong.push(`${at}option ${LETTERS[n]} has no label`); return { id: LETTERS[n], label: String(one.label ?? ""), say: one.say ?? "", words: one.words ?? "" }; });
     if (kind === "options") {
       if (options.length < 2 || options.length > LETTERS.length) wrong.push(`${at}it needs 2 to ${LETTERS.length} options`);
@@ -37,7 +41,7 @@ export function readRound(given) {
       if (!text(q.explain)) wrong.push(at + "explain is missing: what it means and what it changes, for somebody who has never built an app");
     }
     const read = list(q.read).map((p) => { odd("part", p, at + "read: "); return { title: p.title ?? "", text: p.text ?? "", list: list(p.list) }; });
-    return { id, n: i + 1, kind, for: place(q.for, at), group: q.group ?? "", ask: q.ask ?? "", say: q.say ?? "", options, pick, why: q.why ?? "", explain: q.explain ?? "", many: !!q.many, example: q.example ?? "", read };
+    return { id, n: i + 1, kind, for: place(q.for, at), paper: q.paper ?? "", short: q.short ?? "", group: q.group ?? "", ask: q.ask ?? "", say: q.say ?? "", options, pick, why: q.why ?? "", explain: q.explain ?? "", many: !!q.many, example: q.example ?? "", read };
   });
   return { wrong, round: { title: given.title ?? "", say: given.say ?? "", lang: given.lang ?? "en", heading: given.heading || given.title, bank: given.bank ?? "", known: list(given.known), for: whole, save: given.save ?? "", questions: questions.filter(Boolean) } };
 }

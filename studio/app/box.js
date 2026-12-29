@@ -15,7 +15,7 @@ let drawn = "";
 function draw() {
   const on = isOpen(), was = !box.hidden;
   box.hidden = !on; document.body.classList.toggle("boxing", on);
-  if (!on) { drawn = ""; return; }
+  if (!on) { drawn = box.innerHTML = ""; return; }
   const { target, sent, kept, unheard, problem } = asking, item = sent && requestOf(sent), busy = item?.state === "working", now = [target.route, target.path, sent, kept, item?.state, item?.now, unheard, problem].join("|");
   if (now !== drawn) {
     drawn = now;
@@ -23,7 +23,7 @@ function draw() {
     box.innerHTML = `<span class="stands ${busy ? "paints" : "blinks"}">${robot("bojan", busy ? ["work", "work2"] : ["rest", "blink"])}</span>${targetLine(true)}
       ${item ? `<div class="said"><p>${esc(item.words)}</p><p class="says" role="status">${esc(says)}${busy ? DOTS : ""}</p><div>${undo}${more("Ask for something else")}</div></div>`
         : kept ? `<div class="said"><p class="says" role="status">Kept as note ${kept.slice(1)}. It goes into the plan.</p><div>${more("Write something else")}</div></div>`
-        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div>${more("Back to my words")}</div></div>` : `${typing()}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
+        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div>${more("Back to my words")}</div></div>` : `${typing("box")}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
     if (!item && !unheard && !kept) focusWords(box);
   } else if (!item && !unheard && !kept) { const field = $("textarea", box); if (field && field.value !== asking.words) { field.value = asking.words; markWords(box); } }
   place();
@@ -42,6 +42,8 @@ function place() {
   box.style.left = `${Math.max(edge.left + AWAY, Math.min(edge.right - w - AWAY, x))}px`; box.style.top = `${Math.max(edge.top + HEAD, Math.min(edge.bottom - h - AWAY, y))}px`;
 }
 onAsk(draw); onView(draw); onMove(place); onSize(place); addEventListener("resize", () => draw());
+/* It grows while it listens or asks for something */
+new ResizeObserver(place).observe(box);
 box.addEventListener("submit", (e) => { e.preventDefault(); send(); });
 box.addEventListener("input", (e) => { write(e.target.value); markWords(box); });
 box.addEventListener("keydown", (e) => {

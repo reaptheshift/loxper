@@ -64,10 +64,11 @@ test("a whole round: a mistake goes back to the agent, a question is answered, a
   assert.match(readFileSync(join(project, got.file), "utf8"), /> Two come at ten/);
   assert.equal((await post("answers", { name: "round-1", answers: { 1: { picks: ["a"] } } })).code, 409, "what was sent stays as it was sent");
 
-  await agent("say", "Writing the second round"); assert.equal((await state()).doing, "Writing the second round");
+  await agent("say", "Writing the plan"); assert.deepEqual([(await state()).doing, (await state()).look], ["Writing the plan", false]);
+  await agent("show", "The plan is there. Read it."); assert.deepEqual([(await state()).doing, (await state()).look], ["The plan is there. Read it.", true], "now there's something to look at");
   writeFileSync(join(project, "docs", "discovery", "mine.md"), "Mine.\n");
   put("round-2", { title: "One more", save: "docs/discovery/mine.md", questions: [{ ask: "Right?", read: [{ title: "People", list: ["Clients"] }] }] });
-  await until(async () => (await state()).name === "round-2"); assert.equal((await state()).doing, "");
+  await until(async () => (await state()).name === "round-2"); assert.deepEqual([(await state()).doing, (await state()).look], ["", false], "new questions end it");
   await post("answers", { name: "round-2", answers: { 1: { picks: ["a"] } } }); await post("send", { name: "round-2" });
   assert.match(readFileSync(join(project, "docs", "discovery", "mine.md"), "utf8"), /^Mine\.\n\n# One more\n[^]*← confirmed\n$/, "a file that was there is kept");
 });
@@ -87,7 +88,8 @@ test("speaking: what's missing is said, and what's heard is written down and thr
   assert.equal((await post("voice", wav)).words, "Klijenti zakažu sami."); assert.equal(existsSync(readFileSync(seen, "utf8")), false, "the recording is gone");
   assert.match((await post("voice", new Uint8Array(100))).error, /isn't a recording/); assert.equal(inLatin("Њега Џеп љут"), "Njega Džep ljut");
 });
-test("the page says the same things in both languages", () => { const [en, sr] = SR_AND_EN; assert.deepEqual(Object.keys(sr), Object.keys(en)); for (const k in en) assert.equal(typeof sr[k], typeof en[k], k); });
+test("the page says the same things in both languages", () => { const [en, sr] = SR_AND_EN; assert.deepEqual(Object.keys(sr), Object.keys(en)); const same = (a, b, at) => { assert.equal(typeof b, typeof a, at); if (a && typeof a === "object") { assert.deepEqual(Object.keys(b), Object.keys(a), at); for (const k in a) same(a[k], b[k], `${at}.${k}`); } }; same(en, sr, "words"); });
+test("the crew's talk is there in both languages, for every place", async () => { const { TALKS } = await import("../app/questions/talks.js"), kinds = Object.values(TALKS); assert.equal(kinds.length, 2); assert.deepEqual(Object.keys(kinds[1]), Object.keys(kinds[0])); for (const lang of kinds) for (const [at, list] of Object.entries(lang)) assert.ok(list.length > 2, at); });
 
 const chromium = browserOf();
 test("in a browser: a tap stays where it is, all questions are seen with what we recommend, and it's sent", { skip: !chromium && "set LOXPER_PLAYWRIGHT" }, async () => {
@@ -95,7 +97,7 @@ test("in a browser: a tap stays where it is, all questions are seen with what we
   const browser = await chromium.launch(process.env.LOXPER_CHROME ? { channel: process.env.LOXPER_CHROME } : {});
   try {
     const wide = await browser.newPage(); await wide.goto(at + "/"); await wide.click('[data-do="start"]');
-    for (const [width, height] of [[1100, 800], [1280, 720], [1280, 844], [1440, 900], [1920, 1080]]) { await wide.setViewportSize({ width, height }); await wide.waitForTimeout(120); const [ends, starts, top] = await wide.evaluate(() => [Math.max(...[...document.querySelectorAll(".options, .foot button")].map((e) => e.getBoundingClientRect().right)), document.querySelector(".board").getBoundingClientRect().left, document.querySelector(".board").getBoundingClientRect().top]); assert.ok(ends < starts && top >= 0, `${width} × ${height}: the wall beside the question covers nothing (${ends}, ${starts}, ${top})`); }
+    for (const [width, height] of [[1190, 800], [1280, 720], [1280, 844], [1440, 900], [1920, 1080]]) { await wide.setViewportSize({ width, height }); await wide.waitForTimeout(120); const [ends, starts, top] = await wide.evaluate(() => [Math.max(...[...document.querySelectorAll(".options, .foot button")].map((e) => e.getBoundingClientRect().right)), document.querySelector(".board").getBoundingClientRect().left, document.querySelector(".board").getBoundingClientRect().top]); assert.ok(starts > 0 && ends < starts && top >= 0, `${width} × ${height}: the wall beside the question covers nothing (${ends}, ${starts}, ${top})`); }
     await wide.close();
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 780 }]) {
       const p = await browser.newPage({ viewport, reducedMotion: "reduce" }), wrong = []; p.setDefaultTimeout(8000); p.on("pageerror", (e) => wrong.push(e.message)); p.on("console", (m) => m.type() === "error" && wrong.push(m.text()));

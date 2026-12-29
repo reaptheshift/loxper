@@ -4,6 +4,7 @@ import { icon } from "./icons.js";
 import { asking } from "./ask.js";
 import { room } from "./room.js";
 import { DESIGNER } from "./state.js";
+import { voiced } from "./voice.js";
 
 export const LISTEN = "“Listen to the Studio.”";
 export const UNHEARD = "Studio was closed, but your words are still here. Tell your agent in VS Code: “Open Loxper Studio.”";
@@ -14,7 +15,8 @@ export function targetLine(closes = false) {
 }
 /* Two ways to say it: as a note that stays for the plan, or to the designer, who changes it now */
 const keepIt = () => (asking.target?.route ? `<button type="button" class="keep" data-do="keep" ${asking.words.trim() ? "" : "disabled"}>${icon("pin")}<span>Keep as a note</span></button>` : "");
-export const typing = (beside = "") => `<textarea rows="3" aria-label="What should change?" placeholder="Make it bigger, or let it slide in">${esc(asking.words)}</textarea><div class="row">${keepIt() || beside}<button type="submit" class="send" aria-label="Ask ${DESIGNER}" title="Ask ${DESIGNER}" ${asking.words.trim() ? "" : "disabled"}>${icon("send")}</button></div>`;
+/* place: which of the two it is, so what's said comes to the right one */
+export const typing = (place, beside = "") => `<textarea rows="3" data-place="${place}" aria-label="What should change?" placeholder="Make it bigger, or let it slide in">${esc(asking.words)}</textarea><div class="row">${keepIt() || beside}${voiced(place)}<button type="submit" class="send" aria-label="Ask ${DESIGNER}" title="Ask ${DESIGNER}" ${asking.words.trim() ? "" : "disabled"}>${icon("send")}</button></div>`;
 export const DOTS = "<i></i><i></i><i></i>";
 /* What the designer says about one request, and what can still be done with it */
 export function answerTo(item, newest) {

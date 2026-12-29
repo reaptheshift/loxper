@@ -280,6 +280,8 @@ Present the tasks (ID · title · depends on · Verify, or grouped by objective;
 
 > Review `docs/plan/<milestone folder>/` (with `all`: every milestone folder). Edit anything, then type `approved`.
 
+**When I answered in Studio,** its page shows the tasks: point me there, and listen for what I want changed (`discovery-questions` → `references/studio.md`, 4).
+
 When I type `approved`:
 - set `MILESTONE.md` and its row in `PLAN.md` to **🔵 Approved** (full mode: **🔵 Approved (locked)**),
 - record `Approved at: <git rev-parse HEAD>, <date>` in `MILESTONE.md`,

@@ -4,7 +4,7 @@
 //
 //   node .claude/tooling/studio.mjs            opens the app in docs/design/studio/; it prints its link
 //   node .claude/tooling/studio.mjs ask        opens planning's questions in the browser
-//   node .claude/tooling/studio.mjs plan       opens the plan wall: answers, milestones, tasks, the design
+//   node .claude/tooling/studio.mjs plan       opens the plan: answers, documents, the design, milestones
 //   node .claude/tooling/studio.mjs --help     its commands: format, check, pictures, note, notes, wait, say, done, ask, plan
 //
 // A copy on this computer comes first: the folder in LOXPER_STUDIO, or a `loxper-studio` command you installed or linked.

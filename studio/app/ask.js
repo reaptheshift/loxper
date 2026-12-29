@@ -7,6 +7,7 @@ import { frame as live, use } from "./live.js";
 import { app, changes, DEVICES, post, tell, ui } from "./state.js";
 import { here } from "./room.js";
 import { setDevice } from "./top.js";
+import { midway } from "./voice.js";
 
 const WORDS = "words " + app.name;
 /* target: the chosen part, on a screen of the board (f), on the one in use (live), or a part of the style guide (part). sent: the request
@@ -19,7 +20,7 @@ export const write = (words) => { asking.words = words; store(WORDS, words); };
 
 export async function send() {
   const words = asking.words.trim();
-  if (!words) return;
+  if (midway() || !words) return;
   asking.problem = "";
   if (!here) { asking.unheard = true; return redrawAsk(); }
   const { f, live: _, rect: __, widest: ___, ...where } = asking.target ?? {};

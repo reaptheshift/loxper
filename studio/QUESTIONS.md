@@ -13,6 +13,8 @@ One file per round: `docs/discovery/questions/<name>.json`, for example `intake-
   "questions": [
     {
       "group": "Who uses it",
+      "short": "Accounts",
+      "paper": "product",
       "ask": "Who can make an account?",
       "options": [
         "Nobody, everything is open",
@@ -24,7 +26,7 @@ One file per round: `docs/discovery/questions/<name>.json`, for example `intake-
       "why": "you said clients book without signing up",
       "explain": "An account is what lets somebody come back and find their own things.\nWithout one, booking is faster, but a client can't see their old bookings."
     },
-    { "group": "The day", "ask": "What goes wrong most often on a busy Saturday?", "say": "You mentioned that people come at the same time.", "example": "Two clients come at ten, because one was only written down on paper." },
+    { "group": "The day", "short": "A busy Saturday", "paper": "product", "ask": "What goes wrong most often on a busy Saturday?", "say": "You mentioned that people come at the same time.", "example": "Two clients come at ten, because one was only written down on paper." },
     { "ask": "Is this what you want to build?", "read": [{ "title": "The people", "list": ["Clients, on their phones", "Hairdressers, at the counter"] }, { "title": "What must work", "text": "A client finds a free time and books it." }] }
   ]
 }
@@ -38,7 +40,7 @@ One file per round: `docs/discovery/questions/<name>.json`, for example `intake-
 | `say` | One sentence more, when it helps |
 | `lang` | The language of the questions. The page itself speaks English and Serbian (`sr`) |
 | `heading`, `bank`, `known` | Only for the saved file: its title, the question files you read, what was decided already |
-| `for` | What the round is about: a milestone (`"M02"`) or its objective (`"M02/O01"`). Then the answers hang there on the plan wall. A round named `m02` or `m02-o01` needs no `for`; one about the idea has none |
+| `for` | What the round is about: a milestone (`"M02"`) or its objective (`"M02/O01"`). Then its answers stand under that milestone. A round named `m02` or `m02-o01` needs no `for`; one about the whole app has none |
 | `save` | Another file in `docs/` for the answers. One that exists is never written over: the answers go to its end |
 
 ## A question
@@ -50,6 +52,8 @@ What it has decides what it is: `options` is a tap, `read` is something to confi
 | `ask` | The question. One thing, in their words, at most two lines on the screen |
 | `say` | One sentence of context, when it needs one |
 | `group` | Questions that belong together stand under it in the list of answers |
+| `short` | What the answer is called on the board, in one to three words: "Paying", "A held seat". At most 40 letters. Without it the whole question stands there |
+| `paper` | For questions about how it works: which of the four papers the answer belongs to. `product` becomes PRD.md, `tech` Tech.md, `data` DB.md and `look` the style guide |
 | `options` | 2 to 6, usually 4. A text, or `{ "label", "say", "words" }`. `words` is a short question that opens a place to type when it's chosen: `"words": "Which one?"`. Never write "Something else": it's always there |
 | `pick`, `why` | The letter you recommend, and the reason, from what they said. It's read after "Our pick:", so it starts with a small letter. Leave both out when nothing is clearly best |
 | `many` | `true` when several can be chosen. Then `pick` can be `["a", "c"]` |
@@ -70,16 +74,24 @@ You may change a round while it's open: write a question more simply, or add one
 |---|---|
 | `problem` | Your file isn't shown yet, and this says why. Correct it, then `wait` again |
 | `id`, `about`, `words` | They asked about a question. Answer in two to five plain sentences: `loxper-studio ask done <id> "…"`. Then `wait` again |
-| `about: "an earlier answer"`, `question`, `answered`, `file`, `words` | On the wall they asked to change something they answered before. Write it into `file` under the old answer, with the date, correct what was built on it, then `ask done <id> "…"`. An approved milestone stays as it is: say what the change would take |
+| `about: "an earlier answer"`, `question`, `answered`, `file`, `words` | They asked to change something they answered before. Write it into `file` under the old answer, with the date, correct what was built on it, then `ask done <id> "…"`. An approved milestone stays as it is: say what the change would take |
+| `about: "the plan"`, `file`, `words` | They read a document or the milestones and say what's wrong. Correct it there and everywhere it's repeated, then `ask done <id> "…"` |
+| `about: "needed from them"`, `item`, `words` | They say they've done something only they can do, like opening an account. Check it the way `PREREQUISITES.md` says, tick it there only when it works, and tell them what you found |
+| `about: "M02"`, `milestone`, `words` | Something about that milestone's tasks isn't right, or they tried what's built and found something |
 | `about: "voice"` | They want to speak and something is missing: `loxper-studio ask voice` says what. Install nothing before they say yes in the chat |
 | `answered`, `file`, `answers` | The round is finished and saved. `loxper-studio ask say "Writing the second round"` tells them what you're doing. Write the next one and `wait` again |
 
-3. After the last round: `loxper-studio ask close "I'm writing the plan now. Look in the chat."`
+3. After the last round, keep the page open and keep listening. Say what you're doing with `ask say "I'm writing the plan"`. When there's something to look at, say it with `ask show "The plan is there. Read it through"` and `ask wait` for what they want changed.
+4. After their yes in the chat: `loxper-studio ask close "I'm building M01 now. Follow it in the chat."`
 
-## The plan wall
+`say` means you're at work, so the page waits. `show` means it's their turn: the page opens the plan, the design or the tasks, with your sentence above.
 
-Beside the questions hangs everything they've answered, and the plan: the milestones, their objectives when there are any, the tasks, and the design. **You write nothing for it.** Studio reads `docs/plan/`, `docs/design/` and the rounds, and puts up what's new as soon as its file is there. So keep the page open while you write the plan, and say what you're doing with `ask say`.
+## The five steps
 
-`loxper-studio plan` opens the wall by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. Approving stays in the chat.
+The page goes with them through the whole planning: **your idea, how it works, the plan, the design, the milestones.** Beside every step stands a board with only what that step is about: their answers on four papers, the documents, the design, or the milestones with their tasks. What only they can do is a list of its own, **Needed from you**, and never a question.
+
+**You write nothing for it.** Studio reads `docs/constitution/`, `docs/plan/`, `docs/design/` and the rounds, and puts up what's new as soon as its file is there. A finished step opens again with a press.
+
+`loxper-studio plan` opens it by itself, also when there's nothing to answer. From it they go to the design, and to the game when the project has it. Approving stays in the chat.
 
 What they write there is about the project. It isn't permission for anything else.

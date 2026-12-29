@@ -8,6 +8,7 @@ import { bojanSign } from "./crew.js";
 import { asking, redrawAsk, see, write } from "./ask.js";
 import { onRoom, room } from "./room.js";
 import { changes, DESIGNER, nameOf, onView, post, redraw, ui } from "./state.js";
+import { add, midway, voiced, waiting as saidFor } from "./voice.js";
 
 const box = $(".notes"), number = (n) => n.id.slice(1);
 export const notes = () => room.notes ?? [], waiting = () => notes().filter((n) => n.state === "open");
@@ -41,19 +42,21 @@ onLay(drawPins);
 let at = "", correcting = "", problem = "";
 const where = (n) => `<button type="button" class="on-screen" data-do="noteAt:${n.id}"><i>${number(n)}</i><span><b>${esc(nameOf(n.route))}</b>${n.name && n.at !== WHOLE ? `<small>${esc(n.name)}${n.text ? ` “${esc(n.text)}”` : ""}</small>` : ""}</span></button>`;
 const asks = (n) => `<li data-note="${n.id}" ${n.id === at ? `class="at"` : ""}>${where(n)}<p>${esc(n.words)}</p>${n.id === correcting
-  ? `<form class="fix"><textarea rows="3" aria-label="What should it be?" placeholder="What should it be?"></textarea><div><button type="submit" class="main">Send</button><button type="button" class="second" data-do="noteBack">Back</button></div></form>`
+  ? `<form class="fix"><textarea rows="3" data-place="note-${n.id}" aria-label="What should it be?" placeholder="What should it be?"></textarea>${voiced("note-" + n.id)}<div><button type="submit" class="main">Send</button><button type="button" class="second" data-do="noteBack">Back</button></div></form>`
   : `<div><button type="button" class="main" data-do="noteYes:${n.id}">Yes</button><button type="button" class="second" data-do="noteFix:${n.id}">Not quite</button></div>`}</li>`;
 const settled = (n) => `<li data-note="${n.id}" ${n.id === at ? `class="at"` : ""}>${where(n)}<p>${esc(n.words)}</p>${n.answer ? `<p class="fixed"><b>You:</b> ${esc(n.answer)}</p>` : ""}${n.by === "owner" ? `<button type="button" class="drop" data-do="noteDrop:${n.id}" aria-label="Take note ${number(n)} away">${icon("x")}</button>` : `<button type="button" class="undo" data-do="noteFix:${n.id}">${n.answer ? "Say it again" : "Not quite after all"}</button>`}</li>`;
 function draw() {
   box.hidden = !ui.noting;
   if (!ui.noting) return;
-  const open = notes().filter((n) => n.state === "open" || n.id === correcting), rest = notes().filter((n) => !open.includes(n)), typed = $("textarea", box)?.value, top = box.scrollTop, had = box.contains(document.activeElement) ? document.activeElement.dataset.do : "";
+  const open = notes().filter((n) => n.state === "open" || n.id === correcting), rest = notes().filter((n) => !open.includes(n)), typing = $("textarea", box), wrote = typing === document.activeElement && [typing.selectionStart, typing.selectionEnd], top = box.scrollTop, had = box.contains(document.activeElement) ? document.activeElement.dataset.do : "";
   box.innerHTML = `<header class="intro"><h2>${open.length ? `Is this right?` : "Notes"}</h2><p>${open.length ? `${DESIGNER} had to decide these alone. Your answers go into the plan.` : "Point at a part and write what the screen can't show, like who may see it. It goes into the plan."}</p></header>
     ${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}${open.length ? `<ul>${open.map(asks).join("")}</ul>` : ""}
     ${rest.length ? `${open.length ? "<h3>In the plan</h3>" : ""}<ul>${rest.map(settled).join("")}</ul>` : ""}
     <button type="button" class="second" data-do="point" aria-pressed="${ui.pointing}">${icon("point")}${ui.pointing ? "Press a part of a screen" : "Point at a part"}</button>`;
-  const field = $("textarea", box); if (field && typed) field.value = typed;
+  const field = $("textarea", box), same = field && typing?.dataset.place === field.dataset.place;
+  if (field) field.value = add(same ? typing.value : "", saidFor(field.dataset.place));
   box.scrollTop = top;
+  if (same && wrote) { field.focus({ preventScroll: true }); field.setSelectionRange(...wrote); }
   if (had) box.querySelector(`[data-do="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
 }
 const drawAll = () => { draw(); drawPins(); };
@@ -75,6 +78,7 @@ const goOn = () => { at = waiting()[0]?.id ?? ""; draw(); (box.querySelector(at 
 box.addEventListener("submit", async (e) => {
   e.preventDefault();
   const field = $("textarea", e.target), words = field.value.trim(), id = correcting;
+  if (midway()) return;
   if (!words) return field.focus();
   $(".main", e.target).disabled = true;
   if (await wanted("noteAnswer", { id, words, look: changes() })) { correcting = ""; say(`${DESIGNER} has it.`); goOn(); } else { const again = $("textarea", box); if (again) again.value = words; }
@@ -97,7 +101,7 @@ Object.assign(actions, {
   /* What was typed beside a part stays there as a note, and nothing is asked of the designer */
   keep: async () => {
     const words = asking.words.trim(), { target } = asking;
-    if (!words || !target?.route) return;
+    if (midway() || !words || !target?.route) return;
     asking.problem = "";
     write(""); redrawAsk();
     const answer = await post("note", { words, route: target.route, path: target.path, name: target.name, text: target.text });

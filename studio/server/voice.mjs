@@ -9,6 +9,8 @@ import { Readable } from "node:stream";
 
 /* One exact file: its address names the version, and a file with another checksum is thrown away */
 const MODEL = { name: "ggml-large-v3-turbo-q5_0.bin", size: 574041195, sum: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", from: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin" };
+/* The most a page may send: ten minutes of speaking */
+export const TEN_MINUTES = 20e6;
 export const voiceFolder = () => (process.env.LOXPER_VOICE ? path.resolve(process.env.LOXPER_VOICE) : path.join(os.homedir(), ".loxper", "voice"));
 const modelFile = () => process.env.LOXPER_VOICE_MODEL || path.join(voiceFolder(), MODEL.name);
 const PROGRAM = process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";

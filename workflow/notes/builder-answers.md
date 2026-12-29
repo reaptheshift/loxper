@@ -461,6 +461,43 @@ The owner:
 
 **Claude's opinion, asked for and built in, not decided by the owner:** the yes to a milestone stays in the chat, so nobody approves with a stray tap. An old answer is changed by asking, not on the spot, because a plan may already stand on it. The way to the game is there only when the project chose the game.
 
+**After trying the wall** (the same day), the owner, about an opened milestone on it:
+
+> I would argue that UI and UX here are not really good, because objectives, tasks, milestones, like everything is mixed and it's not built in such a good order, I must say. We need to have a state when we have milestones and other things, and when we do not have them, you know. like all the stages of the planning, like answering questions, doing those things, I think they need to be separated better. Do you have any idea how can we actually make this better? How can we present the PRD, tech, DB, and all the other things that are, I would say, really important when building everything out? […] I don't know when are they actually written, before or during the planning, because some decisions during the planning might change those things, but I'm just asking. Requirements table, that is a thing on its own. It's, how I'm gonna say it, it's nezavisno je. […] the table right now isn't good. Design wise, it isn't clear what are we actually doing here, and those, and which types of questions are we answering? Are we answering besides milestones or only inside of milestones? Like how does it actually all fit together? How does the whole app flow and function?
+
+**Claude's proposal, shown as a page to click through, waiting for a yes:** five steps along the top (your idea, how it works, the plan, the design, milestones), and the wall shows only the step that's open. Before the plan there are no milestones on it: every answer goes to the document it decides (PRD, Tech, DB, the look). Then the documents are read one at a time. A milestone is a page of its own with four steps: questions, tasks, your yes, built. What's needed from the owner stands apart from all of it.
+
+**The order stays, with changes to how it looks** (the same day), the owner:
+
+> Okay, just the top bar of Loxper Studio needs to be somehow separated so it's actually more visible, and maybe you can create it in a slightly different color. It can stay black, but then the background needs to look differently. And please, what did I tell you about dividers and usage of dividers in the right place where we actually have the agents working, etc.? Top dividers not needed. Like, I'm talking about the divider showing on from whom. That's like not important, so we can remove it. Then we need to create the right part of the screen more lively, if you ask me. The planning board can slightly be reduced in size, and we can just make it standing in the city somewhere, you know, like it's standing in the city somewhere, that like a big board inside of the city, whatever location you choose, doesn't matter. I like the purple color, so, and we can make it more lively. Like agents really do need like to communicate with each other. They need to do some of the things. The cactus that you generated needs to look much more lively, and he actually needs to be in 2D. So I think that's a pretty important thing that we need to do. And I'll see, and I'll walk off. I want to walk off. I want to walk through the planning phase and just see how does it actually work. How does it actually behave? How it's basically structured.
+
+**Done, as a page to walk through** (not in Studio yet): the bar is plum, by day and by night. No lines anywhere: not over the steps, not between rows. The board stands on two posts on a square in the city at dusk. The crew works, carries notes, meets and talks about what's going on in the plan. The cactus is drawn from the side, sways and flowers. The whole way can be walked, from the first question to a milestone that's built and tried.
+
+**No dividers** holds for all of Studio: space and color separate things, lines don't.
+
+**After walking through it** (the same day), the owner:
+
+> For every text area field where we need to type, we need to have microphone access so we can actually record what are we actually trying to build, because that is extremely important, because I don't want to limit my users to those things. And also what I would love to let you know and understand is maybe we can add a pause button on the animations if for someone it feels too live. And also regarding on which plan did you progress on, etc. Maybe the scenery should change on the right side, and all of those things should change. That's also what I wanted to tell you.
+
+**Done in the walk** (not in Studio yet): a microphone under every place to type, and "Something else" in one's own words on every question. Pause and Play in the corner of the scene, remembered in the browser; paused, what's decided is there at once and nothing moves. Every step has its own place, all in the same purple: a hill at night with a fire (the idea), the city's square (how it works), a printing press by the river at dawn (the plan), the painters' street (the design), the station with its post office (needed from you), a building site (the milestones). There the house grows with every task that's built, the day goes on with every milestone, and after the last one it's open, with fireworks.
+
+**For the build:** the microphone has to be in every place to type in all of Studio, the design's notes, the talk with Bojan and the own rules too, not only at the questions. What's said has to land in the question it was said for, also when somebody already went on (today every question's field has the same name, so it can land in the next one). "Something else" sits further in than the other answers, because the wall's `.open` style reaches it.
+
+**The yes to building it** (the same day), the owner:
+
+> So Studio should have microphone in the design notes. You should put that. And talk to Boyan in your own style rules. I think that is really important. Yes, you can build all this into Studio right now. Phone layout. Okay, so Studio and the game part wouldn't. They should have phone support, but it shouldn't be the primary one, you know, because most of the people that will be building this will be doing this through their laptops, as I'm seeing right now, because of the screen size and all the other things. So yes, you can proceed.
+
+**Decided:** the whole walk goes into Studio in place of the first wall. The microphone is in every place to type: the questions, the design's notes, the talk with Bojan (in the panel and beside a part) and the own rules. **Studio and the game are made for a laptop first.** A phone works, and doesn't lead.
+
+**Claude's details, not the owner's:** a step can be opened only when there's something in it, and a project without screens has no design step. The papers are read from the project's own PRD, Tech and DB, without what only an agent needs. A question says which of the four papers it's written on (`paper`) and its name there (`short`). "Needed from you" is read from the list in the project: "I did it, check it" asks the agent, and only the agent ticks it. The yes to the plan and to a milestone stays in the chat.
+
+**Built into Studio** (2026-12-29). Settled while building, by Claude:
+
+- What's said for a place that was closed waits there, and what's still being said when somebody leaves is thrown away. Pressing Next or Send in the middle of a sentence writes it down first, so nobody sends what they haven't seen.
+- The agent says two things to the page: what it's doing (`ask say`), and that there's something to look at (`ask show`).
+- Beside a part the microphone stands in the same row as the button that sends, and gets a line of its own while it listens.
+- The page stays open until the yes, so the plan can be corrected from it.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

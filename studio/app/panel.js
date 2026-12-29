@@ -11,6 +11,7 @@ import { fontPicks, group, isOwnColor, mainColors, numberOf, oneColor, onePiece,
 import { fillSamples, onSamples } from "./samples.js";
 import { isOnScreens, now, onChoose } from "./guide.js";
 import { waiting } from "./notes.js";
+import { add, midway, waiting as saidFor } from "./voice.js";
 
 const box = $(".look"), CONTROLS = { pick: picks, slide: slides, colors: mainColors, fonts: fontPicks, rules: ruleLists };
 /* What a part keeps in the look, so it can go back to our pick */
@@ -37,8 +38,9 @@ function onePart() {
 /* Drawn again after every choice, and whoever uses the keyboard stays where they were */
 export function drawLook() {
   if (box.hidden) return;
-  const at = document.activeElement, inside = at && box.contains(at), again = inside && (at.dataset.do ? `[data-do="${CSS.escape(at.dataset.do)}"]` : at.dataset.slide ? `[data-slide="${at.dataset.slide}"]` : at.dataset.color ? `[data-color="${at.dataset.color}"]` : ""), top = box.scrollTop;
+  const at = document.activeElement, inside = at && box.contains(at), again = inside && (at.dataset.do ? `[data-do="${CSS.escape(at.dataset.do)}"]` : at.dataset.slide ? `[data-slide="${at.dataset.slide}"]` : at.dataset.color ? `[data-color="${at.dataset.color}"]` : at.dataset.place ? "textarea" : ""), top = box.scrollTop, typed = $("textarea", box)?.value ?? "";
   box.innerHTML = ui.guide ? onePart() : quickly();
+  const field = $("textarea", box); if (field) field.value = add(typed, saidFor("rule"));
   fillSamples(box); box.scrollTop = top;
   if (again) $(again, box)?.focus({ preventScroll: true });
 }
@@ -69,7 +71,9 @@ box.addEventListener("change", (e) => { if (e.target.dataset.slide || e.target.d
 box.addEventListener("submit", (e) => {
   e.preventDefault();
   const field = $("textarea", e.target), rule = field.value.replace(/\s+/g, " ").trim().slice(0, 300);
+  if (midway()) return;
   if (!rule) return field.focus();
+  field.value = "";
   set({ rules: withOwnRule(look, rule) }, "The rule is added."); requestAnimationFrame(() => $(".new-rule textarea", box)?.focus());
 });
 Object.assign(actions, {

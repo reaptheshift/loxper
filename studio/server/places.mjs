@@ -1,4 +1,4 @@
-/* From the plan wall somebody goes to the design or to the game. Whatever is open already for this project is used. Otherwise it's started here,
+/* From the board somebody goes to the design or to the game. Whatever is open already for this project is used. Otherwise it's started here,
    and it ends together with this page's server. The game is only ever asked for its address: Studio knows nothing else about it */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -34,13 +34,13 @@ export function openPlaces(project) {
       const at = await game; if (!/^http:\/\/127\.0\.0\.1:\d+\//.test(at ?? "")) throw new Error("The game didn't say where it is.");
       return at;
     },
-    /** The design's first screen as it is now, for its frame on the wall. A new one is taken only when `now` is another design. "" without a browser */
+    /** The design's first screen as it is now, for its frame on the board. A new one is taken only when `now` is another design. "" without a browser */
     picture(now) {
       if (taken.of === now) return taken.file;
       const file = (async () => {
         if (!findBrowser()) return "";
         const app = readApp(folder), { pictures } = await import("./screens.mjs");
-        return (await pictures(folder, app, readJson(path.join(folder, LOOK_FILE), {})?.changed ?? {}, { routes: [app.home], devices: ["desktop"], dark: false, to: path.join(roomOf(folder), "wall") })).files[0];
+        return (await pictures(folder, app, readJson(path.join(folder, LOOK_FILE), {})?.changed ?? {}, { routes: [app.home], devices: ["desktop"], to: path.join(roomOf(folder), "wall") })).files[0];
       })().catch(() => "");
       taken = { of: now, file }; return file;
     },

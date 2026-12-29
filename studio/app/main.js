@@ -2,7 +2,7 @@
 import { $, actions, appear, press, say, small, store } from "./dom.js";
 import { cam, everything, fly, move, stop, view, zoomAt } from "./camera.js";
 import { icon } from "./icons.js";
-import { app, look, onLook, redraw, ui } from "./state.js";
+import { app, look, onLook, post, redraw, ui } from "./state.js";
 import { flowCam, frameOf, frames, lay, renew, rows } from "./frames.js";
 import { arrows, showArrows, wires } from "./wires.js";
 import { onBoardKey } from "./hands.js";
@@ -16,6 +16,8 @@ import "./notes.js";
 import "./box.js";
 import { firstTime, greet, greets } from "./hello.js";
 import { onRoom, room } from "./room.js";
+import { asking, redrawAsk, write } from "./ask.js";
+import { add, openVoices, voiceNews } from "./voice.js";
 import { renewSamples } from "./samples.js";
 
 $(".zoom [data-do='zoom:out']").innerHTML = icon("minus"); $(".zoom [data-do='zoom:in']").innerHTML = icon("plus"); $(".zoom [data-do=arrows]").innerHTML = icon("arrows");
@@ -57,6 +59,14 @@ onRoom((news) => {
   if (room.problem && !was) appear(problem, { transform: "translateY(8px)" });
   if (news.changed) { renew(); renewLive(); renewGuide(); renewSamples(); }
 });
+
+/* The microphone. The panel and the box beside a part share their words, so what's said for one that's closed comes to them. Everything else
+   waits in voice.js until its place is there again */
+openVoices({
+  voice: () => room.voice ?? { state: "no program" }, waits: () => room.items.some((i) => i.voice && ["asked", "working"].includes(i.state)), setUp: () => post("speaking", {}),
+  land: (place, words) => { if (!["box", "talk"].includes(place)) return false; write(add(asking.words, words)); redrawAsk(); return true; },
+});
+onRoom(voiceNews);
 
 /* Where it stood, for when the page starts again by itself */
 const PLACE = "place " + app.name;

@@ -34,7 +34,7 @@ function drawLines() {
 let written = "";
 function drawForm() {
   const now = ui.guide, kind = `${now} ${!!asking.target?.route}`;
-  if (written !== kind || !form.innerHTML) { written = kind; form.innerHTML = `<div class="about"></div>${typing(now ? "" : `<button type="button" class="point" data-do="point">${icon("point")}<span>Point at a part</span></button>`)}`; }
+  if (written !== kind || !form.innerHTML) { written = kind; form.innerHTML = `<div class="about"></div>${typing("talk", now ? "" : `<button type="button" class="point" data-do="point">${icon("point")}<span>Point at a part</span></button>`)}`; }
   $(".about", form).innerHTML = targetLine();
   const field = $("textarea", form); if (field.value !== asking.words) field.value = asking.words;
   markWords(form); $(".point", form)?.setAttribute("aria-pressed", ui.pointing);
