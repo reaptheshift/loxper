@@ -117,6 +117,16 @@ test("the words: empty phrases and forgotten text are found, plain ones pass, an
   assert.equal(p.run("words", "nowhere").code, 2);
 });
 
+test("the words: a check that read nothing never says that everything is fine", () => {
+  const p = project({ "docs/design/studio/studio.json": "{}", "docs/design/studio/screens/home.tsx": "<h1>Supercharge your clinic</h1>", "docs/empty/a.txt": "x" }, null);
+  const nothing = p.run("words");
+  assert.equal(nothing.code, 2, nothing.text);
+  assert.match(nothing.text, /nothing was checked[^]*words docs\/design\/studio/, "it says where the design is");
+  assert.doesNotMatch(nothing.text, /No empty phrases/);
+  assert.equal(p.run("words", "docs/empty").code, 2);
+  assert.equal(p.run("words", "docs/design/studio").code, 1);
+});
+
 test("the rule, the script and the judge reach everybody who draws, builds or checks", () => {
   for (const packs of [["core"], ["core", "web-app"], ["core", "website"]]) {
     const files = workflowFiles(packs);

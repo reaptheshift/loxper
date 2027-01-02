@@ -13,13 +13,14 @@ function open() {
   return { folder, told, requests, next, read: (f) => readFileSync(at(f), "utf8"), write: (f, t) => writeFileSync(at(f), t), has: (f) => existsSync(at(f)), remove: (f) => rmSync(at(f)) };
 }
 test("a request waits for the agent, and the agent waits for a request", () => {
-  const { requests } = open();
+  const { folder, requests } = open();
   assert.equal(requests.state().listening, false);
   const { id } = requests.ask({ words: "Bigger seats", where: { route: "now", nothing: "x" }, html: "<b>", look: { color: "#000000" } });
   let got; requests.wait((item) => (got = item));
   assert.equal(got.id, id); assert.equal(got.words, "Bigger seats"); assert.equal(got.where.route, "now"); assert.ok(!("nothing" in got.where));
   assert.equal(requests.state().listening, true, "it's still working on it"); assert.ok(!("html" in requests.state().items[0]), "the page doesn't need the code back");
-  let again; requests.wait((item) => (again = item)); assert.equal(again.id, id, "an agent that stopped in the middle gets the same one");
+  let again; requests.wait((item) => (again = item)); assert.equal(again, undefined, "one that's being worked on isn't handed out twice");
+  openRequests(folder, () => {}).wait((item) => (again = item)); assert.deepEqual([again.id, again.again], [id, true], "after Studio was closed in the middle the agent gets the same one");
   assert.match(requests.ask({ words: "  " }).error, /Nothing/);
 });
 test("done needs a real change, and undo puts every file back", () => {
@@ -35,7 +36,7 @@ test("an undo never takes a newer change with it", () => {
   const { requests, next, read, write } = open(), one = next("One"), was = read("screens/help.tsx");
   write("screens/help.tsx", was + "// one\n"); requests.done(one, { words: "One" });
   const two = next("Two"); write("screens/help.tsx", was + "// one\n// two\n");
-  assert.match(requests.undo(one).error, /Wait/); requests.done(two, { words: "Two" });
+  requests.done(two, { words: "Two" });
   assert.match(requests.undo(one).error, /newer change/); assert.equal(read("screens/help.tsx"), was + "// one\n// two\n");
   requests.undo(two); assert.ok(requests.undo(one).ok); assert.equal(read("screens/help.tsx"), was);
 });

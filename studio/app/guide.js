@@ -32,6 +32,7 @@ function takeOver() {
 }
 export const renewGuide = () => { if (frame) ui.guide ? open(true) : (place.replaceChildren(), (frame = next = null)); };
 
+export const restyleGuide = (stamp) => { for (const one of [frame, next]) if (one) tell(one, { styles: stamp }); };
 export function showGuide(on) {
   if (on === ui.guide) return;
   if (ui.open) leave();

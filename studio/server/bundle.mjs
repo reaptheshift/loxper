@@ -69,7 +69,11 @@ async function bundleStyle(folder) {
     `@import "${path.join(PARTS, "styles", "theme.css")}";`, `@import "${path.join(PARTS, "styles", "kinds.css")}";`, `@import "${path.join(PARTS, "styles", "mail.css")}";`, `@import "${path.join(STUDIO, "frame", "frame.css")}";`, `@import "${path.join(STUDIO, "frame", "guide", "guide.css")}";`, has ? `@import "${own}";` : "",
   ].join("\n");
   const compiler = await compile(css, { base: STUDIO, onDependency() {} }).catch((e) => { throw new Error(`The styles: ${e.message}`); });
-  const scanner = new Scanner({ sources: [folder, PARTS, path.join(STUDIO, "frame")].map((base) => ({ base, pattern: "**/*.{tsx,ts}", negated: false })) });
-  const text = compiler.build(scanner.scan()).replace(/url\((["']?)\.\//g, "url($1/app/");
-  return [["/built/app.css", Buffer.from(text)]];
+  const scanner = new Scanner({ sources: [PARTS, path.join(STUDIO, "frame")].map((base) => ({ base, pattern: "**/*.{tsx,ts}", negated: false })) });
+  /* The app's own files are handed over one by one. Looking for them itself, it leaves out what git doesn't keep: every desk, and a project that hides docs/ */
+  const written = fs.readdirSync(folder, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !/(^|[\\/])(\.|node_modules[\\/])|^ready[\\/]/.test(f)).map((f) => ({ content: fs.readFileSync(path.join(folder, f), "utf8"), extension: path.extname(f).slice(1) }));
+  const text = compiler.build([...new Set([...scanner.scan(), ...scanner.scanFiles(written)])].sort()).replace(/url\((["']?)\.\//g, "url($1/app/");
+  /* The fonts are in a file of their own: when only the styles change, a screen takes the new ones without its letters blinking */
+  const FONTS = /@font-face\s*\{[^}]*\}/g;
+  return [["/built/fonts.css", Buffer.from((text.match(FONTS) ?? []).join("\n"))], ["/built/app.css", Buffer.from(text.replace(FONTS, ""))]];
 }

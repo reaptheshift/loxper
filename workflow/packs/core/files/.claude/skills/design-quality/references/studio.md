@@ -24,19 +24,25 @@ The owner sees their whole app, every screen, usable, on seven sizes from a big 
 
 ## 2. The judge
 
-A fresh subagent with `judge.md`, the sheets (`pictures --to <folder>`, and with `--press` what opens), `docs/discovery/brief.md`, and **nothing about how it was made.** It gives the ten scores, and one answer more: **which screen would the owner forget tomorrow, and which one would they show a friend?** What's under 4 goes back to Bojan **once**, and then it opens. The owner's eye on all the screens at once finds more, and faster, than another round of agents.
+A fresh subagent with `judge.md`, the sheets (`pictures --to <folder>`, and with `--press` what opens), `docs/discovery/brief.md`, and **nothing about how it was made.** It gives the ten scores, and one answer more: **which screen would the owner forget tomorrow, and which one would they show a friend?** The app's own website is judged apart (`judge.md`, 11 to 13), and it may go back twice: owners judge it the hardest. What's under 4 goes back to Bojan **once**, and then it opens. The owner's eye on all the screens at once finds more, and faster, than another round of agents.
 
 ## 3. Open it
 
-1. **Only when everything is drawn,** start `node .claude/tooling/studio.mjs` **in the background** and give them its link. (They ask to see it earlier: open it, and say first that it isn't finished: the gray screens are on their way and come up by themselves.) Planning goes on in Studio: `ask show "Your screens are ready. Look around"` too. Say three things, nothing more: look around and press anything, on every size, and read the words, because they're what gets built; point at something and say what you'd change; answer Bojan's notes, then Confirm.
-2. **Listen:** `node .claude/tooling/studio.mjs wait` in the background, next to `ask wait` when the questions' page is open. Bojan answers questions there by himself, in seconds. Only a wish for a change comes to you, with what he told them (`said`): keep to it. It ends when something comes, and prints it:
+1. **Only when everything is drawn,** start `node .claude/tooling/studio.mjs` **in the background** and give them its link. There's one Studio for an app: when it's open already, the command prints its link and ends, and that's the one you use. (They ask to see it earlier: open it, and say first that it isn't finished: the gray screens are on their way and come up by themselves.) Planning goes on in Studio: `ask show "Your screens are ready. Look around"` too. Say three things, nothing more: look around and press anything, on every size, and read the words, because they're what gets built; point at something and say what you'd change; answer Bojan's notes, then Confirm.
+2. **Listen:** `node .claude/tooling/studio.mjs wait` in the background, next to `ask wait` when the questions' page is open. Bojan answers questions there by himself, in seconds. Only a wish for a change comes to you, with what he told them (`said`): keep to it. Before you say that you're listening, look that **this** `wait` is running: the one of the questions' page doesn't hear the design. It ends when something comes, and prints it:
 
 | It prints | You |
 |---|---|
-| A request (`id`, `words`, `where`) | Hand it to the same Bojan (a message to that subagent; a new `designer` with **requests** when it's gone). Then `wait` again |
+| A request with a `desk` (`id`, `chat`, `words`, `where`) | Hand it to the Bojan of that `chat`, **in the background**, and `wait` again **right away** |
+| A request with `again: true` | Its agent wasn't heard of for ten minutes, or Studio was closed. Still at work? Only `wait` again. Gone? A new `designer` gets the same desk |
+| A request without a `desk` (an older Studio) | Hand it to Bojan, and `wait` again only when it's done |
 | `confirmed: true` | Step 4 |
 
-3. **One request at a time,** in the order they came. While Bojan works, the page says so. What they write in the chat instead of in Studio is handled the same way: `designer` with **requests**, without an id, so without `say` and `done`.
+3. **Several Bojans at once.** The owner can open up to three conversations, and each has a Bojan of its own: `chat` says which. The first request of a chat gets a new `designer` with **requests**, the next ones go to the same one as a message, so he remembers what was said. Studio gives out one request per chat at a time, and what's asked in different chats is made at the same time.
+   - **Every request has a desk,** a copy of the app's folder. Bojan changes files only there, and `done` brings his change to the board. Two of them can work on the same screen: Studio puts their changes together, and says when somebody has to choose.
+   - **A big wish is shared out by you, not by the owner:** a request for five screens or more, or one that changes a shared piece and then the screens with it. The chat's Bojan makes the shared part first, then he and one or two helpers (`designer`, **requests**) take screens of their own, at **the same desk**, each with the exact files he may write. Only the chat's Bojan says `say` and `done`, after he has looked at all of it.
+   - **Never more than three `designer`s at work,** helpers included. When another chat is waiting, it comes before a helper.
+   - What they write in the terminal instead of in Studio goes to a `designer` too, one at a time, right in `docs/design/studio/`, without an id, so without `say` and `done`. Wait until no desk is open.
 4. A request that changes **what gets built** (a new screen, a new role, a payment) is drawn like any other, and you write it down for step 4. When it makes the project clearly bigger, say so in one sentence in the chat, and don't stop.
 5. Nobody hurries them. When they come back in a new session: start Studio and `wait` again. The screens, the look and the notes are in the project.
 

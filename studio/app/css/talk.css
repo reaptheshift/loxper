@@ -1,5 +1,12 @@
 /* The conversation with the designer, and the box beside a part */
 .say { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chats { flex: 1; min-height: 0; display: flex; } .chat { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; } .chat[hidden] { display: none; }
+/* Side by side there's no line between them: each has its own place to type, and the one they talk to has the strong one */
+.side-by-side .chat + .chat { margin-left: 8px; } .side-by-side .chat .him { flex-wrap: wrap; gap: 8px 12px; padding: 16px 16px 12px; min-height: 104px; align-content: start; } .side-by-side .him .robot { --px: 3; } .side-by-side .him > div:nth-child(2) { flex: 1; min-width: 0; } .side-by-side .lines { padding: 4px 16px 16px; } .side-by-side .first .him { flex-direction: row; } .side-by-side .first .him h2 { font-size: 21px; } .side-by-side .how { font-size: 18px; }
+.side-by-side .turned .write { box-shadow: inset 0 3px var(--ink); }
+.tabs-b, .which { display: flex; gap: 4px; } .tabs-b { padding: 8px 20px 0; } .which { margin: 4px 0; } :is(.tabs-b, .which)[hidden] { display: none; }
+:is(.tabs-b, .which) button { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; white-space: nowrap; background: var(--step); } :is(.tabs-b, .which) .robot { --px: 1.25; } :is(.tabs-b, .which) [aria-pressed=true] { background: var(--ink); color: var(--page); }
+.him { flex-wrap: wrap; } .him > div:nth-child(2) { flex: 1; min-width: 0; } .with-him { display: flex; } .with-him:has(.more-b) { flex-basis: 100%; } .side-by-side .with-him { flex-basis: auto !important; align-self: start; } .with-him button { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; white-space: nowrap; } .with-him .more-b { padding: 0 12px 0 10px; background: var(--step); } .side-by-side .more-b span { display: none; } .side-by-side .panel .tabs { max-width: 340px; } .side-by-side .point span span { display: none; } @media (max-width: 1240px) { .point span span { display: none; } .tabs-b button { padding: 0 4px; gap: 4px; font-size: 14px; } .tabs-b .robot { --px: 1; } }
 .him { flex: none; display: flex; align-items: center; gap: 16px; padding: 20px 20px 16px; } .him .robot { --px: 4; } .him h2 { font-size: 21px; } .him p { color: var(--soft); line-height: 1.35; }
 /* Next to the app the robots have no color either: only the app has */
 .first .him { flex-direction: column; align-items: flex-start; padding-top: 28px; } .first .him .robot { --px: 6; } .first .him h2 { font-size: 28px; }
@@ -22,5 +29,5 @@
 .stands { position: absolute; left: 16px; bottom: 100%; pointer-events: none; } .stands .robot { --px: 3.500; } .box .to button { margin-right: -10px; } .box .to button + button { margin-left: 10px; }
 .said { padding: 8px 0 4px; line-height: 1.4; overflow-wrap: anywhere; } .said p { color: var(--soft); } .says { margin-top: 8px; } .said .says, .said .says p { color: var(--ink); font-weight: 600; }
 
-@media (hover: hover) { .to button:hover, .point:not([aria-pressed=true]):hover, .said button:hover { background: var(--more); } .his button:hover { background: var(--more); } .send:not(:disabled):hover { background: var(--ink-over); } }
+@media (hover: hover) { .to button:hover, .point:not([aria-pressed=true]):hover, .said button:hover, .with-him button:hover, :is(.tabs-b, .which) button:not([aria-pressed=true]):hover { background: var(--more); } .his button:hover { background: var(--more); } .send:not(:disabled):hover { background: var(--ink-over); } }
 @media (max-width: 860px) { .low p { flex: 1; display: flex; align-items: center; padding: 0 16px; font-weight: 600; background: var(--page); } .low p + button { flex: none; padding: 0 20px; } }

@@ -13,6 +13,10 @@ const CREW = {
     work: ["........kssk....kk.", "....kkkkkkkkk..kaek", "..kkaaaaaaaaakkkaek", ".kasssaaaaaaaaakffk", ".kaaaaaaaaaaaaakdd.", ".kkeeeeeeeeeeekkdd.", "..kkkkkkkkkkkkk.dd.", "..kakvvvvvvvvkakdd.", "..kakvsvvvvsvkakbbk", "..kakvsvvvvsvkakbbk", "....kbbbkkbbbkkaak.", "....kkkkkkkkkkaak..", "...kkaaaaaaaakak...", "..kaakbbbbbbkkk....", "..kakbbbbbbbbk.....", "..kakbabbebbbk.....", "..kbkbbbbbbbbk.....", "..kkkkkkkkkkkk.....", "....kaaakkaaak.....", "....kbbbkkbbbk.....", "...kaaaakkaaaak....", "...kkkkkkkkkkkk...."],
     work2: ["........kssk.......", "....kkkkkkkkk......", "..kkaaaaaaaaakk....", ".kasssaaaaaaaaa.kk.", ".kaaaaaaaaaaaaakaek", ".kkeeeeeeeeeeekkaek", "..kkkkkkkkkkkkkkffk", "..kakvvvvvvvvkakdd.", "..kakvsvvvvsvkakdd.", "..kakvsvvvvsvkakdd.", "....kbbbccbbbk..dd.", "....kkkkkkkkkk.kbbk", "...kkaaaaaaaakkkbbk", "..kaakbbbbbbkkkaak.", "..kakbbbbbbbbkaak..", "..kakbabbebbbkak...", "..kbkbbbbbbbbkk....", "..kkkkkkkkkkkk.....", "....kaaakkaaak.....", "....kbbbkkbbbk.....", "...kaaaakkaaaak....", "...kkkkkkkkkkkk...."] },
 };
+/* Several Bojans at the same time are told apart by their color. The first one is the one everybody knows */
+const PAINTS = { 2: { a: "#5fd08c", e: "#2a9157", s: "#c4f3d6" }, 3: { a: "#ff9d7a", e: "#cc5d3c", s: "#ffdccf" } };
+for (const [n, paint] of Object.entries(PAINTS)) CREW["bojan" + n] = { ...CREW.bojan, ink: { ...CREW.bojan.ink, ...paint } };
+export const bojanOf = (place) => (PAINTS[place] ? "bojan" + place : "bojan");
 export const FRAMES = CREW;
 /* One picture out of one or more poses. The CSS says which pose is seen when: .f0 is the first one. crop = [x, y, w, h] in pixels */
 export function robot(who, poses = ["rest", "blink"], crop) {

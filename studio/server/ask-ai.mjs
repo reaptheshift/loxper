@@ -40,7 +40,7 @@ export function openTalk(folder) {
 export function openHelper(project, tell) {
   /* Without Claude Code on this computer the page says so, instead of promising an answer */
   let here = true;
-  const PROGRAM = process.env.LOXPER_CLAUDE || "claude", root = path.resolve(project), running = new Set(); let busy = Promise.resolve(), over = false;
+  const PROGRAM = process.env.LOXPER_CLAUDE || "claude", root = path.resolve(project), running = new Set(), lines = new Map(); let over = false;
   /** item gets its answer word by word. false when Claude Code isn't here, isn't signed in, or didn't make it */
   const one = (item, { where, before = [], bojan = false }) => new Promise((ok) => {
     if (over) return ok(false);
@@ -67,7 +67,8 @@ export function openHelper(project, tell) {
   });
   return {
     can: () => here,
-    answer: (...given) => (busy = busy.then(() => one(...given))),
+    /* One answer after another in a conversation. Different conversations (line) don't wait for each other */
+    answer(item, about) { const { line = "" } = about, next = (lines.get(line) ?? Promise.resolve()).then(() => one(item, about)); lines.set(line, next); return next; },
     close() { over = true; for (const child of running) child.kill(); },
   };
 }

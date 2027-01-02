@@ -24,12 +24,27 @@ A script finds a wrong color. It doesn't see that a screen is dull, crowded or c
 | 9 | **The phone and the dark** | As good as the large, light one | Squeezed, or forgotten |
 | 10 | **The words** (`copywriting`) | Said the way their customers talk | "Seamless", "Submit", "Something went wrong" |
 
+**When the app has a website of its own, it's judged apart,** with a score of its own for each question it touches, never averaged with the app's screens. Three more questions, and under 4 on any of them sends the page back:
+
+| # | Question | 5 | 1 |
+|---|---|---|---|
+| 11 | **Would they show it to somebody?** Next to two sites the brief names or the owner would admire | It holds its own | It looks like the app's leftover |
+| 12 | **The first screen:** what is it, who's it for, what do I do? Five seconds, by somebody who came by accident | All three, and a picture only this product could have | A slogan, two buttons, a picture of the app |
+| 13 | **Is there a surprise on the way down?** | Every part has its own layout, and one is remembered tomorrow | Cards, rows and bands, one after another |
+
+**And two for every app:**
+
+| # | Question | 5 | 1 |
+|---|---|---|---|
+| 14 | **The sign,** at 16 px and in one color: what is it? Say the first word that comes to you, before you read the app's name | The word is right | "A shape" |
+| 15 | **Is there more than the plan promises?** Go through the plan's Includes: what's on a screen and not in them, without a note? | Nothing | A whole feature nobody asked for |
+
 Questions 2, 5 and 8 are measured, not felt: count the signs, read the sizes from the page, work out the contrast.
 
 ## What comes back
 
 ```
-JUDGE <screens | brand sheet | first screens | M02> | round <n> | lowest: <score, question>
+JUDGE <screens | website | brand sheet | first screens | M02> | round <n> | lowest: <score, question>
 1 | 4 | <one line> | <picture>
 …
 BACK: <none | the questions under 4, each with where and what>

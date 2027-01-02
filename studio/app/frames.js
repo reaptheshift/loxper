@@ -2,10 +2,10 @@
 import { $, esc, small, store } from "./dom.js";
 import { bounds, cam, move, onMove, onRest, view, world } from "./camera.js";
 import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, links, look, onLook, tell, ui } from "./state.js";
-import { bojanSign, robot } from "./crew.js";
+import { bojanOf, bojanSign, robot } from "./crew.js";
 import { icon } from "./icons.js";
 import { colorsOf } from "/look/look.mjs";
-import { isChanging, isComing, onRoom } from "./room.js";
+import { chatOf, hisName, isChanging, isComing, onRoom, whoIsOn } from "./room.js";
 
 /* How tall each screen was the last time, so nothing jumps while they load */
 const heights = store("heights " + app.name) ?? {}, spotsKept = store("spots " + app.name) ?? {};
@@ -60,23 +60,25 @@ const far = (f, x, y) => Math.hypot(Math.max(f.x - x, 0, x - f.x - f.w), Math.ma
 function make(f) {
   const el = (f.el = document.createElement("div"));
   el.className = `frame ${f.device}`; el.f = f;
-  el.innerHTML = `<p>${nameplate(f)}</p><div class="paper"></div><button type="button" class="cover" data-do="use" aria-label="Use: ${esc(f.name)}, ${DEVICES[f.device].name}"></button>
+  el.innerHTML = `<p>${nameplate(f)}</p><div class="paper"></div><div class="at-it" aria-hidden="true" hidden></div><button type="button" class="cover" data-do="use" aria-label="Use: ${esc(f.name)}, ${DEVICES[f.device].name}"></button>
     <div class="acts"><button type="button" class="use" data-do="use" tabindex="-1">Use this screen</button><button type="button" data-do="expand" tabindex="-1" aria-label="Expand ${esc(f.name)}">${icon("full")}<span>Expand</span></button><button type="button" class="ask" data-do="askAbout" tabindex="-1" aria-label="Ask ${DESIGNER} about ${esc(f.name)}">${bojanSign()}<span>Ask ${DESIGNER}</span></button></div>`;
   world.append(el); stand(f);
 }
 /* A screen that isn't drawn yet stands there in gray, and light goes over it. One that's being changed turns into its own gray shapes, which
    the screen itself draws (frame/loading.ts), until the change is in */
 function stand(f) {
-  const coming = isComing(f.route), changing = isChanging(f.route);
-  if (coming === f.coming && changing === f.changing) return;
-  Object.assign(f, { coming, changing });
+  const coming = isComing(f.route), changing = isChanging(f.route), item = changing ? whoIsOn(f.route) : null, who = item ? `${chatOf(item.chat).place} ${hisName(item.chat)} ${item.now ?? ""}` : "";
+  if (coming === f.coming && changing === f.changing && who === f.who) return;
+  const same = f.who?.[0] === who[0]; Object.assign(f, { coming, changing, who });
+  /* He stands on the screen he's changing and says what he's doing there. Only the words change while he paints */
+  const at = $(".at-it", f.el); at.hidden = !item; if (item && !(same && at.firstElementChild)) at.innerHTML = `<span class="paints">${robot(bojanOf(chatOf(item.chat).place), ["work", "work2"])}</span><p></p>`; if (item) at.lastElementChild.innerHTML = `<b>${hisName(item.chat)}</b> ${esc(item.now || "Being changed")}`;
   f.el.classList.toggle("coming", coming); f.el.classList.toggle("changing", changing); f.el.style.setProperty("--turn", `${((f.col ?? 0) * 0.18).toFixed(2)}s`);
   f.el.firstElementChild.innerHTML = nameplate(f);
-  const cover = $(".cover", f.el), size = DEVICES[f.device].name; cover.setAttribute("aria-label", coming ? `Not drawn yet: ${f.name}, ${size}` : `Use: ${f.name}, ${size}${changing ? `. ${DESIGNER} is changing it` : ""}`);
+  const cover = $(".cover", f.el), size = DEVICES[f.device].name; cover.setAttribute("aria-label", coming ? `Not drawn yet: ${f.name}, ${size}` : `Use: ${f.name}, ${size}${changing ? `. ${hisName(item?.chat)} is changing it` : ""}`);
 }
 /* What came with new files is shown by the screen that loads now. The old one stays gray until then, so its old look never flashes */
 onRoom((news) => { for (const f of frames) if (f.el) { const was = f.changing; stand(f); if (was !== f.changing && f.state === "ready" && !(news.changed?.routes.includes(f.route) && !f.changing)) tell(f.frame, { gray: f.changing }); } });
-const FIRST = Object.keys(DEVICES)[0], nameplate = (f) => `${ui.device !== "all" || f.device === FIRST ? `<b>${esc(f.name)}</b>` : ""}${ui.device === "all" ? `<span>${DEVICES[f.device].name}, ${f.w} px</span>` : ""}${f.coming ? `<span class="not-yet">Not drawn yet</span>` : f.changing ? `<span class="not-yet paints">${robot("bojan", ["work", "work2"])}Being changed</span>` : ""}`;
+const FIRST = Object.keys(DEVICES)[0], nameplate = (f) => `${ui.device !== "all" || f.device === FIRST ? `<b>${esc(f.name)}</b>` : ""}${ui.device === "all" ? `<span>${DEVICES[f.device].name}, ${f.w} px</span>` : ""}${f.coming ? `<span class="not-yet">Not drawn yet</span>` : f.changing ? `<span class="not-yet">Being changed</span>` : ""}`;
 export const relabel = () => frames.forEach((f) => { if (f.el) f.el.firstElementChild.innerHTML = nameplate(f); });
 
 /* ---- Where to look from ---- */
@@ -151,7 +153,7 @@ function loaded(f) {
   if (f.changing !== f.frame.src.includes("&gray&")) tell(f.frame, { gray: !!f.changing });
   trim(); freshen(f); watch();
 }
-const letGo = (f) => { f.el.querySelectorAll("iframe").forEach((one) => one.remove()); f.frame = null; f.state = ""; f.old = false; f.el.classList.remove("ready"); };
+const letGo = (f) => { f.el.querySelectorAll("iframe").forEach((one) => one.remove()); f.frame = null; f.state = ""; f.old = false; f.plain = 0; f.el.classList.remove("ready"); };
 function trim() {
   const alive = frames.filter((f) => f.state === "ready"), justAsked = (f) => f.asked && !f.measured && performance.now() - f.last < TOO_LONG;
   if (alive.length <= ALIVE) return;
@@ -165,13 +167,15 @@ export function renew(routes) {
     f.asked = f.measured = false;
     if (f.state === "loading") { clearTimeout(f.wait); loading--; f.frame.remove(); f.frame = f.was; f.was = null; if (!f.frame) letGo(f); }
     else if (f.state === "ready" && !(f.on && f.seen)) letGo(f);
-    f.state = ""; f.old = false;
+    f.state = ""; f.old = false; f.plain = 0;
   }
   watch();
 }
 /* A screen that isn't in sight gets the new look when somebody comes to it */
 const inFront = () => ui.open || ui.guide;
-export const freshen = (f) => { if (f.old && f.on && f.seen && f.state === "ready" && !inFront()) { f.old = false; tell(f.frame, { look }); } };
+export const freshen = (f) => { if (!f.on || !f.seen || f.state !== "ready" || inFront()) return; if (f.old) { f.old = false; tell(f.frame, { look }); } if (f.plain) { tell(f.frame, { styles: f.plain }); f.plain = 0; } };
+/* The styles are different and the screens are the same: they put the new ones on, without loading again */
+export function restyle(stamp) { for (const f of frames) if (f.state) { f.plain = stamp; freshen(f); } }
 export const catchUp = () => frames.forEach(freshen);
 /* While a screen loads, its place already has the app's own color, and not a white one */
 const ground = () => world.style.setProperty("--paper-ground", colorsOf(look).background);

@@ -1,13 +1,18 @@
 /* What comes from Studio's server: what was asked and answered, and that a file of the app changed */
 import { store } from "./dom.js";
-import { app, change, links, nowUses, pick } from "./state.js";
+import { app, change, DESIGNER, links, nameOf, nowUses, pick } from "./state.js";
 
-export let room = { listening: false, talks: false, drawing: false, coming: [], works: [], items: [], problem: "" }, here = false;
+export let room = { listening: false, talks: false, drawing: false, coming: [], works: [], at: {}, chats: [{ id: "c1", place: 1 }], items: [], problem: "" }, here = false;
 const hearers = new Set();
-/* Called with what's new: changed (the screens that are different now, and whether the style guide is: { routes, guide }), fresh (this request is answered), undone, back (Studio is there again) */
+/* Called with what's new: changed (the screens that are different now, and whether the style guide and the styles are: { routes, guide, styles }), fresh (this request is answered), undone, back (Studio is there again) */
 export const onRoom = (run) => hearers.add(run);
 const tellAll = (news) => hearers.forEach((run) => run(news));
-export const requests = () => room.items.filter((i) => i.state !== "canceled"), requestOf = (id) => room.items.find((i) => i.id === id), atWork = () => room.items.find((i) => i.state === "working");
+export const requests = () => room.items.filter((i) => i.state !== "canceled"), requestOf = (id) => room.items.find((i) => i.id === id), atWork = (chat) => room.items.find((i) => i.state === "working" && (!chat || i.chat === chat));
+/* Up to three conversations, each with a Bojan of its own. With more than one they have numbers */
+export const chatOf = (id) => room.chats.find((c) => c.id === id) ?? room.chats[0], numbered = () => room.chats.length > 1, hisName = (chat) => (numbered() ? `${DESIGNER} ${chatOf(chat).place}` : DESIGNER);
+export const isBusy = (chat) => room.items.some((i) => i.chat === chat && ["heard", "asked", "working"].includes(i.state));
+/* Who's on this screen now, and the screens somebody is on */
+export const whoIsOn = (route) => requestOf(room.at[route]), screensOf = (item) => Object.keys(room.at).filter((r) => room.at[r] === item.id && nameOf(r));
 /* A screen that isn't drawn yet, and one that's being changed right now */
 export const isComing = (route) => room.coming.includes(route), isChanging = (route) => !isComing(route) && room.works.includes(route);
 

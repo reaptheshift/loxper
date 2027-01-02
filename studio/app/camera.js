@@ -7,7 +7,7 @@ export const onMove = (run) => moved.add(run), onRest = (run) => rested.add(run)
 
 const MARGIN = 160, CLOSEST = 1;
 const smallest = () => Math.min(0.12, everything().z), within = (n, low, high) => Math.min(high, Math.max(low, n));
-let drawing = 0, flying = 0, resting = 0, going = false, sharp = 0;
+let drawing = 0, flying = 0, resting = 0, going = false, sharp = 0, far = 0;
 
 export function move(to) {
   const z = within(to.z, smallest(), CLOSEST);
@@ -30,6 +30,8 @@ function sharpen() {
   sharp = cam.z;
   world.style.setProperty("--z", cam.z.toFixed(3));
   world.classList.toggle("tiny", cam.z < 0.16);
+  /* The browser keeps the finished pictures of far screens as they were drawn. At another size they're made again, once */
+  world.classList.remove("still-far"); clearTimeout(far); if (cam.z < 0.16) far = setTimeout(() => world.classList.add("still-far"), 60);
   $("#percent").textContent = Math.round(cam.z * 100) + "%";
 }
 export const isGoing = () => going, stop = () => cancelAnimationFrame(flying);

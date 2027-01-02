@@ -377,8 +377,10 @@ function checkWords(args) {
     /* A long dash in a short English text. Other languages have their own rules for it */
     if (!/\.mdx?$/.test(file)) for (const m of plain.matchAll(/["'`>]([^"'`<>{}\n]*\w ?\u2014 ?\w[^"'`<>{}\n]*)["'`<]/g)) if (m[1].length <= 120 && /\b(?:the|and|your|you|with|for)\b/i.test(m[1])) add(m.index + 1, `a long dash in “${line(m[1]).slice(0, 60)}”: a period, a comma or a colon`);
   }
+  /* A check that read nothing never says that everything is fine. After --since it's an answer: nothing people read was changed */
+  if (!files.length && !since) stop(named.length ? `there's no text people read in ${named.join(", ")}, so nothing was checked` : `there's no file here yet with text people read (src, app, pages, content, emails), so nothing was checked.${existsSync("docs/design/studio/studio.json") ? ` The design: ${ME} words docs/design/studio` : " Name a file or a folder"}`);
   console.log(`${files.length} ${files.length === 1 ? "file" : "files"} read`);
-  return out;
+  return files.length ? out : null;
 }
 
 /* ---------- */
@@ -397,7 +399,7 @@ function tell(found, fineWords = "Everything is from the style guide.") {
 }
 async function main([job, ...args]) {
   if (!["confirm", "rule", "code", "pages", "mails", "words"].includes(job)) stop("say what to do: confirm, rule, code, pages, mails or words");
-  if (job === "words") return tell(checkWords(args), "No empty phrases."); // needs no style guide
+  if (job === "words") { const found = checkWords(args); if (!found) return console.log("No text people read was changed."), 0; return tell(found, "No empty phrases."); } // needs no style guide
   const s = readStyle();
   if (job === "confirm") {
     const d = new Date(), on = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");

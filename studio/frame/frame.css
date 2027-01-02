@@ -3,6 +3,8 @@
 /* What fills the window on a real screen fills one window here too, also when the page is taller */
 .still :is(.min-h-screen, .min-h-dvh, .min-h-svh) { min-height: var(--one-window, 100vh); }
 .still ::-webkit-scrollbar { display: none; }
+/* Its frame is as tall as the page, so nothing scrolls. Said out loud, the browser keeps fewer layers for a board of a hundred screens */
+.still, .still body { overflow: hidden; }
 #app { position: relative; }
 /* A screen still stands on the board as tall as it is, so what fills the window fills one window and no more */
 .still [data-slot="side-menu"] { position: static; height: auto; min-height: 100%; }

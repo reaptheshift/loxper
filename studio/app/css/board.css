@@ -1,5 +1,7 @@
 /* The bar on top, the list, the board with the screens and arrows, and one screen in use */
-body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list view panel" minmax(0, 1fr) / 264px minmax(0, 1fr) 340px; }
+body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list view panel" minmax(0, 1fr) / var(--list) minmax(0, 1fr) var(--panel); --list: 264px; --panel: 340px; }
+/* Several conversations next to each other. When it gets tight, the list of screens steps aside */
+body.side-by-side { --panel: calc(var(--n) * 300px); } body.no-list { --list: 0px; } .no-list .list { display: none; }
 
 .top { grid-area: top; position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 20px; min-width: 0; }
 .top .home { gap: 9px; }
@@ -58,6 +60,8 @@ body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list vi
 .frame > p b { font-weight: 600; } .frame > p span { color: var(--board-soft); } .frame > p b + span { margin-left: .6em; }
 .paper { position: absolute; inset: 0; overflow: hidden; background: var(--paper-ground, #fff); isolation: isolate; }
 .paper iframe { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--pop); pointer-events: none; }
+/* Far away, with everything in sight, every screen is one finished picture for the browser. Closer it would be blurred */
+.still-far .paper { will-change: transform; }
 .ready .paper iframe { opacity: 1; } .ready .paper iframe.coming { opacity: 0; }
 .cover { position: absolute; inset: 0; width: 100%; }
 .cover:focus-visible { outline-width: calc(3px / var(--z)); outline-offset: calc(3px / var(--z)); }
@@ -65,14 +69,19 @@ body { height: 100dvh; display: grid; grid-template: "top top top" 68px "list vi
 .goal .paper { outline: calc(3px / var(--z)) solid var(--ink); outline-offset: calc(3px / var(--z)); }
 
 /* Not drawn yet, or being changed: light goes over the gray, one screen after another. It rests while the board moves */
-.frame > p .not-yet { margin-left: .6em; } .tiny .frame > p .paints { font-size: 0; } .tiny .frame > p .robot { height: 100px; }
+.frame > p .not-yet { margin-left: .6em; }
 :is(.coming, .changing) .paper::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .62) 50%, transparent 68%); transform: translateX(-100%); animation: light 2.4s cubic-bezier(.45, 0, .55, 1) var(--turn, 0s) infinite; }
 .night :is(.coming, .changing) .paper::after { background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .1) 50%, transparent 68%); }
 :is(.going, .far-off) .paper::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .paper::after { display: none !important; } }
 @keyframes light { 0% { transform: translateX(-100%); } 70%, 100% { transform: translateX(100%); } }
 .coming .acts { display: none; }
-.frame > p .robot { display: inline-block; vertical-align: -.35em; margin-right: .45em; width: auto; height: 1.6em; }
+/* He stands in front of the arrows */
+.frame.changing { z-index: 3; }
+/* Who's changing it, on the screen itself, as big from far as from close */
+.at-it { position: absolute; left: 50%; top: min(50%, 420px); translate: -50% -50%; display: flex; align-items: end; gap: calc(12px / var(--z)); font-size: calc(16px / var(--z)); line-height: 1.35; pointer-events: none; } .at-it[hidden] { display: none; }
+.at-it .robot { --px: calc(4 / var(--z)); display: block; } .at-it p { width: max-content; max-width: 15em; margin-bottom: 1.6em; padding: .6em .85em; background: var(--ink); color: var(--page); } .at-it b { display: block; }
+.tiny .at-it p { display: none; } .tiny .at-it .robot { --px: calc(1.8 / var(--z)); }
 
 /* What can be done with a screen, over the one the mouse is on */
 .acts { position: absolute; left: 50%; top: calc(16px / var(--z)); translate: -50%; display: flex; opacity: 0; pointer-events: none; transition: opacity var(--press); font-size: calc(16px / var(--z)); }
@@ -116,8 +125,8 @@ iframe.next { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: n
 .exit [aria-pressed=true] { background: var(--page); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
 :is(.full, .expanded) { grid-template: "view" minmax(0, 1fr) / minmax(0, 1fr); }
 :is(.full, .expanded) :is(.top, .list, .panel, .low) { display: none !important; }
-.problem { position: fixed; z-index: 6; left: 280px; right: 356px; bottom: 76px; max-height: 40dvh; overflow: auto; padding: 16px 20px; background: var(--ink); color: var(--page); overflow-wrap: anywhere; white-space: pre-line; }
-.news { position: fixed; z-index: 5; left: 280px; right: 340px; bottom: 76px; width: fit-content; max-width: 560px; margin: auto; padding: 12px 20px 12px 14px; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--page); box-shadow: 0 0 0 2px var(--page); line-height: 1.4; } .news .robot { --px: 2; flex: none; }
+.problem { position: fixed; z-index: 6; left: calc(var(--list) + 16px); right: calc(var(--panel) + 16px); bottom: 76px; max-height: 40dvh; overflow: auto; padding: 16px 20px; background: var(--ink); color: var(--page); overflow-wrap: anywhere; white-space: pre-line; }
+.news { position: fixed; z-index: 5; left: calc(var(--list) + 16px); right: var(--panel); bottom: 76px; width: fit-content; max-width: 560px; margin: auto; padding: 12px 20px 12px 14px; display: flex; align-items: center; gap: 14px; background: var(--ink); color: var(--page); box-shadow: 0 0 0 2px var(--page); line-height: 1.4; } .news .robot { --px: 2; flex: none; }
 .news[hidden], .problem:not([hidden]) + .news, :is(.full, .expanded) .news { display: none; }
 .low { display: none; }
 
@@ -133,8 +142,8 @@ iframe.next { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: n
 }
 @media (max-width: 1760px) { .top [data-do=full] span { display: none; } }
 @media (max-width: 1500px) { .hint { visibility: hidden; } .using .hint { visibility: visible; } }
-@media (max-width: 1240px) { body { grid-template-columns: 204px minmax(0, 1fr) 304px; } :is(.problem, .news) { left: 220px; right: 320px; } }
-@media (max-width: 1080px) { body { grid-template-columns: 0 minmax(0, 1fr) 320px; } .list { display: none; } :is(.problem, .news) { left: 16px; right: 336px; } }
+@media (max-width: 1240px) { body { --list: 204px; --panel: 304px; } }
+@media (max-width: 1080px) { body { --list: 0px; --panel: 320px; } .list { display: none; } }
 @media (max-width: 1100px) { .modes .i { display: none; } .modes button { padding: 0 12px; } }
 @media (max-width: 860px) {
   body { grid-template: "top" 60px "view" minmax(0, 1fr) / minmax(0, 1fr); }

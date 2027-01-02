@@ -9,6 +9,7 @@ import type { AppGuide } from "./guide/words"
 import { arrive, cover, uncover, working } from "./loading"
 import { currentLook, wear } from "./look"
 import { setUpPointing } from "./pointing"
+import { takeStyles } from "./restyle"
 import { showWhere } from "./show-where"
 
 export type ScreenProps = { args: string[] }
@@ -31,7 +32,7 @@ export function start(app: Studio) {
   document.title = info.name
   addEventListener("keydown", () => (document.documentElement.dataset.input = "keyboard"), true)
   addEventListener("pointerdown", () => delete document.documentElement.dataset.input, true)
-  if (address.has("guide") || address.has("samples")) return openGuide(app, root)
+  if (address.has("guide") || address.has("samples")) { takeStyles(() => {}); return openGuide(app, root) }
 
   /* gray: it's being changed right now, so on the board it stands there as its own gray shapes */
   let slow = false, timer = 0, waits = false, gray = address.has("gray")
@@ -71,6 +72,7 @@ export function start(app: Studio) {
   const height = () => Math.ceil(oneWindow > 1 ? Math.max(oneWindow, page.getBoundingClientRect().height) : document.documentElement.scrollHeight)
   const again = () => { if (waits || gray) shapes() }
 
+  takeStyles(() => { again(); if (still) requestAnimationFrame(() => { tellBoard({ height: height() }); measure() }) })
   fromBoard((m) => {
     if ("slow" in m) { slow = m.slow; seen.clear(); if (!waits) seen.add(location.hash.slice(2)) }
     if (m.spots) { spots = m.spots; measure() }

@@ -1,13 +1,13 @@
 /* Asking right where the thing is: the designer stands on a small box beside the part, and there's a place to type in it */
 import { $, actions, calm, esc, FAST, small } from "./dom.js";
 import { cam, onMove, view } from "./camera.js";
-import { robot } from "./crew.js";
+import { bojanOf, robot } from "./crew.js";
 import { asking, focusWords, onAsk, redrawAsk, send, write } from "./ask.js";
 import { frame as live, onSize, zoomOfLive } from "./live.js";
-import { requestOf, room } from "./room.js";
+import { chatOf, requestOf, room } from "./room.js";
 import { rich } from "./rich.js";
 import { DESIGNER, onView, ui } from "./state.js";
-import { answerTo, DOTS, isSend, markWords, targetLine, typing, UNHEARD } from "./words.js";
+import { answerTo, DOTS, isSend, markWords, targetLine, typing, UNHEARD, whichBojan } from "./words.js";
 
 const box = $("form.box");
 box.setAttribute("aria-label", `Ask ${DESIGNER}`);
@@ -17,15 +17,15 @@ function draw() {
   const on = isOpen(), was = !box.hidden;
   box.hidden = !on; document.body.classList.toggle("boxing", on);
   if (!on) { drawn = box.innerHTML = ""; return; }
-  const { target, sent, kept, unheard, problem } = asking, item = sent && requestOf(sent), busy = ["working", "heard"].includes(item?.state), now = [target.route, target.path, sent, kept, item?.state, item?.now, item?.answer, item?.doing, room.listening, unheard, problem].join("|");
+  const { target, sent, kept, unheard, problem } = asking, item = sent && requestOf(sent), busy = ["working", "heard"].includes(item?.state), now = [target.route, target.path, sent, kept, item?.state, item?.now, item?.answer, item?.doing, item?.chat, room.listening, room.chats.map((c) => c.id + room.items.some((i) => i.chat === c.id && i.state === "working")), asking.chat, unheard, problem].join("|");
   if (now !== drawn) {
     drawn = now;
     const { says, undo } = item ? answerTo(item, item.id) : {}, more = (text) => `<button type="button" data-do="more">${text}</button>`;
-    box.innerHTML = `<span class="stands ${busy ? "paints" : "blinks"}">${robot("bojan", busy ? ["work", "work2"] : ["rest", "blink"])}</span>${targetLine(true)}
+    box.innerHTML = `<span class="stands ${busy ? "paints" : "blinks"}">${robot(bojanOf(chatOf(item?.chat ?? asking.chat).place), busy ? ["work", "work2"] : ["rest", "blink"])}</span>${targetLine(true)}
       ${item ? `<div class="said"><p>${esc(item.words)}</p><div class="says" role="status">${rich(says)}${busy ? DOTS : ""}</div><div class="does">${undo}${more("Ask for something else")}</div></div>`
         : kept ? `<div class="said"><p class="says" role="status">Kept as note ${kept.slice(1)}. It goes into the plan.</p><div class="does">${more("Write something else")}</div></div>`
-        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div class="does">${more("Back to my words")}</div></div>` : `${typing("box")}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
-    if (!item && !unheard && !kept) focusWords(box);
+        : unheard ? `<div class="said"><p role="alert">${UNHEARD}</p><div class="does">${more("Back to my words")}</div></div>` : `${whichBojan()}${typing("box")}${problem ? `<p class="oops" role="alert">${esc(problem)}</p>` : ""}`}`;
+    if (!item && !unheard && !kept && !box.contains(document.activeElement)) focusWords(box);
   } else if (!item && !unheard && !kept) { const field = $("textarea", box); if (field && field.value !== asking.words) { field.value = asking.words; markWords(box); } }
   place();
   if (was || calm.matches) return;

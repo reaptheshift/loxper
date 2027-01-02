@@ -621,6 +621,20 @@ The owner, from an empty folder, as a user would:
 
 **Claude's decisions:** the skeleton of a screen that isn't drawn stands in the app's real frame, and one that's being changed is made from that very screen. A press on it still opens the screen being changed, so nobody is locked out. When nothing is heard of the agent for ten minutes, the screen is shown again.
 
+## Several Bojans, one Studio, and many screens (2026-12-31)
+
+> Is it possible to open different sessions with Boyan, with design agent? [...] just Boyan can have his small helpers that will do different parts in order to speed up the design.
+
+> Is it possible to make it synchronize so we only have one studio open and not have like 50 instances?
+
+> since we have a lot of screens, do you think there is a better way to generate the screens, maybe WebAssembly, etc., for performance increases
+
+**Agreed:** one conversation is one Bojan, three at most, each at work in a copy of his own. And from the notes of the first real test: the app's website is drawn and judged as a job of its own, the sign is recognized at once, and nothing is drawn that the plan doesn't promise.
+
+**Claude's decisions:** both ways at once. Conversations are for wishes that have nothing to do with each other. Helpers are for one big wish, and the agent calls them, so the owner manages nobody. Three at work in all, because more of them wait for each other's shared pieces.
+
+**What was measured** on this Mac with 141 screens: of 20 seconds until all are seen, 14 were Chrome putting layers together and 2.5 were scripts, so not WebAssembly. A new look on all screens took 51 seconds and takes 1.4 now; all screens on the board took 19 and take 6.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

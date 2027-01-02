@@ -63,7 +63,7 @@ export async function startQuestions(project, { port: asked = 0, onClosed = () =
   });
 
   let later = 0;
-  const wallWatcher = fs.watch(path.join(path.resolve(project), "docs"), { recursive: true }, (_, file) => { if (file && !/^(plan|design|constitution|discovery[\\/]questions)([\\/]|$)/.test(file)) return; clearTimeout(later); later = setTimeout(() => lookAtWall() && tell(), 250); });
+  const wallWatcher = fs.watch(path.join(path.resolve(project), "docs"), { recursive: true }, (_, file) => { if (file && (!/^(plan|design|constitution|discovery[\\/]questions)([\\/]|$)/.test(file) || file.includes(".desks"))) return; clearTimeout(later); later = setTimeout(() => lookAtWall() && tell(), 250); });
   wallWatcher.on("error", () => {});
   /* We also look again by ourselves: which task a robot has in its hands shows outside docs/, and the system sometimes forgets to tell about a new file */
   let was = design().is;

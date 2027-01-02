@@ -11,6 +11,7 @@ import { LOOK_FILE, readJson } from "../server/requests.mjs";
 const HELP = `Loxper Studio: answer planning's questions with a tap, and see and shape every screen of an app before it's built.
 
   loxper-studio [folder]          open the app in this project (or in the folder). With no app: the sample
+                                  one Studio for an app: when it's open already, this prints its link and ends
 
 For the agent that draws:
   loxper-studio format            how an app's folder is written, and the parts there are
@@ -35,8 +36,11 @@ For the build (after the yes, in a Next.js app):
 
 For the agent that listens:
   loxper-studio wait              waits until someone asks for something or confirms, prints it and ends
+                                  a request has a desk: a copy of the app's folder where only this change is made. Wait again right away,
+                                  because up to three conversations go at the same time. At a desk: check and pictures with --app <desk>
   loxper-studio say <id> "…"      what it's doing now
-  loxper-studio done <id> "…"     finished, with a short answer
+  loxper-studio done <id> "…"     finished, with a short answer: what changed at the desk comes to the board, when everything builds.
+                                  When somebody else changed the same lines, both versions are in the file at the desk, and you make one
                                   --look '{"button":"key"}' changes the look, --only-words when nothing changed
 
 For the agent that asks (planning's questions, docs/discovery/questions/):
@@ -141,7 +145,11 @@ const COMMANDS = {
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, page.close);
   },
   async open([asked]) {
-    const folder = findApp(opt.app ?? asked), { startServer } = await import("../server/server.mjs"), studio = await startServer(folder, { port: Number(opt.port) || 0 });
+    const folder = findApp(opt.app ?? asked), key = readJson(keyFile(folder), null);
+    /* One Studio for an app. A second one would take the agent away from the page somebody has open */
+    const there = key && (await callStudio(folder, "here").catch((e) => (e.message === "Not found" ? { version: "" } : null)));
+    if (there) { const mine = readJson(path.join(STUDIO, "package.json"), {}).version; return console.log(`Loxper Studio is open already: http://127.0.0.1:${key.port}/${there.version === mine ? "" : `\nIt's an ${there.version ? `other version (${there.version}, this is ${mine})` : "older version"}. To get this one, stop that one first (process ${key.pid}) and start it again.`}`); }
+    const { startServer } = await import("../server/server.mjs"), studio = await startServer(folder, { port: Number(opt.port) || 0 });
     console.log(`Loxper Studio: ${studio.address}${folder === path.join(STUDIO, "sample") ? "\nThere's no app here yet, so this is the sample." : ""}`);
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { studio.close(); process.exit(0); });
   },

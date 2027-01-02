@@ -19,7 +19,7 @@ It opens the app of the project you're in (`docs/design/studio/`) and prints one
 
 1. **Look around.** Arrows go from every button to the screen it opens. Press a screen to use it, expand it to see it alone, and switch on a slow connection to see how it loads.
 2. **Change the look:** colors, letters, corners, and how each part is drawn. Every screen follows at once, in the light and the dark version.
-3. **Point at something and say what you want.** Your agent changes the screen while you watch. Every change can be undone.
+3. **Point at something and say what you want.** Your agent changes the screen while you watch. Every change can be undone. Want several things? Open up to three conversations, and they're made at the same time.
 4. **Read the style guide and confirm it.** That writes the finished parts and styles, and the rule every agent follows from then on.
 
 **Notes** are for what a screen can't say by itself. Point at a part and keep your words there as a note: it goes into the plan ("only managers see this"). The designer leaves notes too, wherever something was assumed. You say yes, or what it should be.

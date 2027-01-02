@@ -27,7 +27,7 @@ Group the steps by task, numbered `T015.1, T015.2, …`, in the order a person w
 
 ## 2. Walk me through it
 
-Send all steps in **one message**: for each, the exact action, where (URL, device, browser), and the expected result. Tell me how to answer: `T015.1 ok`, `T015.2 fail — <what I saw>`, or `all ok`. Then stop and wait.
+Send all steps in **one message**: for each, the exact action, where (URL, device, browser), and the expected result. **When a step needs somebody signed in, the step itself says who:** the test account's email and its password (local test accounts come from the seed, so they may stand in the chat). For any other account, say where its password is, never the password. Find them before you send the steps, and check that signing in with them works. Tell me how to answer: `T015.1 ok`, `T015.2 fail — <what I saw>`, or `all ok`. Then stop and wait.
 
 If I answer only part, record that part and list what's still open.
 

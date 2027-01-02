@@ -4,11 +4,11 @@ import { cam, everything, fly, move, stop, view, zoomAt } from "./camera.js";
 import { icon } from "./icons.js";
 import { app, look, onLook, post, redraw, ui } from "./state.js";
 import { drawNews } from "./news.js";
-import { flowCam, frameOf, frames, lay, renew, rows } from "./frames.js";
+import { flowCam, frameOf, frames, lay, renew, restyle, rows } from "./frames.js";
 import { arrows, showArrows, wires } from "./wires.js";
 import { onBoardKey } from "./hands.js";
-import { expand, frame as live, fullScreen, leave, renewLive, use } from "./live.js";
-import { choose, renewGuide, showGuide } from "./guide.js";
+import { expand, frame as live, fullScreen, leave, renewLive, restyleLive, use } from "./live.js";
+import { choose, renewGuide, restyleGuide, showGuide } from "./guide.js";
 import "./top.js";
 import "./list.js";
 import "./panel.js";
@@ -17,7 +17,7 @@ import "./notes.js";
 import "./box.js";
 import { firstTime, greet, greets } from "./hello.js";
 import { atWork, onRoom, room } from "./room.js";
-import { asking, redrawAsk, write } from "./ask.js";
+import { asking, redrawAsk, wordsFor, write } from "./ask.js";
 import { add, openVoices, voiceNews } from "./voice.js";
 import { renewSamples } from "./samples.js";
 
@@ -60,14 +60,18 @@ onRoom((news) => {
   if (room.problem && !was) appear(problem, { transform: "translateY(8px)" });
   drawNews();
   const now = `${room.drawing} ${!!room.coming.length} ${!!atWork()}`; if (now !== stands) { stands = now; redraw(); }
-  if (news.changed) { renew(news.changed.routes); renewLive(news.changed.routes); if (news.changed.guide) { renewGuide(); renewSamples(); } }
+  if (!news.changed) return;
+  const { routes, guide, styles } = news.changed, stamp = Date.now();
+  renew(routes); renewLive(routes); if (guide) renewGuide();
+  if (styles) { restyle(stamp); restyleLive(stamp); restyleGuide(stamp); }
+  if (guide || styles) renewSamples();
 });
 
 /* The microphone. The panel and the box beside a part share their words, so what's said for one that's closed comes to them. Everything else
    waits in voice.js until its place is there again */
 openVoices({
   voice: () => room.voice ?? { state: "no program" }, waits: () => room.items.some((i) => i.voice && ["asked", "working"].includes(i.state)), setUp: () => post("speaking", {}),
-  land: (place, words) => { if (!["box", "talk"].includes(place)) return false; write(add(asking.words, words)); redrawAsk(); return true; },
+  land: (place, words) => { const chat = place === "box" ? asking.chat : place.startsWith("talk-") ? place.slice(5) : ""; if (!chat) return false; write(add(wordsFor(chat), words), chat); redrawAsk(); return true; },
 });
 onRoom(voiceNews);
 

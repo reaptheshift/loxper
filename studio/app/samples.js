@@ -12,7 +12,7 @@ own.replaceSync(PREVIEW_CSS);
 /* Letters and registered values only work when the whole page knows them, so these two kinds of rules go there */
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, everywhere];
 async function readStyles() {
-  const css = await fetch("/built/app.css").then((r) => r.text());
+  const css = (await Promise.all(["fonts", "app"].map((name) => fetch(`/built/${name}.css`).then((r) => r.text())))).join("\n");
   everywhere.replaceSync((css.match(/@(font-face|property[^{]*)\s*\{[^}]*\}/g) ?? []).join("\n"));
   parts.replaceSync(css.replaceAll(":root", ".root"));
 }

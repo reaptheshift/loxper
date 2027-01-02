@@ -23,6 +23,8 @@ server/                 the local server, plain Node
   changed.mjs           which screens a save really changed. Only those load again
   coming.mjs            which file a screen is drawn in, and which screens aren't drawn yet (`<Coming>`)
   requests.mjs          what was asked, done and undone. Kept in the computer's temporary folder
+  desks.mjs             every request's desk: a copy of the app's folder, in docs/design/.desks/ (git never sees it)
+  merge.mjs             puts two changes of one file together, and says where only a person or an agent can
   notes.mjs             the notes on the screens, the designer's and the owner's (notes.json in the app's folder)
   browser.mjs           the Chrome, Edge or Chromium that's already here, driven without any package
   screens.mjs           pictures of the screens, and trying every screen and link
@@ -65,6 +67,9 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **A yes is a button** (2026-12-29): the plan, the tasks, the design, the build. Every press answers where it was pressed.
 - **A screen that isn't drawn yet, or is being changed, is a skeleton** (2026-12-29): in the app's own look and frame, never a general gray box. Half a screen is never shown.
 - **Everybody sees when Bojan draws** (2026-12-29), and the design isn't opened before it's finished. He keeps his colors, also next to the app.
+- **Several Bojans** (2026-12-31): one conversation is one Bojan, three at most, side by side, each in his own color and seen on the screen he's changing. Helpers inside one conversation are the agent's business; the page doesn't show them.
+- **Every change is made at a desk** (2026-12-31), and reaches the board only when it's finished and everything builds. Lines two of them changed are never decided by a program. One undo takes back one change.
+- **One Studio for an app** (2026-12-31).
 - **The agent only listens while Studio is open,** changes only the app's folder, and every change can be undone.
 
 ## Rules
@@ -75,6 +80,9 @@ examples/jeti/          Jeti, the owner's app. Only on their computer (ignored b
 - **The build is started in auto mode** (the owner, 2026-12-29), so nobody is asked before every step, and never with `bypassPermissions`. Studio never accepts a folder's trust question for somebody, and never reads an env file.
 - **The helper in `ask-ai.mjs` only reads:** five tools, no env files, no servers or hooks of the person's own. Never give it a tool that writes or runs something. No test talks to the real Claude Code (`LOXPER_CLAUDE` in `test/help.mjs`).
 - **Nothing blinks.** What's seen stays until the new one is painted over it: never set the `src` of a frame somebody looks at, and never put the same HTML there twice. A save loads only the screens it changed (`changed.mjs`). `test/coming.test.mjs` watches every picture the browser paints.
+- **An agent that knows no desks still works:** it changes the board's folder and says `done`. `test/several.test.mjs` tries it. Projects with an older workflow get a newer Studio by themselves.
+- **New styles load no screen again** (`frame/restyle.ts`): the fonts are in a file of their own, so they don't blink either.
+- **Speed:** with a hundred screens and more, the time goes to Chrome putting the layers together, not to scripts, so WebAssembly has nothing to win. Fewer layers and fewer screens loading again is what helps. Memory is the next limit: about 2.9 GB with 141 screens open at once.
 - **A new sentence on the questions' page** goes into both languages in `app/questions/words.js`; a test compares them.
 - **`compare` never forgives a difference to get to green.** It leaves out only what Chrome draws differently by itself (a quarter of a pixel at the edge of a letter). After a change in it, plant a few mistakes in the app (1 px, a paler color, one word) and see it find them all.
 - **Nothing about one app outside its folder.** Try every change on both apps, and on Jeti where it exists: Stalls is dark, Bisque draws its own thing in every screen, Jeti is light with photographs.

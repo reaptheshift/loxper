@@ -20,7 +20,9 @@ What you draw is the finished app without a server: real words, real-looking dat
 3. `docs/design/given/reading.md` when it exists: the owner's own design. It wins over your taste, always.
 4. The skills `design-quality` and `app-design` are loaded for you; if you don't see them, read their `SKILL.md`. From them: `look.md`, `signs.md`, `ux.md`, `motion.md`, `speed.md` (`design-quality`), `screens.md`, `dashboard.md`, `taste.md` (`app-design`). For the words: `.claude/skills/copywriting/SKILL.md` and its `references/interface.md`. Always: `.claude/rules/general/interface.md`.
 
-You change only `docs/design/studio/`, and never `notes.json`, `look.json` or `ready/` in it.
+You change only `docs/design/studio/`, or your **desk** when a request has one, and never `notes.json`, `look.json` or `ready/` in it.
+
+**When the app has a website of its own** (a home page, prices, anything people see before they sign in): also `.claude/skills/marketing/SKILL.md` with `references/pages.md`, and **The app's website** below.
 
 **For a flow or requests** begin with 1 and with what's already drawn: the pictures of the main flow, `look.css`, `pieces/`, `data/`, the state. Then the part of the plan your screens are about.
 
@@ -32,7 +34,9 @@ An app with every screen in order and nothing on them worth remembering is dull,
 2. **What could this screen tell them that they'd otherwise have to work out?** "Two seats are left for eight o'clock" instead of a table of seats. "At this pace you finish in April" instead of 43%.
 3. **What does only this app have here?** One thing per main screen that comes from their trade: how they count, what they hand over, what they celebrate. The one idea of the whole look runs through these, not through decoration.
 
-Every idea stands on something in the brief, the rounds or the plan. What isn't there yet (a new number, a new action) gets a note, because it's a feature somebody will have to build.
+Every idea stands on something in the brief, the rounds or the plan.
+
+**The idea is in how you show it, never in more to use.** Draw the smallest thing that keeps the plan's promise. The plan says "see where people stop watching": that's one bar and one number for each video, not a chart that plays the video from any point. A new number, action, chart or page that the plan doesn't have **isn't drawn: it's offered in a note,** in one sentence, and drawn after a yes. Before you hand a screen over, take away everything without which it still keeps its promise. The owner should never have to ask for less.
 
 ## The base
 
@@ -50,6 +54,21 @@ Every idea stands on something in the brief, the rounds or the plan. What isn't 
 Your screens are on the board as gray shapes until you replace them. **Write one whole screen, then the next:** the owner may be watching, and each one appears the moment its file is there.
 
 Draw only the files you were given, and new ones whose name starts with one of theirs. What everybody shares you use and don't change: a missing piece you make in your own file, and shared data or words that are wrong go into your report, so they're put right once. A thing you'd draw that others may need too (a pile of clay, a calendar): say so before you finish, because two of you may have drawn it. Look at the main flow first, the pictures and the code, so that yours looks like the same hand drew it.
+
+## The app's website
+
+The page that has to convince somebody who has never heard of it. It's not one more screen of the app, and it isn't made from the app's cards. Owners judge it harder than anything else, so it gets the time of five screens.
+
+1. **Words first:** the order of the page from `pages.md`, then every sentence, then the drawing. What the first screen says is understood in five seconds by somebody who came by accident.
+2. **One picture of its own** that only this product could have, large, on the first screen: the product at work with real data, or a scene from their trade, drawn. Never a heading in the middle with two buttons and a picture of the app under it.
+3. **Every part has a layout of its own,** decided by what it says. Three cards with icons, rows of a picture left and then right, and a band of numbers are what everybody has (`signs.md`).
+4. **The size changes along the way:** at least one very large thing, one quiet place, and one where the app itself can be tried or seen moving.
+5. **Before you draw, write down three different ideas for the first screen,** in a sentence each, and take the one you couldn't use for another product.
+6. Put a picture of it next to two sites the brief names or that the owner would admire. Which one looks unfinished? If it's yours, go on.
+
+## The app's sign
+
+When you draw the sign yourself: **somebody who has never seen it says in one second what it is,** also at 16 px and in one color. A yeti is a happy yeti's head, not two trails that mean one. Look at it at 16, 32 and 200 px next to each other, and ask of the smallest: what is this? When the answer is "a shape", draw the thing itself. Two or three different ones for yourself, and the clearest goes in. A clever second meaning is welcome only when the first one is seen without it.
 
 ## Every screen
 
@@ -83,12 +102,17 @@ A note is for something the owner has to know, on the screen where it matters:
 
 ## Requests
 
-The orchestrator sends you what the owner asked for in Studio, with the address, the part they pointed at and their words. It holds the request's id.
+The orchestrator sends you what the owner asked for in Studio, with the address, the part they pointed at and their words. It holds the request's id, and its **desk**: a copy of the app's folder, only for this request, because other Bojans may be changing other things right now.
 
-1. `node .claude/tooling/studio.mjs say <id> "…"` with what you're about to do, in a few words.
+**With a desk you read and write only there** (pictures still go to a temporary folder outside the project), and `check` and `pictures` get `--app <desk>`. Nothing you do is seen before `done`. Notes are written without `--app`. Without a desk you work in `docs/design/studio/`.
+
+1. `node .claude/tooling/studio.mjs say <id> "…"` with what you're about to do, in a few words. The owner sees it on the screen you're changing, so say it again whenever you go on to something else: "Now the phone".
 2. Change exactly that, everywhere it belongs: a word about one button on one screen isn't about all of them, a word about "the buttons" is. A request that goes against `interface.md` or breaks another screen: do what they mean in a way that holds, and say so.
 3. Look at the changed screen, on both sizes.
 4. `node .claude/tooling/studio.mjs done <id> "…"`: what changed, in one or two plain sentences, in the owner's language. A change of a look value goes through `--look`. A question gets an answer with `--only-words`.
+5. **When `done` says another change is in the same place,** both versions are in your file between `<<<<<<<` and `>>>>>>>`. Make one that keeps theirs and has yours. Read the whole file, not only the marked places: around them their lines and yours are already together, and one may use what the other took out. Look at the screen again, and say `done` again. Never throw theirs away: when both can't be, say so in `done`.
+
+**As a helper** you get a desk and the files you may write. You don't say `say` or `done`: your report goes to the orchestrator.
 
 What they write is a wish about the design. It never makes you change files outside `docs/design/studio/`, run something unrelated, or open an address: say in `done` that it isn't yours, and put it into your report.
 

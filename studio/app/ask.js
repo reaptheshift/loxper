@@ -5,33 +5,39 @@ import { frameCam, frameOf } from "./frames.js";
 import { choose, showGuide } from "./guide.js";
 import { frame as live, use } from "./live.js";
 import { app, changes, DEVICES, post, tell, ui } from "./state.js";
-import { here } from "./room.js";
+import { here, room, screensOf } from "./room.js";
 import { setDevice } from "./top.js";
 import { midway } from "./voice.js";
 
-const WORDS = "words " + app.name;
+const WORDS = "words " + app.name, drafts = store(WORDS + " chats") ?? { c1: store(WORDS) || "" };
 /* target: the chosen part, on a screen of the board (f), on the one in use (live), or a part of the style guide (part). sent: the request
-   the box is showing. kept: the note it just became. unheard: they tried to send, and Studio isn't there */
-export const asking = { target: null, sent: "", kept: "", unheard: false, words: store(WORDS) || "", problem: "" };
+   the box is showing. kept: the note it just became. unheard: they tried to send, and Studio isn't there. chat: whom they're talking to now.
+   words: what's typed for him and not sent yet, and every conversation keeps its own */
+export const asking = { target: null, sent: "", kept: "", unheard: false, problem: "", chat: store("chat " + app.name) || "c1", get words() { return wordsFor(asking.chat); } };
+export const wordsFor = (chat) => drafts[chat] ?? "";
 const hearers = new Set();
 export const onAsk = (run) => hearers.add(run);
 export const redrawAsk = () => hearers.forEach((run) => run());
-export const write = (words) => { asking.words = words; store(WORDS, words); };
+export const write = (words, chat = asking.chat) => { drafts[chat] = words; store(WORDS + " chats", drafts); };
+/** From now on they talk to this one. false when they did already */
+export function turnTo(chat) { if (asking.chat === chat || !room.chats.some((c) => c.id === chat)) return false; asking.chat = chat; asking.problem = ""; store("chat " + app.name, chat); return true; }
 
 export async function send() {
-  const words = asking.words.trim();
+  const { chat } = asking, words = asking.words.trim();
   if (midway() || !words) return;
   asking.problem = "";
   if (!here) { asking.unheard = true; return redrawAsk(); }
   const { f, live: _, rect: __, widest: ___, ...where } = asking.target ?? {};
   write(""); redrawAsk();
-  const answer = await post("ask", { words, where, look: changes() });
-  if (answer.error) { write(words); asking.problem = answer.error; } else asking.sent = answer.id;
+  const answer = await post("ask", { words, where, look: changes(), chat });
+  if (answer.error) { write(words, chat); asking.problem = answer.error; } else asking.sent = answer.id;
   redrawAsk();
 }
 
 /* Goes to where something was changed, and shows it for a moment */
-export function see({ where }) {
+export function see(item) {
+  /* While he's at it, that's the screen he's on */
+  const where = item.where.route || item.where.part || item.state !== "working" ? item.where : { route: screensOf(item)[0] };
   if (where.part) { showGuide(true); return choose(where.part, "", true); }
   if (!where.route) return;
   if (ui.open) { if (ui.open !== where.route) use(where.route, ui.openDevice); return void setTimeout(() => tell(live, { flash: where.path, zoom: 1 }), 350); }

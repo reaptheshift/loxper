@@ -2,6 +2,14 @@
 
 What changed in each version of `loxper-studio`.
 
+## Unreleased
+
+- **Up to three Bojans at once.** Open another conversation next to the first and ask for something else: each has a Bojan of its own, in his own color, and they work at the same time. A wish that waits can be given to another one with a press. You see each of them on the screen he's changing, with what he's doing.
+- **Nobody spoils anybody's work.** Every change is made in a copy and comes to the board only when it's finished and everything still opens. Two changes on one screen are put together, and each can be undone alone.
+- **One Studio for an app.** Starting it a second time gives you the link of the one that's open. Before, the second one took the agent away from the first, and nothing on that page got an answer anymore.
+- **Large apps are much faster.** With 141 screens, a new color or space is on all of them in 1.4 seconds instead of 51, and all of them are on the board in 6 instead of 19. No screen loads again for it, so what you opened or typed stays.
+- For agents: `wait` gives every request a `desk`, and is started again right away. An agent that doesn't know about desks works as before, one request at a time.
+
 ## 0.2.2 · 2026-12-29
 
 - **You see what's still to come.** A screen that isn't drawn yet stands on the board in gray, in your app's own colors and with its real bars, and comes up by itself when it's drawn. A screen that's being changed turns gray until the change is in. The planning page shows which screens are drawn, and nothing can be confirmed before they all are.

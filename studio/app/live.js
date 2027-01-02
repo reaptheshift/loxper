@@ -50,6 +50,7 @@ export function renewLive(routes) {
   if (!stale.has(ui.open)) return;
   drop(); next = frame.cloneNode(false); nextIs = ui.open; next.src = frameAddress(ui.open, `v=${Date.now()}&`); next.className = "next"; frame.after(next);
 }
+export const restyleLive = (stamp) => { if (!frame) return; for (const one of [frame, next]) if (one) tell(one, { styles: stamp }); };
 function takeOver() {
   const old = frame, had = document.activeElement === old;
   next.contentWindow.scrollTo(0, old.contentWindow.scrollY);
