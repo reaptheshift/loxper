@@ -2,9 +2,9 @@
 
 What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.7.3 · 2027-01-02
 
-- **Several Bojans at once.** Ask for different things in up to three conversations in Studio, and they're made at the same time. A big wish in one conversation is shared out among helpers by your agent. Needs the next `loxper-studio`; with an older one it goes one by one, as before.
+- **Several Bojans at once.** Ask for different things in up to three conversations in Studio, and they're made at the same time. A big wish in one conversation is shared out among helpers by your agent. Needs `loxper-studio` 0.2.3; with an older one it goes one by one, as before.
 - **Your app's website gets the time it deserves.** The page that has to convince somebody is written first, then drawn with an idea and layouts of its own, and judged apart from the app's screens.
 - **A sign people recognize.** When Bojan draws your sign, somebody who has never seen it has to say in one second what it is, also when it's tiny.
 - **Only what the plan promises.** Bojan draws the simplest version of it. Anything more is offered in a note, and drawn after your yes.

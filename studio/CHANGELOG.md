@@ -2,7 +2,7 @@
 
 What changed in each version of `loxper-studio`.
 
-## Unreleased
+## 0.2.3 · 2027-01-02
 
 - **Up to three Bojans at once.** Open another conversation next to the first and ask for something else: each has a Bojan of its own, in his own color, and they work at the same time. A wish that waits can be given to another one with a press. You see each of them on the screen he's changing, with what he's doing.
 - **Nobody spoils anybody's work.** Every change is made in a copy and comes to the board only when it's finished and everything still opens. Two changes on one screen are put together, and each can be undone alone.
