@@ -12,6 +12,7 @@ const GIT_ENV = {
   LOXPER_SKIP_UPDATE_CHECK: "1",
   // GitHub's machines set CI, which turns colors on even where nobody looks.
   NO_COLOR: "1",
+  FORCE_COLOR: undefined, // a real terminal sets it (npm publish), and with both of them Node prints a warning in English
   // Never the real VS Code: a test that needs one names a fake.
   LOXPER_VSCODE: "none",
   // Never the owner's own collection of builds.

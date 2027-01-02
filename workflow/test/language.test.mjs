@@ -19,6 +19,7 @@ const ENV = {
   LOXPER_SKIP_UPDATE_CHECK: "1",
   LOXPER_VSCODE: "none",
   NO_COLOR: "1",
+  FORCE_COLOR: undefined, // a real terminal sets it (npm publish), and with both of them Node prints a warning in English
   GIT_AUTHOR_NAME: "Loxper test",
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Loxper test",
