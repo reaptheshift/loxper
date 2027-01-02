@@ -8,6 +8,9 @@ What changed in each version of `loxper-studio`.
 - **Nobody spoils anybody's work.** Every change is made in a copy and comes to the board only when it's finished and everything still opens. Two changes on one screen are put together, and each can be undone alone.
 - **One Studio for an app.** Starting it a second time gives you the link of the one that's open. Before, the second one took the agent away from the first, and nothing on that page got an answer anymore.
 - **Large apps are much faster.** With 141 screens, a new color or space is on all of them in 1.4 seconds instead of 51, and all of them are on the board in 6 instead of 19. No screen loads again for it, so what you opened or typed stays.
+- **The board doesn't flicker or stay empty, however many screens there are.** From a distance it shows a picture of every screen, and the real one comes in when you get closer, point at something or ask for a change. With 137 screens everything is there in half a second instead of four and a half, and moving over the board never shows an empty place. Studio takes the pictures by itself, with the Chrome, Edge or Chromium that's already on your computer. They stay on it, and without one of these the board works as before.
+- **You see every screen that's being changed,** also when you asked for it in the terminal and not in Studio, and also on a screen you've opened.
+- **Fixed:** a page with a list as tall as the window grew by itself on the board. Window units (`100vh`) now mean one window there, as in the real app. And on some screens the gray shapes of loading disappeared too early.
 - For agents: `wait` gives every request a `desk`, and is started again right away. An agent that doesn't know about desks works as before, one request at a time.
 
 ## 0.2.2 · 2026-12-29

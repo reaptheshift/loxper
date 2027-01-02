@@ -4,7 +4,8 @@ import { cam, everything, fly, move, stop, view, zoomAt } from "./camera.js";
 import { icon } from "./icons.js";
 import { app, look, onLook, post, redraw, ui } from "./state.js";
 import { drawNews } from "./news.js";
-import { flowCam, frameOf, frames, lay, renew, restyle, rows } from "./frames.js";
+import { flowCam, frameOf, frames, isThere, lay, renew, restyle, rows } from "./frames.js";
+import { hasPictures, isFine } from "./pictures.js";
 import { arrows, showArrows, wires } from "./wires.js";
 import { onBoardKey } from "./hands.js";
 import { expand, frame as live, fullScreen, leave, renewLive, restyleLive, use } from "./live.js";
@@ -89,4 +90,4 @@ function wearLook() { $(".world").classList.toggle("night", look.dark); document
 let sizing = 0;
 addEventListener("resize", () => { cancelAnimationFrame(sizing); sizing = requestAnimationFrame(() => { stop(); move(cam); redraw(); }); });
 /* For the tests, and for whoever wants to look inside from the browser's console */
-window.studio = { ui, cam, look, frames, wires, frameOf, live: () => live };
+window.studio = { ui, cam, look, frames, wires, frameOf, isThere, hasPictures, isFine, live: () => live };

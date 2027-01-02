@@ -12,6 +12,7 @@ import { confirmGuide } from "./confirm.mjs";
 import { answer, bodyOf, bytesOf, dropKey, isAgent, json, openPages, send, sendFile, serve, TYPES, writeKey } from "./http.mjs";
 import { addNote, answerNote, dropNote, NOTES_FILE, openNotes, readNotes } from "./notes.mjs";
 import { openDesks } from "./desks.mjs";
+import { openShots } from "./shots.mjs";
 import { LOOK_FILE, openRequests, QUIET, readJson } from "./requests.mjs";
 import { openVoice, TEN_MINUTES } from "./voice.mjs";
 
@@ -37,6 +38,18 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     requests.alive(id); const mine = touched.get(id) ?? touched.set(id, new Set()).get(id), had = mine.size;
     try { drawnIn(at, readApp(at), name).forEach((r) => mine.add(r)); } catch { /* studio.json is being written */ } if (mine.size > had) tell();
   };
+  /* Written right on the board, without a request: somebody asked in the terminal, or he's drawing. Whoever looks sees which screen it is, for as
+     long as he may still be at it */
+  const written = new Map(), WHILE = 30000; let ends = 0;
+  const wrote = (name) => {
+    if (Date.now() < quietUntil || requests.working().length) return;
+    try { const had = written.size; for (const r of drawnIn(folder, readApp(folder), name.split(path.sep).join("/"))) written.set(r, Date.now()); if (written.size > had) tell(); } catch { /* studio.json is being written */ }
+  };
+  const writing = () => {
+    const left = []; for (const [r, t] of written) if (Date.now() - t < WHILE) left.push(t); else written.delete(r);
+    clearTimeout(ends); if (left.length) { ends = setTimeout(() => tell(), Math.min(...left) + WHILE - Date.now() + 50); ends.unref(); }
+    return [...written.keys()];
+  };
   /* Where everybody is: { today: "r7" } */
   const places = () => {
     const now = requests.working().filter((i) => i.heard + QUIET > Date.now()), at = {}; for (const id of touched.keys()) if (!now.some((i) => i.id === id)) touched.delete(id);
@@ -45,11 +58,13 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     for (const i of now) for (const route of [i.where.route, ...(touched.get(i.id) ?? [])]) if (route) at[route] ??= i.id;
     return at;
   };
-  const state = (more) => ({ ...requests.state(), drawing: drawing(), coming, ...((at) => ({ works: Object.keys(at), at }))(places()), talks: !!helper?.can(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
+  const state = (more) => ({ ...requests.state(), drawing: drawing(), writing: writing(), coming, ...((at) => ({ works: Object.keys(at), at }))(places()), talks: !!helper?.can(), problem, inProject: !!projectOf(folder), notes: readNotes(folder), voice: voice.state(), ...more });
   const pages = openPages(state), tell = pages.tell;
+  /* The pictures the board shows from a distance. The look is read from where it's kept, so they're always of the one everybody sees */
+  const shots = agents ? openShots(folder, { look: () => kept().changed, send: (what) => pages.send("shots", what) }) : null;
 
   /* A mistake in a file never empties the board: the last good version stays, and the page says what's wrong */
-  const build = () => (building = (building ?? Promise.resolve()).then(async () => { try { const app = readApp(folder); changes.begins(); const made = await bundle(folder); ({ files: built, uses } = made); coming = comingIn(folder, app); changes.built(app, made); problem = ""; } catch (e) { problem = e.message; } }));
+  const build = () => (building = (building ?? Promise.resolve()).then(async () => { try { const app = readApp(folder); changes.begins(); const made = await bundle(folder); ({ files: built, uses } = made); coming = comingIn(folder, app); changes.built(app, made); shots?.built(app, made, changes.prints()); problem = ""; } catch (e) { problem = e.message; } }));
   await build();
   /* The look isn't kept in the browser, so everyone who opens this app's Studio sees the same one, also an agent */
   const lookFile = path.join(folder, LOOK_FILE), plain = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
@@ -60,7 +75,7 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (name === NOTES_FILE) return void tell();
     if (!name || name === LOOK_FILE || /(^|[\\/])(\.|(ready|node_modules)([\\/]|$))/.test(name)) return;
     /* The system also tells about what happened just before we started, and about folders */
-    if (TYPED.test(name) && fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > started) { const alone = requests.working().filter((i) => !touched.get(i.id)?.size || !desks?.has(i.id)); drawn(); for (const i of alone) touch(i.id, name); }
+    if (TYPED.test(name) && fs.statSync(path.join(folder, name), { throwIfNoEntry: false })?.mtimeMs > started) { const alone = requests.working().filter((i) => !touched.get(i.id)?.size || !desks?.has(i.id)); drawn(); wrote(name); for (const i of alone) touch(i.id, name); }
     clearTimeout(soon); soon = setTimeout(() => build().then(() => tell({ changed: changes.take() })), 120);
   });
 
@@ -90,7 +105,8 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     const body = await bodyOf(req);
     if (way === "model") { voice.download(); return json(res, { ok: true }); }
     if (way === "speaking") return requests.state().items.some((i) => i.voice && ["asked", "working"].includes(i.state)) ? json(res, { ok: true }) : answer(res, requests.ask({ words: "I'd like to speak instead of typing.", voice: true, next: "See what's missing on this computer: loxper-studio ask voice. Say in the chat what would be installed and with which command, and install it only after a yes. Then: loxper-studio done <id> \"…\" --only-words" }));
-    if (way === "look") return answer(res, plain(body.changed) ? keep({ changed: body.changed }) : { error: "There's no look in it" });
+    if (way === "look") { const did = plain(body.changed) ? keep({ changed: body.changed }) : { error: "There's no look in it" }; shots?.lookChanged(); return answer(res, did); }
+    if (way === "shots") return json(res, shots?.ask(body) ?? { on: false });
     if (way === "ask") return answer(res, requests.ask({ words: body.words, where: body.where, html: body.html, look: body.look, chat: body.chat }));
     if (way === "chat") return answer(res, body.close ? requests.closeChat(body.close) : requests.openChat());
     if (way === "another") return answer(res, requests.toAnother(body.id));
@@ -122,12 +138,13 @@ export async function startServer(folder, { port: asked = 0, quiet = false, agen
     if (note?.answer) requests.ask({ now: true, words: `About your note “${note.words}”: ${note.answer}`, look, where: { route: note.route, screen: readApp(folder).flows.flatMap((f) => f.screens).find(([r]) => r === note.route)?.[1], device: "Desktop", name: note.name || "The whole screen", text: note.text, path: note.at } });
     return result;
   };
-  const file = (req, res, name) => { const ready = built.get(name); ready ? send(req, res, path.extname(name), ready) : sendFile(req, res, name, PLACES(folder)); };
+  const file = (req, res, name) => { const ready = built.get(name) ?? shots?.file(name); ready ? send(req, res, path.extname(name), ready) : sendFile(req, res, name, PLACES(folder)); };
 
   const server = await serve({ agent, page, file }, asked);
+  shots?.opened(server.address);
   /* One that only takes pictures or checks doesn't answer the agent, and leaves the key of the one people look at alone */
   if (agents) writeKey(folder, { port: server.port, token });
   if (problem && !quiet) console.error(problem);
-  const close = () => { clearTimeout(settles); clearTimeout(fades); helper?.close(); requests.close(); pages.close(); watcher.close(); server.close(); dropKey(folder); };
+  const close = () => { clearTimeout(settles); clearTimeout(fades); clearTimeout(ends); shots?.close(); helper?.close(); requests.close(); pages.close(); watcher.close(); server.close(); dropKey(folder); };
   return { port: server.port, close, address: server.address, problem: () => problem };
 }

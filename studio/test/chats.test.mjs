@@ -9,6 +9,8 @@ import { keyFile } from "../server/http.mjs";
 import { startServer } from "../server/server.mjs";
 import { browserOf, cleanUp, projectWith, STUDIO } from "./help.mjs";
 
+/* The board as it is on a computer without Chrome: every screen is the real one. With pictures: pictures.test.mjs */
+process.env.LOXPER_BROWSER = "no-browser-here";
 const chromium = browserOf(), skip = !chromium && "set LOXPER_PLAYWRIGHT", BIN = join(STUDIO, "bin", "loxper-studio.mjs"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 after(cleanUp);
 

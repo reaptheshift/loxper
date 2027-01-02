@@ -33,6 +33,8 @@ export function openPages(state) {
   return {
     add(req, res) { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${JSON.stringify(state())}\n\n`); pages.add(res); req.on("close", () => pages.delete(res)); },
     tell(more) { const line = `data: ${JSON.stringify(state(more))}\n\n`; for (const page of pages) page.write(line); },
+    /* Something of its own, that doesn't say again how everything stands */
+    send(name, what) { const line = `event: ${name}\ndata: ${JSON.stringify(what)}\n\n`; for (const page of pages) page.write(line); },
     close: () => clearInterval(alive),
   };
 }

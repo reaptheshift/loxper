@@ -1,7 +1,7 @@
 /* Pointing at what should change. The screen itself draws the outline around the part, because only it knows where the part is */
 import { actions, small } from "./dom.js";
 import { cam, fly, onRest, view } from "./camera.js";
-import { askCam, frames, keepAlive } from "./frames.js";
+import { askCam, frames, keepAlive, withReal } from "./frames.js";
 import { isDragging, wasDragged } from "./hands.js";
 import { frame as live, onLeave } from "./live.js";
 import { BITS, SWATCHES } from "/look/parts.mjs";
@@ -16,11 +16,14 @@ const frameAt = (el) => el.closest?.(".frame")?.f;
 
 /* ---- The part under the mouse ---- */
 let soon = 0, last = null;
+/* From a distance it's a picture. The real screen comes when the mouse rests on it, and then it knows its parts */
+let reaching = 0;
+const reach = (f) => { clearTimeout(reaching); reaching = setTimeout(() => { if (ui.pointing && last?.[0] === f) withReal(f, () => { if (ui.pointing && last?.[0] === f) { f.aimed = true; tell(f.frame, { aim: inside(f, last[1]), zoom: cam.z }); } }); }, 80); };
 const stopAiming = (but) => frames.forEach((f) => { if (f.aimed && f !== but) { tell(f.frame, { aim: null }); f.aimed = false; } });
 view.addEventListener("pointermove", (e) => {
   if (!ui.pointing || isDragging() || e.pointerType !== "mouse") return;
   last = [frameAt(e.target), e];
-  soon ||= requestAnimationFrame(() => { soon = 0; const [f, at] = last; stopAiming(f); if (ui.pointing && f?.state === "ready") { f.aimed = true; tell(f.frame, { aim: inside(f, at), zoom: cam.z }); } });
+  soon ||= requestAnimationFrame(() => { soon = 0; const [f, at] = last; stopAiming(f); if (ui.pointing && f && f.state !== "ready") return reach(f); if (ui.pointing && f) { f.aimed = true; tell(f.frame, { aim: inside(f, at), zoom: cam.z }); } });
 });
 view.addEventListener("pointerleave", () => stopAiming());
 
@@ -29,10 +32,10 @@ let from = null;
 const frameOfTarget = () => (asking.target?.live ? live : asking.target?.f?.frame);
 function forget() { tell(frameOfTarget(), { unpick: 1 }); Object.assign(asking, { target: null, sent: "", kept: "", unheard: false }); }
 export function dropTarget() { forget(); redrawAsk(); }
-const pick = (f, message) => { if (asking.target?.f && asking.target.f !== f) tell(asking.target.f.frame, { unpick: 1 }); from = f; tell(f.frame, { ...message, zoom: cam.z }); };
+const pick = (f, message) => { if (asking.target?.f && asking.target.f !== f) tell(asking.target.f.frame, { unpick: 1 }); from = f; withReal(f, () => { if (from === f) tell(f.frame, { ...message, zoom: cam.z }); }); };
 view.addEventListener("click", (e) => {
   const f = ui.pointing && !wasDragged() && e.target.closest(".cover") && frameAt(e.target);
-  if (f?.state === "ready") pick(f, e.detail ? { pick: inside(f, e) } : { whole: 1 });
+  if (f) pick(f, e.detail ? { pick: inside(f, e) } : { whole: 1 });
 });
 hear((m, source) => {
   if (m.stopPointing && ui.pointing) return actions.point();

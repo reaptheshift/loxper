@@ -635,6 +635,20 @@ The owner, from an empty folder, as a user would:
 
 **What was measured** on this Mac with 141 screens: of 20 seconds until all are seen, 14 were Chrome putting layers together and 2.5 were scripts, so not WebAssembly. A new look on all screens took 51 seconds and takes 1.4 now; all screens on the board took 19 and take 6.
 
+## Pictures from a distance (2027-01-02)
+
+> Why does flickering happen? [...] How does Figma actually work with hundreds of screens without any problem?
+
+> when Bojan is working on some screen or chaging it, that screen needs to have loading in progress state.
+
+> In order to avoid this [the small jump from the picture to the real page], we need to have some tactic in avoiding this.
+
+**Why it flickered:** every screen is a running page, and a browser can't keep a hundred of them painted. Figma draws one picture out of its own data; an app's real screens can't be drawn that way, but a picture of them can.
+
+**Against the jump:** the same page, size and browser, without loss, compared pixel for pixel. All 184 (three apps, laptop and phone) came out the same to the eye. The comparing also found four mistakes that weren't there every time: `100vh` grew with the frame, one screen's data was seen in the next one's picture, a list jumped to its top while it was photographed, and an older answer came after newer news.
+
+**What was measured** with 137 screens on this Mac: all seen in 0.4 s instead of 4.5, no empty places while moving instead of about 4% of the moments, the longest stop 18 ms instead of 67, and about 670 MB of memory instead of 2000. The price: a new color reaches the faraway screens in 8 to 14 s instead of 0.7.
+
 ## To settle in the next session (all settled, see above)
 
 1. **When the builder opens.** Suggested: after the map of screens (answer 11), because the map says what their main screen shows. The builder's last screen then says that the plan is being made with this look.

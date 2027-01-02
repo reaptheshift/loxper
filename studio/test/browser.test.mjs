@@ -61,7 +61,7 @@ test("the notes: a yes, a correction the designer gets as a request, and a note 
     await page.locator(".top [data-do=notes]").click(); await page.locator('[data-do="noteYes:n1"]').click(); await page.locator('[data-do="noteFix:n2"]').click();
     await page.locator(".notes textarea").fill("He does, for tonight."); await page.locator(".notes .fix .main").click(); await page.waitForFunction(() => !document.querySelector('[data-do^="noteYes"]'));
     await page.evaluate(() => document.querySelector('[data-do="go:now"]').click()); await page.waitForTimeout(600); await page.evaluate(() => document.querySelector('[data-do="talk"]').click());
-    await page.locator('.frame.ready .cover[aria-label^="Use: What\'s on"]').first().click({ position: { x: 120, y: 120 } }); await page.locator("form.box textarea").fill("Only on weekends."); await page.locator("form.box .keep").click(); await page.locator("form.box .says").waitFor();
+    await page.locator('.frame:is(.ready, :has(.shot)) .cover[aria-label^="Use: What\'s on"]').first().click({ position: { x: 120, y: 120 } }); await page.locator("form.box textarea").fill("Only on weekends."); await page.locator("form.box .keep").click(); await page.locator("form.box .says").waitFor();
   }), undefined);
   assert.equal(read("agreed")[0].id, "n1"); assert.equal(read("corrected")[0].answer, "He does, for tonight."); assert.deepEqual(read("kept").map((n) => [n.by, n.route, n.words]), [["owner", "now", "Only on weekends."]]);
 });

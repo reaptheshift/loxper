@@ -78,8 +78,8 @@ async function opened(browser, address, { route, night, first: size }, app) {
   } catch (e) { await tab.close(); throw e; }
 }
 async function shot(tab, { width, height }, under) {
-  /* A field that opens with the cursor in it blinks, so the cursor leaves it, in both */
-  await tab.resize(height, width); await tab.run(`document.activeElement?.blur(); document.documentElement.style.setProperty("--one-window", "${height}px"); scrollTo(0, 0); ${SETTLED}`);
+  /* A field that opens with the cursor in it blinks, so the cursor leaves it, in both. And both measure by the browser's window: the app knows no other */
+  await tab.resize(height, width); await tab.run(`document.activeElement?.blur(); document.documentElement.style.removeProperty("--one-vh"); document.documentElement.style.setProperty("--one-window", "${height}px"); scrollTo(0, 0); ${SETTLED}`);
   const tall = under ? height : await tab.run(`Math.ceil(Math.max(${height}, ${PAGE}.getBoundingClientRect().height))`);
   if (tall !== height) { await tab.resize(tall, width); await tab.run(SETTLED); }
   const words = await tab.run(WORDS);

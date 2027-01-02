@@ -331,7 +331,9 @@ Everything is in `game/`; how it's built is in `game/notes/game.md`.
   - [x] **Skeletons, and nothing flickers** (2026-12-29): a screen that isn't drawn yet or is being changed stands in gray, and a saved file moves only what it changed. `loxper-studio` 0.2.2 and `create-loxper` 0.7.2. Not tried yet: a real Bojan drawing a whole app with `<Coming>`.
   - [x] **The same evening** (2026-12-29): Ask AI on every screen, Bojan answers by himself, Approve as a button, a clear sign that he's drawing, Confirm answers, and the mistakes in the style guide (checkbox space, colors).
   - [ ] **Several Bojans, one Studio, and what Bojan draws** (the owner, 2026-12-31): built on `both/several-bojans`, not published. Up to three conversations at once, each request at a desk of its own; large boards much faster; the website, the sign and "no more than the plan" in Bojan's and the judge's rules; `/qa` names the account. Waits for the owner's look, and for a real app drawn with the new rules.
-  - [ ] Studio's memory with a hundred screens and more: about 2.9 GB with 141 open at once. Idea: a picture in place of a screen nobody has looked at for a while.
+  - [x] Studio's memory with a hundred screens and more, and the flicker while moving: pictures from a distance, the real page up close (2027-01-02, branch `studio/pictures`).
+  - [ ] The pictures on Windows and Linux, and Studio looked at in Safari and Firefox: not tried yet.
+  - [ ] A new color with a hundred screens and more: the ones far away get their new pictures after 8 to 14 seconds.
   - [ ] Where the voice model is downloaded: `~/.loxper/voice` for now. The owner would prefer somewhere else; ask where. Of the five apps it looks into, only SpeakType was tried for real.
   - [ ] A real `/plan-project` with Studio, from the first question to the approval. Tried so far: the drawing, the judge, the notes, and the listening, each on its own.
   - [ ] `loxper-studio check` doesn't check types, so a wrong name for a button's size goes through. Adding TypeScript makes the package much larger.

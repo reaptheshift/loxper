@@ -1,12 +1,14 @@
 /* One screen in use. The app stands alone, or in the edge of a tablet or a phone. Expanded, there's nothing but the app, as big as it
    really is */
-import { $, actions, appear, say, small, store } from "./dom.js";
+import { $, actions, appear, esc, say, small, store } from "./dom.js";
 import { fly, view } from "./camera.js";
 import { catchUp, frameCam, frameOf, lay } from "./frames.js";
-import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, look, onLook, redraw, tell, ui } from "./state.js";
+import { app, DESIGNER, DEVICES, frameAddress, hear, likeOf, look, onLook, onView, redraw, tell, ui } from "./state.js";
 import { wasDragged } from "./hands.js";
 import { tellThem } from "./news.js";
-import { isComing } from "./room.js";
+import { chatOf, hisName, isChanging, isComing, isWriting, onRoom, whoIsOn } from "./room.js";
+import { bojanOf, robot } from "./crew.js";
+import { isFine, shotOf } from "./pictures.js";
 
 const place = $(".live");
 let cameFrom = null, fading = 0;
@@ -23,10 +25,14 @@ export function use(route, device) {
   ui.open = route; place.hidden = false; view.inert = true;
   place.innerHTML = `<div class="shell"><div class="device"><iframe title="${app.name}"></iframe></div></div>`;
   frame = $("iframe", place); frame.src = frameAddress(route);
+  /* Its picture is there from the first moment, and the real one comes in over it */
+  const f = frameOf(route, ui.openDevice); if (f && isFine(f) && !isChanging(route)) { const pic = new Image(); pic.className = "behind"; pic.alt = ""; pic.decoding = "sync"; pic.src = `/shot/${shotOf(f).src}`; frame.before(pic); }
+  const mine = frame; frame.classList.add("first"); setTimeout(() => begin(mine), 4000);
   size(); appear($(".shell", place), { transform: "scale(.96)" });
   redraw();
   frame.addEventListener("load", () => { if (!ui.talking) frame?.focus(); }, { once: true });
 }
+const begin = (one) => { if (!one.classList.contains("first")) return; one.classList.remove("first"); setTimeout(() => one.parentElement?.querySelector(".behind")?.remove(), 250); };
 export function leave() {
   if (!ui.open) return;
   const route = ui.open, device = ui.openDevice;
@@ -79,8 +85,17 @@ export function size() {
     device.style.cssText = `width:${whole}px;height:${tall}px;transform:scale(${z})`;
     frame.style.cssText = `width:${w}px;height:100%`;
   }
+  const pic = $(".behind", place); if (pic) { pic.style.cssText = frame.style.cssText; pic.style.height = "auto"; pic.hidden = parseFloat(frame.style.width) !== w; }
   sized.forEach((run) => run());
 }
+/* He's changing this very screen: it can be used meanwhile, and the new one comes by itself */
+let sign = "";
+function mark() {
+  const item = ui.open && isChanging(ui.open) ? whoIsOn(ui.open) : null, is = !!item || (!!ui.open && isWriting(ui.open)), chat = item?.chat ?? "c1", now = is ? `${ui.open} ${chat} ${item?.now ?? ""}` : "";
+  place.classList.toggle("busy", is); if (now === sign && (!is || $(".at-live", place))) return; sign = now; $(".at-live", place)?.remove();
+  if (is) place.insertAdjacentHTML("beforeend", `<div class="at-live" role="status"><span class="paints">${robot(bojanOf(chatOf(chat).place), ["work", "work2"])}</span><p><b>${hisName(chat)} is changing this screen.</b> ${esc(item?.now ?? "")}</p></div>`);
+}
+onRoom(mark); onView(mark);
 export function expand(on) {
   if (on === ui.expanded || (on && !ui.open)) return;
   ui.expanded = on;
@@ -105,6 +120,7 @@ hear((m, from) => {
   if (next && from === next.contentWindow) return void (m.ready && takeOver());
   if (!frame || from !== frame.contentWindow) return;
   if (m.at && m.at !== ui.open) { ui.open = m.at; if (next) nextIs !== m.at && drop(); redraw(); if (stale.has(m.at) && !next) renewLive([m.at]); }
+  if (m.ready) begin(frame);
   if (m.ready && ui.slow) slowly();
   if (m.escape) ui.full ? fullScreen(false) : ui.expanded ? expand(false) : leave();
 });

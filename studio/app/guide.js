@@ -1,6 +1,6 @@
 /* The style guide's place: a frame like the screens, so its parts are the app's own */
 import { $, $$, actions, say, small } from "./dom.js";
-import { catchUp, frameCam, frameOf, frames, watch } from "./frames.js";
+import { catchUp, frameCam, frameOf, watch, inSight, withReal } from "./frames.js";
 import { cam, fly, move, stop, view } from "./camera.js";
 import { frame as live, leave } from "./live.js";
 import { tellThem } from "./news.js";
@@ -70,12 +70,12 @@ async function confirm() {
   redraw(); tellThem(answer.error ? { bad: answer.error } : { title: "Confirmed.", words: `Every screen gets built the way it looks now. The plan goes on by itself.${room.listening ? "" : " If nothing happens there, tell your agent in VS Code: “I confirmed the design.”"}` });
 }
 /* "Show me where": everything a choice changes gets an outline for a moment */
-let pointing = 0;
+let pointing = 0, showing = null;
 export function showWhere(id) {
-  const all = ui.open ? [live] : frames.filter((f) => f.on && f.seen && f.state === "ready").map((f) => f.frame);
-  clearTimeout(pointing); all.forEach((f) => tell(f, { show: id }));
+  const near = ui.open ? [] : inSight().slice(0, 12), all = () => (ui.open ? [live] : near.map((f) => f.frame)), mine = (showing = {});
+  clearTimeout(pointing); if (ui.open) tell(live, { show: id }); else near.forEach((f) => withReal(f, () => showing === mine && tell(f.frame, { show: id })));
   document.body.classList.remove("looking");
-  pointing = setTimeout(() => all.forEach((f) => tell(f, { show: "" })), 2200);
+  pointing = setTimeout(() => { showing = null; all().forEach((f) => tell(f, { show: "" })); }, 2200);
 }
 Object.assign(actions, {
   mode: (to) => showGuide(to === "guide"), confirm,

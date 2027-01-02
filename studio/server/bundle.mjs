@@ -75,5 +75,8 @@ async function bundleStyle(folder) {
   const text = compiler.build([...new Set([...scanner.scan(), ...scanner.scanFiles(written)])].sort()).replace(/url\((["']?)\.\//g, "url($1/app/");
   /* The fonts are in a file of their own: when only the styles change, a screen takes the new ones without its letters blinking */
   const FONTS = /@font-face\s*\{[^}]*\}/g;
-  return [["/built/fonts.css", Buffer.from((text.match(FONTS) ?? []).join("\n"))], ["/built/app.css", Buffer.from(text.replace(FONTS, ""))]];
+  return [["/built/fonts.css", Buffer.from((text.match(FONTS) ?? []).join("\n"))], ["/built/app.css", Buffer.from(oneWindow(text.replace(FONTS, "")))]];
 }
+/* On the board a frame is as tall as its page. What an app measures by the window (100vh) would grow with the frame, and the page with it, so
+   there it's measured by one window (frame/start.tsx). Anywhere else it's the browser's own unit. Only in values: a name or a query ends with { */
+export const oneWindow = (css) => css.replace(/([\w-]+\s*:)([^;{}]*\d[dsl]?vh\b[^;{}]*)(?=[;}])/g, (_, name, value) => name + value.replace(/(?<![\w.-])(-?\d*\.?\d+)([dsl]?vh)\b/g, "calc(var(--one-vh, 1$2) * $1)"));

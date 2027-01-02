@@ -48,11 +48,16 @@ export function cover(root: Element | null, host: HTMLElement) {
   layer.setAttribute("aria-hidden", "true")
   for (const b of bones) { const bone = document.createElement("i"); bone.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;border-radius:${b.radius}`; layer.append(bone) }
   host.classList.add("loading"); host.append(layer); root.setAttribute("aria-busy", "true")
+  /* React writes the whole class of a part that it draws again, and the mark would be gone with it */
+  const marked = new Map([...host.querySelectorAll(".load-off, .load-quiet")].map((el) => [el, el.classList.contains("load-quiet") ? "load-quiet" : "load-off"]))
+  held?.disconnect(); held = new MutationObserver((all) => { for (const { target } of all) { const mark = marked.get(target as Element); if (mark && !(target as Element).classList.contains(mark)) (target as Element).classList.add(mark) } })
+  held.observe(host, { subtree: true, attributeFilter: ["class"] })
   return bones.length
 }
 
 const shapesIn = (host: Element) => host.querySelector(":scope > .load-shapes")
-const free = (host: Element) => { host.querySelectorAll(".load-off, .load-quiet").forEach((el) => el.classList.remove("load-off", "load-quiet")); host.classList.remove("loading"); host.querySelector("[aria-busy]")?.removeAttribute("aria-busy") }
+let held: MutationObserver | null = null
+const free = (host: Element) => { held?.disconnect(); held = null; host.querySelectorAll(".load-off, .load-quiet").forEach((el) => el.classList.remove("load-off", "load-quiet")); host.classList.remove("loading"); host.querySelector("[aria-busy]")?.removeAttribute("aria-busy") }
 export function uncover(host: Element) { shapesIn(host)?.remove(); host.classList.remove("arriving"); free(host) }
 
 /* The content comes in over the gray, in the same place */

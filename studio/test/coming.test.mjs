@@ -11,6 +11,8 @@ import { startServer } from "../server/server.mjs";
 import { readWall } from "../server/wall.mjs";
 import { browserOf, cleanUp, projectWith } from "./help.mjs";
 
+/* The board as it is on a computer without Chrome: every screen is the real one. With pictures: pictures.test.mjs */
+process.env.LOXPER_BROWSER = "no-browser-here";
 const chromium = browserOf(), skip = !chromium && "set LOXPER_PLAYWRIGHT", GRAY = (name, as = "list") => `import { Coming } from "@/components/coming"\nimport { GuestPage } from "@/pieces/bars"\nexport function ${name}() { return <GuestPage><Coming as="${as}" /></GuestPage> }\n`;
 let studio, folder, project, at, heard = [], ears; const file = (name) => join(folder, "screens", name), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const until = async (test, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(40)) { const got = test(); if (got) return got; } return null; };

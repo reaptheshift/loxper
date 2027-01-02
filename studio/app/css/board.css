@@ -60,6 +60,10 @@ body.side-by-side { --panel: calc(var(--n) * 300px); } body.no-list { --list: 0p
 .frame > p b { font-weight: 600; } .frame > p span { color: var(--board-soft); } .frame > p b + span { margin-left: .6em; }
 .paper { position: absolute; inset: 0; overflow: hidden; background: var(--paper-ground, #fff); isolation: isolate; }
 .paper iframe { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--pop); pointer-events: none; }
+/* The screen's picture lies under the real one and stays there, so nothing is empty while that one comes */
+.paper .shot { position: absolute; left: 0; top: 0; width: 100%; height: auto; display: block; pointer-events: none; transition: opacity var(--pop); }
+/* Being changed: pale, until the screen itself stands there in gray */
+:is(.changing, .late) .paper .shot { opacity: .3; }
 /* Far away, with everything in sight, every screen is one finished picture for the browser. Closer it would be blurred */
 .still-far .paper { will-change: transform; }
 .ready .paper iframe { opacity: 1; } .ready .paper iframe.coming { opacity: 0; }
@@ -70,14 +74,14 @@ body.side-by-side { --panel: calc(var(--n) * 300px); } body.no-list { --list: 0p
 
 /* Not drawn yet, or being changed: light goes over the gray, one screen after another. It rests while the board moves */
 .frame > p .not-yet { margin-left: .6em; }
-:is(.coming, .changing) .paper::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .62) 50%, transparent 68%); transform: translateX(-100%); animation: light 2.4s cubic-bezier(.45, 0, .55, 1) var(--turn, 0s) infinite; }
-.night :is(.coming, .changing) .paper::after { background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .1) 50%, transparent 68%); }
+:is(.coming, .changing, .writing, .late) .paper::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .62) 50%, transparent 68%); transform: translateX(-100%); animation: light 2.4s cubic-bezier(.45, 0, .55, 1) var(--turn, 0s) infinite; }
+.night :is(.coming, .changing, .writing, .late) .paper::after { background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .1) 50%, transparent 68%); }
 :is(.going, .far-off) .paper::after { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .paper::after { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .paper::after, .live.busy .device::after { display: none !important; } }
 @keyframes light { 0% { transform: translateX(-100%); } 70%, 100% { transform: translateX(100%); } }
 .coming .acts { display: none; }
 /* He stands in front of the arrows */
-.frame.changing { z-index: 3; }
+.frame:is(.changing, .writing) { z-index: 3; }
 /* Who's changing it, on the screen itself, as big from far as from close */
 .at-it { position: absolute; left: 50%; top: min(50%, 420px); translate: -50% -50%; display: flex; align-items: end; gap: calc(12px / var(--z)); font-size: calc(16px / var(--z)); line-height: 1.35; pointer-events: none; } .at-it[hidden] { display: none; }
 .at-it .robot { --px: calc(4 / var(--z)); display: block; } .at-it p { width: max-content; max-width: 15em; margin-bottom: 1.6em; padding: .6em .85em; background: var(--ink); color: var(--page); } .at-it b { display: block; }
@@ -110,7 +114,13 @@ body.side-by-side { --panel: calc(var(--n) * 300px); } body.no-list { --list: 0p
 /* The app in use: alone on a computer, with an edge as a tablet and a phone */
 .live { grid-area: view; position: relative; z-index: 3; display: grid; place-items: center; overflow: hidden; background: var(--board); }
 .device { position: relative; transform-origin: 0 0; overflow: hidden; }
-.live iframe { transform-origin: 0 0; background: #fff; }
+.live iframe { position: relative; transform-origin: 0 0; background: var(--paper-ground, #fff); transition: opacity var(--pop); } .live iframe.first { opacity: 0; }
+.live .device:has(.first) { background: var(--paper-ground, #fff); }
+.behind { position: absolute; left: 0; top: 0; transform-origin: 0 0; } .shell:is(.tablet, .phone):not(.bare) .behind { left: 10px; top: 10px; }
+/* The same light as on the board, and who's at it */
+.live.busy .device::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .4) 50%, transparent 68%); transform: translateX(-100%); animation: light 2.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+.dark-look .live.busy .device::after { background: linear-gradient(100deg, transparent 32%, rgb(255 255 255 / .1) 50%, transparent 68%); }
+.at-live { position: absolute; left: 50%; top: 16px; translate: -50%; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 16px 8px 10px; background: var(--ink); color: var(--page); pointer-events: none; } .at-live .robot { --px: 2; display: block; }
 /* The new version of what's looked at, until it can be seen */
 iframe.next { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; } iframe.next.here { opacity: 1; pointer-events: auto; } .shell:is(.tablet, .phone):not(.bare) iframe.next { left: 10px; top: 10px; }
 .shell:is(.tablet, .phone):not(.bare) .device { padding: 10px; background: #111113; }

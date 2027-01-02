@@ -1,7 +1,7 @@
 /* What's being asked: the words, what they're about, and sending them. The panel (talk.js) and the box beside a part (box.js) show the same */
 import { $, store } from "./dom.js";
 import { cam, fly } from "./camera.js";
-import { frameCam, frameOf } from "./frames.js";
+import { frameCam, frameOf, withReal } from "./frames.js";
 import { choose, showGuide } from "./guide.js";
 import { frame as live, use } from "./live.js";
 import { app, changes, DEVICES, post, tell, ui } from "./state.js";
@@ -47,8 +47,6 @@ export function see(item) {
   const f = frameOf(where.route, device) ?? frameOf(where.route);
   if (!f) return;
   if (!f.seen || cam.z < 0.25) fly(frameCam(f));
-  let tries = 0;
-  const flash = () => { if (f.state === "ready") setTimeout(() => tell(f.frame, { flash: where.path, zoom: cam.z }), 350); else if (tries++ < 40) setTimeout(flash, 100); };
-  flash();
+  withReal(f, () => setTimeout(() => tell(f.frame, { flash: where.path, zoom: cam.z }), 350));
 }
 export const focusWords = (el) => $("textarea", el)?.focus({ preventScroll: true });

@@ -25,7 +25,7 @@ export function start(app: Studio) {
   try { wear(JSON.parse(address.get("look") || "{}"), info) } catch { wear({}, info) }
   if (still) {
     document.documentElement.classList.add("still")
-    if (oneWindow > 1) document.documentElement.style.setProperty("--one-window", oneWindow + "px")
+    if (oneWindow > 1) { document.documentElement.style.setProperty("--one-window", oneWindow + "px"); document.documentElement.style.setProperty("--one-vh", oneWindow / 100 + "px") }
     /* What opens over a page would take the keyboard, and the board has it */
     HTMLElement.prototype.focus = () => {}
   }

@@ -45,6 +45,7 @@ export async function openBrowser() {
 
   /** One tab of this size, in a window of its own: a tab behind another one draws nothing. mistakes: what its scripts complained about */
   async function tab({ width, height, dark = false, calm = true, first = "" }) {
+    let is = { tall: height, wide: width };
     const { targetId } = await send("Target.createTarget", { url: "about:blank", newWindow: true }), { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const say = (method, params) => send(method, params, sessionId), mistakes = [];
     const hear = (m) => {
@@ -62,10 +63,11 @@ export async function openBrowser() {
     return {
       mistakes, run, until,
       go: (url) => say("Page.navigate", { url }),
-      resize: (tall, wide = width) => say("Emulation.setDeviceMetricsOverride", { width: wide, height: Math.min(tall, 16000), deviceScaleFactor: 1, mobile: false }),
+      resize: (tall, wide = width) => { is = { tall: Math.min(tall, 16000), wide }; return say("Emulation.setDeviceMetricsOverride", { width: wide, height: is.tall, deviceScaleFactor: 1, mobile: false }); },
       async press(x, y) { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await say("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 }); },
-      async picture(file, tall = height, wide = width) {
-        const { data } = await say("Page.captureScreenshot", { format: "png", captureBeyondViewport: tall > height || wide > width, clip: { x: 0, y: 0, width: wide, height: Math.min(tall, 16000), scale: 1 } });
+      async picture(file, tall = height, wide = width, kind = { format: "png" }, scale = 1) {
+        /* Beyond the window only when it has to be: for that Chrome lays the page out once more, and now and then a list in it jumps back to its top */
+        const { data } = await say("Page.captureScreenshot", { ...kind, captureBeyondViewport: Math.min(tall, 16000) > is.tall || wide > is.wide, clip: { x: 0, y: 0, width: wide, height: Math.min(tall, 16000), scale } });
         const bytes = Buffer.from(data, "base64");
         if (file) fs.writeFileSync(file, bytes);
         return bytes;
@@ -83,7 +85,9 @@ export async function openBrowser() {
        temporary folder is never a reason to call a good result failed */
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch {}
   };
-  return { tab, close };
+  /* When Studio itself ends there's no time to ask */
+  const kill = () => { if (!gone()) child.kill("SIGKILL"); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} };
+  return { tab, close, kill, gone };
 }
 /** The same work for every one in the list, some at a time: fewer on a small computer, where more only wait for each other */
 export async function each(list, work, atOnce = Math.min(5, Math.max(2, os.availableParallelism()))) {

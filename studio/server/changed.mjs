@@ -7,7 +7,7 @@ import { filesOf, routesOf, wordOf } from "./coming.mjs";
 
 const SEEN = /\.(tsx?|mjs|js|json|css|jpg|png|webp|svg|woff2)$/, NOT_IT = /^(ready|node_modules)\/|(^|\/)\.|^(look|notes)\.json$/;
 const sum = (bytes) => createHash("sha1").update(bytes).digest("base64");
-const printsOf = (folder) => new Map(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(folder, path.join(e.parentPath, e.name)).split(path.sep).join("/")).filter((f) => SEEN.test(f) && !NOT_IT.test(f)).map((f) => { try { return [f, sum(fs.readFileSync(path.join(folder, f)))]; } catch { return [f, ""]; } }));
+export const printsOf = (folder) => new Map(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(folder, path.join(e.parentPath, e.name)).split(path.sep).join("/")).filter((f) => SEEN.test(f) && !NOT_IT.test(f)).map((f) => { try { return [f, sum(fs.readFileSync(path.join(folder, f)))]; } catch { return [f, ""]; } }));
 
 const differ = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter((f) => a.get(f) !== b.get(f));
 
@@ -28,6 +28,8 @@ export function openChanges(folder) {
       for (const route of routesOf(app)) if (all || hit(screens.get(wordOf(route)))) routes.add(route);
       guide ||= all || (names.some((f) => reach("guide.tsx").has(f)));
     },
+    /* What every file was in the last good build */
+    prints: () => before?.files ?? new Map(),
     take() { if (!routes.size && !guide && !styles) return null; const what = { routes: [...routes], guide, styles }; routes = new Set(); guide = styles = false; return what; },
   };
 }

@@ -15,7 +15,7 @@ import { browserOf, cleanUp, projectWith } from "./help.mjs";
 const chromium = browserOf(), skip = (process.platform === "win32" && "the stand-in is a script") || (!chromium && "set LOXPER_PLAYWRIGHT"), made = [], servers = [];
 let browser, board, folder;
 const page = async (address) => { const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", permissions: ["microphone"] })).newPage(); p.setDefaultTimeout(6000); p.wrong = []; p.on("pageerror", (e) => p.wrong.push(e.message)); await p.addInitScript(() => localStorage.setItem("studio hello Stalls", "true")); await p.goto(address); return p; };
-const onBoard = async () => { const p = await page(board.address); await p.waitForSelector(".frame.ready"); return p; };
+const onBoard = async () => { const p = await page(board.address); await p.waitForSelector(".frame:is(.ready, :has(.shot))"); return p; };
 const speak = async (p, at) => { await p.click(`${at} .mic`); await p.waitForSelector(`${at} .mic.on`); await p.waitForTimeout(1300); }; // it beeps once a second
 const written = (p, at) => p.waitForFunction((sel) => document.querySelector(sel)?.value, `${at} textarea`).then(() => p.inputValue(`${at} textarea`));
 
@@ -34,7 +34,7 @@ test("the talk with the designer: in the panel, and in the box beside a part", {
   const p = await onBoard(); await p.click(".panel [data-do=talk]"); await speak(p, ".write"); await p.click(".write .mic.on"); assert.equal(await written(p, ".write"), "Make it bigger.");
   /* Sending in the middle of a sentence writes it down first */
   await speak(p, ".write"); await p.click(".write .send"); await p.waitForFunction(() => document.querySelector(".write textarea").value === "Make it bigger. Make it bigger."); assert.equal(await p.locator(".lines li").count(), 0); await p.fill(".write textarea", "");
-  await p.locator('.frame.ready .cover[aria-label^="Use: What\'s on"]').first().click({ position: { x: 120, y: 120 } }); await speak(p, "form.box"); await p.click("form.box .mic.on"); await p.click("form.box [data-do=drop]"); assert.equal(await written(p, ".write"), "Make it bigger.", "the box was closed, so it's in the panel");
+  await p.locator('.frame:is(.ready, :has(.shot)) .cover[aria-label^="Use: What\'s on"]').first().click({ position: { x: 120, y: 120 } }); await speak(p, "form.box"); await p.click("form.box .mic.on"); await p.click("form.box [data-do=drop]"); assert.equal(await written(p, ".write"), "Make it bigger.", "the box was closed, so it's in the panel");
   assert.deepEqual(p.wrong, []); await p.close();
 });
 test("a note that isn't quite right, and a rule of one's own", { skip }, async () => {

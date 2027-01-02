@@ -2,7 +2,7 @@
 import { store } from "./dom.js";
 import { app, change, DESIGNER, links, nameOf, nowUses, pick } from "./state.js";
 
-export let room = { listening: false, talks: false, drawing: false, coming: [], works: [], at: {}, chats: [{ id: "c1", place: 1 }], items: [], problem: "" }, here = false;
+export let room = { listening: false, talks: false, drawing: false, writing: [], coming: [], works: [], at: {}, chats: [{ id: "c1", place: 1 }], items: [], problem: "" }, here = false;
 const hearers = new Set();
 /* Called with what's new: changed (the screens that are different now, and whether the style guide and the styles are: { routes, guide, styles }), fresh (this request is answered), undone, back (Studio is there again) */
 export const onRoom = (run) => hearers.add(run);
@@ -15,6 +15,8 @@ export const isBusy = (chat) => room.items.some((i) => i.chat === chat && ["hear
 export const whoIsOn = (route) => requestOf(room.at[route]), screensOf = (item) => Object.keys(room.at).filter((r) => room.at[r] === item.id && nameOf(r));
 /* A screen that isn't drawn yet, and one that's being changed right now */
 export const isComing = (route) => room.coming.includes(route), isChanging = (route) => !isComing(route) && room.works.includes(route);
+/* One he writes right on the board. What's finished of it is seen all the time */
+export const isWriting = (route) => !isComing(route) && !isChanging(route) && !!room.writing?.includes(route);
 
 const onlyKnown = (look) => Object.fromEntries(Object.entries(look ?? {}).filter(([k, v]) => k in pick && typeof v === typeof pick[k]));
 /* The flows, colors or fonts of the app are something else now: the board starts again, and stands where it stood. Only another part or another
@@ -38,4 +40,6 @@ ears.onmessage = async (e) => {
   if (changed && !room.problem && (await isSomethingElse())) { store("again", Date.now()); return setTimeout(() => location.reload(), 350); }
   tellAll({ changed: (!room.problem && changed) || null, fresh, undone, back });
 };
+/* The pictures of the screens come on their own (pictures.js) */
+export const onShots = (run) => ears.addEventListener("shots", (e) => run(JSON.parse(e.data)));
 ears.onerror = () => { if (!here) return; here = false; room = { ...room, listening: false }; tellAll({}); };
